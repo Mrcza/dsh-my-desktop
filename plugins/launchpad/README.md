@@ -50,7 +50,9 @@ pnpm run build
 pnpm run test
 ```
 
-当前验证基线（2026-12-17）：`pnpm run typecheck` 0 errors，`pnpm run test` **58/58** 通过；真实 DSH Web + Chromium E2E **71/71** 检查通过，0 console/page error、0 failed request（证据与截图见 [`../../launchpad-handoff/VERIFICATION_REPORT.md`](../../launchpad-handoff/VERIFICATION_REPORT.md)）。DSH 嵌套远程服务（如 `remote.pluginManager`）必须通过子 fiber `ctx.inject(['remote', 'remote.pluginManager'], ...)` 访问，不能从组件 fiber 直接读取 `ctx.get('remote')?.pluginManager`。
+当前验证基线（2026-12-17 深夜，DSH **0.3.0-rc.4** / `0b7b58b`）：`pnpm run typecheck` 0 errors，`pnpm run test` **117/117** 通过（14 个测试文件）；真实 DSH Web + Chromium 隔离 E2E **92/92** 检查通过，0 unexpected console / 0 page error / 0 failed request（另有 4 条由故意注入的小组件崩溃回归产生的 expected console error），28 张稳态截图（`shot()` 等文档动画 + 450 ms）。证据与截图见 [`../../launchpad-handoff/VERIFICATION_REPORT.md`](../../launchpad-handoff/VERIFICATION_REPORT.md)。DSH 嵌套远程服务（如 `remote.pluginManager`）必须通过子 fiber `ctx.inject(['remote', 'remote.pluginManager'], ...)` 访问，不能从组件 fiber 直接读取 `ctx.get('remote')?.pluginManager`。
+
+**最近收口（2026-12-17 夜）**：修复隐藏应用撤销重复、防抖卸载冲刷、快捷键冲突事务/卸载还原、文件夹原始索引重排、拖到空白后点击被吞、Spotlight 菜单 Esc 误收起、自定义图标弹窗焦点、时钟 2×2 秒数与 `⋯` 重叠、合并标签重影、文件夹弹窗关闭按钮、小组件 `⋯` 常显与 44px 热区、触摸 `touch-action`、壁纸玻璃对比度（浅色最低 4.72:1 / 深色 5.73:1）、工作区名称与裸包名/默认图标兜底。
 
 开发时可使用监听编译：
 

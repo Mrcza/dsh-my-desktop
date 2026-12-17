@@ -1,6 +1,6 @@
 # `@local/dsh-launchpad` — Technical Architecture Reference
 
-> **Status:** `IN PROGRESS` — Initialized from specification; exact exported symbols, verified DSH source paths, and runtime bindings are being populated as each subsystem completes.
+> **Status:** `CURRENT` — verified on DSH `0.3.0-rc.4` (`0b7b58b`), 2026-12-17 late night. All module paths, bindings and behaviours below were exercised by the 92-check real-browser E2E and 117 unit tests (`VERIFICATION_REPORT.md`).
 
 ---
 
@@ -187,3 +187,29 @@ Scoping via `nav:has([data-launchpad-entry="true"])` ensures:
 1. Non-panel `<nav>` elements, `sidebar.workspaces`, `sidebar.settings`, `newSessionRow`, and `logoRow` are never matched.
 2. If Launchpad's sidebar entry is not yet mounted, the rule is a safe no-op.
 3. Disposing the `ctx.effect()` removes the `<style>` element and restores 100% of native sidebar entries immediately.
+
+
+---
+
+## 8. Final Closing Round (2026-12-17 late night, DSH 0.3.0-rc.4)
+
+**New pure/small modules added while closing the independent review findings:**
+
+| Module | Purpose |
+|---|---|
+| `src/client/shortcuts/shortcut-transaction.ts` | Ledger-first shortcut overwrite transaction with reverse-order rollback, stale-retry threading, Restore Defaults transaction, and best-effort dispose restoration (only commands still unbound). |
+| `src/client/composer/composer-popover.ts` | Composer popover/menu/dialog visibility check built on `getClientRects()` + computed style (no `offsetParent`; null-dialog safe; inert/aria-hidden aware). |
+| `src/client/desktop/click-suppression.ts` | Shared drag-click suppression state machine: consume the trailing click; auto-disarm in the next macrotask after pointerup so a drag onto blank canvas never eats the next click. |
+| `src/client/desktop/folder-child-index.ts` | Raw `folder.children` index resolution for the folder modal (unresolved children no longer shift reorder indices). |
+| `src/shared/workspace-name.ts` | 8-language default workspace display name + DSH-`workspace.defaultName`-aware resolution used by Workspace Pulse. |
+
+**Behaviour notes (final):**
+
+- Store flushes pending dirty fields on `pagehide`, `beforeunload`, `visibilitychange(hidden)` and on `dispose()`; `restoreHiddenAppLayout` de-duplicates restored apps/folder children across top level and every folder.
+- On-wallpaper glass is densified only under `.dsh-lp-on-wallpaper`: widget card `--lp-glass-bg` 0.93 light / 0.90 dark; toolbar 0.72; page-dots 0.62. Default preset glass stays 0.72.
+- Widget `⋯` is always visible at opacity 0.62 with a 44×44 hit target (24 px visual face via `::before`); widget card is `touch-action:none` while buttons/inputs/links/scroll areas use `manipulation`.
+- `openBundle('@deepseek-ai/dsh-base')` on rc.4 opens the Plugins panel list — no package detail resolves for this built-in bundle; E2E `b2` asserts `[data-plugin-panel]` + `[data-plugin-bar]` + title 插件 + installed copy, with detail optional.
+- Spotlight Esc: with a composer popover open the first Esc closes the popover and keeps Spotlight expanded; the next Esc collapses it.
+- Widget crash recovery: DSH's `SlotErrorBoundary` abdicates the crashed slot entry for its registration lifetime; Retry re-renders `slotEntry.component` directly inside Launchpad's `WidgetErrorBoundary`; removing/undoing the instance or reloading re-registers the slot entry (E2E `w1–w5`, 4 expected console errors).
+- `shot()` in `run-browser-e2e.mjs` waits `document.fonts.ready`, running document animations (bounded) and 450 ms before capture; all 28 PNGs are stable-state captures.
+- Sidebar / slot bindings are unchanged from §7; no DSH host file was modified.

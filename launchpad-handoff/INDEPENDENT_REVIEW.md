@@ -1,5 +1,7 @@
 # Launchpad 独立复核（2026-12-17 晚）
 
+> **处理状态（Lead，2026-12-17 深夜）**：本文件作为独立复核的原始记录保留；其中 §4/§5 的高价值问题均已修复并补充单测或真实浏览器回归（详见 [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) §2 与 [`WORKLOG.md`](./WORKLOG.md) Session 3）。§2/§3 的 70/71、截图透明等均是该时点的历史事实，当前基线为 DSH 0.3.0-rc.4 / 117 单测 / 92 项 E2E 全绿；复测证据见 `screenshots/`。
+
 > 本文件是新的只读复核记录，**不是**上一轮 `VERIFICATION_REPORT.md` 的替代。它记录 2026-12-17 21:38–21:50（Asia/Shanghai）对 `@local/dsh-launchpad` 的独立检查、发现的残余问题、以及新会话的起点事实。
 
 ## 1. 当时结论

@@ -1,7 +1,7 @@
 # `@local/dsh-launchpad` — Continuation Guide & Future Roadmap
 
 > Actionable playbook for any future engineer or agent extending `@local/dsh-launchpad`, integrating third-party widgets, or upgrading for future DeepSeek Harness releases.
-> **Re-verify after any change:** `cd /Users/brucechen/dsh-plugins/plugins/launchpad && pnpm run typecheck && pnpm run test && pnpm run build`, then `node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs` (real isolated DSH Web + Chromium, 71 checks, writes fresh screenshots and `screenshots/e2e-results.json`).
+> **Re-verify after any change:** `cd /Users/brucechen/dsh-plugins/plugins/launchpad && pnpm run typecheck && pnpm run test && pnpm run build`, then `node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs` (real isolated DSH Web + Chromium on port 3299, **92 checks**, waits document animations + 450 ms before each screenshot, writes fresh screenshots and `screenshots/e2e-results.json`; requires 0 unexpected console / page / failed requests — the 4 deliberate widget-crash console errors are expected and matched explicitly). Current baseline: DSH `0.3.0-rc.4` (`0b7b58b`), 117 unit tests.
 
 ---
 
@@ -36,7 +36,7 @@ Any external DSH plugin can expose Launchpad widgets without depending on `@loca
 
 ## 3. DeepSeek Harness Version Upgrade Watchlist
 
-When upgrading DSH beyond `^0.3.0-rc.1`, inspect these exact integration seams first (exact DSH file paths will be locked after Phase 1 verification):
+When upgrading DSH beyond `^0.3.0-rc.1` (last verified on `0.3.0-rc.4`, `0b7b58b`), inspect these exact integration seams first (DSH source paths are recorded in `ARCHITECTURE.md`):
 
 1. **Sidebar DOM structure (`ui-sidebar` / `SidebarRoot.tsx`)** — Verify `[data-slot="sidebar"]`, `<nav>`, `PanelRow`, and `PanelMoreMenu` markup so `src/client/sidebar/sidebar-style.ts` still hides only non-Launchpad plugin entries and the More button in expanded, collapsed rail, and drawer layouts.
 2. **Embedded Hero Composer (`ui-conversation` / `conversation.content`)** — Verify `variant`, `phase`, `hero`, `onWorkspaceSelected`, `slots.views`, and `SessionProvider` / `sessions.retain` signatures.
@@ -48,6 +48,10 @@ When upgrading DSH beyond `^0.3.0-rc.1`, inspect these exact integration seams f
 8. **Fetch route method contract (`ConnectionFetchMethod`)** — The plugin's `/api/launchpad/wallpaper` registers `GET`/`HEAD`/`POST`/`DELETE`. Current DSH runtime dispatches `DELETE`, but its public TS union omits `DELETE`; if a future release validates methods strictly, migrate deletion to a `POST` action (e.g. `POST /api/launchpad/wallpaper/delete`) or adopt the host's officially supported method set.
 9. **HEAD responses on the HTTP bridge** — Chromium exposes an empty `ReadableStream` for `HEAD` responses; clients must consume it (`await res.text()`/`arrayBuffer()`). Calling `res.body.cancel()` or dropping the response makes Playwright/Chromium report `net::ERR_ABORTED`; `WallpaperControls` and the E2E runner follow the consume pattern.
 10. **Remote access reactivity** — `useDiscoveredApps` uses `ctx.get('remoteAccess')?.whenAccess(...)` when available and falls back to direct RPC when absent. Keep this path when upgrading `@deepseek-ai/dsh-api-remote-access`; the old `remoteAccess.can(...)` method no longer exists.
+11. **Plugin Manager destination (rc.4)** — `pluginNavigation.openBundle('@deepseek-ai/dsh-base')` opens the Plugins panel list; no `[data-plugin-detail]` resolves for this built-in bundle because it is not in the manager's `listedByName`. E2E `b2` therefore asserts `[data-plugin-panel]` + `[data-plugin-bar]` + header title + installed copy, and accepts a detail view if a future host resolves one. Revisit the copy assertion if plugin-manager wording changes again.
+12. **SlotErrorBoundary abdication (rc.4)** — a crashed widget slot entry is abdicated for its registration lifetime (`entriesOfSlot` stays empty). Launchpad Retry re-renders `slotEntry.component` directly inside its own `WidgetErrorBoundary`; a reload re-registers the entry. Do not assume an abdicated entry returns to `entriesOfSlot`.
+13. **E2E reloads and async probes** — before `page.reload()` call `prepareReload()` (`waitForLoadState('networkidle')` + calm window): reloading while `POST /api/credentials/describe` is in flight records a `net::ERR_ABORTED` failed request. The runner now fails on any failed request. Only the 4 injected clock-crash console errors (matched by `E2E_INJECTED_CLOCK_CRASH` / the Launchpad boundary log) are classified expected.
+14. **Stable screenshots** — `shot()` waits `document.fonts.ready`, running document animations (bounded 600 ms) then 450 ms. Never judge glass transparency immediately after `waitFor(visible)`: ambient transitions run 220–260 ms.
 
 ---
 

@@ -1,117 +1,120 @@
 # `@local/dsh-launchpad` — Verification Report & Evidence Ledger
 
-> **Status:** `PASS — DELIVERABLE`
-> **Verified At:** `2026-12-17 20:55` (Asia/Shanghai; Node `v26.13.1`, pnpm `11.28.5`, local DSH Web `0.3.0-rc.2-b95804f`, Playwright Chromium `1217`)
-> **Strict Policy:** Every count, byte size, check result, contrast ratio, and screenshot below comes from real executed runs. No invented or assumed results.
+> **Status:** `PASS — DELIVERABLE` — final closing round
+> **Verified At:** `2026-12-17 22:23` (Asia/Shanghai; Node `v26.13.1`, pnpm `11.28.5`, DSH Web `0.3.0-rc.4-0b7b58b`, Playwright Chromium `1217`)
+> **Baseline checkpoint:** `510635f` `feat(launchpad): 提交应用桌面插件初稿` (117 files; only `plugins/launchpad` + `launchpad-handoff`)
+> **Fix commits:** `da94d32` → `21aa75c` → `b6fbb5b` → `7d89d26` → `bc37bc3` → `0cfc74d` (E2E evidence) → docs commit
+> **Strict policy:** every count, ratio, screenshot and command result below comes from an executed run. Earlier `rc.2 / 71/71` statements are historical only and are superseded by this report.
 
 ---
 
-## 1. Gate 1 — Static Typecheck, Bundle Build & Automated Tests
+## 1. Final Gate (DSH 0.3.0-rc.4)
 
-| Check | Command | Status | Verified Result |
+| Gate | Command | Status | Verified result |
 |---|---|---|---|
-| TypeScript Typecheck (`strict: true`) | `pnpm run typecheck` (`tsc --noEmit`) | **PASS** | `0` errors across `src/shared/*`, `src/host/*`, `src/client/*` |
-| Automated Unit Tests | `pnpm run test` (`node --test tests/*.test.mjs`) | **PASS** | **58 pass / 0 fail / 0 skipped** across 8 test files (230.87 ms): `folder-ops`, `grid-layout` (incl. 250-step fuzz/property test), `persistence-and-bg`, `plugin-manager-bridge` (5 tests), `plugin-merge`, `shortcut-restore`, `store-resilience` (4 tests), `wallpaper-host` (14 host/HTTP-bridge tests) |
-| esbuild Host & Client Bundles | `pnpm run build` (`node scripts/build.mjs`) | **PASS** | `dist/host.js` **24,651 B** (`24.1kb`, map 69,934 B); `dist/client.js` **513,055 B** (`501.0kb`, map 875,608 B, 18 ms) |
-| Bundle Externalization Hygiene | Built output inspection | **PASS** | Client wraps `window.__ModuleLoader__.load({ id: "@local/dsh-launchpad", ... })` and externalizes React; Host externalizes `@deepseek-ai/schemastery` + Node built-ins |
-| Host Repo Cleanliness (`/Users/brucechen/Desktop/deepseek-harness`) | `git -C /Users/brucechen/Desktop/deepseek-harness status --short` | **PASS** | Empty output (zero host edits) |
-| `plugins/ai-reader/` isolation | Session file-operation audit | **PASS** | Not read or modified in this session |
-| Runtime Directory Cleanliness | `ls -la plugins/launchpad/runtime` | **PASS** | Empty directory (zero leftover test wallpaper artifacts) |
+| Strict TypeScript | `pnpm run typecheck` | **PASS** | 0 errors |
+| Unit tests | `pnpm run test` | **PASS** | **117 pass / 0 fail / 0 skipped** across **14** files (~0.6 s) |
+| esbuild bundles | `pnpm run build` | **PASS** | `dist/host.js` 24,651 B; `dist/client.js` 535,307 B (+ source maps) |
+| Host repo cleanliness | `git -C /Users/brucechen/Desktop/deepseek-harness status --short` | **PASS** | 0 lines |
+| `plugins/ai-reader` isolation | `git status --porcelain -- plugins/ai-reader` | **PASS** | unchanged 77 entries, never staged / stashed / reset / checked out |
+| Runtime storage | `ls plugins/launchpad/runtime` | **PASS** | empty after final E2E (wallpaper removed by scenario h6) |
+| Real-browser E2E | `node launchpad-handoff/run-browser-e2e.mjs` | **PASS** | **92/92 checks**, **0 unexpected console errors** (+4 expected from the deliberate widget-crash test), **0 page errors**, **0 failed requests**, exit 0 |
+| Current web profile | `pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad` | **INSTALLED** | see §7; 3090 listener PID unchanged (92412) |
+
+**Final unit-test files (14):** `folder-ops`, `grid-layout` (incl. 250-step fuzz), `persistence-and-bg`, `plugin-manager-bridge`, `plugin-merge`, `shortcut-restore`, `store-resilience`, `wallpaper-host`, plus the new regression suites `store-fixes` (9), `shortcut-transaction` (19), `click-suppression` (8), `folder-child-index` (6), `composer-popover` (9), `ux-fixes` (8). 58 baseline + 59 new = **117**.
+
+**Final E2E evidence:** [`screenshots/e2e-results.json`](./screenshots/e2e-results.json) (started `2026-12-17T14:20:59Z`, finished `14:23:13Z`, 92 checks, 28 screenshots). Fresh screenshots are regenerated on every run; no stale image is kept.
 
 ---
 
-## 2. Gate 2 — Root Causes, Fixes & Independent Reviews
+## 2. Final Closing Round — What Was Fixed After `510635f`
 
-### 2.1 P0 Blank Main Panel — Root Cause & Fix
+Every item below has a unit test or a real-browser regression.
 
-**Observed production failure:** `slot entry crashed in 'main': Error: cannot get property "remote.pluginManager" without inject`. DSH's `SlotErrorBoundary` caught the throw inside the `main` slot and abdicated it, leaving a blank main pane while the sidebar kept working.
+### 2.1 State consistency
 
-**Root cause:** Cordis `ReflectService.handler.get` throws when a nested service name (`remote.pluginManager`) is read without an explicit declaration in the accessing fiber's `inject` list. `useDiscoveredApps` called `ctx.get('remote')?.pluginManager` from the component fiber rendered inside `main`.
+| Issue (from `INDEPENDENT_REVIEW.md` §5) | Fix | Regression |
+|---|---|---|
+| Hidden-app Undo could duplicate a child that had meanwhile moved into another folder | `restoreHiddenAppLayout` now removes the restored app and every former folder child from all folders / top level before rebuilding the original folder; `restoreApp` and `setBackgroundPluginShown` guard existing placement | `tests/store-fixes.test.mjs` (undo sequence → no duplicate anywhere, invariants pass, repeat undo idempotent) |
+| 250 ms debounced Host write could be lost on unload/plugin dispose | `flushNow` on `pagehide`, `beforeunload`, `visibilitychange(hidden)`; `dispose()` flushes pending dirty fields and removes listeners; SSR-safe | `tests/store-fixes.test.mjs` (5000 ms debounce ignores the timer on pagehide/beforeunload, exactly one write) |
+| Shortcut conflict write was non-atomic; disabled/uninstalled plugin left displaced DSH commands unbound | New `shortcut-transaction.ts`: persist ledger first, execute serial edit transaction with stale-retry and reverse-order compensation; failure restores ledger + bindings; plugin `shortcuts` effect cleanup best-effort restores only commands that still exist and are still unbound | `tests/shortcut-transaction.test.mjs` (19 tests: fail at step 1/2/3, stale retry, rollback failure, ledger order, dispose only-unbound) |
+| Folder reorder used the filtered (resolved) child index | New `folder-child-index.ts`; render/data attribute/drag state/reorder all use the raw `folder.children` index | `tests/folder-child-index.test.mjs` (6 tests incl. real `reorderFolderChildren`) |
+| After dragging to empty canvas the next real click could be swallowed for 1.5 s | New `click-suppression.ts`: consume the trailing click, auto-disarm in the next macrotask after pointerup; shared by desktop drag and FolderModal | `tests/click-suppression.test.mjs` (8) + E2E `c1b`/`c1c` |
+| Spotlight Esc closed the sheet even when a composer popover was open; `offsetParent` and null-dialog logic were wrong | New `composer-popover.ts` visibility check (client rects + computed display/visibility, no `offsetParent`, inert/aria-hidden aware, dialog null-safe); selectors cover menu/listbox/popover portals | `tests/composer-popover.test.mjs` (9) + E2E `f1b` (menu closes, Spotlight stays open) |
+| Icon customize dialog had `aria-modal` but no focus trap/restore | `useFocusTrap` with `initialFocusRef` + optional `restoreFocusRef`; opener tile remembered; Esc close restores focus to the tile | E2E `b8a` (25 Tabs never leave; initial focus INPUT) / `b8b` (Esc closes; focus back on `panel:schedules` tile) |
 
-**Fix:** New [`src/client/discovery/plugin-manager-bridge.ts`](../plugins/launchpad/src/client/discovery/plugin-manager-bridge.ts) creates a child fiber with `ctx.inject(['remote', 'remote.pluginManager'], scope => scope.effect(...))`, publishes an immutable `{ pluginManager, revision }` snapshot to React, forwards `plugin-manager/changed` events as revision bumps, tolerates `$on` failure on passive clients, and publishes `undefined` + unsubscribes on teardown/dispose. `useDiscoveredApps` consumes the bridge; the source guard test forbids unscoped `remote.pluginManager` / `ctx.get('remote')` reads anywhere else under `src/client`.
+### 2.2 UX / visual polish
 
-### 2.2 Additional Real Defects Found & Fixed
+| Issue | Fix | Regression / evidence |
+|---|---|---|
+| 2×2 clock seconds collided with the widget `⋯` | clock header reserves the 44 px control area; seconds `flex:none`, no old 22 px margin; 2×1 date is right-aligned | E2E `v4b`: seconds right edge 702 vs ⋯ face left 714 = **12 px gap**, no overlap; screenshot `19` |
+| 2×1 clock used a different date format | 2×1 now uses the same `dateText · weekdayText` spans as 2×2 | E2E `v4a`: all 3 sizes show `12月17日` + `星期四` |
+| Duplicate label during folder-merge armed state | ghost gets `data-merge-armed`; its label fades to opacity 0 while target label + merge badge remain | E2E `c2b` (ghost 0 / target 1) + screenshot `09` |
+| Folder modal had no visible close control | Header close button `dsh-lp-folder-close` (uses existing `folder.close` i18n, 32 px, aria-label/title), title area padded so it never overlaps | E2E `c4d` (visible, ≥24 px, click closes, reopen still works) + screenshot `10` |
+| Widget `⋯` was invisible until hover and only 24 px | Always-visible at opacity 0.62, full 44×44 hit target (24 px visual face via `::before`), hover/focus/expanded reaches 1, focus ring on the face | E2E `v4c` (44×44, opacity ≥ 0.5) + screenshots `12`, `24`; unit static CSS test |
+| Widget cards lacked touch-action (touch drags cancelled by browser pan) | `.dsh-lp-widget-card { touch-action: none }`; buttons/inputs/links/scroll areas use `manipulation` | E2E `v4d` (card `none`, button `manipulation`) + unit test |
+| Workspace pulse showed `default-workspace` while sidebar shows 默认工作区 | New `shared/workspace-name.ts` (8-language default names; DSH `workspace.defaultName` first via slot translator; basename fallback); pulse uses it | E2E `v4e` (renders `默认工作区`); unit tests |
+| Bare package name `@deepseek-ai/dsh-base` + shared default blue icon | `readableBundleTitle` (also replaces raw package-name meta titles → `DSH Base`); rows' icons no longer copied onto bundles; shared icon URLs dropped so each app falls back to its own glyph / deterministic monogram+palette | E2E `a3b` (label `DSH Base`, no img, monogram) + `a3c` (3/3 distinct icons); unit tests |
+| Glass contrast over bright wallpapers fell below AA | On `dsh-lp-on-wallpaper` only: widget glass 0.93 (light) / 0.90 (dark), toolbar 0.72, page-dots 0.62 (default presets untouched) | E2E `h7`/`h8` screenshot-pixel audit: light min **4.72**, dark min **5.73**; screenshots `19`, `19b` |
 
-| ID | Severity | Symptom | Root Cause | Fix & Verification |
-|---|---|---|---|---|
-| P1-1 | P1 | Long-press drag released on the source tile opened the app underneath | Click suppression expired 1500 ms after drag **start** | Suppression stays armed through `pointerup`; 1500 ms safety valve now starts at release; `FolderModal` internal drags fixed the same way. E2E `c0-long-drag-does-not-activate-source-tile` drags 1750 ms and passes. |
-| P1-2 | P1 | Folder merge never armed when the target tile reflowed away | Hit-testing used previewed DOM instead of base layout | `findMergeCandidateAtPoint` uses projected base geometry, measured gaps, squircle offset, and middle-60% core; preview is suspended during candidate dwell; page changes cancel stale merge timers/candidates. E2E `c2`/`c3` pass. |
-| P1-3 | P1 | Saved Class B/C icons could be pruned while bundle discovery was pending/denied/failed | `allowPruneAndPersist` used `!loadingBundles`, which is also `false` before discovery starts and after failures | `useDiscoveredApps` exposes `bundlesSettled` (true only after a successful `listBundles` response) and uses `remoteAccess.whenAccess('pluginManager/listBundles', ...)` to follow live grants; `LaunchpadDesktop` prunes only when `hydrated && bundlesSettled`. Unit tests cover non-pruning preservation + settled pruning; E2E reload (`k1`) preserves `bundle:@deepseek-ai/dsh-base`. |
-| P1-4 | P1 | Widget `⋯` / right-click menu was invisible/unusable for real users | Menu rendered inside `.dsh-lp-widget-card` (`overflow:hidden` + `backdrop-filter` creates containing block/clip) | `WidgetCard` now portals the menu to `document.body` with viewport-clamped fixed coordinates and its own light/dark token scope; focus enters the menu and returns on close. E2E `e7a-widget-menu-real-pointer-hit-test` uses `elementFromPoint` + raw `page.mouse.click` (no Playwright `scrollIntoView`) and passes. |
-| P1-5 | P1 | Drag/reorder/merge had no keyboard or touch alternative | Only pointer drag + right-click existed | Added `Shift+F10`/Context Menu key opening on tiles, non-drag context-menu actions (move earlier/later, previous/next page, move into folder), 500 ms touch/pen long-press menu with click suppression, and keyboard-focusable page dots. E2E `b7` verifies keyboard menu + focus. |
-| P1-6 | P1 | Dialogs/drawers did not trap or restore focus; conflict dialog left focus behind | No focus management | New stacked `useFocusTrap` hook applied to FolderModal, WidgetGalleryDrawer, SettingsDrawer, DesktopManagerModal, conflict alertdialog, and Spotlight; ContextMenu and widget menu move focus into themselves. E2E `c4c`, `g3a2`, `v2b`, `v2c` verify focus entry and trigger-focus restoration. |
-| P1-7 | P1 | Wallpaper removal was irreversible and DELETE errors were mislabeled as upload failures | One-click DELETE, wrong i18n key in catch | Two-step inline confirmation (`移除壁纸` → `确认移除` / `取消`), localized `removeFailed` error on non-2xx/catch. E2E `h6` verifies the first click keeps the image and confirmation deletes it. |
-| P2-1 | P2 | Selecting “Local wallpaper” before upload caused 404 console noise | Probed `/api/launchpad/wallpaper` with `imageVersion=0` | Both `BackgroundLayer` and `WallpaperControls` skip image/HEAD probes until `imageVersion > 0`; tuning controls stay hidden until an image exists. |
-| P2-2 | P2 | HEAD/POST/DELETE requests reported `ERR_ABORTED` in Chromium/Playwright | HEAD response body not consumed; POST/DELETE bodies not drained | HEAD handlers `await res.text()`; POST/DELETE responses drained; DELETE checks `res.ok`. E2E final: **0 failed requests**. |
-| P2-3 | P2 | Wallpaper version collision across concurrent uploads/tabs | `imageVersion` from stale closure; concurrent drops allowed | Uploads guarded by `uploadingRef`; cache-busting version = `max(latestVersion + 1, Date.now())`. |
-| P2-4 | P2 | Failed Host write rolled back optimistic state and never retried | `dirtyFields` cleared before `mutate`; `adoptFromHost` then overwrote local state | Failed fields are requeued, Host adoption is blocked while dirty, and the next local edit retries them together. Unit tests in `store-resilience.test.mjs`. |
-| P2-5 | P2 | Undo of hide/remove widget reverted unrelated edits made during the toast window | Undo stored full previous layout | Targeted inverse restoration via `placeItemWithReflow` / folder reinsertion preserves concurrent moves/resizes. Unit tests cover widget and app undo. |
-| P2-6 | P2 | Multi-pointer drag could be hijacked; merge timer could fire after page flip | No active `pointerId` check; edge flip didn't cancel merge timer | Active drag stores/validates `pointerId` on move/up/cancel; edge navigation clears merge timer/candidate and merge commit revalidates target on current page. |
-| P2-7 | P2 | Temporary trailing page wasn't shown during drag | `safePageIndex` followed store's persisted-layout clamp | `safePageIndex` follows `drag.activeDrag.currentPageIndex`; E2E `d5` asserts the 3rd dot is selected while the temporary page is open. |
-| P2-8 | P2 | Light-theme muted captions below WCAG AA | Used DSH tertiary token (`rgb(129,133,140)`) on light glass (~3.7:1) | `--lp-ink-tertiary` / light `--lp-ink-muted` now use the secondary token; E2E `v5` ratios 5.32–18.9:1, `v6` dark 6.74–17.45:1. |
-| P2-9 | P2 | Non-active pages remained tab-focusable inside `aria-hidden` sections; page dots 7×7 | No `inert`; tiny targets | Non-active page sections get `inert`; page dots use 24×24 hit boxes with inner visual dot, `aria-controls`, roving `tabIndex`; widget `⋯` is visible on `hover: none` devices; focus-visible rings unified. |
-| P2-10 | P2 | `remoteAccess.can` dead code; bridge `$on` could throw on passive clients | Host API uses `whenAccess`; no try/catch | Discovery uses `whenAccess` with refresh-on-grant/clear-on-revoke; bridge wraps `$on` in try/catch. New bridge tests cover async activation and `$on` failure. |
+### 2.3 E2E harness alignment with rc.4
 
-### 2.3 Independent Review Outcomes
-
-- **Code quality/security reviewer** (read-only subagent): confirmed bridge injection/snapshot/teardown semantics and Host wallpaper security (magic bytes, 25 MiB streaming cap, atomic writes, path traversal guards) are sound; reported 12 findings. P1 discovery pruning, P2 drag suppression/pointerId/merge race/temp-page visibility/remoteAccess/store failure/undo/upload version/non-active page inertness and P3 bridge `$on` were fixed and covered as above. Remaining documented compatibility note: DSH's public `ConnectionFetchMethod` TS union omits `DELETE` although runtime dispatch supports it (see `NEXT_STEPS.md` upgrade watchlist item 8).
-- **UI/UX expert reviewer** (read-only subagent): identified widget menu clipping (P0), missing focus management, irreversible wallpaper deletion, missing keyboard/touch organization path, small touch targets, focus-visible inconsistencies, and pre-upload wallpaper tuning state. All were addressed in §2.2 except hardware-specific iPadOS Safari long-press behavior, which remains unverified on physical touch hardware and is called out under limitations. The reviewer had no image-input capability; its visual findings were based on OCR, DOM/CSS reproduction in Chromium, and source inspection, which we cross-checked with live-browser DOM audits in `v-visual-layout-audit`.
+- **`shot()` now waits for visual stability**: `document.fonts.ready` (bounded), all running document animations (bounded 600 ms) and an extra 450 ms calm window before `page.screenshot()`. The old "visible → immediate capture" could catch 220–260 ms entry transitions (which previously looked transparent).
+- **`b2-class-b-opens-plugin-destination`** was rewritten against the real rc.4 destination. rc.4 changed the plugin-manager copy and no longer resolves `@deepseek-ai/dsh-base` into a package detail (`detailName: null`); `openBundle()` opens the real Plugins panel. The check now requires: Launchpad unmounted, `[data-plugin-panel]`, `[data-plugin-bar]`, header title `插件` (or Plugins), and `已安装`/`installed` copy. Final detail: `{lpGone:true, panel:true, headerBar:true, title:"插件", detailName:null}`.
+- Baseline rerun on rc.4 confirmed **70/71** with only this stale assertion failing; after the fix the suite was extended to 92 checks.
+- The crash-injection test produces **4 expected console errors** (matched by the explicit `E2E_INJECTED_CLOCK_CRASH` / `[dsh-launchpad] widget "launchpad:clock" crashed` patterns). They are recorded as `expectedConsoleErrors`; `unexpectedConsoleErrors`, page errors and failed requests must all be zero. Exit code now also fails on any failed request.
+- Reloads are preceded by `prepareReload()` (`waitForLoadState('networkidle')` + calm window) to avoid aborting an in-flight `POST /api/credentials/describe` probe; final run has 0 failed requests.
+- Fixed noisy drag targets: `c1-drag-reorder` now drops onto an empty cell (dropping onto another app's centre is a merge intent and commits nothing before the 350 ms dwell).
 
 ---
 
-## 3. Gate 3 — Real DSH Web Browser E2E Matrix
+## 3. Real-Browser E2E Matrix — 92/92 on DSH 0.3.0-rc.4
 
 **Command:** `node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs`
-**Environment:** isolated temp `DSH_HOME`, `dsh plugin --profile web add /Users/brucechen/dsh-plugins/plugins/launchpad`, DSH CLI Web on port 3299 with `pin-browse-picker.overlay.yml`, Playwright Chromium 1217, 1440×900 (responsive down to 640×820).
-**Latest result (`/tmp/lp-e2e-v11.log`):** **71/71 checks passed · 0 console errors · 0 page errors · 0 failed requests · exit 0**.
-**Report:** [`screenshots/e2e-results.json`](./screenshots/e2e-results.json)
+**Environment:** isolated temp `DSH_HOME`, `dsh plugin --profile web add <plugin>`, DSH CLI Web on port 3299 with `pin-browse-picker.overlay.yml`, Playwright Chromium 1217, 1440×900 (responsive 640×820).
+**Result:** 92/92 passed · 0 unexpected console errors (+4 expected) · 0 page errors · 0 failed requests · exit 0.
 
-| Group | Checks | Result |
-|---|---|---|
-| `a` sidebar simplification, collapsed rail, main-pane mount, Class A/B discovery, grid bounds | a1–a6 | PASS |
-| `b` app activation (Class A/B), context menu items/viewport/keyboard, Shift+F10 keyboard menu | b1–b7 | PASS |
-| `c0` 1750 ms long drag released on source tile does not activate it | c0 | PASS |
-| `c` pointer drag reorder, 350 ms folder merge, folder modal bounds/focus, rename, internal reorder, drag-out auto-dissolve | c1–c7, c4b, c4c | PASS |
-| `e` widget gallery viewport, clock chosen size, all 3 widgets, content/size, grid overlap, real-pointer widget menu hit test, resize span, remove+undo | e1–e8, e7a | PASS |
-| `d` edge-drag cross-page move, page dots, keyboard arrows, drag back, temp trailing page created/selected/pruned | d1–d5 | PASS |
-| `f` Spotlight morph to native composer, draft entry, Esc collapse + preview, draft persistence, clear | f1–f5 | PASS |
-| `g` settings drawer shortcut, reserved fixed key blocked, conflict modal viewport/focus, editable conflict confirm, rebound shortcut toggles, bidirectional restore | g1–g5, g3a, g3a2 | PASS |
-| `h` wallpaper upload, 5 fit modes, edge color, scrim+blur live, reload persistence, two-step remove fallback | h1–h6 | PASS |
-| `i` responsive 5/4/3 columns, 4/3-col projection no-overlap on both pages, light/dark theme propagation | i1, i1b, i2–i4 | PASS |
-| `v` widget content overflow, settings drawer viewport + focus enter/restore, manager modal viewport, clock 1×2/2×1/2×2 adaptive fit, light/dark WCAG AA contrast | v1–v6 | PASS |
-| `k` layout persistence across reload | k1 | PASS |
-| `j` CLI uninstall → restart → sidebar restored, zero styles/entries/roots | j1–j2 | PASS |
+| Group | Coverage |
+|---|---|
+| `a` | sidebar simplification, collapsed rail, mount, discovery, grid bounds, bundle fallback label/icon, distinct app icons (`a1–a6`, `a3b`, `a3c`) |
+| `b` | Class A/B activation, rc.4 plugin destination, context menu items/viewport/keyboard/Escape, Shift+F10, customize-dialog focus trap/restore (`b1–b8`) |
+| `c0` | 1750 ms long drag released on source tile does not activate it |
+| `c` | drag reorder, drag-to-blank then immediate click, folder merge arm/commit, merge ghost label, folder modal bounds/focus/close button, rename, raw-index reorder, drag-out auto-dissolve (`c1–c7`, `c1b/c1c`, `c2b`, `c4b–c4d`) |
+| `e` | widget gallery, clock chosen size, all 3 widgets, content/size, grid overlap, real-pointer menu hit test, resize, remove+undo |
+| `d` | edge-drag page move, dots, keyboard arrows, drag back, temp trailing page create/select/prune |
+| `f` | Spotlight morph, **menu+Esc keeps Spotlight open**, draft entry, Esc collapse + preview, draft persistence, clear (`f1`, `f1b`, `f2–f5`) |
+| `g` | settings drawer, shortcut reserved key blocked, conflict modal viewport/focus, editable conflict confirm, rebound toggles, bidirectional restore |
+| `h` | wallpaper upload, 5 fit modes, edge color, scrim+blur, light/dark screenshot-pixel AA, reload persistence, two-step remove fallback (`h1–h8`) |
+| `i` | responsive 5/4/3 columns, 4/3-col projection audits, light/dark theme propagation |
+| `v` | widget overflow, settings drawer viewport/focus restore, manager modal viewport, clock size fit, unified date format, clock-seconds/menu gap, ⋯ 44 px, touch-action, workspace name, light/dark AA contrast (`v1–v6`, `v4a–v4e`) |
+| `w` | deliberate widget throw → fallback → Retry recovery → second throw → Remove → undo → reload recovery (`w1–w5`) |
+| `k` | layout persistence across reload |
+| `j` | CLI uninstall → restart → native sidebar restored, zero launchpad styles/entries/roots |
 
-### 3.1 Visual / DOM Audit Evidence
-
-- `v1-widget-cards-no-content-overflow`: Recent Sessions (2×2), Workspace Pulse (4×2), Clock (2×2) all `overflowX=0`, `overflowY=0`, `insideCell=true`.
-- `v4-clock-adaptive-sizes-fit`: `1x2` (text length 16), `2x1` (20), `2x2` (28); all expected variant classes, `overflowX=0`, `overflowY=0`.
-- `v2` settings drawer: `x=999, y=0, w=441, h=900` inside 1440×900; focus enters drawer and restores to `桌面设置` trigger on Escape.
-- `v3` desktop manager modal: `x=459, y=272, w=522, h=356` inside viewport.
-- `c4b` folder modal: `x=543.7, y=349.4, w=352.6, h=215`; `g3a` conflict modal: `x=1030, y=370.7, w=380, h=173.85`; `e2` gallery: `x=999, y=0, w=441, h=900`; `b4` context menu: `x=468, y=231, w=201, h=188.4`; `f1` Spotlight sheet `714.7×288.9` — all within viewport.
-- `i1b` responsive projections at 900 px (4 cols) and 640 px (3 cols): both pages `overlaps=0`, `outsideCount=0`.
-- `v5` light-theme contrast ratios: tile label 18.9, widget title 18.9, pulse KPI label 5.32, recent empty text 5.8, toolbar button 5.8.
-- `v6` dark-theme contrast ratios: tile label 17.45, widget title 16.27, pulse KPI label 6.74, recent empty text 7.97, toolbar button 10.83.
-- `e7a` real-pointer widget menu hit test: `elementFromPoint` center hits a span inside `.dsh-lp-widget-menu` (`insideMenu=true`); raw mouse click changes size from `2x1` to `2x2` (`gridRow` span 1→2).
+**Key numbers:** `v4b` seconds right 702 / ⋯ face left 714 (no overlap); `v4c` button 44×44; `v4d` card `touch-action:none`, button `manipulation`; `a3c` 3/3 distinct icons; `h7` light min 4.72 (会话 label); `h8` dark min 5.73 (工作区 label); `w1–w5` all pass (fallback text `小组件加载异常` + title + Retry/Remove); `b2` detail `{lpGone:true,panel:true,headerBar:true,title:"插件"}`.
 
 ---
 
-## 4. Gate 4 — Screenshot Evidence
+## 4. Screenshot Evidence — 28 PNG, visually inspected
 
-Fresh PNGs in [`screenshots/`](./screenshots/) (25 files, generated by the final run):
+All PNGs were freshly regenerated by the final run after the `shot()` settle gate; `screenshots/e2e-results.json` records the run.
 
-`01-launchpad-light-5col.png`, `01b-sidebar-collapsed.png`, `02-launchpad-dark-5col.png`, `03-launchpad-responsive-4col.png`, `04-launchpad-responsive-3col.png`, `05-spotlight-expanded.png`, `06-widget-gallery-drawer.png`, `07-settings-drawer.png`, `08-context-menu.png`, `09-folder-merge-armed.png`, `10-folder-modal.png`, `11-desktop-after-folder-dissolve.png`, `12-desktop-with-widgets.png`, `12b-desktop-with-widgets-page1.png`, `13-widget-menu-open.png`, `13-widget-menu-resize.png`, `14-page-2.png`, `15-shortcut-conflict-confirm.png`, `16-shortcut-restored.png`, `17-settings-wallpaper.png`, `18-settings-wallpaper-tuning.png`, `19-launchpad-with-wallpaper.png`, `20-launchpad-wallpaper-after-reload.png`, `21-launchpad-final-light.png`, `22-restored-sidebar-after-uninstall.png`.
-
-OCR spot-check (`tesseract -l chi_sim+eng --psm 11`) confirmed visible labels across launchpad light/dark, widget gallery, settings, folder modal, widget cards, shortcut conflict, wallpaper settings, wallpaper desktop, and restored native sidebar.
+- Motion/states: `01` light desktop, `01b` collapsed rail, `02` dark desktop, `03`/`04` responsive 4/3 col, `05` Spotlight expanded, `06` widget gallery, `07` settings drawer, `08` context menu, `09` merge armed, `10` folder modal, `11` after dissolve, `12`/`12b` desktop with widgets, `13` widget menu open/resize, `14` page 2, `15` shortcut conflict, `16` shortcut restored, `17`/`18` wallpaper settings, `19` wallpaper light, `19b` wallpaper dark, `20` wallpaper after reload, `21` final light, `22` restored native sidebar after uninstall, `23` widget crash fallback, `24` desktop manager modal.
+- The final screenshots were opened with image input (not just OCR): light/dark desktop (`01`/`02`), Spotlight steady state (`05`), folder modal with visible × close (`10`), shortcut conflict dialog (`15`), wallpaper light/dark (`19`/`19b`), desktop manager (`24`), restored sidebar after uninstall (`22`), widget crash fallback (`23`), merge armed without duplicate labels (`09`).
+- Confirmed visually: no translucent flash on Spotlight/folder modal; close button clear of the title; only the target label is shown while merge is armed; widget `⋯` affordance stays visible; clock seconds clear of the menu; wallpaper glass remains frosted while text is readable; DSH Base gets a readable name and distinct DB monogram; uninstall leaves the stock sidebar (插件 / 自动化任务 / 更多) intact.
 
 ---
 
-## 5. Honest Limitations / Residual Notes
+## 5. Honest Limitations / Residual Risk
 
-1. **Headless Chromium only:** E2E runs on macOS Chromium 1217 headless at 1440×900 / responsive viewports. Physical iPadOS Safari touch long-press behavior was not hardware-tested; the implemented 500 ms long-press uses standard Pointer Events and is covered by code review, while mouse/keyboard paths are covered by E2E.
-2. **Image review:** The UX reviewer and this text-only agent cannot view PNG pixels directly; visual verification relies on OCR, live DOM geometry/contrast measurements, and real-browser interaction assertions. All screenshots are genuine captures from the live DSH Web instance.
-3. **Host method union:** `/api/launchpad/wallpaper` uses `DELETE`; DSH runtime accepts it (live E2E `h6` passes) but the public TS union omits `DELETE`. Documented as upgrade watchlist item 8 rather than changing the working route contract.
-4. **Unit-test seams:** React hooks/drag pointer loops are primarily verified via real-browser E2E; pure domain logic, bridge semantics, store failure/undo behavior, Host wallpaper HTTP security, and source guards are covered by 58 unit tests.
+1. **Chromium headless only.** The suite runs macOS Chromium 1217 headless (1440×900 down to 640×820). Physical iPadOS Safari / touch / pen hardware was not tested; `touch-action` is verified via computed styles and the drag engine via mouse Pointer Events. The 0 ms post-pointerup click-suppression disarm relies on the browser dispatching the trailing click in the same input turn (verified in Chromium; not hardware-verified).
+2. **Deliberate widget crash is injected** by temporarily replacing `Date.prototype.getHours` so the clock render throws; the 4 resulting console errors are explicitly expected and matched, then filtered. DSH's SlotErrorBoundary permanently abdicates the crashed slot entry for its lifetime; Retry falls back to rendering the component directly inside Launchpad's boundary (verified `w2`), and reload re-registers the slot (verified `w5`). No page errors occurred.
+3. **Shortcut rollback edge cases.** If a compensating shortcut edit itself fails, the failure is reported via `rollbackFailures` + `console.warn` and the ledger is restored to its pre-call value (so that one command can stay unbound without a ledger entry). Dispose restoration is fire-and-forget (best-effort) and may not flush a late ledger update after plugin unload. These are documented trade-offs, not observed in tests.
+4. **Contrast audit method.** `h7`/`h8` use real screenshot pixels with a luminance-quantile background estimate (25% for dark text, 75% for light text) on one synthetic saturated wallpaper; they are a conservative regression guard, not a full axe/WCAG audit from an external tool. Normal light/dark computed-style audits `v5`/`v6` still pass.
+5. **Story semantics.** On rc.4, clicking `bundle:@deepseek-ai/dsh-base` opens the Plugins panel list (no `[data-plugin-detail]` detail resolves for this built-in bundle); `b2` asserts that real destination. If a future rc.5 restores a detail view, the assertion accepts either detail name or installed-list copy.
+6. **Folder raw-index** is covered by unit tests with unresolved children; the E2E folder reorder uses fully resolved children. The direct drag-to-blank click regression is covered in E2E `c1b`.
+7. **Current web profile** contains many unrelated plugins (e.g. `dsh-better-sidebar`). The isolated rc.4 E2E uses only the base bundles; integration with the full current profile was verified at the CLI/profile level and will render after the user refreshes/restarts (see §7). I did not terminate the running 3090 process.
+8. **Host method union**: `/api/launchpad/wallpaper` uses `DELETE`; DSH runtime accepts it (live E2E `h6` passes) but the public TS union omits `DELETE` (watchlist item 8 in `NEXT_STEPS.md`).
 
 ---
 
@@ -119,8 +122,20 @@ OCR spot-check (`tesseract -l chi_sim+eng --psm 11`) confirmed visible labels ac
 
 ```sh
 cd /Users/brucechen/dsh-plugins/plugins/launchpad
-pnpm run typecheck && pnpm run test && pnpm run build
+pnpm run typecheck && pnpm run build && pnpm run test
 node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
 ```
 
-Exit 0 requires all 71 browser checks to pass with zero console errors, zero page errors, and zero failed requests.
+Exit 0 requires: 92/92 browser checks, zero **unexpected** console errors (the 4 crash-test errors are matched as expected), zero page errors, zero failed requests. The runner uses an isolated temp `DSH_HOME` on port 3299 and never touches `~/.dsh/profiles/web`.
+
+---
+
+## 7. Current Web Profile — Installed, Rollback Verified
+
+- **Before:** `~/.dsh/profiles/web/package.json`, `cordis.patch.yml`, `cordis.yml`, `pnpm-lock.yaml` contained 0 occurrences of `dsh-launchpad`.
+- **Install:** `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad` → added `@local/dsh-launchpad` (`link:`) to dependencies and to `dsh.profile.bundles`.
+- **Rollback test:** `pnpm dsh plugin --profile web remove @local/dsh-launchpad` → `package.json` was **byte-identical** to the pre-install snapshot (`diff` empty), 0 occurrences in the profile files, sidebar uninstall E2E `j1/j2` confirms zero residual styles/entries/roots. pnpm leaves a stale symlink `node_modules/@local/dsh-launchpad` after removal (not referenced by package.json/lockfile; harmless; `pnpm prune` would clear it).
+- **Final state:** plugin re-added via the same command; `package.json` has `"@local/dsh-launchpad": "link:/Users/brucechen/dsh-plugins/plugins/launchpad"` and lists it in `dsh.profile.bundles`. The running 3090 listener stayed PID 92412 throughout — the running process was not restarted or killed.
+- **User action needed:** refresh `http://127.0.0.1:3090`. If the sidebar does not show the「桌面 / Launchpad」entry after refresh, restart the DSH Web process that owns port 3090 and reload the page. (Its startup profile is now the installed web profile.)
+
+**Unrelated warning observed during install (pre-existing):** `@deepseek-ai/dsh-feishu@0.3.0-rc.2` is incompatible with DSH 0.3.0-rc.4 and stays denied until an exemption is granted. This is not caused by Launchpad.

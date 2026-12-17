@@ -1,5 +1,7 @@
 # 新窗口继续开发提示词
 
+> **已执行（2026-12-17 深夜）**：本文件是本次收口会话的任务单与起点快照，保留作历史记录。实际交付、修复清单、验证数字与最终状态见 [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) 与 [`WORKLOG.md`](./WORKLOG.md) Session 3（基线 `510635f` → 当前 HEAD；DSH rc.4、117 单测、92 项 E2E 全绿）。
+
 > 建议配合下列设置使用：标准模式、完全权限、High；不要用 Plan Mode 等待审批。完整建议见对话中的设置的表格或本文件下方章节。
 
 ````text

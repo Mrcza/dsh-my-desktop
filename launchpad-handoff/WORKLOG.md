@@ -103,7 +103,7 @@
 
 ## Session 2 — 2026-12-17 Evening — Real-Browser E2E, P0 Blank-Pane Fix & UX/A11y Hardening
 
-- **Final Status:** `PASS — DELIVERABLE` (typecheck 0 errors; 58/58 unit tests; real DSH Web + Chromium E2E 71/71 checks, 0 console errors, 0 page errors, 0 failed requests; independent code and UI/UX reviews completed).
+- **Final Status (historical, DSH rc.2 baseline):** `PASS — DELIVERABLE` at the time; superseded by Session 3 (DSH 0.3.0-rc.4, 117 unit tests, 92 E2E checks) and by the current `VERIFICATION_REPORT.md`.
 - **Evidence:** [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md), [`screenshots/e2e-results.json`](./screenshots/e2e-results.json), `/tmp/lp-e2e-v11.log`, `/tmp/lp-tests-final2.log`.
 
 ### 2.1 P0 Blank Main Pane (root cause verified in real browser)
@@ -144,10 +144,58 @@ Fix: new `src/client/discovery/plugin-manager-bridge.ts` runs `ctx.inject(['remo
 - Fixed shortcut recorder expectations (reserved key stops recording; click 修改快捷键 again before editable conflict).
 - Wallpaper persistence probe only runs in image mode and consumes the HEAD response.
 - Added visual/a11y audit scenario `v`: widget overflow, drawer/modal viewport bounds, clock 1×2/2×1/2×2 adaptive fit, light/dark contrast; added responsive 4/3-col projection audits on both pages; added real-pointer widget menu hit test; added long-drag click-suppression regression; added focus and keyboard-menu checks.
-- Final run: **71/71 checks passed, 0 console errors, 0 page errors, 0 failed requests**, 25 fresh screenshots + `screenshots/e2e-results.json`.
+- Final run (historical rc.2 baseline): all checks passed with zero console/page errors and zero failed requests; superseded by Session 3's 92-check rc.4 run.
 
 ### 2.6 Review Follow-Up Notes
 
 - Code auditor's 12 findings were triaged; P1/P2/P3 fixes are listed above. One documented compatibility note remains: DSH's public `ConnectionFetchMethod` union omits `DELETE` though runtime dispatch supports it; recorded as `NEXT_STEPS.md` upgrade watchlist item 8.
 - UX reviewer's must-fix items were addressed (widget menu portal, focus traps, wallpaper removal confirmation, keyboard/touch menu paths, touch targets, focus rings, pre-upload tuning state). Physical iPadOS Safari touch behavior remains unverified on hardware; documented in `VERIFICATION_REPORT.md` limitations.
-- Host repo `/Users/brucechen/Desktop/deepseek-harness/` stayed clean (`git status --short` empty); `plugins/ai-reader/` was not read or modified; `plugins/launchpad/runtime/` ended empty.
+- Historical Session 2 note: host repo stayed clean (`git status --short` empty); `plugins/ai-reader/` was not read or modified; `plugins/launchpad/runtime/` ended empty.
+
+---
+
+## Session 3 — 2026-12-17 Late Night — rc.4 Alignment, Independent-Review Closeout & Final Delivery
+
+- **Final Status:** `PASS — DELIVERABLE` — DSH **0.3.0-rc.4** (`0b7b58b`); typecheck 0 errors; **117/117** unit tests (14 files); real DSH Web + Chromium E2E **92/92**; 0 unexpected console errors (+4 expected from the deliberate widget-crash test); 0 page errors; 0 failed requests; 28 stable-state screenshots (read with image input).
+- **Evidence:** current [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md), [`screenshots/e2e-results.json`](./screenshots/e2e-results.json), `/tmp/lp-e2e-run6.log` (final), `/tmp/lp-e2e-run1.log` (rc.4 baseline 70/71).
+- **Commits:** baseline `510635f` → `da94d32` (state consistency) → `21aa75c` (interaction/a11y) → `b6fbb5b` (UX/rc.4) → `7d89d26` (dist) → `bc37bc3` (glass margin) → `0cfc74d` (E2E evidence) → docs commit. Path-limited `git add --` only; `plugins/ai-reader` (77 entries) untouched; host repo clean.
+
+### 3.1 Baseline protection
+- The earlier 21:53 checkpoint `510635f` was confirmed to contain 117 files, all under `plugins/launchpad` + `launchpad-handoff` (0 ai-reader paths), with a clean working tree for that scope. No re-commit of the baseline was needed; every subsequent change was committed by area (never `git add -A`).
+
+### 3.2 rc.4 baseline alignment
+- Re-ran baseline on rc.4: typecheck 0, build OK, 58/58, E2E **70/71** — only `b2-class-b-opens-plugin-destination` failed because it still looked for the rc.2 sentence.
+- Actual rc.4 behavior: clicking `bundle:@deepseek-ai/dsh-base` opens the Plugins panel (`[data-plugin-panel]`, `[data-plugin-bar]`, header title 插件, 已安装 list) but no `[data-plugin-detail]` resolves. Rewrote b2 to assert that real destination; final `{lpGone:true,panel:true,headerBar:true,title:"插件",detailName:null}`.
+- `shot()` now waits `document.fonts.ready`, running document animations (bounded 600 ms) and 450 ms before capture (old visible→immediate captured 220–260 ms entries as transparent). 28 PNGs were regenerated and key states read via `read_image`.
+- Added checks: `a3b/a3c`, `b8a/b8b`, `c1b/c1c`, `c2b`, `c4d`, `f1b`, `h7/h8`, `v4a–v4e`, `w1–w5`. Added `prepareReload()` so reloads do not abort an in-flight `/api/credentials/describe`; exit now fails on failed requests too. The 4 injected crash console errors are recorded as expected and filtered explicitly.
+
+### 3.3 State consistency fixes (from `INDEPENDENT_REVIEW.md` §5)
+- Hidden-app Undo de-duplicates across all folders/top level; `restoreApp`/`setBackgroundPluginShown` guard duplicate insertion.
+- Debounced writes flush on `pagehide`, `beforeunload`, `visibilitychange(hidden)` and `dispose()` (SSR-safe).
+- Shortcut conflict overwrite is ledger-first + rollback-able transaction (stale retry, reverse-order compensation); plugin cleanup best-effort restores still-unbound displaced commands; only user-changed bindings are never overwritten.
+- Folder modal reorder uses raw `folder.children` index.
+- Shared drag-click suppression: consume the trailing click, auto-disarm next macrotask after pointerup (desktop + folder modal) — drag-to-blank no longer eats the next click.
+- Composer popover detection switched to `getClientRects`/computed-style visibility (no `offsetParent`, null-dialog safe, inert/aria-hidden aware).
+- `IconCustomizeDialog` now traps Tab, focuses the name input, and restores focus to the invoking tile.
+
+### 3.4 UX polish (from `INDEPENDENT_REVIEW.md` §4)
+- 2×2 clock seconds reserved gap (E2E `v4b`: seconds right 702 vs ⋯ face left 714 → 12 px; button 44×44); 2×1 date format unified (`v4a` → 12月17日 · 星期四).
+- Merge-armed ghost label hidden (`c2b` ghost 0 / target 1); folder modal close button (`c4d`); widget `⋯` always visible at opacity 0.62 + 44×44 hit target (`v4c`); widget card `touch-action:none` + controls `manipulation` (`v4d`).
+- Workspace name localized (`v4e` → 默认工作区); `readableBundleTitle` + raw package-name meta-title replacement → `DSH Base`; row icons no longer copied onto bundles; shared icons dropped → distinct glyphs/monograms (`a3b/a3c` 3/3 distinct).
+- Wallpaper-only glass densifying: widget 0.93 light / 0.90 dark, toolbar 0.72, page dots 0.62 (default preset 0.72 untouched). Screenshot-pixel audit `h7` light min **4.72**, `h8` dark min **5.73**.
+- Added `24-desktop-manager-modal.png`.
+
+### 3.5 Tests & final validation
+- Unit tests 58 → **117** (+59): `store-fixes` 9, `shortcut-transaction` 19, `click-suppression` 8, `folder-child-index` 6, `composer-popover` 9, `ux-fixes` 8.
+- `pnpm run typecheck && pnpm run build && pnpm run test` → exit 0 (117/117). `node run-browser-e2e.mjs` final run6 → **92/92**, 0 unexpected console / 0 page / 0 failed requests, exit 0; 28 screenshots.
+- Limitations refreshed in `VERIFICATION_REPORT.md` §5 (headless Chromium only, injected crash expectation, rollback/dispose edge cases, contrast method, rc.4 destination semantics).
+
+### 3.6 Current web profile install / rollback
+- Installed via `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad`: profile `package.json` dependencies and `dsh.profile.bundles` now include `@local/dsh-launchpad`. The running 3090 listener stayed PID 92412 — never killed or restarted.
+- Rollback test: `pnpm dsh plugin --profile web remove @local/dsh-launchpad` → profile `package.json` byte-identical to the pre-install snapshot, 0 occurrences in package/lock/patch/config; isolated E2E `j1/j2` confirms the stock sidebar is restored with zero styles/entries/roots. pnpm leaves a harmless stale `node_modules/@local/dsh-launchpad` symlink (not referenced by package.json/lock). Re-added for the final state.
+- **User action:** refresh `http://127.0.0.1:3090`; if the 桌面 / Launchpad entry does not appear, restart the DSH Web process that owns port 3090 and reload.
+- Unrelated pre-existing warning during install: `@deepseek-ai/dsh-feishu@0.3.0-rc.2` is incompatible with rc.4 and stays denied until an exemption is granted; not caused by Launchpad.
+
+### 3.7 Historical note
+- Session 2 and earlier rc.2 numbers are retained below/above only as history and are superseded by this session and the current `VERIFICATION_REPORT.md`.
+

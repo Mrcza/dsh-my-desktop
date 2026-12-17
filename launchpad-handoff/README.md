@@ -1,9 +1,11 @@
 # `@local/dsh-launchpad` — Agent Handoff Start-Here Guide
 
-> **Status:** `PASS — DELIVERABLE` (Typecheck 0 errors; 58/58 unit tests; real DSH Web + Chromium E2E 71/71 checks with 0 console/page errors and 0 failed requests; independent code and UI/UX reviews completed and substantive findings fixed)
+> **Status:** `PASS — DELIVERABLE` — final closing round (2026-12-17 late night, DSH `0.3.0-rc.4` / `0b7b58b`). Typecheck 0 errors · **117/117** unit tests · real DSH Web + Chromium E2E **92/92** checks · 0 unexpected console errors (4 expected from the deliberate widget-crash test) · 0 page errors · 0 failed requests · 28 stable-state screenshots · independent review findings fixed with regressions.
+> **Git baseline:** `510635f` (initial baseline, 117 files — only `plugins/launchpad` + `launchpad-handoff`); fixes `da94d32` → `21aa75c` → `b6fbb5b` → `7d89d26` → `bc37bc3` → `0cfc74d` (E2E evidence). Working tree clean for the project scope.
 > **Plugin Package:** `@local/dsh-launchpad` (`/Users/brucechen/dsh-plugins/plugins/launchpad/`)
-> **Target Host:** DeepSeek Harness (`^0.3.0-rc.1`, `dsh.manifestVersion: 1`)
+> **Target Host:** DeepSeek Harness (`^0.3.0-rc.1`, `dsh.manifestVersion: 1`) — verified on `0.3.0-rc.4` (`0b7b58b`)
 > **Host Repo Constraint:** `/Users/brucechen/Desktop/deepseek-harness/` is **strictly read-only** — zero host modifications.
+> **Current web profile:** installed (link) — see `VERIFICATION_REPORT.md` §7; refresh `http://127.0.0.1:3090` (restart DSH Web only if the entry does not appear).
 
 ---
 
@@ -31,7 +33,8 @@ Read in this order if you are a new agent picking up the project:
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Module graph, verified DSH Host/Client APIs with exact DSH source paths, schemas, state machines, open widget protocol, composer lifecycle, and CSS isolation. |
 | [`DECISIONS.md`](./DECISIONS.md) | ADR-style engineering decisions, trade-offs, and enhancements beyond `IMPLEMENTATION_PLAN.md`. |
 | [`WORKLOG.md`](./WORKLOG.md) | Chronological phase-by-phase build log, DSH API quirks discovered in source, and QA bug-fix history. |
-| [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) | Ground-truth ledger of executed static checks, 58 unit tests, real-browser E2E (71 checks), DOM/contrast audits, screenshots, and review follow-ups. |
+| [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) | Ground-truth ledger of executed static checks, 117 unit tests, rc.4 real-browser E2E (92 checks), DOM/contrast audits, 28 screenshots, limitations, and web-profile install/rollback. |
+| [`INDEPENDENT_REVIEW.md`](./INDEPENDENT_REVIEW.md) | Independent read-only review from 2026-12-17 evening. Findings and their resolution are tracked in `VERIFICATION_REPORT.md` §2 and `WORKLOG.md` Session 3. |
 | [`NEXT_STEPS.md`](./NEXT_STEPS.md) | How to add widgets, extend gestures/settings, DSH version upgrade watchlist, and publishing checklist. |
 | [`../plugins/launchpad/IMPLEMENTATION_PLAN.md`](../plugins/launchpad/IMPLEMENTATION_PLAN.md) | Original baseline specification. |
 | [`../plugins/launchpad/README.md`](../plugins/launchpad/README.md) | Bilingual (ZH/EN) end-user & third-party widget SDK documentation (populated once implementation freezes). |
@@ -48,6 +51,10 @@ Read in this order if you are a new agent picking up the project:
 │   ├── WORKLOG.md
 │   ├── DECISIONS.md
 │   ├── VERIFICATION_REPORT.md
+│   ├── INDEPENDENT_REVIEW.md
+│   ├── NEXT_SESSION_PROMPT.md       # historical task sheet for this closing session
+│   ├── run-browser-e2e.mjs          # isolated 92-check Playwright E2E (port 3299)
+│   ├── screenshots/                 # 28 fresh PNG + e2e-results.json
 │   └── NEXT_STEPS.md
 └── plugins/launchpad/                # @local/dsh-launchpad package
     ├── IMPLEMENTATION_PLAN.md        # Original spec
@@ -67,7 +74,7 @@ Read in this order if you are a new agent picking up the project:
     └── tests/                        # node --test automated suites
 ```
 
-*(Exact file inventory and verified entry points will be locked here once Phase 2 & QA complete.)*
+**Verified inventory:** `src/` ~21.5k lines (TS/TSX/CSS), `tests/` 14 `node --test` files (117 tests), `dist/` rebuilt (host.js 24,651 B · client.js 535,307 B), `runtime/` git-ignored and empty after E2E. Additional final-round modules: `shared/workspace-name.ts`, `client/shortcuts/shortcut-transaction.ts`, `client/composer/composer-popover.ts`, `client/desktop/click-suppression.ts`, `client/desktop/folder-child-index.ts`.
 
 ---
 
@@ -76,7 +83,7 @@ Read in this order if you are a new agent picking up the project:
 Run inside `/Users/brucechen/dsh-plugins/plugins/launchpad/`:
 
 ```bash
-# Build dist/host.js + dist/client.js, typecheck (strict), and run all 58 unit tests
+# Build dist/host.js + dist/client.js, typecheck (strict), and run all 117 unit tests
 pnpm run build && pnpm run typecheck && pnpm run test
 ```
 
@@ -93,7 +100,7 @@ node --import tsx/esm apps/cli/src/bin.ts --profile web --patch apps/web/tests/p
 node --import tsx/esm apps/cli/src/bin.ts plugin --profile web remove @local/dsh-launchpad
 ```
 
-Run automated real-browser Playwright E2E + screenshot capture against an isolated DSH Web instance (currently 71 checks; 0 console/page errors; 0 failed requests):
+Run automated real-browser Playwright E2E + screenshot capture against an isolated DSH Web instance on port 3299 (currently 92 checks; 0 unexpected console/page errors, 4 expected crash-test console errors, 0 failed requests; `shot()` waits document animations + 450 ms before capture):
 
 ```bash
 node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
@@ -108,3 +115,4 @@ node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
 3. Never edit `/Users/brucechen/Desktop/deepseek-harness/` — inspect it read-only to verify host APIs.
 4. Run `pnpm run typecheck && pnpm run build && pnpm run test` inside `/Users/brucechen/dsh-plugins/plugins/launchpad/` before and after any code change.
 5. Check [`NEXT_STEPS.md`](./NEXT_STEPS.md) for DSH upgrade watchlist items and widget extension patterns.
+6. The live web profile is link-installed; the 3090 process was not restarted by the closing session (refresh the page; restart DSH Web only if the desktop entry does not appear).
