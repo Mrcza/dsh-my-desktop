@@ -1,0 +1,227 @@
+# 应用桌面 / Launchpad (`@local/dsh-launchpad`)
+
+> **中文简介** · [English Version Below](#english-overview)
+
+将 DeepSeek Harness（DSH `^0.3.0-rc.1`）的插件导航升级为 **iPadOS 风格的多页应用桌面**。本插件以纯第三方插件形态运行，**零修改 DSH 宿主源码**，停用或卸载后 100% 恢复原生侧栏与状态。
+
+---
+
+## 核心特性
+
+1. **非破坏式极简左侧栏**
+   - 保留 DSH 官方品牌/折叠、新建会话、工作区/会话列表与底部设置；
+   - 插件导航区仅保留排在最顶部的**「桌面 / Launchpad」**入口，自动隐藏其余插件行与「更多」菜单（展开态、56px 窄图标栏与抽屉模式全适配）；
+   - 停用或卸载插件后，移除注入样式表，原侧栏瞬间 100% 复原。
+2. **iPadOS 风格多页桌面与文件夹**
+   - 自动发现并合并所有已启用插件：**A 类**（独立侧栏页面插件）、**B 类**（含配置或前端界面的插件）默认上桌面，**C 类**（纯后台能力插件）可在「管理桌面」按需放出；
+   - 统一连续曲率 Squircle 图标（支持原插件彩色 `icon.svg`、10 套高质感渐变色板与右键「自定义外观」改名/换色）；
+   - 响应式网格（`>=1040px` 5×4、`760–1039px` 4×4、`<760px` 3×4），窄屏采用无损投影，绝不破坏宽屏 5 列规范坐标；
+   - 原生 Pointer Events 直接拖拽：实时让位重排预览、悬停目标中心 350ms 合并文件夹、毛玻璃文件夹弹层（原地改名、内部排序、拖出 300ms 无缝接回桌面、仅剩 1 个图标自动解散）、左右 48px 边缘悬停 400ms 跨页拖拽。
+3. **开放式小组件（Widget）协议**
+   - 对外暴露零耦合的 `launchpad.widget` 子插槽与可选 `ctx.get('launchpadWidgets')` 服务，支持 **6 种标准尺寸**（`1×2`、`2×1`、`2×2`、`3×2`、`4×2`、`4×3`）；
+   - 每个小组件实例享有双重崩溃隔离（React ErrorBoundary + DSH 槽位 `onEntryError` 兜底），单个小组件异常绝不影响桌面其余功能，且支持卡片内重试或移除；
+   - 内置 **3 个示范小组件**（覆盖全部 6 种尺寸）：
+     - **时钟与日期（`launchpad:clock`）**：`1×2` / `2×1` / `2×2`（离开桌面或页面隐藏时自动暂停定时器）
+     - **最近会话（`launchpad:recent-sessions`）**：`2×1` / `2×2` / `3×2` / `4×2`（点击直达续聊）
+     - **工作区脉搏（`launchpad:workspace-pulse`）**：`2×1` / `2×2` / `3×2` / `4×2` / `4×3`（实时工作区指标、运行态统计与快捷启动）
+4. **底部 iOS 胶囊对话入口（Spotlight Pill）**
+   - 折叠态为 44px 毛玻璃圆角胶囊，含快捷键提示与未发草稿红点/预览；
+   - 单击丝滑展开为完整的 DSH 原生对话卡片（复用 `conversation.content` 工厂，完整保留工作区、模型、权限、Agent 预设、Plan、附件与 `@`/`/` 命令）；
+   - 发送后平滑切入该会话视图；点击外部或按 `Esc`（避开输入法组合与下拉菜单）收起并保留草稿。
+5. **快捷键自定义与双向恢复默认**
+   - 接入 DSH 原生 `ctx.shortcuts` 体系，自动拦截系统保留固定键（红字拒绝）；
+   - 命中可编辑快捷键时弹窗提示冲突命令名称，确认覆写后记录最早原绑定；一键「恢复默认」同步还原桌面快捷键与被顶替的原命令绑定。
+6. **本机壁纸（Windows 5 种显示模式）与极简预设**
+   - 内置 **3 套背景预设**：极简纯色（`minimal`）、柔和光晕（`glow`，默认）、细点阵网格（`dotgrid`）；
+   - 支持上传本机图片（PNG / JPEG / WebP / GIF / AVIF，单文件上限 **25 MiB**，Host 端执行二进制魔数校验与原子写入至 `runtime/`）；
+   - 完整提供 **填充（Fill）/ 适应（Fit）/ 拉伸（Stretch）/ 平铺（Tile）/ 居中（Center）** 5 种显示模式、边缘底色、压暗遮罩（`0–60%`）与背景模糊（`0–16px`，带边缘防露白补偿）。
+
+---
+
+## 安装、开发与卸载
+
+### 1. 构建与测试（从源码安装前执行）
+
+```sh
+cd /Users/brucechen/dsh-plugins/plugins/launchpad
+pnpm install
+pnpm run typecheck
+pnpm run build
+pnpm run test
+```
+
+当前验证基线（2026-12-17）：`pnpm run typecheck` 0 errors，`pnpm run test` **58/58** 通过；真实 DSH Web + Chromium E2E **71/71** 检查通过，0 console/page error、0 failed request（证据与截图见 [`../../launchpad-handoff/VERIFICATION_REPORT.md`](../../launchpad-handoff/VERIFICATION_REPORT.md)）。DSH 嵌套远程服务（如 `remote.pluginManager`）必须通过子 fiber `ctx.inject(['remote', 'remote.pluginManager'], ...)` 访问，不能从组件 fiber 直接读取 `ctx.get('remote')?.pluginManager`。
+
+开发时可使用监听编译：
+
+```sh
+pnpm run build:watch
+```
+
+### 2. 安装到本地 DSH Profile（以 `web` 为例）
+
+在 DeepSeek Harness 仓库目录下运行：
+
+```sh
+pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad
+```
+
+或使用本地路径安装：
+
+```sh
+pnpm dsh plugin --profile web add /Users/brucechen/dsh-plugins/plugins/launchpad
+```
+
+启动 Web：
+
+```sh
+pnpm dsh web
+```
+
+### 3. 停用与卸载（100% 还原）
+
+- **临时停用**：在 DSH「插件管理」中关闭 `@local/dsh-launchpad`，左侧栏立即恢复全部原生插件入口与「更多」按钮。
+- **彻底卸载**：
+  ```sh
+  pnpm dsh plugin --profile web remove @local/dsh-launchpad
+  ```
+
+---
+
+## 快捷键说明
+
+「返回桌面 / 切换工作区」（命令 ID：`launchpad.open`）在不同平台下的无冲突默认绑定：
+
+| 运行环境 | 默认快捷键 | 说明 |
+|---|---|---|
+| macOS 桌面端（`desktop:macos`） | `Cmd + Shift + H` | 在应用桌面与当前对话工作区之间切换 |
+| Windows 桌面端（`desktop:windows`） | `Ctrl + Shift + H` | 在应用桌面与当前对话工作区之间切换 |
+| Linux 桌面端（`desktop:linux`） | `Alt + Shift + H` | 避开 DSH Linux 保留的 `Ctrl + H` 组合 |
+| macOS 浏览器（`web:macos`） | `Cmd + Alt + H` | 避开浏览器原生历史记录快捷键 |
+| Windows 浏览器（`web:windows`） | `Ctrl + Alt + H` | 避开浏览器原生历史记录快捷键 |
+
+可在 **设置 → 应用桌面（Settings → Launchpad）** 或桌面右上角设置抽屉中自由录制新快捷键或一键双向恢复默认。
+
+---
+
+## 壁纸模式与持久化
+
+本机壁纸经由 Host 端 `/api/launchpad/wallpaper`（`GET` / `HEAD` / `POST` / `DELETE`）持久化至插件目录下的 `runtime/`（已加入 `.gitignore`，不占用 `localStorage` 与 `cordis.yml`）：
+
+| 显示模式 | 英文标识 | 行为说明 |
+|---|---|---|
+| 填充 | `fill` | 等比缩放铺满全屏（`cover`），居中裁切多余边缘（默认） |
+| 适应 | `fit` | 等比完整显示整张图片（`contain`），四周以自定义边缘底色填充 |
+| 拉伸 | `stretch` | 宽高分别拉伸至 `100% × 100%` 填满桌面 |
+| 平铺 | `tile` | 按原图尺寸从左上角重复平铺（`repeat`） |
+| 居中 | `center` | 按原图尺寸居中显示，四周以边缘底色填充 |
+
+若壁纸文件在磁盘上被手工删除，前端在收到 `404` 后会静默回退到当前主题的预设背景，并在设置页提示重新上传。
+
+---
+
+## 第三方插件接入小组件（零耦合 SDK 示例）
+
+任何第三方 DSH 插件无需在 `package.json` 中依赖 `@local/dsh-launchpad` 即可暴露桌面小组件。未安装 Launchpad 时完全静默无报错；安装后自动出现在桌面右上角「`+` 添加小组件」画廊中。
+
+```tsx
+// 在任意第三方插件的客户端入口（client.tsx / client.js）中注册：
+import React from 'react'
+
+interface LaunchpadWidgetOwnerProps {
+  size: '1x2' | '2x1' | '2x2' | '3x2' | '4x2' | '4x3'
+  cols: number
+  rows: number
+  colorScheme: 'light' | 'dark'
+  openApp: () => void
+}
+
+function MyMetricsWidget({ size, colorScheme, openApp }: LaunchpadWidgetOwnerProps) {
+  const isCompact = size === '2x1' || size === '1x2'
+  return (
+    <div
+      style={{
+        height: '100%',
+        padding: isCompact ? 12 : 16,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        color: colorScheme === 'dark' ? '#f5f7fb' : '#161b26',
+      }}
+    >
+      <div style={{ fontWeight: 600, fontSize: 13 }}>My Metrics ({size})</div>
+      <button type="button" onClick={openApp} style={{ alignSelf: 'flex-start' }}>
+        Open Plugin
+      </button>
+    </div>
+  )
+}
+
+export function registerMyLaunchpadWidget(ctx: any) {
+  // 1. 注入 launchpad.widget 插槽（若未安装 Launchpad，ctx.slots.inject 会安全等待）
+  return ctx.slots.inject('launchpad.widget', () => {
+    // 2. 可选：通过 ctx.get('launchpadWidgets') 注册富元数据与支持的尺寸列表
+    //    （不调用也可降级发现，自动使用 slot label 与默认 sizes: ['2x2']）
+    const disposeMeta = ctx.get('launchpadWidgets')?.registerMeta({
+      id: 'my-plugin:metrics',
+      pluginName: '@scope/my-plugin',
+      panelId: 'my-plugin',
+      title: () => 'My Metrics',
+      description: () => 'Live status summary for My Plugin',
+      sizes: ['2x1', '2x2', '4x2'],
+      defaultSize: '2x2',
+    })
+
+    // 3. 注册实际渲染组件（id 必须与 registerMeta.id 一致）
+    const disposeSlot = ctx.slots.register(
+      {
+        name: 'launchpad.widget',
+        id: 'my-plugin:metrics',
+        label: () => 'My Metrics',
+      },
+      MyMetricsWidget,
+    )
+
+    // 4. 返回组合清理函数，保证热重载或卸载零泄漏
+    return () => {
+      disposeSlot()
+      disposeMeta?.()
+    }
+  })
+}
+```
+
+---
+
+<a id="english-overview"></a>
+## English Overview
+
+`@local/dsh-launchpad` turns DeepSeek Harness (`^0.3.0-rc.1`, `dsh.manifestVersion: 1`) plugin navigation into an **iPadOS-style multi-page desktop launcher** without modifying any DSH host source files. Disabling or removing the plugin restores the native sidebar immediately.
+
+### Highlights
+- **Non-destructive Sidebar Simplification:** Keeps branding/collapse, New Chat, Workspaces/Sessions, and Settings intact while leaving only **Launchpad** in the plugin rail (expanded, 56px icon rail, and drawer modes).
+- **Multi-Page 2D Grid, Drag & Folders:** Responsive 5/4/3-column grid (preserving canonical 5×4 coordinates), live pointer-event drag reflow preview, 350ms hover folder merge, frosted folder modal (inline rename, drag-out handoff, single-icon auto-dissolve), 48px edge-drag page flips, and per-icon title/10-palette customization.
+- **Open Widget Ecosystem:** Zero-coupling `launchpad.widget` child slot + optional `ctx.get('launchpadWidgets')` service supporting 6 grid sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), dual crash isolation (React ErrorBoundary + DSH slot `onEntryError` recovery), gallery drawer, and 3 built-in widgets (`launchpad:clock`, `launchpad:recent-sessions`, `launchpad:workspace-pulse`).
+- **Bottom iOS Spotlight Chat Pill:** Translucent 44px pill morphing smoothly into DSH's native `conversation.content` embedded hero composer with unsent draft preservation and seamless session handoff on send.
+- **Custom Shortcuts with Bidirectional Restore:** Registers `launchpad.open`, blocks fixed system keys, prompts before displacing editable commands, and restores both Launchpad and every displaced command in one click.
+- **Local Wallpaper & Presets:** Host `/api/launchpad/wallpaper` API with binary magic-byte validation (PNG/JPEG/WebP/GIF/AVIF, max 25 MiB), atomic writes to `runtime/`, 5 Windows display modes (`fill`, `fit`, `stretch`, `tile`, `center`), edge fill color, scrim opacity, blur with bleed compensation, and 3 built-in presets (`minimal`, `glow`, `dotgrid`).
+
+### Build, Test & Install
+```sh
+cd /Users/brucechen/dsh-plugins/plugins/launchpad
+pnpm install
+pnpm run typecheck && pnpm run build && pnpm run test
+```
+
+Install into a local DSH profile (run in your DeepSeek Harness workspace):
+```sh
+pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad
+```
+
+Uninstall cleanly:
+```sh
+pnpm dsh plugin --profile web remove @local/dsh-launchpad
+```
+
+### Engineering Handoff Documentation
+Full architecture reference, ADRs, chronological worklog, verification ledger, and continuation guide live in [`../../launchpad-handoff/README.md`](../../launchpad-handoff/README.md).

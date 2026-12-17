@@ -1,0 +1,425 @@
+/**
+ * Glassmorphic desktop widget container (`WidgetCard`).
+ *
+ * Renders one placed `WidgetDesktopItem` via DSH's `launchpad.widget` list slot,
+ * wraps it in a per-instance `WidgetErrorBoundary` (also detecting DSH inner
+ * SlotErrorBoundary abdication so crashing widgets always show Retry/Remove),
+ * and provides a right-click (and hover `•••`) context menu strictly scoped to
+ * that widget's declared `sizes`.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  LAUNCHPAD_WIDGET_SLOT,
+  WIDGET_SIZE_SPANS,
+  type LaunchpadWidgetOwnerProps,
+  type ResolvedLaunchpadWidget,
+  type WidgetDesktopItem,
+  type WidgetSize,
+} from '../../shared/types.ts'
+import type {
+  DshGlobalStandardProps,
+  DshLayoutService,
+  DshPluginNavigationService,
+  RenderSlotFn,
+} from '../dsh-types.ts'
+import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
+import type { LaunchpadWidgetRegistryHandle } from './widget-registry.ts'
+
+export interface WidgetCardProps {
+  readonly item: WidgetDesktopItem
+  /** Effective rendered column span (after narrow-viewport clamping). */
+  readonly cols: number
+  /** Effective rendered row span. */
+  readonly rows: number
+  readonly colorScheme: 'light' | 'dark'
+  readonly registry: LaunchpadWidgetRegistryHandle
+  readonly renderSlot?: RenderSlotFn
+  /** Standard props forwarded only when directly retrying an abdicated slot entry. */
+  readonly standardProps?: DshGlobalStandardProps
+  readonly getLayout?: () => DshLayoutService | undefined
+  readonly getPluginNavigation?: () => DshPluginNavigationService | undefined
+  readonly onResize: (itemId: string, size: WidgetSize) => void
+  readonly onRemove: (itemId: string) => void
+  /** Optional pointerdown hook forwarded from `DesktopGrid` drag engine. */
+  readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
+  /** True while this widget instance is currently being dragged. */
+  readonly isDragging?: boolean
+  readonly t: LaunchpadTranslateFn
+}
+
+interface MenuCoords {
+  readonly x: number
+  readonly y: number
+}
+
+function formatSizeLabel(size: WidgetSize): string {
+  const span = WIDGET_SIZE_SPANS[size]
+  return `${span.cols}×${span.rows}`
+}
+
+function clampMenuCoords(x: number, y: number, width: number, height: number): MenuCoords {
+  if (typeof window === 'undefined') return { x, y }
+  const pad = 12
+  return {
+    x: Math.max(pad, Math.min(x, window.innerWidth - width - pad)),
+    y: Math.max(pad, Math.min(y, window.innerHeight - height - pad)),
+  }
+}
+
+type RawWidgetComponent = React.ComponentType<LaunchpadWidgetOwnerProps & DshGlobalStandardProps>
+
+function isReactComponentFn(value: unknown): value is RawWidgetComponent {
+  return typeof value === 'function'
+}
+
+/**
+ * Fallback rendered when a placed widget's plugin was disabled or uninstalled.
+ */
+function MissingWidgetCard({
+  widgetId,
+  onRemove,
+  t,
+}: {
+  readonly widgetId: string
+  readonly onRemove: () => void
+  readonly t: LaunchpadTranslateFn
+}): React.ReactElement {
+  return (
+    <div className="dsh-lp-widget-fallback is-missing">
+      <div className="dsh-lp-widget-fallback-copy">
+        <div className="dsh-lp-widget-fallback-title">{t('widget.missing.title')}</div>
+        <div className="dsh-lp-widget-fallback-sub" title={widgetId}>
+          {t('widget.missing.description')}
+        </div>
+      </div>
+      <div className="dsh-lp-widget-fallback-actions" data-no-drag="true">
+        <button
+          type="button"
+          className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
+          onClick={onRemove}
+        >
+          {t('widget.error.remove')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Glassmorphic desktop widget card with isolated error boundary and size-aware context menu.
+ */
+export function WidgetCard({
+  item,
+  cols,
+  rows,
+  colorScheme,
+  registry,
+  renderSlot,
+  standardProps,
+  getLayout,
+  getPluginNavigation,
+  onResize,
+  onRemove,
+  onPointerDown,
+  isDragging = false,
+  t,
+}: WidgetCardProps): React.ReactElement {
+  const widgets = useSyncExternalStore(
+    (listener) => registry.subscribe(listener),
+    () => registry.getSnapshot(),
+    () => registry.getSnapshot(),
+  )
+
+  const meta: ResolvedLaunchpadWidget | undefined = useMemo(
+    () => widgets.find((w) => w.id === item.widgetId) ?? registry.getMeta(item.widgetId),
+    [widgets, registry, item.widgetId],
+  )
+
+  const [retryKey, setRetryKey] = useState(0)
+  const [directRetryMode, setDirectRetryMode] = useState(false)
+  const [menuPos, setMenuPos] = useState<MenuCoords | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const menuReturnFocusRef = useRef<HTMLElement | null>(null)
+
+  const slotCrash = registry.getSlotCrash(item.widgetId)
+  const slotAbdicated = registry.isSlotAbdicated(item.widgetId)
+  const slotEntry = registry.getSlotEntry(item.widgetId)
+
+  const openApp = useCallback((): void => {
+    if (meta?.panelId) {
+      getLayout?.()?.selectPanel(meta.panelId)
+      return
+    }
+    if (meta?.pluginName) {
+      getPluginNavigation?.()?.openBundle(meta.pluginName)
+    }
+  }, [meta?.panelId, meta?.pluginName, getLayout, getPluginNavigation])
+
+  const canOpenOwningPlugin = Boolean(
+    meta?.panelId || (meta?.pluginName && meta.pluginName !== '@local/dsh-launchpad'),
+  )
+
+  const ownerProps = useMemo<LaunchpadWidgetOwnerProps>(
+    () => ({
+      size: item.size,
+      cols,
+      rows,
+      colorScheme,
+      openApp,
+    }),
+    [item.size, cols, rows, colorScheme, openApp],
+  )
+
+  const handleRetry = useCallback((): void => {
+    registry.clearSlotCrash(item.widgetId)
+    if (registry.isSlotAbdicated(item.widgetId)) {
+      // DSH's SlotCore permanently abdicates a crashed StoredEntry for its registration
+      // lifetime; re-mount its component directly inside our WidgetErrorBoundary on retry.
+      setDirectRetryMode(true)
+    }
+    setRetryKey((k) => k + 1)
+  }, [registry, item.widgetId])
+
+  const handleRemove = useCallback((): void => {
+    setMenuPos(null)
+    onRemove(item.itemId)
+  }, [onRemove, item.itemId])
+
+  const openMenuAt = useCallback((clientX: number, clientY: number): void => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      menuReturnFocusRef.current = document.activeElement
+    }
+    setMenuPos(clampMenuCoords(clientX, clientY, 224, 240))
+  }, [])
+
+  const handleContextMenu = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      openMenuAt(event.clientX, event.clientY)
+    },
+    [openMenuAt],
+  )
+
+  const handleMoreButtonClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      const rect = event.currentTarget.getBoundingClientRect()
+      openMenuAt(rect.right - 216, rect.bottom + 6)
+    },
+    [openMenuAt],
+  )
+
+  useEffect(() => {
+    if (menuPos === null) return undefined
+    // Move keyboard focus into the portaled menu so Escape/arrow users are not
+    // stranded on the card behind it.
+    const focusTimer = window.setTimeout(() => {
+      const first = menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      first?.focus({ preventScroll: true })
+    }, 0)
+    const onPointerDownDoc = (event: PointerEvent): void => {
+      const target = event.target as Node | null
+      if (menuRef.current && target && menuRef.current.contains(target)) return
+      setMenuPos(null)
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setMenuPos(null)
+      }
+    }
+    const onScroll = (): void => {
+      setMenuPos(null)
+    }
+    document.addEventListener('pointerdown', onPointerDownDoc, true)
+    document.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.removeEventListener('pointerdown', onPointerDownDoc, true)
+      document.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [menuPos])
+
+  useEffect(() => {
+    if (menuPos !== null) return undefined
+    const target = menuReturnFocusRef.current
+    menuReturnFocusRef.current = null
+    const activeEl = document.activeElement
+    if (
+      target &&
+      target.isConnected &&
+      (!activeEl || activeEl === document.body || menuRef.current?.contains(activeEl))
+    ) {
+      target.focus({ preventScroll: true })
+    }
+    return undefined
+  }, [menuPos])
+
+  const widgetTitle = meta?.title ?? item.widgetId
+  const allowedSizes: readonly WidgetSize[] = meta?.sizes ?? ['2x2']
+
+  // When DSH's inner SlotErrorBoundary caught a throw and abdicated the slot entry
+  // (before the user clicked Retry), surface our localized crash fallback immediately.
+  const externalError =
+    !directRetryMode && (slotCrash !== undefined || slotAbdicated)
+      ? (slotCrash?.message ?? t('widget.error.title'))
+      : null
+
+  const renderWidgetBody = (): React.ReactNode => {
+    if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
+      const DirectWidget = slotEntry.component
+      return <DirectWidget key={retryKey} {...standardProps} {...ownerProps} />
+    }
+
+    if (renderSlot) {
+      return (
+        <React.Fragment key={retryKey}>
+          {renderSlot(
+            LAUNCHPAD_WIDGET_SLOT,
+            {
+              size: ownerProps.size,
+              cols: ownerProps.cols,
+              rows: ownerProps.rows,
+              colorScheme: ownerProps.colorScheme,
+              openApp: ownerProps.openApp,
+            },
+            {
+              only: item.widgetId,
+              fallback: (
+                <MissingWidgetCard
+                  widgetId={item.widgetId}
+                  onRemove={handleRemove}
+                  t={t}
+                />
+              ),
+            },
+          )}
+        </React.Fragment>
+      )
+    }
+
+    if (slotEntry && isReactComponentFn(slotEntry.component)) {
+      const FallbackWidget = slotEntry.component
+      return <FallbackWidget key={retryKey} {...standardProps} {...ownerProps} />
+    }
+
+    return <MissingWidgetCard widgetId={item.widgetId} onRemove={handleRemove} t={t} />
+  }
+
+  return (
+    <div
+      className={`dsh-lp-widget-card${isDragging ? ' is-dragging' : ''}`}
+      data-widget-card="true"
+      data-widget-id={item.widgetId}
+      data-widget-item-id={item.itemId}
+      data-widget-size={item.size}
+      data-color-scheme={colorScheme}
+      onContextMenu={handleContextMenu}
+      onPointerDown={onPointerDown}
+    >
+      <button
+        type="button"
+        className="dsh-lp-widget-more-btn"
+        data-no-drag="true"
+        aria-label={t('widget.menuAria', { title: widgetTitle })}
+        aria-haspopup="menu"
+        aria-expanded={menuPos !== null}
+        onClick={handleMoreButtonClick}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+          <circle cx="3.2" cy="8" r="1.35" />
+          <circle cx="8" cy="8" r="1.35" />
+          <circle cx="12.8" cy="8" r="1.35" />
+        </svg>
+      </button>
+
+      <div className="dsh-lp-widget-inner">
+        <WidgetErrorBoundary
+          widgetId={item.widgetId}
+          widgetTitle={widgetTitle}
+          resetKey={retryKey}
+          externalError={externalError}
+          onRetry={handleRetry}
+          onRemove={handleRemove}
+          t={t}
+        >
+          {renderWidgetBody()}
+        </WidgetErrorBoundary>
+      </div>
+
+      {menuPos !== null &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="dsh-lp-widget-menu"
+            role="menu"
+            aria-label={widgetTitle}
+            data-color-scheme={colorScheme}
+            data-no-drag="true"
+            style={{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }}
+            onPointerDown={(event) => {
+              event.stopPropagation()
+            }}
+          >
+          <div className="dsh-lp-widget-menu-section-title">{t('menu.resizeWidget')}</div>
+          <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={t('menu.resizeWidget')}>
+            {allowedSizes.map((candidate) => {
+              const active = candidate === item.size
+              return (
+                <button
+                  key={candidate}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setMenuPos(null)
+                    if (!active) {
+                      onResize(item.itemId, candidate)
+                    }
+                  }}
+                >
+                  <span>{formatSizeLabel(candidate)}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="dsh-lp-widget-menu-divider" role="separator" />
+
+          {canOpenOwningPlugin && (
+            <button
+              type="button"
+              role="menuitem"
+              className="dsh-lp-widget-menu-item"
+              onClick={() => {
+                setMenuPos(null)
+                openApp()
+              }}
+            >
+              <span>{t('menu.openOwningPlugin')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            role="menuitem"
+            className="dsh-lp-widget-menu-item is-danger"
+            onClick={handleRemove}
+          >
+            <span>{t('menu.removeWidget')}</span>
+          </button>
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}

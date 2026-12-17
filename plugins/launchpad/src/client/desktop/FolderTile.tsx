@@ -1,0 +1,175 @@
+/**
+ * iPadOS-style frosted Folder tile showing a live 2×2 miniature grid of up to
+ * four child app icons, with merge-target halo feedback when dragging an app
+ * over its 60% center zone.
+ */
+import type React from 'react'
+import { useEffect, useRef } from 'react'
+import type {
+  DiscoveredApp,
+  FolderDesktopItem,
+  IconOverridesMap,
+} from '../../shared/types.ts'
+import type { RenderFactorySlotFn } from '../dsh-types.ts'
+import { AppIconVisual } from './AppIconTile.tsx'
+
+export interface FolderTileProps {
+  readonly folder: FolderDesktopItem
+  readonly appsById: ReadonlyMap<string, DiscoveredApp>
+  readonly overrides?: IconOverridesMap
+  readonly renderFactorySlot?: RenderFactorySlotFn
+  readonly isMergeTarget?: boolean
+  readonly mergeHintLabel?: string
+  readonly itemCountAria?: string
+  readonly onOpen: (folder: FolderDesktopItem) => void
+  readonly onContextMenu: (
+    point: { readonly clientX: number; readonly clientY: number },
+    folder: FolderDesktopItem,
+  ) => void
+  readonly onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void
+}
+
+/**
+ * Interactive desktop folder tile with live 2×2 preview grid.
+ */
+export function FolderTile({
+  folder,
+  appsById,
+  overrides,
+  renderFactorySlot,
+  isMergeTarget = false,
+  mergeHintLabel,
+  itemCountAria,
+  onOpen,
+  onContextMenu,
+  onPointerDown,
+}: FolderTileProps): React.ReactElement {
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressFiredRef = useRef(false)
+  const pressOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null)
+  const clearLongPress = (): void => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    pressOriginRef.current = null
+  }
+  useEffect(
+    () => () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current)
+        longPressTimerRef.current = null
+      }
+    },
+    [],
+  )
+  const previewApps = folder.children
+    .map((childId) => appsById.get(childId))
+    .filter((app): app is DiscoveredApp => app !== undefined)
+    .slice(0, 4)
+
+  const ariaLabel = itemCountAria ? `${folder.title}, ${itemCountAria}` : folder.title
+
+  return (
+    <button
+      type="button"
+      className="dsh-lp-tile"
+      data-lp-drop-target="true"
+      data-lp-item-id={folder.itemId}
+      data-lp-item-kind="folder"
+      data-merge-target={isMergeTarget ? 'true' : undefined}
+      aria-label={ariaLabel}
+      onClick={() => {
+        if (longPressFiredRef.current) {
+          longPressFiredRef.current = false
+          return
+        }
+        onOpen(folder)
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onContextMenu({ clientX: event.clientX, clientY: event.clientY }, folder)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+          event.preventDefault()
+          event.stopPropagation()
+          const rect = event.currentTarget.getBoundingClientRect()
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            folder,
+          )
+        }
+      }}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        if (event.pointerType === 'mouse') return
+        clearLongPress()
+        longPressFiredRef.current = false
+        const rect = event.currentTarget.getBoundingClientRect()
+        pressOriginRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId,
+        }
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null
+          if (!pressOriginRef.current) return
+          longPressFiredRef.current = true
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            folder,
+          )
+        }, 500)
+      }}
+      onPointerMove={(event) => {
+        const origin = pressOriginRef.current
+        if (!origin || origin.pointerId !== event.pointerId) return
+        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
+          clearLongPress()
+        }
+      }}
+      onPointerUp={() => {
+        if (longPressTimerRef.current !== null) {
+          window.clearTimeout(longPressTimerRef.current)
+          longPressTimerRef.current = null
+        }
+        pressOriginRef.current = null
+      }}
+      onPointerCancel={() => {
+        clearLongPress()
+        longPressFiredRef.current = false
+      }}
+    >
+      <span className="dsh-lp-squircle-wrap">
+        {isMergeTarget && (
+          <>
+            <span className="dsh-lp-merge-ring" aria-hidden="true" />
+            {mergeHintLabel && (
+              <span className="dsh-lp-merge-badge" aria-hidden="true">
+                {mergeHintLabel}
+              </span>
+            )}
+          </>
+        )}
+        <span
+          className="dsh-lp-folder-squircle"
+          data-lp-squircle="true"
+          aria-hidden="true"
+        >
+          {previewApps.map((childApp) => (
+            <AppIconVisual
+              key={childApp.itemId}
+              app={childApp}
+              overrides={overrides}
+              renderFactorySlot={renderFactorySlot}
+              variant="mini"
+            />
+          ))}
+        </span>
+      </span>
+      <span className="dsh-lp-tile-label">{folder.title}</span>
+    </button>
+  )
+}

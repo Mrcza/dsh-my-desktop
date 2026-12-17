@@ -1,0 +1,513 @@
+/**
+ * Frozen domain types, protocol constants, and pure-engine contracts for
+ * `@local/dsh-launchpad`. Zero DOM or Node built-in dependencies so every
+ * module in `src/shared/`, `src/host/`, `src/client/`, and `tests/` can
+ * import directly under strict TypeScript and native Node 26 strip-types.
+ */
+
+// ---------------------------------------------------------------------------
+// Plugin identifiers, slots, routes, and storage constants
+// ---------------------------------------------------------------------------
+
+/** Cordis patch entry ID and ConfigForm namespace (from cordis.patch.yml). */
+export const LAUNCHPAD_NAMESPACE = 'dsh-launchpad' as const
+
+/** Main panel key and sidebar.panellist registration ID. */
+export const LAUNCHPAD_PANEL_ID = 'launchpad' as const
+
+/** Client locale namespace registered via `ctx.locale.register`. */
+export const LAUNCHPAD_LOCALE_NS = 'launchpad' as const
+
+/** Open list slot declared by Launchpad's `main` panel for desktop widgets. */
+export const LAUNCHPAD_WIDGET_SLOT = 'launchpad.widget' as const
+
+/** Session-maybe child slot declared by Launchpad's `main` panel for Spotlight composer. */
+export const LAUNCHPAD_COMPOSER_SLOT = 'launchpad.composer' as const
+
+/** Shortcut command ID registered with `ctx.shortcuts`. */
+export const LAUNCHPAD_SHORTCUT_ID = 'launchpad.open' as const
+
+/** Warm-start localStorage cache key for zero-flash desktop rendering. */
+export const LAUNCHPAD_CACHE_KEY = 'dsh.launchpad.cache.v1' as const
+
+/** Host HTTP endpoint serving local wallpaper upload/read/delete. */
+export const WALLPAPER_API_PATH = '/api/launchpad/wallpaper' as const
+
+/** Strict 25 MiB upload ceiling for local wallpapers. */
+export const WALLPAPER_MAX_BYTES = 25 * 1024 * 1024
+
+/** Strict MIME allowlist accepted for local wallpapers. */
+export const WALLPAPER_ALLOWED_MIMES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+] as const
+
+/** Supported local wallpaper MIME type. */
+export type WallpaperMime = (typeof WALLPAPER_ALLOWED_MIMES)[number]
+
+// ---------------------------------------------------------------------------
+// Grid geometry and widget sizes
+// ---------------------------------------------------------------------------
+
+/** Canonical persisted desktop column count (wide layout authority). */
+export const CANONICAL_GRID_COLS = 5 as const
+
+/** Canonical desktop row count per page. */
+export const CANONICAL_GRID_ROWS = 4 as const
+
+/** Responsive container-width breakpoints matching the iPadOS grid spec. */
+export const GRID_BREAKPOINTS = {
+  wideMinWidth: 1040,
+  mediumMinWidth: 760,
+} as const
+
+/** All six standard widget grid sizes supported by Launchpad. */
+export const WIDGET_SIZES = ['1x2', '2x1', '2x2', '3x2', '4x2', '4x3'] as const
+
+/** Standard widget size token (`<cols>x<rows>`). */
+export type WidgetSize = (typeof WIDGET_SIZES)[number]
+
+/** 2D span occupied by an item on a desktop page. */
+export interface GridSpan {
+  readonly cols: number
+  readonly rows: number
+}
+
+/** 0-based grid cell coordinate. */
+export interface GridCell {
+  readonly col: number
+  readonly row: number
+}
+
+/** Active grid dimensions for a viewport width. */
+export interface GridDimensions {
+  readonly cols: number
+  readonly rows: number
+}
+
+/** Exact `(cols, rows)` spans for every valid `WidgetSize`. */
+export const WIDGET_SIZE_SPANS: Readonly<Record<WidgetSize, GridSpan>> = {
+  '1x2': { cols: 1, rows: 2 },
+  '2x1': { cols: 2, rows: 1 },
+  '2x2': { cols: 2, rows: 2 },
+  '3x2': { cols: 3, rows: 2 },
+  '4x2': { cols: 4, rows: 2 },
+  '4x3': { cols: 4, rows: 3 },
+}
+
+// ---------------------------------------------------------------------------
+// Desktop layout model (version 1)
+// ---------------------------------------------------------------------------
+
+/** Single 1×1 plugin app icon on a desktop page. */
+export interface AppDesktopItem {
+  readonly kind: 'app'
+  /** Stable ID: `panel:<panelId>` for Class A or `bundle:<packageName>` for Class B/C. */
+  readonly itemId: string
+  /** 0-based column in canonical 5-column coordinates. */
+  readonly col: number
+  /** 0-based row in canonical 4-row coordinates. */
+  readonly row: number
+}
+
+/** 1×1 folder grouping two or more app icons (never nested folders or widgets). */
+export interface FolderDesktopItem {
+  readonly kind: 'folder'
+  /** Stable ID: `folder:<uuid>`. */
+  readonly itemId: string
+  /** User-editable folder title. */
+  readonly title: string
+  readonly col: number
+  readonly row: number
+  /** Ordered list of child App `itemId`s. */
+  readonly children: readonly string[]
+}
+
+/** Multi-cell widget instance placed on a desktop page. */
+export interface WidgetDesktopItem {
+  readonly kind: 'widget'
+  /** Stable instance ID: `widget:<widgetId>:<instanceUuid>`. */
+  readonly itemId: string
+  /** Registered `launchpad.widget` entry ID. */
+  readonly widgetId: string
+  readonly size: WidgetSize
+  readonly col: number
+  readonly row: number
+}
+
+/** Union of every item type that can live on a desktop page. */
+export type DesktopItem = AppDesktopItem | FolderDesktopItem | WidgetDesktopItem
+
+/** One desktop page containing non-overlapping items. */
+export interface DesktopPage {
+  readonly id: string
+  readonly items: readonly DesktopItem[]
+}
+
+/** Versioned persisted desktop layout (always stored in canonical 5×4 coordinates). */
+export interface DesktopLayoutV1 {
+  readonly version: 1
+  readonly pages: readonly DesktopPage[]
+}
+
+/** Lossless viewport-projected placement for rendering on 5/4/3-column viewports. */
+export interface ProjectedDesktopItem {
+  readonly item: DesktopItem
+  readonly col: number
+  readonly row: number
+  readonly colSpan: number
+  readonly rowSpan: number
+}
+
+/** Projected page geometry derived without mutating canonical coordinates. */
+export interface ProjectedPage {
+  readonly pageId: string
+  readonly cols: number
+  readonly rows: number
+  readonly items: readonly ProjectedDesktopItem[]
+}
+
+// ---------------------------------------------------------------------------
+// Background presets and Windows-style local wallpaper
+// ---------------------------------------------------------------------------
+
+/** Desktop background rendering mode. */
+export type BackgroundMode = 'preset' | 'image'
+
+/** Built-in minimal background presets. */
+export const BACKGROUND_PRESETS = ['minimal', 'glow', 'dotgrid'] as const
+
+/** One built-in background preset ID. */
+export type BackgroundPreset = (typeof BACKGROUND_PRESETS)[number]
+
+/** Windows-style wallpaper display fit modes. */
+export const WALLPAPER_FIT_MODES = ['fill', 'fit', 'stretch', 'tile', 'center'] as const
+
+/** One Windows-style wallpaper display mode. */
+export type WallpaperFitMode = (typeof WALLPAPER_FIT_MODES)[number]
+
+/** Persisted desktop background configuration. */
+export interface BackgroundConfig {
+  readonly mode: BackgroundMode
+  readonly preset: BackgroundPreset
+  readonly imageFit: WallpaperFitMode
+  /** Edge fill color used under `fit` and `center` modes. */
+  readonly imageBgColor: string
+  /** Monotonic version appended as `?v=<imageVersion>` to bust immutable wallpaper cache. */
+  readonly imageVersion: number
+  /** Scrim darkening opacity clamped to `0 .. 0.6`. */
+  readonly scrimOpacity: number
+  /** Background blur radius in px clamped to `0 .. 16`. */
+  readonly blurPx: number
+}
+
+/** Persisted host metadata for the active local wallpaper file (`runtime/wallpaper.meta.json`). */
+export interface WallpaperMeta {
+  readonly filename: string
+  readonly mime: WallpaperMime
+  readonly size: number
+  readonly updatedAt: string
+  readonly sha256: string
+}
+
+/** Successful JSON response returned by `POST /api/launchpad/wallpaper`. */
+export interface WallpaperUploadResponse {
+  readonly ok: true
+  readonly filename: string
+  readonly mime: WallpaperMime
+  readonly size: number
+  readonly updatedAt: string
+  readonly sha256: string
+}
+
+/** Structured error payload returned by `/api/launchpad/wallpaper`. */
+export interface WallpaperErrorResponse {
+  readonly ok: false
+  readonly error:
+    | 'not_found'
+    | 'file_too_large'
+    | 'unsupported_media_type'
+    | 'invalid_image'
+    | 'empty_body'
+    | 'internal_error'
+  readonly maxBytes?: number
+  readonly message?: string
+}
+
+// ---------------------------------------------------------------------------
+// Icon palette and per-app visual overrides
+// ---------------------------------------------------------------------------
+
+/** One built-in iPadOS squircle gradient swatch. */
+export interface IconPaletteEntry {
+  readonly id: string
+  readonly labelZh: string
+  readonly labelEn: string
+  readonly gradient: string
+  readonly accent: string
+  readonly rim: string
+}
+
+/** Per-app appearance override persisted in `iconOverridesJson`. */
+export interface IconOverride {
+  readonly customTitle?: string
+  readonly paletteId?: string
+}
+
+/** Map of `itemId -> IconOverride`. */
+export type IconOverridesMap = Readonly<Record<string, IconOverride>>
+
+// ---------------------------------------------------------------------------
+// Dual-source plugin discovery and visibility
+// ---------------------------------------------------------------------------
+
+/**
+ * Plugin classification on the desktop:
+ * - `A`: Has its own `sidebar.panellist` page (visible by default).
+ * - `B`: No sidebar panel, but has settings/config UI or client entry (visible by default).
+ * - `C`: Pure background / backend plugin (hidden by default unless explicitly enabled).
+ */
+export type AppCategory = 'A' | 'B' | 'C'
+
+/** User visibility lists persisted in `visibilityJson`. */
+export interface VisibilityConfig {
+  /** Class A/B app `itemId`s explicitly hidden by the user. */
+  readonly hiddenIds: readonly string[]
+  /** Class C app `itemId`s explicitly opted into the desktop by the user. */
+  readonly shownBackgroundIds: readonly string[]
+}
+
+/** Unified discovered plugin app model produced by `plugin-merge.ts`. */
+export interface DiscoveredApp {
+  /** Stable ID (`panel:<panelId>` or `bundle:<packageName>`). */
+  readonly itemId: string
+  readonly category: AppCategory
+  readonly title: string
+  readonly description?: string
+  /** Present for Class A apps that open via `ctx.layout.selectPanel(panelId)`. */
+  readonly panelId?: string
+  /** Owning npm package name (used for `pluginNavigation.openBundle(packageName)`). */
+  readonly packageName?: string
+  /** Optional `settings.section` ID when the plugin exposes a settings page. */
+  readonly settingsSectionId?: string
+  /** Optional base64 data URL or loadable URL for the plugin's custom icon. */
+  readonly iconUrl?: string
+  /** True for Class A/B, false for Class C. */
+  readonly defaultVisible: boolean
+  /** Deterministic source order hint for initial placement. */
+  readonly order: number
+}
+
+/** Pure input record extracted from a `sidebar.panellist` slot registration. */
+export interface SidebarPanelSource {
+  readonly id: string
+  readonly label: string
+  readonly order: number
+  /** Owning npm package name from `StoredEntry.module`, when available. */
+  readonly module?: string
+}
+
+/** Pure input record extracted from `pluginManager.listBundles()`. */
+export interface BundleSource {
+  readonly name: string
+  readonly title: string
+  readonly description?: string
+  readonly iconUrl?: string
+  readonly enabled: boolean
+  readonly hasClientModule: boolean
+  readonly hasConfigUi: boolean
+  readonly settingsSectionId?: string
+  readonly rowModules: readonly string[]
+}
+
+// ---------------------------------------------------------------------------
+// Shortcuts protocol and bidirectional conflict restoration
+// ---------------------------------------------------------------------------
+
+/** Logical or physical modifier token accepted by DSH shortcuts. */
+export type ShortcutModifier = 'primary' | 'control' | 'alt' | 'shift' | 'meta'
+
+/** Expanded physical modifier token in canonical DSH order. */
+export type PhysicalModifier = 'control' | 'alt' | 'shift' | 'meta'
+
+/** Device operating system reported by `ctx.shortcuts.platform`. */
+export type ShortcutPlatform = 'macos' | 'windows' | 'linux'
+
+/** Application shell reported by `ctx.shortcuts.runtime`. */
+export type ShortcutRuntime = 'desktop' | 'web'
+
+/** Runtime + platform shortcut profile key. */
+export type ShortcutProfile = `${ShortcutRuntime}:${ShortcutPlatform}`
+
+/** Candidate physical shortcut binding accepted by `ctx.shortcuts`. */
+export interface ShortcutBinding {
+  readonly code: string
+  readonly secondCode?: string
+  readonly modifiers: readonly ShortcutModifier[]
+}
+
+/** Normalized shortcut binding returned by `ctx.shortcuts.describeBinding`. */
+export interface NormalizedBinding {
+  readonly code: string
+  readonly secondCode?: string
+  readonly modifiers: readonly PhysicalModifier[]
+}
+
+/** Validation issue code returned by `ctx.shortcuts.describeBinding`. */
+export type BindingIssue = 'reserved' | 'unsupported-browser' | 'modifier-required' | 'unsupported-key'
+
+/**
+ * Verified DSH `ShortcutEdit` payload (packages/client/shortcuts/src/configuration.ts).
+ * NOTE: DSH uses `type` (not `kind`), and clearing a binding is `{ type: 'set', id, binding: null }`.
+ */
+export type ShortcutEditOp =
+  | { readonly type: 'set'; readonly id: string; readonly binding: ShortcutBinding | null }
+  | { readonly type: 'reset'; readonly id: string }
+  | { readonly type: 'reset-all' }
+
+/** Earliest original binding recorded when Launchpad displaces a conflicting shortcut. */
+export interface DisplacedShortcutRecord {
+  readonly commandId: string
+  readonly wasModified: boolean
+  readonly previousBinding: NormalizedBinding | null
+}
+
+/** Editable conflicting command summarized for user confirmation. */
+export interface ShortcutConflictCandidate {
+  readonly id: string
+  readonly label: string
+  readonly binding: NormalizedBinding | null
+  readonly modified: boolean
+}
+
+/** Classification of a newly recorded shortcut candidate against DSH catalogs. */
+export type ShortcutConflictClassification =
+  | { readonly kind: 'invalid'; readonly issue: BindingIssue }
+  | { readonly kind: 'fixed'; readonly conflictIds: readonly string[]; readonly conflictLabels: readonly string[] }
+  | { readonly kind: 'editable-conflict'; readonly conflicts: readonly ShortcutConflictCandidate[] }
+  | { readonly kind: 'clear' }
+
+// ---------------------------------------------------------------------------
+// Persisted Host Config and warm-start cache
+// ---------------------------------------------------------------------------
+
+/** Exact volatile fields stored in DSH Host Config (`dsh-launchpad`). */
+export interface LaunchpadHostConfig {
+  readonly openOnStartup: boolean
+  readonly layoutJson: string
+  readonly backgroundJson: string
+  readonly iconOverridesJson: string
+  readonly visibilityJson: string
+  readonly displacedShortcutsJson: string
+}
+
+/** Parsed, validated in-memory Launchpad state snapshot. */
+export interface LaunchpadConfigSnapshot {
+  readonly openOnStartup: boolean
+  readonly layout: DesktopLayoutV1
+  readonly background: BackgroundConfig
+  readonly iconOverrides: IconOverridesMap
+  readonly visibility: VisibilityConfig
+  readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
+}
+
+/** Browser warm-cache payload persisted in `localStorage[LAUNCHPAD_CACHE_KEY]`. */
+export interface LaunchpadWarmCacheV1 {
+  readonly version: 1
+  readonly savedAt: number
+  readonly snapshot: LaunchpadConfigSnapshot
+}
+
+// ---------------------------------------------------------------------------
+// Open widget ecosystem protocol (`launchpad.widget` + `launchpadWidgets`)
+// ---------------------------------------------------------------------------
+
+/** Optional metadata registered via `ctx.get('launchpadWidgets')?.registerMeta(...)`. */
+export interface LaunchpadWidgetMeta {
+  /** Must match the `id` registered in slot `launchpad.widget`. */
+  readonly id: string
+  /** Owning npm package name (used for "Open Owning Plugin" fallback). */
+  readonly pluginName?: string
+  /** Optional `main` panel ID opened by `openApp()`. */
+  readonly panelId?: string
+  readonly title: string | (() => string)
+  readonly description?: string | (() => string)
+  /** Supported widget grid sizes; invalid or empty lists degrade to `['2x2']`. */
+  readonly sizes: readonly WidgetSize[]
+  /** Preferred initial size; defaults to `sizes[0]`. */
+  readonly defaultSize?: WidgetSize
+}
+
+/** Resolved, localized widget descriptor shown in the gallery and desktop cards. */
+export interface ResolvedLaunchpadWidget {
+  readonly id: string
+  readonly pluginName?: string
+  readonly panelId?: string
+  readonly title: string
+  readonly description?: string
+  readonly sizes: readonly WidgetSize[]
+  readonly defaultSize: WidgetSize
+  /** True when discovered purely from `launchpad.widget` slot registration without explicit metadata. */
+  readonly fromSlotFallback: boolean
+}
+
+/** Owner props passed to every widget rendered in the `launchpad.widget` list slot. */
+export interface LaunchpadWidgetOwnerProps {
+  /** Selected size token on the desktop. */
+  readonly size: WidgetSize
+  /** Effective rendered column span after viewport clamping. */
+  readonly cols: number
+  /** Effective rendered row span. */
+  readonly rows: number
+  /** Active DSH color scheme (`'light' | 'dark'`). */
+  readonly colorScheme: 'light' | 'dark'
+  /** Navigate to the widget's owning plugin panel or bundle settings page. */
+  readonly openApp: () => void
+}
+
+/** Public Cordis service interface exposed as `ctx.reflect.provide('launchpadWidgets', ...)`. */
+export interface LaunchpadWidgetsService {
+  registerMeta(meta: LaunchpadWidgetMeta): () => void
+  listWidgets(): readonly ResolvedLaunchpadWidget[]
+  getMeta(id: string): ResolvedLaunchpadWidget | undefined
+  subscribe(listener: () => void): () => void
+}
+
+// ---------------------------------------------------------------------------
+// Host Cordis Fetch route interfaces (for `src/host/`)
+// ---------------------------------------------------------------------------
+
+/** HTTP methods handled by Launchpad's wallpaper route. */
+export type HostFetchMethod = 'GET' | 'HEAD' | 'POST' | 'DELETE'
+
+/** Exact route registration object accepted by DSH `connection.fetch.register`. */
+export interface HostFetchRoute {
+  readonly path: string
+  readonly methods: readonly HostFetchMethod[]
+  readonly requestBody: 'buffered' | 'streaming'
+  readonly fetch: (request: Request) => Promise<Response>
+}
+
+/** Narrowed host context inside `ctx.inject(['connection'], ...)`. */
+export interface HostConnectionContext {
+  readonly connection: {
+    readonly fetch: {
+      register(route: HostFetchRoute): () => void | Promise<void>
+    }
+  }
+  effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
+}
+
+/** Minimal DSH host Cordis context contract consumed by `src/host/index.ts`. */
+export interface DshHostContext {
+  inject(deps: readonly ['connection'], callback: (ctx: HostConnectionContext) => void): void
+  effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
+  readonly logger?: {
+    info(...args: unknown[]): void
+    warn(...args: unknown[]): void
+    error(...args: unknown[]): void
+  }
+}

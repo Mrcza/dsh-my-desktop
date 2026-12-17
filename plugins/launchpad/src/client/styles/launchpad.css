@@ -1,0 +1,1513 @@
+/* ==========================================================================
+   @local/dsh-launchpad — iPadOS Boutique Visual System
+   Strictly scoped under `.dsh-lp-*` (zero bleed into DSH host styles).
+   Honors DSH light/dark themes (`body[data-ds-dark-theme]`), macOS/Windows
+   safe-area clearance (`--dsh-frame-top-clearance`, `--dsh-frame-leading-clearance`),
+   `corner-shape` continuous squircles + explicit `round` opt-out for pills/circles,
+   and `@media (prefers-reduced-motion: reduce)`.
+   ========================================================================== */
+
+.dsh-lp-root,
+.dsh-lp-modal-backdrop,
+.dsh-lp-drawer-backdrop,
+.dsh-lp-context-menu,
+.dsh-lp-drag-ghost,
+.dsh-lp-portal-scope,
+.dsh-lp-settings-slot-host {
+  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --lp-ink: var(--dsw-alias-label-primary, #171a20);
+  --lp-ink-secondary: var(--dsw-alias-label-secondary, #525965);
+  /* Use DSH's secondary token for tertiary/caption text so small labels keep
+     WCAG AA contrast on both light and dark glass surfaces. */
+  --lp-ink-tertiary: var(--dsw-alias-label-secondary, #525965);
+  --lp-accent: var(--dsw-alias-state-business-primary, #4176e6);
+  --lp-danger: var(--dsw-alias-state-error-primary, #e5484d);
+  --lp-success: var(--dsw-alias-state-success-primary, #22a06b);
+
+  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);
+  --lp-glass-bg: rgba(255, 255, 255, 0.68);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.48);
+  --lp-glass-hover: rgba(255, 255, 255, 0.92);
+  --lp-glass-border: rgba(15, 23, 42, 0.09);
+  --lp-glass-rim: rgba(255, 255, 255, 0.72);
+  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.24), 0 8px 24px -6px rgba(15, 23, 42, 0.12);
+  --lp-icon-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.22), 0 3px 8px -2px rgba(15, 23, 42, 0.12);
+  --lp-icon-shadow-hover: 0 16px 30px -6px rgba(15, 23, 42, 0.28), 0 6px 14px -3px rgba(15, 23, 42, 0.16);
+  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);
+
+  --lp-folder-glass: rgba(255, 255, 255, 0.52);
+  --lp-folder-border: rgba(255, 255, 255, 0.65);
+  --lp-dot-inactive: rgba(15, 23, 42, 0.22);
+  --lp-dot-active: rgba(15, 23, 42, 0.78);
+  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);
+
+  --lp-icon-size: 64px;
+  --lp-tile-label-color: var(--lp-ink);
+  --lp-tile-label-shadow: none;
+}
+
+.dsh-lp-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--lp-surface-base);
+  color: var(--lp-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: inherit;
+  isolation: isolate;
+}
+
+body[data-ds-dark-theme] .dsh-lp-root,
+body[data-ds-dark-theme] .dsh-lp-modal-backdrop,
+body[data-ds-dark-theme] .dsh-lp-drawer-backdrop,
+body[data-ds-dark-theme] .dsh-lp-context-menu,
+body[data-ds-dark-theme] .dsh-lp-drag-ghost,
+body[data-ds-dark-theme] .dsh-lp-portal-scope,
+body[data-ds-dark-theme] .dsh-lp-settings-slot-host,
+.dsh-lp-root[data-color-scheme="dark"],
+.dsh-lp-modal-backdrop[data-color-scheme="dark"],
+.dsh-lp-drawer-backdrop[data-color-scheme="dark"],
+.dsh-lp-context-menu[data-color-scheme="dark"],
+.dsh-lp-drag-ghost[data-color-scheme="dark"],
+.dsh-lp-portal-scope[data-color-scheme="dark"],
+.dsh-lp-settings-slot-host[data-color-scheme="dark"] {
+  --lp-surface-base: var(--dsw-alias-bg-base, #151618);
+  --lp-glass-bg: rgba(34, 37, 44, 0.68);
+  --lp-glass-bg-strong: rgba(30, 33, 40, 0.86);
+  --lp-glass-bg-subtle: rgba(42, 46, 54, 0.44);
+  --lp-glass-hover: rgba(54, 58, 68, 0.78);
+  --lp-glass-border: rgba(255, 255, 255, 0.11);
+  --lp-glass-rim: rgba(255, 255, 255, 0.16);
+  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.26), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.44), 0 4px 14px -2px rgba(0, 0, 0, 0.28);
+  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.62), 0 10px 26px -6px rgba(0, 0, 0, 0.36);
+  --lp-icon-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.46), 0 4px 10px -2px rgba(0, 0, 0, 0.3);
+  --lp-icon-shadow-hover: 0 18px 34px -6px rgba(0, 0, 0, 0.56), 0 6px 14px -3px rgba(0, 0, 0, 0.34);
+  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);
+
+  --lp-folder-glass: rgba(255, 255, 255, 0.13);
+  --lp-folder-border: rgba(255, 255, 255, 0.19);
+  --lp-dot-inactive: rgba(255, 255, 255, 0.26);
+  --lp-dot-active: rgba(255, 255, 255, 0.92);
+  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);
+}
+
+/* Automatic high-contrast typography & chrome over local image wallpapers */
+.dsh-lp-root.dsh-lp-on-wallpaper {
+  --lp-tile-label-color: #ffffff;
+  --lp-tile-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.64), 0 0 12px rgba(0, 0, 0, 0.3);
+  --lp-dot-inactive: rgba(255, 255, 255, 0.42);
+  --lp-dot-active: #ffffff;
+}
+
+.dsh-lp-root[data-compact="true"] {
+  --lp-icon-size: 56px;
+}
+
+/* ==========================================================================
+   Background & Local Wallpaper Layer
+   ========================================================================== */
+
+.dsh-lp-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dsh-lp-preset-minimal {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--lp-surface-base) 0%,
+    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink)) 100%
+  );
+}
+
+.dsh-lp-preset-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),
+    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),
+    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),
+    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),
+    var(--lp-surface-base);
+}
+
+body[data-ds-dark-theme] .dsh-lp-preset-glow,
+.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-preset-glow {
+  background:
+    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),
+    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),
+    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),
+    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),
+    var(--lp-surface-base);
+}
+
+.dsh-lp-preset-dotgrid {
+  position: absolute;
+  inset: 0;
+  background-color: var(--lp-surface-base);
+  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);
+  background-size: 24px 24px;
+  background-position: center center;
+}
+
+.dsh-lp-wallpaper-canvas {
+  position: absolute;
+  inset: 0;
+  will-change: transform, filter;
+  transition: filter 180ms ease, transform 220ms var(--lp-ease-out);
+}
+
+.dsh-lp-scrim {
+  position: absolute;
+  inset: 0;
+  background-color: #000000;
+  transition: opacity 180ms ease;
+}
+
+/* ==========================================================================
+   Top Safe-Area Toolbar
+   ========================================================================== */
+
+.dsh-lp-header {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: calc(var(--dsh-frame-top-clearance, 0px) + 14px);
+  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 24px);
+  padding-right: 24px;
+  padding-bottom: 6px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dsh-lp-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--lp-glass-bg);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-sm);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  pointer-events: auto;
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar {
+  background: rgba(24, 26, 32, 0.42);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.26);
+}
+
+.dsh-lp-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  corner-shape: round;
+  background: transparent;
+  color: var(--lp-ink-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--lp-ease-spring);
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dsh-lp-toolbar-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));
+  color: var(--lp-ink);
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.dsh-lp-toolbar-btn[aria-expanded="true"],
+.dsh-lp-toolbar-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--lp-accent) 16%, transparent);
+  color: var(--lp-accent);
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded="true"],
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active="true"] {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.dsh-lp-toolbar-btn:active {
+  transform: scale(0.92);
+}
+
+.dsh-lp-toolbar-btn:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Main Carousel Stage & Responsive Grid
+   ========================================================================== */
+
+.dsh-lp-stage {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;
+}
+
+.dsh-lp-stage[data-dimmed="true"] {
+  transform: scale(0.985);
+  opacity: 0.42;
+  filter: blur(2.5px);
+  pointer-events: none;
+}
+
+.dsh-lp-carousel-viewport {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.dsh-lp-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  transition: transform 400ms var(--lp-ease-spring);
+}
+
+.dsh-lp-page-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 44px 12px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.dsh-lp-root[data-compact="true"] .dsh-lp-page-slide {
+  padding: 6px 20px 10px;
+}
+
+.dsh-lp-grid {
+  --dsh-lp-cols: 5;
+  --dsh-lp-rows: 4;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--dsh-lp-cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(112px, 1fr));
+  column-gap: 18px;
+  row-gap: 16px;
+  width: 100%;
+  max-width: 960px;
+  height: 100%;
+  max-height: 544px;
+  box-sizing: border-box;
+  align-items: stretch;
+  justify-items: stretch;
+}
+
+.dsh-lp-root[data-cols="4"] .dsh-lp-grid {
+  max-width: 760px;
+  column-gap: 14px;
+}
+
+.dsh-lp-root[data-cols="3"] .dsh-lp-grid {
+  max-width: 520px;
+  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(98px, 1fr));
+  column-gap: 10px;
+  row-gap: 12px;
+}
+
+.dsh-lp-grid-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  transition: transform 240ms var(--lp-ease-spring), opacity 180ms ease;
+}
+
+.dsh-lp-grid-cell-widget {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.dsh-lp-grid-cell[data-drag-origin="true"] {
+  opacity: 0.24;
+  transform: scale(0.95);
+}
+
+.dsh-lp-placeholder-outline {
+  position: absolute;
+  inset: 6px;
+  border-radius: 22px;
+  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--lp-accent) 6%, transparent);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   App Icon Tile & iPadOS Continuous-Curve Squircle
+   ========================================================================== */
+
+.dsh-lp-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 112px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+  transition: transform 220ms var(--lp-ease-spring);
+}
+
+.dsh-lp-tile:focus-visible .dsh-lp-squircle,
+.dsh-lp-tile:focus-visible .dsh-lp-folder-squircle {
+  outline: 2.5px solid var(--lp-accent);
+  outline-offset: 3px;
+}
+
+.dsh-lp-squircle-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dsh-lp-squircle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lp-icon-size);
+  height: var(--lp-icon-size);
+  border-radius: 22.5%;
+  overflow: hidden;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.44),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.16),
+    var(--lp-icon-shadow);
+  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);
+  will-change: transform;
+}
+
+@supports (corner-shape: superellipse(2)) {
+  .dsh-lp-squircle,
+  .dsh-lp-folder-squircle,
+  .dsh-lp-mini-squircle {
+    corner-shape: superellipse(2);
+  }
+}
+
+/* Subtle Apple-style upper specular sheen */
+.dsh-lp-squircle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.05) 38%,
+    rgba(255, 255, 255, 0) 54%
+  );
+  pointer-events: none;
+}
+
+.dsh-lp-squircle[data-custom-icon="true"],
+.dsh-lp-mini-squircle[data-custom-icon="true"] {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 244, 249, 0.92) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+body[data-ds-dark-theme] .dsh-lp-squircle[data-custom-icon="true"],
+body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon="true"],
+.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],
+.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"],
+.dsh-lp-modal-backdrop[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],
+.dsh-lp-modal-backdrop[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"],
+.dsh-lp-drag-ghost[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],
+.dsh-lp-drag-ghost[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"] {
+  background: linear-gradient(155deg, rgba(48, 52, 64, 0.94) 0%, rgba(32, 35, 44, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dsh-lp-squircle-custom-img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.dsh-lp-squircle-custom-img[data-padded="true"] {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+
+.dsh-lp-squircle-glyph {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
+  pointer-events: none;
+}
+
+.dsh-lp-squircle-monogram {
+  position: relative;
+  z-index: 1;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .dsh-lp-tile:hover .dsh-lp-squircle,
+  .dsh-lp-tile:hover .dsh-lp-folder-squircle {
+    transform: translateY(-2px) scale(1.045);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.5),
+      inset 0 -1px 1.5px rgba(0, 0, 0, 0.16),
+      var(--lp-icon-shadow-hover);
+  }
+}
+
+.dsh-lp-tile:active .dsh-lp-squircle,
+.dsh-lp-tile:active .dsh-lp-folder-squircle {
+  transform: scale(0.94);
+}
+
+.dsh-lp-tile-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.005em;
+  text-align: center;
+  color: var(--lp-tile-label-color);
+  text-shadow: var(--lp-tile-label-shadow);
+  word-break: break-word;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Folder Tile (Live 2×2 Miniature Grid) & Merge Halo
+   ========================================================================== */
+
+.dsh-lp-folder-squircle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 5px;
+  padding: 8px;
+  box-sizing: border-box;
+  width: var(--lp-icon-size);
+  height: var(--lp-icon-size);
+  border-radius: 22.5%;
+  background: var(--lp-folder-glass);
+  border: 1px solid var(--lp-folder-border);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.42),
+    var(--lp-icon-shadow);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.dsh-lp-mini-squircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 24%;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.dsh-lp-mini-squircle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Hover 350ms Folder Merge Halo */
+.dsh-lp-merge-ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 26%;
+  background: rgba(255, 255, 255, 0.26);
+  border: 2px solid color-mix(in srgb, var(--lp-accent) 76%, #ffffff);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--lp-accent) 18%, transparent),
+    inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  pointer-events: none;
+  animation: dsh-lp-merge-pop 220ms var(--lp-ease-spring) forwards;
+}
+
+.dsh-lp-merge-badge {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(20, 24, 34, 0.86);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  z-index: 5;
+  animation: dsh-lp-fade-in 140ms ease;
+}
+
+.dsh-lp-tile[data-merge-target="true"] .dsh-lp-squircle,
+.dsh-lp-tile[data-merge-target="true"] .dsh-lp-folder-squircle {
+  transform: scale(0.9);
+}
+
+@keyframes dsh-lp-merge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dsh-lp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==========================================================================
+   Edge-Drag Page Flip Hotzones (48px left/right)
+   ========================================================================== */
+
+.dsh-lp-edge-zone {
+  position: absolute;
+  top: 72px;
+  bottom: 108px;
+  width: 48px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease, background-color 180ms ease;
+}
+
+.dsh-lp-edge-zone-left {
+  left: 0;
+  border-radius: 0 20px 20px 0;
+}
+
+.dsh-lp-edge-zone-right {
+  right: 0;
+  border-radius: 20px 0 0 20px;
+}
+
+.dsh-lp-edge-zone[data-visible="true"] {
+  opacity: 0.65;
+}
+
+.dsh-lp-edge-zone[data-armed="true"] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--lp-accent) 16%, var(--lp-glass-bg));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--lp-shadow-sm);
+}
+
+.dsh-lp-edge-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--lp-ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-edge-pill {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ==========================================================================
+   Pointer Drag Ghost Layer
+   ========================================================================== */
+
+.dsh-lp-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 960;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));
+}
+
+.dsh-lp-drag-ghost .dsh-lp-squircle,
+.dsh-lp-drag-ghost .dsh-lp-folder-squircle {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    var(--lp-icon-shadow-drag);
+}
+
+/* ==========================================================================
+   Bottom Fixed Dock: Page Dots + Spotlight Chat Pill
+   ========================================================================== */
+
+.dsh-lp-footer {
+  position: relative;
+  z-index: 30;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 20px 22px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dsh-lp-page-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--lp-glass-bg-subtle);
+  border: 1px solid var(--lp-glass-border);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  pointer-events: auto;
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-page-dots {
+  background: rgba(18, 20, 26, 0.34);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.dsh-lp-page-dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  corner-shape: round;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dsh-lp-page-dot::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--lp-dot-inactive);
+  transition: width 240ms var(--lp-ease-spring), background-color 180ms ease, transform 140ms ease;
+}
+
+.dsh-lp-page-dot:hover::before {
+  transform: scale(1.22);
+}
+
+.dsh-lp-page-dot[aria-selected="true"]::before {
+  width: 20px;
+  background: var(--lp-dot-active);
+}
+
+.dsh-lp-page-dot:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: -2px;
+}
+
+.dsh-lp-spotlight-slot,
+.dsh-lp-spotlight-dock {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   Empty State
+   ========================================================================== */
+
+.dsh-lp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 32px;
+  max-width: 380px;
+  text-align: center;
+  border-radius: 24px;
+  background: var(--lp-glass-bg);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+.dsh-lp-empty-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--lp-ink);
+}
+
+.dsh-lp-empty-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lp-ink-secondary);
+}
+
+/* ==========================================================================
+   Frosted Glass Folder Modal
+   ========================================================================== */
+
+.dsh-lp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 820;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(10, 14, 24, 0.34);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: dsh-lp-fade-in 180ms ease;
+}
+
+.dsh-lp-folder-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: min(410px, 92vw);
+  max-height: min(520px, 82vh);
+  padding: 24px 24px 20px;
+  box-sizing: border-box;
+  border-radius: 32px;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  animation: dsh-lp-spring-in 260ms var(--lp-ease-spring);
+  transition: transform 220ms var(--lp-ease-spring), border-color 180ms ease;
+}
+
+.dsh-lp-folder-modal[data-drag-leaving="true"] {
+  transform: scale(0.96);
+  border-color: color-mix(in srgb, var(--lp-accent) 60%, transparent);
+}
+
+.dsh-lp-folder-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+}
+
+.dsh-lp-folder-title-btn {
+  max-width: 85%;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.dsh-lp-folder-title-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.06));
+}
+
+.dsh-lp-folder-title-input {
+  width: 85%;
+  padding: 5px 12px;
+  border: 1.5px solid var(--lp-accent);
+  border-radius: 10px;
+  background: var(--lp-glass-bg);
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dsh-lp-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  width: 100%;
+  padding: 6px 4px;
+  overflow-y: auto;
+  max-height: 360px;
+  box-sizing: border-box;
+  justify-items: center;
+}
+
+.dsh-lp-folder-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--lp-ink-tertiary);
+}
+
+@keyframes dsh-lp-spring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Boutique Frosted Context Menu
+   ========================================================================== */
+
+.dsh-lp-context-menu {
+  position: fixed;
+  z-index: 940;
+  min-width: 208px;
+  max-width: 272px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);
+  transform-origin: top left;
+}
+
+@keyframes dsh-lp-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.dsh-lp-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.dsh-lp-menu-item:hover:not(:disabled),
+.dsh-lp-menu-item:focus-visible:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));
+}
+
+.dsh-lp-menu-item:focus-visible:not(:disabled) {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: -2px;
+}
+
+.dsh-lp-menu-item[data-danger="true"] {
+  color: var(--lp-danger);
+}
+
+.dsh-lp-menu-item[data-danger="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lp-danger) 12%, transparent);
+}
+
+.dsh-lp-menu-item:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+.dsh-lp-menu-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--lp-glass-border);
+}
+
+.dsh-lp-menu-section-label {
+  padding: 5px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lp-ink-tertiary);
+  letter-spacing: 0.02em;
+}
+
+.dsh-lp-menu-size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 8px 6px;
+}
+
+.dsh-lp-menu-size-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--lp-glass-border);
+  border-radius: 8px;
+  background: var(--lp-glass-bg-subtle);
+  color: var(--lp-ink-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.dsh-lp-menu-size-chip:hover {
+  border-color: var(--lp-accent);
+  color: var(--lp-ink);
+}
+
+.dsh-lp-menu-size-chip[data-active="true"] {
+  background: var(--lp-accent);
+  border-color: var(--lp-accent);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Icon Customize Dialog & Shared Modals / Drawers
+   ========================================================================== */
+
+.dsh-lp-modal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(440px, 92vw);
+  max-height: 86vh;
+  padding: 22px 24px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  overflow-y: auto;
+  animation: dsh-lp-spring-in 240ms var(--lp-ease-spring);
+  color: var(--lp-ink);
+}
+
+.dsh-lp-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dsh-lp-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+
+.dsh-lp-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.06));
+  color: var(--lp-ink-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dsh-lp-modal-close:hover {
+  background: var(--dsw-alias-interactive-bg-active, rgba(15, 23, 42, 0.12));
+  color: var(--lp-ink);
+}
+
+.dsh-lp-customize-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--lp-glass-bg-subtle);
+  border: 1px solid var(--lp-glass-border);
+}
+
+.dsh-lp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dsh-lp-field-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lp-ink-secondary);
+}
+
+.dsh-lp-input {
+  width: 100%;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  border: 1px solid var(--lp-glass-border);
+  background: var(--lp-glass-bg);
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dsh-lp-input:focus {
+  border-color: var(--lp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-accent) 18%, transparent);
+}
+
+.dsh-lp-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dsh-lp-palette-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  corner-shape: round;
+  cursor: pointer;
+  transition: transform 160ms var(--lp-ease-spring), border-color 140ms ease, box-shadow 140ms ease;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.dsh-lp-palette-swatch:hover {
+  transform: scale(1.1);
+}
+
+.dsh-lp-palette-swatch[aria-pressed="true"] {
+  border-color: var(--lp-ink);
+  box-shadow: 0 0 0 2px var(--lp-glass-bg-strong), 0 0 0 4px var(--lp-accent);
+}
+
+.dsh-lp-palette-auto {
+  background: conic-gradient(from 30deg, #5b6cf9, #f59e0b, #10b981, #ef4444, #8b5cf6, #5b6cf9);
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.dsh-lp-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lp-ink-tertiary);
+}
+
+.dsh-lp-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.dsh-lp-modal-actions-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ==========================================================================
+   Shared Buttons, Glass Drawers & Widget Surface
+   ========================================================================== */
+
+.dsh-lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lp-glass-border);
+  background: var(--lp-glass-bg);
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, transform 120ms var(--lp-ease-spring);
+}
+
+.dsh-lp-btn:hover:not(:disabled) {
+  background: var(--lp-glass-hover);
+}
+
+.dsh-lp-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.dsh-lp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dsh-lp-btn-primary {
+  background: var(--lp-accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.dsh-lp-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lp-accent) 88%, #000000);
+}
+
+.dsh-lp-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--lp-ink-secondary);
+}
+
+.dsh-lp-btn-ghost:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));
+  color: var(--lp-ink);
+}
+
+.dsh-lp-btn-danger {
+  background: color-mix(in srgb, var(--lp-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--lp-danger) 28%, transparent);
+  color: var(--lp-danger);
+}
+
+.dsh-lp-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lp-danger) 20%, transparent);
+}
+
+.dsh-lp-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 810;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(10, 14, 24, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: dsh-lp-fade-in 160ms ease;
+}
+
+.dsh-lp-drawer-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 94vw);
+  height: 100%;
+  padding: calc(var(--dsh-frame-top-clearance, 0px) + 18px) 22px 24px;
+  box-sizing: border-box;
+  background: var(--lp-glass-bg-strong);
+  border-left: 1px solid var(--lp-glass-border);
+  box-shadow: var(--lp-shadow-lg);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  overflow-y: auto;
+  color: var(--lp-ink);
+  animation: dsh-lp-slide-in-right 240ms var(--lp-ease-spring);
+}
+
+@keyframes dsh-lp-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.dsh-lp-widget-surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--lp-glass-bg);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-sm);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  color: var(--lp-ink);
+  box-sizing: border-box;
+  transition: transform 220ms var(--lp-ease-spring), box-shadow 220ms ease, border-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .dsh-lp-widget-surface:hover {
+    box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);
+  }
+}
+
+/* ==========================================================================
+   In-Desktop Floating Toast / Undo Banner
+   ========================================================================== */
+
+.dsh-lp-toast {
+  position: absolute;
+  top: calc(var(--dsh-frame-top-clearance, 0px) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(460px, 88vw);
+  padding: 8px 14px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  color: var(--lp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  animation: dsh-lp-toast-in 220ms var(--lp-ease-spring);
+}
+
+.dsh-lp-settings-slot-host {
+  position: relative;
+  color: var(--lp-ink);
+}
+
+.dsh-lp-toast[data-tone="danger"],
+.dsh-lp-toast.is-danger {
+  border-color: color-mix(in srgb, var(--lp-danger) 36%, transparent);
+}
+
+.dsh-lp-toast[data-tone="success"],
+.dsh-lp-toast.is-success {
+  border-color: color-mix(in srgb, var(--lp-success) 36%, transparent);
+}
+
+.dsh-lp-toast-text {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.dsh-lp-toast-undo {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 999px;
+  corner-shape: round;
+  background: color-mix(in srgb, var(--lp-accent) 16%, transparent);
+  color: var(--lp-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dsh-lp-toast-undo:hover {
+  background: color-mix(in srgb, var(--lp-accent) 24%, transparent);
+}
+
+.dsh-lp-toast-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  corner-shape: round;
+  background: transparent;
+  color: var(--lp-ink-secondary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dsh-lp-toast-dismiss:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.08));
+  color: var(--lp-ink);
+}
+
+.dsh-lp-toast-dismiss:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
+}
+
+@keyframes dsh-lp-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion Compliance
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-lp-root *,
+  .dsh-lp-modal-backdrop,
+  .dsh-lp-folder-modal,
+  .dsh-lp-modal-card,
+  .dsh-lp-drawer-backdrop,
+  .dsh-lp-drawer-panel,
+  .dsh-lp-context-menu,
+  .dsh-lp-toast {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

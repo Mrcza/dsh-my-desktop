@@ -1,0 +1,831 @@
+/**
+ * Dual-write reactive store for `@local/dsh-launchpad`.
+ *
+ * Persistence architecture:
+ * - Warm start: synchronous read from `localStorage['dsh.launchpad.cache.v1']`
+ *   so the desktop renders immediately with zero white flash.
+ * - Authoritative sync: subscribes to `ctx.configForms.get('dsh-launchpad')`
+ *   with a `pendingWrites` + `dirtyFields` echo guard so a 250ms debounced write
+ *   or in-flight Host echo NEVER snaps an actively dragged icon back.
+ * - Atomic batch writes: coalesces rapid changes over 250ms and writes dirty
+ *   fields atomically via `form.mutate(...)` (falling back to `form.set(...)`).
+ */
+import { useSyncExternalStore } from 'react'
+import {
+  LAUNCHPAD_CACHE_KEY,
+  LAUNCHPAD_NAMESPACE,
+  type BackgroundConfig,
+  type DesktopLayoutV1,
+  type DiscoveredApp,
+  type DisplacedShortcutRecord,
+  type IconOverride,
+  type IconOverridesMap,
+  type LaunchpadConfigSnapshot,
+  type LaunchpadHostConfig,
+  type VisibilityConfig,
+  type WidgetDesktopItem,
+  type WidgetSize,
+} from '../../shared/types.ts'
+import {
+  createDefaultSnapshot,
+  findItemLocation,
+  parseHostConfig,
+  parseWarmCacheJson,
+  placeItemInFirstFreeSlot,
+  placeItemWithReflow,
+  pruneEmptyTrailingPages,
+  reconcileLayout,
+  removeItemFromLayout,
+  resetLayoutToDefault,
+  resizeWidget as resizeWidgetInLayout,
+  sanitizeBackgroundConfig,
+  serializeLayoutJson,
+  serializeSnapshotToHostConfig,
+  serializeWarmCache,
+} from '../../shared/index.ts'
+import type {
+  DshClientContext,
+  DshConfigFormHandle,
+  DshSettingsPathOp,
+} from '../dsh-types.ts'
+
+const DEBOUNCE_MS = 250
+const DEFAULT_TOAST_MS = 4500
+
+export interface LaunchpadToastMessage {
+  readonly id: number
+  readonly text: string
+  readonly tone?: 'neutral' | 'success' | 'danger'
+  readonly undoLabel?: string
+  readonly onUndo?: () => void
+}
+
+export interface LaunchpadStoreState {
+  readonly openOnStartup: boolean
+  readonly layout: DesktopLayoutV1
+  readonly background: BackgroundConfig
+  readonly iconOverrides: IconOverridesMap
+  readonly visibility: VisibilityConfig
+  readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
+  readonly activePageIndex: number
+  readonly hydrated: boolean
+  readonly configWritable: boolean
+  readonly saveError: boolean
+  readonly wallpaperMissing: boolean
+  readonly toast: LaunchpadToastMessage | null
+}
+
+export interface ReconcileOptions {
+  /** Only prune missing items & persist once Host Config and bundle discovery have settled. */
+  readonly allowPruneAndPersist?: boolean
+  readonly registeredWidgetIds?: ReadonlySet<string>
+}
+
+export interface LaunchpadStore {
+  getSnapshot(): LaunchpadStoreState
+  subscribe(listener: () => void): () => void
+  dispose(): void
+
+  setActivePageIndex(index: number): void
+  setWallpaperMissing(missing: boolean): void
+  showToast(toast: Omit<LaunchpadToastMessage, 'id'>, durationMs?: number): void
+  dismissToast(): void
+
+  setOpenOnStartup(value: boolean): void
+  setLayout(nextLayout: DesktopLayoutV1, nextPageIndex?: number): void
+  updateLayout(
+    updater: (current: DesktopLayoutV1) => DesktopLayoutV1,
+    nextPageIndex?: number,
+  ): void
+  reconcileWithApps(apps: readonly DiscoveredApp[], options?: ReconcileOptions): void
+  resetLayout(apps: readonly DiscoveredApp[]): void
+
+  hideApp(itemId: string, undoLabel: string, hiddenText: string): void
+  restoreApp(itemId: string): void
+  setBackgroundPluginShown(itemId: string, shown: boolean): void
+  setIconOverride(itemId: string, override: IconOverride | null): void
+  addWidget(widgetId: string, size: WidgetSize, pageIndex?: number): string
+  resizeWidget(itemId: string, newSize: WidgetSize): void
+  removeWidget(itemId: string, undoLabel: string, removedText: string): void
+
+  updateBackground(patch: Partial<BackgroundConfig>): void
+  setBackground(next: BackgroundConfig): void
+  setDisplacedShortcuts(records: readonly DisplacedShortcutRecord[]): void
+}
+
+interface StorageLike {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+function getBrowserStorage(): StorageLike | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null
+    return window.localStorage
+  } catch (_err: unknown) {
+    // Restricted storage contexts (e.g. privacy sandbox) safely run memory-only.
+    return null
+  }
+}
+
+function readWarmSnapshot(storage: StorageLike | null): LaunchpadConfigSnapshot {
+  if (!storage) return createDefaultSnapshot()
+  try {
+    const raw = storage.getItem(LAUNCHPAD_CACHE_KEY)
+    const parsed = parseWarmCacheJson(raw)
+    return parsed ? parsed.snapshot : createDefaultSnapshot()
+  } catch (_err: unknown) {
+    // Ignore storage read errors and start cleanly with defaults.
+    return createDefaultSnapshot()
+  }
+}
+
+function writeWarmSnapshot(storage: StorageLike | null, snapshot: LaunchpadConfigSnapshot): void {
+  if (!storage) return
+  try {
+    storage.setItem(LAUNCHPAD_CACHE_KEY, serializeWarmCache(snapshot))
+  } catch (_err: unknown) {
+    // Swallow quota or private-mode errors so UI stays responsive.
+  }
+}
+
+function generateInstanceUuid(): string {
+  const cryptoApi = (globalThis as { readonly crypto?: { randomUUID?: () => string } }).crypto
+  if (typeof cryptoApi?.randomUUID === 'function') {
+    return cryptoApi.randomUUID()
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function extractConfigSnapshot(state: LaunchpadStoreState): LaunchpadConfigSnapshot {
+  return {
+    openOnStartup: state.openOnStartup,
+    layout: state.layout,
+    background: state.background,
+    iconOverrides: state.iconOverrides,
+    visibility: state.visibility,
+    displacedShortcuts: state.displacedShortcuts,
+  }
+}
+
+function clampPageIndex(index: number, layout: DesktopLayoutV1): number {
+  const maxPage = Math.max(0, layout.pages.length - 1)
+  if (!Number.isFinite(index)) return 0
+  return Math.max(0, Math.min(Math.floor(index), maxPage))
+}
+
+function removeAppEverywhere(layout: DesktopLayoutV1, itemId: string): DesktopLayoutV1 {
+  const pagesWithoutApp = layout.pages.map((page) => ({
+    id: page.id,
+    items: page.items.flatMap((item) => {
+      if (item.kind === 'app' && item.itemId === itemId) return []
+      if (item.kind === 'folder' && item.children.includes(itemId)) {
+        const remaining = item.children.filter((cid) => cid !== itemId)
+        if (remaining.length === 0) return []
+        if (remaining.length === 1 && remaining[0] !== undefined) {
+          return [
+            {
+              kind: 'app' as const,
+              itemId: remaining[0],
+              col: item.col,
+              row: item.row,
+            },
+          ]
+        }
+        return [{ ...item, children: remaining }]
+      }
+      return [item]
+    }),
+  }))
+  return pruneEmptyTrailingPages({
+    version: 1,
+    pages: pagesWithoutApp.length > 0 ? pagesWithoutApp : layout.pages,
+  })
+}
+
+function findContainingTopLevelItem(
+  layout: DesktopLayoutV1,
+  itemId: string,
+): { readonly pageIndex: number; readonly item: DesktopLayoutV1['pages'][number]['items'][number] } | null {
+  for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
+    const page = layout.pages[pageIndex]
+    if (!page) continue
+    for (const item of page.items) {
+      if (item.kind === 'app' && item.itemId === itemId) return { pageIndex, item }
+      if (item.kind === 'folder' && item.children.includes(itemId)) return { pageIndex, item }
+    }
+  }
+  return null
+}
+
+/**
+ * Reinsert a hidden app without reverting unrelated edits made during the
+ * toast window: restore its original top-level app/folder, or reinsert it
+ * into a still-present folder at its previous index.
+ */
+function restoreHiddenAppLayout(
+  current: DesktopLayoutV1,
+  previous: DesktopLayoutV1,
+  itemId: string,
+): DesktopLayoutV1 {
+  const containing = findContainingTopLevelItem(previous, itemId)
+  if (!containing) return current
+
+  if (containing.item.kind === 'app') {
+    if (findItemLocation(current, containing.item.itemId)) return current
+    return placeItemWithReflow(
+      current,
+      containing.pageIndex,
+      containing.item,
+      containing.item.col,
+      containing.item.row,
+    )
+  }
+  if (containing.item.kind !== 'folder') return current
+
+  const prevFolder = containing.item
+  const currentFolderLoc = findItemLocation(current, prevFolder.itemId)
+  if (currentFolderLoc && currentFolderLoc.item.kind === 'folder') {
+    if (currentFolderLoc.item.children.includes(itemId)) return current
+    const prevIndex = prevFolder.children.indexOf(itemId)
+    const children = [...currentFolderLoc.item.children]
+    const insertAt =
+      prevIndex >= 0 ? Math.min(prevIndex, children.length) : children.length
+    children.splice(insertAt, 0, itemId)
+    return {
+      version: 1,
+      pages: current.pages.map((page, pageIndex) =>
+        pageIndex === currentFolderLoc.pageIndex
+          ? {
+              ...page,
+              items: page.items.map((item, itemIndex) =>
+                itemIndex === currentFolderLoc.itemIndex
+                  ? { ...currentFolderLoc.item, children }
+                  : item,
+              ),
+            }
+          : page,
+      ),
+    }
+  }
+
+  // The folder dissolved when its remaining child became a top-level app.
+  // Remove that dissolved child's current copy and restore the folder.
+  const childSet = new Set(prevFolder.children)
+  const cleaned = pruneEmptyTrailingPages({
+    version: 1,
+    pages: current.pages.map((page) => ({
+      ...page,
+      items: page.items.filter(
+        (item) => !(item.kind === 'app' && childSet.has(item.itemId)),
+      ),
+    })),
+  })
+  return placeItemWithReflow(
+    cleaned,
+    containing.pageIndex,
+    prevFolder,
+    prevFolder.col,
+    prevFolder.row,
+  )
+}
+
+function hostConfigsEqual(a: LaunchpadHostConfig, b: LaunchpadHostConfig): boolean {
+  return (
+    a.openOnStartup === b.openOnStartup &&
+    a.layoutJson === b.layoutJson &&
+    a.backgroundJson === b.backgroundJson &&
+    a.iconOverridesJson === b.iconOverridesJson &&
+    a.visibilityJson === b.visibilityJson &&
+    a.displacedShortcutsJson === b.displacedShortcutsJson
+  )
+}
+
+/**
+ * Create the singleton Launchpad dual-write store bound to DSH's `configForms`.
+ */
+export function createLaunchpadStore(
+  ctx: DshClientContext,
+  options?: {
+    readonly storage?: StorageLike | null
+    readonly debounceMs?: number
+  },
+): LaunchpadStore {
+  const storage = options?.storage !== undefined ? options.storage : getBrowserStorage()
+  const debounceMs = options?.debounceMs ?? DEBOUNCE_MS
+  const form: DshConfigFormHandle<LaunchpadHostConfig> | undefined =
+    ctx.configForms?.get<LaunchpadHostConfig>(LAUNCHPAD_NAMESPACE)
+
+  const warm = readWarmSnapshot(storage)
+  let state: LaunchpadStoreState = {
+    ...warm,
+    activePageIndex: 0,
+    hydrated: false,
+    configWritable: false,
+    saveError: false,
+    wallpaperMissing: false,
+    toast: null,
+  }
+
+  const listeners = new Set<() => void>()
+  const dirtyFields = new Set<keyof LaunchpadHostConfig>()
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+  let toastTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingWrites = 0
+  let toastSeq = 0
+  let disposed = false
+
+  const emit = (): void => {
+    for (const listener of [...listeners]) {
+      listener()
+    }
+  }
+
+  const setState = (patch: Partial<LaunchpadStoreState>): void => {
+    state = { ...state, ...patch }
+    emit()
+  }
+
+  const flushDirtyFields = async (): Promise<void> => {
+    if (disposed || !form || dirtyFields.size === 0) return
+
+    const fieldsToWrite = [...dirtyFields]
+    dirtyFields.clear()
+
+    const serialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
+    pendingWrites += 1
+    let accepted = true
+    try {
+      if (typeof form.mutate === 'function') {
+        const ops: DshSettingsPathOp[] = fieldsToWrite.map((field) => ({
+          op: 'set',
+          path: [field],
+          value: serialized[field],
+        }))
+        const ok = await form.mutate(ops)
+        accepted = ok !== false
+      } else {
+        for (const field of fieldsToWrite) {
+          const ok = await form.set(field, serialized[field])
+          if (ok === false) accepted = false
+        }
+      }
+    } catch (_err: unknown) {
+      // Transport/host failure keeps optimistic local state and surfaces non-blocking indicator.
+      accepted = false
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1)
+      if (!disposed) {
+        if (!accepted) {
+          // Keep the optimistic local state and requeue the failed fields so
+          // stale Host echoes cannot roll the user's change back. The next
+          // local edit retries them together (no tight automatic retry loop).
+          for (const field of fieldsToWrite) {
+            dirtyFields.add(field)
+          }
+        }
+        if (state.saveError !== !accepted) {
+          setState({ saveError: !accepted })
+        }
+        if (accepted) {
+          if (dirtyFields.size > 0) {
+            scheduleFlush()
+          } else if (pendingWrites === 0) {
+            adoptFromHost()
+          }
+        }
+      }
+    }
+  }
+
+  const scheduleFlush = (): void => {
+    if (disposed || !form) return
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer)
+    }
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null
+      void flushDirtyFields()
+    }, debounceMs)
+  }
+
+  const commitLocalChange = (
+    patch: Partial<LaunchpadStoreState>,
+    changedFields: readonly (keyof LaunchpadHostConfig)[],
+  ): void => {
+    const nextLayout = patch.layout ?? state.layout
+    const nextPageIndex =
+      patch.activePageIndex !== undefined
+        ? clampPageIndex(patch.activePageIndex, nextLayout)
+        : clampPageIndex(state.activePageIndex, nextLayout)
+
+    state = {
+      ...state,
+      ...patch,
+      activePageIndex: nextPageIndex,
+    }
+    writeWarmSnapshot(storage, extractConfigSnapshot(state))
+    for (const field of changedFields) {
+      dirtyFields.add(field)
+    }
+    emit()
+    scheduleFlush()
+  }
+
+  const adoptFromHost = (): void => {
+    if (disposed || !form) return
+    const snap = form.getSnapshot()
+    const nextHydrated = snap.status !== 'loading'
+    const nextWritable = snap.writable
+
+    // Never clobber in-flight local edits or active debounced writes with stale Host echoes.
+    if (pendingWrites > 0 || dirtyFields.size > 0) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable })
+      }
+      return
+    }
+
+    if (snap.status !== 'ready' || snap.value === undefined) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable })
+      }
+      return
+    }
+
+    const parsedHost = parseHostConfig(snap.value)
+    const currentSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
+    const incomingSerialized = serializeSnapshotToHostConfig(parsedHost)
+
+    if (hostConfigsEqual(currentSerialized, incomingSerialized)) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable })
+      }
+      return
+    }
+
+    const wallpaperChanged =
+      parsedHost.background.imageVersion !== state.background.imageVersion ||
+      parsedHost.background.mode !== state.background.mode
+
+    state = {
+      ...state,
+      ...parsedHost,
+      activePageIndex: clampPageIndex(state.activePageIndex, parsedHost.layout),
+      hydrated: nextHydrated,
+      configWritable: nextWritable,
+      wallpaperMissing: wallpaperChanged ? false : state.wallpaperMissing,
+    }
+    writeWarmSnapshot(storage, extractConfigSnapshot(state))
+    emit()
+  }
+
+  const unsubscribeForm = form ? form.subscribe(adoptFromHost) : () => {}
+  adoptFromHost()
+
+  const showToast = (
+    toast: Omit<LaunchpadToastMessage, 'id'>,
+    durationMs: number = DEFAULT_TOAST_MS,
+  ): void => {
+    if (toastTimer !== null) {
+      clearTimeout(toastTimer)
+      toastTimer = null
+    }
+    const id = ++toastSeq
+    setState({ toast: { ...toast, id } })
+    if (durationMs > 0) {
+      toastTimer = setTimeout(() => {
+        toastTimer = null
+        if (state.toast?.id === id) {
+          setState({ toast: null })
+        }
+      }, durationMs)
+    }
+  }
+
+  const dismissToast = (): void => {
+    if (toastTimer !== null) {
+      clearTimeout(toastTimer)
+      toastTimer = null
+    }
+    if (state.toast !== null) {
+      setState({ toast: null })
+    }
+  }
+
+  const store: LaunchpadStore = {
+    getSnapshot: () => state,
+
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+
+    dispose() {
+      disposed = true
+      unsubscribeForm()
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer)
+        debounceTimer = null
+      }
+      if (toastTimer !== null) {
+        clearTimeout(toastTimer)
+        toastTimer = null
+      }
+      listeners.clear()
+    },
+
+    setActivePageIndex(index) {
+      const clamped = clampPageIndex(index, state.layout)
+      if (clamped !== state.activePageIndex) {
+        setState({ activePageIndex: clamped })
+      }
+    },
+
+    setWallpaperMissing(missing) {
+      if (state.wallpaperMissing !== missing) {
+        setState({ wallpaperMissing: missing })
+      }
+    },
+
+    showToast,
+    dismissToast,
+
+    setOpenOnStartup(value) {
+      const next = Boolean(value)
+      if (state.openOnStartup === next) return
+      commitLocalChange({ openOnStartup: next }, ['openOnStartup'])
+    },
+
+    setLayout(nextLayout, nextPageIndex) {
+      const prevJson = serializeLayoutJson(state.layout)
+      const nextJson = serializeLayoutJson(nextLayout)
+      if (prevJson === nextJson && nextPageIndex === undefined) return
+      commitLocalChange(
+        {
+          layout: nextLayout,
+          ...(nextPageIndex !== undefined ? { activePageIndex: nextPageIndex } : {}),
+        },
+        ['layoutJson'],
+      )
+    },
+
+    updateLayout(updater, nextPageIndex) {
+      const nextLayout = updater(state.layout)
+      store.setLayout(nextLayout, nextPageIndex)
+    },
+
+    reconcileWithApps(apps, reconcileOpts) {
+      const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true
+      if (!allowPruneAndPersist) {
+        // Before Host config & remote bundles finish hydrating, append discovered
+        // visible apps non-destructively without pruning saved entries or writing back.
+        const presentAppIds = new Set<string>()
+        for (const page of state.layout.pages) {
+          for (const item of page.items) {
+            if (item.kind === 'app') presentAppIds.add(item.itemId)
+            else if (item.kind === 'folder') {
+              for (const childId of item.children) presentAppIds.add(childId)
+            }
+          }
+        }
+        const hiddenSet = new Set(state.visibility.hiddenIds)
+        const shownBgSet = new Set(state.visibility.shownBackgroundIds)
+        let nextLayout = state.layout
+        let added = false
+        for (const app of apps) {
+          if (hiddenSet.has(app.itemId)) continue
+          if (app.category === 'C' && !shownBgSet.has(app.itemId)) continue
+          if (presentAppIds.has(app.itemId)) continue
+          presentAppIds.add(app.itemId)
+          nextLayout = placeItemInFirstFreeSlot(nextLayout, {
+            kind: 'app',
+            itemId: app.itemId,
+            col: 0,
+            row: 0,
+          })
+          added = true
+        }
+        if (added) {
+          setState({
+            layout: nextLayout,
+            activePageIndex: clampPageIndex(state.activePageIndex, nextLayout),
+          })
+        }
+        return
+      }
+
+      const reconciled = reconcileLayout(
+        state.layout,
+        apps,
+        state.visibility,
+        reconcileOpts?.registeredWidgetIds,
+      )
+      if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
+        return
+      }
+      commitLocalChange({ layout: reconciled }, ['layoutJson'])
+    },
+
+    resetLayout(apps) {
+      const fresh = resetLayoutToDefault(apps, state.visibility)
+      commitLocalChange({ layout: fresh, activePageIndex: 0 }, ['layoutJson'])
+    },
+
+    hideApp(itemId, undoLabel, hiddenText) {
+      const prevLayout = state.layout
+      const prevVisibility = state.visibility
+
+      const nextHidden = prevVisibility.hiddenIds.includes(itemId)
+        ? prevVisibility.hiddenIds
+        : [...prevVisibility.hiddenIds, itemId]
+      const nextShownBg = prevVisibility.shownBackgroundIds.filter((id) => id !== itemId)
+      const nextVisibility: VisibilityConfig = {
+        hiddenIds: nextHidden,
+        shownBackgroundIds: nextShownBg,
+      }
+
+      const nextLayout = removeAppEverywhere(prevLayout, itemId)
+
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ['layoutJson', 'visibilityJson'],
+      )
+      showToast({
+        text: hiddenText,
+        tone: 'neutral',
+        undoLabel,
+        onUndo: () => {
+          const restoredLayout = restoreHiddenAppLayout(state.layout, prevLayout, itemId)
+          const shownSet = new Set(state.visibility.shownBackgroundIds)
+          if (prevVisibility.shownBackgroundIds.includes(itemId)) shownSet.add(itemId)
+          const nextVisibility: VisibilityConfig = {
+            hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
+            shownBackgroundIds: [...shownSet],
+          }
+          commitLocalChange(
+            { layout: restoredLayout, visibility: nextVisibility },
+            ['layoutJson', 'visibilityJson'],
+          )
+          dismissToast()
+        },
+      })
+    },
+
+    restoreApp(itemId) {
+      const nextHidden = state.visibility.hiddenIds.filter((id) => id !== itemId)
+      if (nextHidden.length === state.visibility.hiddenIds.length) return
+      const nextVisibility: VisibilityConfig = {
+        ...state.visibility,
+        hiddenIds: nextHidden,
+      }
+      const nextLayout = placeItemInFirstFreeSlot(state.layout, {
+        kind: 'app',
+        itemId,
+        col: 0,
+        row: 0,
+      })
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ['layoutJson', 'visibilityJson'],
+      )
+    },
+
+    setBackgroundPluginShown(itemId, shown) {
+      const hasShown = state.visibility.shownBackgroundIds.includes(itemId)
+      if (shown === hasShown && !state.visibility.hiddenIds.includes(itemId)) return
+      const nextVisibility: VisibilityConfig = {
+        hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
+        shownBackgroundIds: shown
+          ? hasShown
+            ? state.visibility.shownBackgroundIds
+            : [...state.visibility.shownBackgroundIds, itemId]
+          : state.visibility.shownBackgroundIds.filter((id) => id !== itemId),
+      }
+      const nextLayout = shown
+        ? placeItemInFirstFreeSlot(state.layout, {
+            kind: 'app',
+            itemId,
+            col: 0,
+            row: 0,
+          })
+        : removeAppEverywhere(state.layout, itemId)
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ['layoutJson', 'visibilityJson'],
+      )
+    },
+
+    setIconOverride(itemId, override) {
+      const next: Record<string, IconOverride> = { ...state.iconOverrides }
+      const customTitle = override?.customTitle?.trim()
+      const paletteId = override?.paletteId?.trim()
+      if (!override || (!customTitle && !paletteId)) {
+        delete next[itemId]
+      } else {
+        next[itemId] = {
+          ...(customTitle ? { customTitle } : {}),
+          ...(paletteId ? { paletteId } : {}),
+        }
+      }
+      commitLocalChange({ iconOverrides: next }, ['iconOverridesJson'])
+    },
+
+    addWidget(widgetId, size, pageIndex) {
+      const itemId = `widget:${widgetId}:${generateInstanceUuid()}`
+      const widgetItem: WidgetDesktopItem = {
+        kind: 'widget',
+        itemId,
+        widgetId,
+        size,
+        col: 0,
+        row: 0,
+      }
+      const targetPage = pageIndex ?? state.activePageIndex
+      const nextLayout = placeItemInFirstFreeSlot(state.layout, widgetItem, targetPage)
+      const placed = findItemLocation(nextLayout, itemId)
+      commitLocalChange(
+        {
+          layout: nextLayout,
+          ...(placed ? { activePageIndex: placed.pageIndex } : {}),
+        },
+        ['layoutJson'],
+      )
+      return itemId
+    },
+
+    resizeWidget(itemId, newSize) {
+      const nextLayout = resizeWidgetInLayout(state.layout, itemId, newSize)
+      if (nextLayout === state.layout) return
+      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
+    },
+
+    removeWidget(itemId, undoLabel, removedText) {
+      const prevLayout = state.layout
+      const prevLocation = findItemLocation(prevLayout, itemId)
+      const nextLayout = removeItemFromLayout(prevLayout, itemId)
+      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return
+      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
+      showToast({
+        text: removedText,
+        tone: 'neutral',
+        undoLabel,
+        onUndo: () => {
+          const current = state.layout
+          let restored = current
+          if (
+            prevLocation &&
+            prevLocation.item.kind === 'widget' &&
+            !findItemLocation(current, itemId)
+          ) {
+            restored = placeItemWithReflow(
+              current,
+              prevLocation.pageIndex,
+              prevLocation.item,
+              prevLocation.item.col,
+              prevLocation.item.row,
+            )
+          }
+          commitLocalChange({ layout: restored }, ['layoutJson'])
+          dismissToast()
+        },
+      })
+    },
+
+    updateBackground(patch) {
+      const merged = sanitizeBackgroundConfig({ ...state.background, ...patch })
+      const resetMissing =
+        patch.mode !== undefined || patch.imageVersion !== undefined
+      commitLocalChange(
+        {
+          background: merged,
+          ...(resetMissing ? { wallpaperMissing: false } : {}),
+        },
+        ['backgroundJson'],
+      )
+    },
+
+    setBackground(next) {
+      const sanitized = sanitizeBackgroundConfig(next)
+      commitLocalChange(
+        { background: sanitized, wallpaperMissing: false },
+        ['backgroundJson'],
+      )
+    },
+
+    setDisplacedShortcuts(records) {
+      commitLocalChange({ displacedShortcuts: [...records] }, ['displacedShortcutsJson'])
+    },
+  }
+
+  return store
+}
+
+/**
+ * Subscribe a React component to the Launchpad store snapshot.
+ */
+export function useLaunchpadStore(store: LaunchpadStore): LaunchpadStoreState {
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+}

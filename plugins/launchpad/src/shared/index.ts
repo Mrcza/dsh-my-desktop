@@ -1,0 +1,12 @@
+/**
+ * Barrel export for `@local/dsh-launchpad` pure shared domain types and engines.
+ */
+
+export * from './types.ts'
+export * from './grid-layout.ts'
+export * from './folder-ops.ts'
+export * from './plugin-merge.ts'
+export * from './shortcut-restore.ts'
+export * from './background.ts'
+export * from './icon-palette.ts'
+export * from './persistence.ts'

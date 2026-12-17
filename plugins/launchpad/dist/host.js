@@ -1,0 +1,691 @@
+// src/shared/types.ts
+var LAUNCHPAD_NAMESPACE = "dsh-launchpad";
+var WALLPAPER_API_PATH = "/api/launchpad/wallpaper";
+var WALLPAPER_MAX_BYTES = 25 * 1024 * 1024;
+var WALLPAPER_ALLOWED_MIMES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif"
+];
+
+// src/host/config-schema.ts
+import z from "@deepseek-ai/schemastery";
+var DEFAULT_LAUNCHPAD_HOST_CONFIG = {
+  openOnStartup: false,
+  layoutJson: "",
+  backgroundJson: "",
+  iconOverridesJson: "{}",
+  visibilityJson: "{}",
+  displacedShortcutsJson: "[]"
+};
+function createLaunchpadConfigSchema(schemastery) {
+  return schemastery.object({
+    openOnStartup: schemastery.boolean().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.openOnStartup).description("Automatically open the Launchpad desktop on DSH startup.").volatile(),
+    layoutJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical 5x4 coordinates.").volatile(),
+    backgroundJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).").volatile(),
+    iconOverridesJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.iconOverridesJson).description("Serialized per-app icon title and palette overrides JSON.").volatile(),
+    visibilityJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.visibilityJson).description("Serialized hidden app and opted-in background plugin visibility lists JSON.").volatile(),
+    displacedShortcutsJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.displacedShortcutsJson).description("Serialized original bindings of shortcuts displaced by Launchpad for bidirectional restore.").volatile()
+  });
+}
+var Config = createLaunchpadConfigSchema(z);
+
+// src/host/wallpaper-service.ts
+import { createHash, randomBytes } from "node:crypto";
+import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+var MULTIPART_ENVELOPE_OVERHEAD_BYTES = 256 * 1024;
+var DELETE_BODY_DRAIN_CAP_BYTES = 1024;
+var META_FILENAME = "wallpaper.meta.json";
+var SAFE_WALLPAPER_FILENAME_PATTERN = /^wallpaper\.(png|jpg|webp|gif|avif)$/;
+var CLEANABLE_WALLPAPER_IMAGE_PATTERN = /^wallpaper\.(png|jpe?g|webp|gif|avif)$/i;
+var CLEANABLE_TEMP_PATTERN = /^wallpaper\.(?:png|jpe?g|webp|gif|avif|meta\.json)\.tmp\..+$/i;
+var SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
+var MIME_TO_EXTENSION = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "image/avif": ".avif"
+};
+var ALLOWED_MIME_SET = new Set(WALLPAPER_ALLOWED_MIMES);
+var PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+var AVIF_DIRECT_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
+var AVIF_CONTAINER_BRANDS = /* @__PURE__ */ new Set(["mif1", "msf1", "miaf"]);
+var BodyTooLargeError = class extends Error {
+  constructor() {
+    super("Request body exceeds maximum allowed wallpaper size.");
+    this.name = "BodyTooLargeError";
+  }
+};
+function resolvePluginRootFromModuleUrl(moduleUrl) {
+  const moduleDir = dirname(fileURLToPath(moduleUrl));
+  const leaf = basename(moduleDir);
+  if (leaf === "dist") {
+    return dirname(moduleDir);
+  }
+  if (leaf === "host" && basename(dirname(moduleDir)) === "src") {
+    return dirname(dirname(moduleDir));
+  }
+  return moduleDir;
+}
+function resolveDefaultRuntimeDir(moduleUrl = import.meta.url) {
+  return join(resolvePluginRootFromModuleUrl(moduleUrl), "runtime");
+}
+function isAllowedMime(value) {
+  return ALLOWED_MIME_SET.has(value);
+}
+function normalizeMediaType(raw) {
+  if (!raw) return "";
+  const semicolon = raw.indexOf(";");
+  const base = semicolon === -1 ? raw : raw.slice(0, semicolon);
+  return base.trim().toLowerCase();
+}
+function readAsciiFourCC(bytes, offset) {
+  return String.fromCharCode(
+    bytes[offset] ?? 0,
+    bytes[offset + 1] ?? 0,
+    bytes[offset + 2] ?? 0,
+    bytes[offset + 3] ?? 0
+  );
+}
+function hasPrefix(bytes, prefix) {
+  if (bytes.byteLength < prefix.length) return false;
+  for (let i = 0; i < prefix.length; i++) {
+    if (bytes[i] !== prefix[i]) return false;
+  }
+  return true;
+}
+function isValidAvif(bytes) {
+  if (bytes.byteLength < 16) return false;
+  if (readAsciiFourCC(bytes, 4) !== "ftyp") return false;
+  const rawBoxSize = (bytes[0] ?? 0) * 16777216 + ((bytes[1] ?? 0) << 16) + ((bytes[2] ?? 0) << 8) + (bytes[3] ?? 0);
+  let headerOffset = 8;
+  let boxEnd;
+  if (rawBoxSize === 0) {
+    boxEnd = bytes.byteLength;
+  } else if (rawBoxSize === 1) {
+    if (bytes.byteLength < 24) return false;
+    const high = (bytes[8] ?? 0) * 16777216 + ((bytes[9] ?? 0) << 16) + ((bytes[10] ?? 0) << 8) + (bytes[11] ?? 0);
+    if (high !== 0) return false;
+    const low = (bytes[12] ?? 0) * 16777216 + ((bytes[13] ?? 0) << 16) + ((bytes[14] ?? 0) << 8) + (bytes[15] ?? 0);
+    if (low < 24 || low > bytes.byteLength) return false;
+    headerOffset = 16;
+    boxEnd = low;
+  } else {
+    if (rawBoxSize < 16 || rawBoxSize > bytes.byteLength) return false;
+    boxEnd = rawBoxSize;
+  }
+  if (boxEnd < headerOffset + 8) return false;
+  const majorBrand = readAsciiFourCC(bytes, headerOffset);
+  if (AVIF_DIRECT_BRANDS.has(majorBrand)) return true;
+  if (!AVIF_CONTAINER_BRANDS.has(majorBrand)) return false;
+  const compatibleStart = headerOffset + 8;
+  const scanEnd = Math.min(boxEnd, compatibleStart + 512);
+  for (let offset = compatibleStart; offset + 4 <= scanEnd; offset += 4) {
+    const brand = readAsciiFourCC(bytes, offset);
+    if (AVIF_DIRECT_BRANDS.has(brand)) return true;
+  }
+  return false;
+}
+function detectImageMime(bytes) {
+  if (bytes.byteLength === 0) return null;
+  if (hasPrefix(bytes, PNG_SIGNATURE)) {
+    return "image/png";
+  }
+  if (bytes.byteLength >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) {
+    return "image/jpeg";
+  }
+  if (bytes.byteLength >= 12 && readAsciiFourCC(bytes, 0) === "RIFF" && readAsciiFourCC(bytes, 8) === "WEBP") {
+    return "image/webp";
+  }
+  if (bytes.byteLength >= 6) {
+    const sig = String.fromCharCode(
+      bytes[0] ?? 0,
+      bytes[1] ?? 0,
+      bytes[2] ?? 0,
+      bytes[3] ?? 0,
+      bytes[4] ?? 0,
+      bytes[5] ?? 0
+    );
+    if (sig === "GIF87a" || sig === "GIF89a") {
+      return "image/gif";
+    }
+  }
+  if (isValidAvif(bytes)) {
+    return "image/avif";
+  }
+  return null;
+}
+function jsonResponse(payload, status, extraHeaders) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders
+    }
+  });
+}
+function errorResponse(status, error, options) {
+  const payload = {
+    ok: false,
+    error,
+    ...options?.maxBytes === void 0 ? {} : { maxBytes: options.maxBytes },
+    ...options?.message === void 0 ? {} : { message: options.message }
+  };
+  if (options?.headOnly) {
+    return new Response(null, {
+      status,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  }
+  return jsonResponse(payload, status);
+}
+function parseDeclaredContentLength(request) {
+  const raw = request.headers.get("content-length");
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+async function cancelBodySafely(body) {
+  if (body === null || body.locked) return;
+  try {
+    await body.cancel();
+  } catch (_cancelError) {
+  }
+}
+async function drainSmallBody(body) {
+  if (body === null || body.locked) return;
+  const reader = body.getReader();
+  let readBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      readBytes += value.byteLength;
+      if (readBytes > DELETE_BODY_DRAIN_CAP_BYTES) {
+        await reader.cancel();
+        return;
+      }
+    }
+  } catch (_drainError) {
+  } finally {
+    reader.releaseLock();
+  }
+}
+async function readStreamBounded(body, limitBytes, signal) {
+  if (body === null) return new Uint8Array(0);
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      signal?.throwIfAborted();
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limitBytes) {
+        await reader.cancel().catch(() => {
+        });
+        throw new BodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+function isErrnoCode(error, code) {
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
+function isSafeWallpaperFilename(filename) {
+  if (filename.length === 0) return false;
+  if (filename.includes("\0") || filename.includes("/") || filename.includes("\\")) return false;
+  if (basename(filename) !== filename) return false;
+  return SAFE_WALLPAPER_FILENAME_PATTERN.test(filename);
+}
+function resolveContainedPath(runtimeDir, filename) {
+  if (!isSafeWallpaperFilename(filename)) return null;
+  const root = resolve(runtimeDir);
+  const target = resolve(root, filename);
+  if (!target.startsWith(root + sep)) return null;
+  return target;
+}
+function parseWallpaperMeta(rawJson) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (_parseError) {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const candidate = parsed;
+  if (typeof candidate.filename !== "string" || !isSafeWallpaperFilename(candidate.filename) || typeof candidate.mime !== "string" || !isAllowedMime(candidate.mime) || typeof candidate.size !== "number" || !Number.isFinite(candidate.size) || candidate.size <= 0 || typeof candidate.updatedAt !== "string" || typeof candidate.sha256 !== "string" || !SHA256_HEX_PATTERN.test(candidate.sha256)) {
+    return null;
+  }
+  return {
+    filename: candidate.filename,
+    mime: candidate.mime,
+    size: candidate.size,
+    updatedAt: candidate.updatedAt,
+    sha256: candidate.sha256
+  };
+}
+function matchesIfNoneMatch(headerValue, etag) {
+  if (headerValue === null) return false;
+  const trimmed = headerValue.trim();
+  if (trimmed === "*") return true;
+  for (const rawPart of trimmed.split(",")) {
+    const token = rawPart.trim();
+    if (token === etag || token === `W/${etag}`) return true;
+  }
+  return false;
+}
+async function writeFileAtomic(targetPath, data) {
+  const tmpName = `${basename(targetPath)}.tmp.${process.pid}.${randomBytes(6).toString("hex")}`;
+  const tmpPath = join(dirname(targetPath), tmpName);
+  try {
+    await writeFile(tmpPath, data, { mode: 384 });
+    await rename(tmpPath, targetPath);
+  } catch (writeError) {
+    await rm(tmpPath, { force: true }).catch(() => {
+    });
+    throw writeError;
+  }
+}
+function createWallpaperService(options = {}) {
+  const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url));
+  const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES;
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  let disposed = false;
+  let writeQueue = Promise.resolve();
+  function withWriteLock(operation) {
+    const next = writeQueue.then(operation, operation);
+    writeQueue = next.then(
+      () => void 0,
+      () => void 0
+    );
+    return next;
+  }
+  async function readMeta() {
+    const metaPath = join(runtimeDir, META_FILENAME);
+    let raw;
+    try {
+      raw = await readFile(metaPath, "utf8");
+    } catch (readError) {
+      if (isErrnoCode(readError, "ENOENT")) return null;
+      throw readError;
+    }
+    return parseWallpaperMeta(raw);
+  }
+  async function handleGetOrHead(request) {
+    const isHead = request.method === "HEAD";
+    const meta = await readMeta();
+    if (meta === null) {
+      return errorResponse(404, "not_found", { headOnly: isHead });
+    }
+    const imagePath = resolveContainedPath(runtimeDir, meta.filename);
+    if (imagePath === null) {
+      return errorResponse(404, "not_found", { headOnly: isHead });
+    }
+    const url = new URL(request.url);
+    const versionParam = url.searchParams.get("v");
+    const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
+    let etag = `"${meta.sha256}"`;
+    let actualSize;
+    let bytes = null;
+    try {
+      const info = await lstat(imagePath);
+      if (!info.isFile()) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      if (info.size > maxBytes) {
+        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      }
+      if (isHead) {
+        actualSize = info.size;
+      } else {
+        if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ETag: etag,
+              "Cache-Control": cacheControl,
+              "X-Content-Type-Options": "nosniff"
+            }
+          });
+        }
+        const buf = await readFile(imagePath);
+        actualSize = buf.byteLength;
+        if (actualSize > maxBytes) {
+          return errorResponse(413, "file_too_large", { maxBytes });
+        }
+        const copy = new Uint8Array(buf.byteLength);
+        copy.set(buf);
+        bytes = copy;
+        if (actualSize !== meta.size) {
+          etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
+          if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: etag,
+                "Cache-Control": cacheControl,
+                "X-Content-Type-Options": "nosniff"
+              }
+            });
+          }
+        }
+      }
+    } catch (fsError) {
+      if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      throw fsError;
+    }
+    if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff"
+        }
+      });
+    }
+    const headers = {
+      "Content-Type": meta.mime,
+      "Content-Length": String(actualSize),
+      ETag: etag,
+      "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'"
+    };
+    if (isHead) {
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(bytes, { status: 200, headers });
+  }
+  async function extractUploadedPayload(request) {
+    const rawContentType = request.headers.get("content-type") ?? "";
+    const mediaType = normalizeMediaType(rawContentType);
+    const declaredLength = parseDeclaredContentLength(request);
+    if (mediaType === "multipart/form-data") {
+      const envelopeLimit = maxBytes + MULTIPART_ENVELOPE_OVERHEAD_BYTES;
+      if (declaredLength !== null && declaredLength > envelopeLimit) {
+        await cancelBodySafely(request.body);
+        return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+      }
+      let rawBody;
+      try {
+        rawBody = await readStreamBounded(request.body, envelopeLimit, request.signal);
+      } catch (readError) {
+        if (readError instanceof BodyTooLargeError) {
+          return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+        }
+        throw readError;
+      }
+      if (rawBody.byteLength === 0) {
+        return { ok: false, response: errorResponse(400, "empty_body", { message: "Request body is empty." }) };
+      }
+      let formData;
+      try {
+        const boundedRequest = new Request(request.url, {
+          method: "POST",
+          headers: { "content-type": rawContentType },
+          body: rawBody
+        });
+        formData = await boundedRequest.formData();
+      } catch (_formError) {
+        return {
+          ok: false,
+          response: errorResponse(400, "invalid_image", { message: "Malformed multipart/form-data payload." })
+        };
+      }
+      let fileEntry = null;
+      const preferred = formData.get("file");
+      if (preferred instanceof Blob) {
+        fileEntry = preferred;
+      } else {
+        for (const [, value] of formData.entries()) {
+          if (value instanceof Blob) {
+            fileEntry = value;
+            break;
+          }
+        }
+      }
+      if (fileEntry === null) {
+        return {
+          ok: false,
+          response: errorResponse(400, "empty_body", { message: "No image file field found in multipart payload." })
+        };
+      }
+      const partMime = normalizeMediaType(fileEntry.type);
+      if (partMime.length > 0 && partMime !== "application/octet-stream" && !isAllowedMime(partMime)) {
+        return {
+          ok: false,
+          response: errorResponse(415, "unsupported_media_type", {
+            message: `Unsupported wallpaper media type: ${partMime}`
+          })
+        };
+      }
+      if (fileEntry.size > maxBytes) {
+        return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+      }
+      if (fileEntry.size === 0) {
+        return { ok: false, response: errorResponse(400, "empty_body", { message: "Uploaded image file is empty." }) };
+      }
+      const bytes2 = new Uint8Array(await fileEntry.arrayBuffer());
+      if (bytes2.byteLength > maxBytes) {
+        return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+      }
+      return { ok: true, declaredMime: partMime, bytes: bytes2 };
+    }
+    if (!isAllowedMime(mediaType)) {
+      await cancelBodySafely(request.body);
+      return {
+        ok: false,
+        response: errorResponse(415, "unsupported_media_type", {
+          message: mediaType.length > 0 ? `Unsupported wallpaper Content-Type: ${mediaType}` : "Missing or unsupported Content-Type header."
+        })
+      };
+    }
+    if (declaredLength !== null && declaredLength > maxBytes) {
+      await cancelBodySafely(request.body);
+      return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+    }
+    let bytes;
+    try {
+      bytes = await readStreamBounded(request.body, maxBytes, request.signal);
+    } catch (readError) {
+      if (readError instanceof BodyTooLargeError) {
+        return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
+      }
+      throw readError;
+    }
+    if (bytes.byteLength === 0) {
+      return { ok: false, response: errorResponse(400, "empty_body", { message: "Request body is empty." }) };
+    }
+    return { ok: true, declaredMime: mediaType, bytes };
+  }
+  async function handlePost(request) {
+    if (disposed) {
+      return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+    }
+    const extracted = await extractUploadedPayload(request);
+    if (!extracted.ok) {
+      return extracted.response;
+    }
+    const { declaredMime, bytes } = extracted;
+    const detectedMime = detectImageMime(bytes);
+    if (detectedMime === null) {
+      if (declaredMime.length === 0 || declaredMime === "application/octet-stream") {
+        return errorResponse(415, "unsupported_media_type", {
+          message: "Uploaded file does not match a supported image format."
+        });
+      }
+      return errorResponse(400, "invalid_image", {
+        message: "Uploaded bytes do not match a valid PNG, JPEG, WebP, GIF, or AVIF image signature."
+      });
+    }
+    if (declaredMime.length > 0 && declaredMime !== "application/octet-stream" && declaredMime !== detectedMime) {
+      return errorResponse(400, "invalid_image", {
+        message: `Image signature (${detectedMime}) does not match declared Content-Type (${declaredMime}).`
+      });
+    }
+    const extension = MIME_TO_EXTENSION[detectedMime];
+    const filename = `wallpaper${extension}`;
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const persisted = await withWriteLock(async () => {
+      if (disposed) return null;
+      await mkdir(runtimeDir, { recursive: true, mode: 448 });
+      const targetPath = join(runtimeDir, filename);
+      await writeFileAtomic(targetPath, bytes);
+      const meta = {
+        filename,
+        mime: detectedMime,
+        size: bytes.byteLength,
+        updatedAt: now().toISOString(),
+        sha256
+      };
+      await writeFileAtomic(join(runtimeDir, META_FILENAME), `${JSON.stringify(meta, null, 2)}
+`);
+      let entries;
+      try {
+        entries = await readdir(runtimeDir);
+      } catch (_readdirError) {
+        entries = [];
+      }
+      await Promise.all(
+        entries.filter((entry) => entry !== filename && CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry)).map((stale) => rm(join(runtimeDir, stale), { force: true }))
+      );
+      return meta;
+    });
+    if (persisted === null) {
+      return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+    }
+    const payload = {
+      ok: true,
+      filename: persisted.filename,
+      mime: persisted.mime,
+      size: persisted.size,
+      updatedAt: persisted.updatedAt,
+      sha256: persisted.sha256
+    };
+    return jsonResponse(payload, 200);
+  }
+  async function handleDelete(request) {
+    await drainSmallBody(request.body);
+    if (disposed) {
+      return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+    }
+    await withWriteLock(async () => {
+      if (disposed) return;
+      let entries;
+      try {
+        entries = await readdir(runtimeDir);
+      } catch (readdirError) {
+        if (isErrnoCode(readdirError, "ENOENT")) return;
+        throw readdirError;
+      }
+      await Promise.all(
+        entries.filter(
+          (entry) => entry === META_FILENAME || CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry) || CLEANABLE_TEMP_PATTERN.test(entry)
+        ).map((target) => rm(join(runtimeDir, target), { force: true }))
+      );
+    });
+    return jsonResponse({ ok: true }, 200);
+  }
+  return {
+    runtimeDir,
+    maxBytes,
+    async handleRequest(request) {
+      const method = request.method.toUpperCase();
+      try {
+        if (method === "GET" || method === "HEAD") {
+          return await handleGetOrHead(request);
+        }
+        if (method === "POST") {
+          return await handlePost(request);
+        }
+        if (method === "DELETE") {
+          return await handleDelete(request);
+        }
+        return new Response(null, {
+          status: 405,
+          headers: {
+            Allow: "GET, HEAD, POST, DELETE",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return errorResponse(499, "internal_error", { message: "Request aborted." });
+        }
+        return errorResponse(500, "internal_error", {
+          message: error instanceof Error ? error.message : "Unexpected wallpaper service error."
+        });
+      }
+    },
+    dispose() {
+      disposed = true;
+    }
+  };
+}
+
+// src/host/index.ts
+var name = LAUNCHPAD_NAMESPACE;
+function apply(ctx) {
+  ctx.inject(["connection"], (connCtx) => {
+    const service = createWallpaperService({
+      runtimeDir: resolveDefaultRuntimeDir(import.meta.url)
+    });
+    connCtx.effect(
+      () => () => {
+        service.dispose();
+      },
+      `${LAUNCHPAD_NAMESPACE}: wallpaper-service`
+    );
+    connCtx.effect(
+      () => connCtx.connection.fetch.register({
+        path: WALLPAPER_API_PATH,
+        methods: ["GET", "HEAD", "POST", "DELETE"],
+        requestBody: "streaming",
+        fetch: (request) => service.handleRequest(request)
+      }),
+      `${LAUNCHPAD_NAMESPACE}: ${WALLPAPER_API_PATH}`
+    );
+  });
+}
+export {
+  Config,
+  DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  MIME_TO_EXTENSION,
+  apply,
+  createLaunchpadConfigSchema,
+  createWallpaperService,
+  detectImageMime,
+  name,
+  resolveDefaultRuntimeDir,
+  resolvePluginRootFromModuleUrl
+};
+//# sourceMappingURL=host.js.map

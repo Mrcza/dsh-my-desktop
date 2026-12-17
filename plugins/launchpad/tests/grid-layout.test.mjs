@@ -1,0 +1,457 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import {
+  CANONICAL_GRID_COLS,
+  CANONICAL_GRID_ROWS,
+  WIDGET_SIZES,
+  buildOccupancyMatrix,
+  canPlaceAt,
+  computeDragPreview,
+  createEmptyLayout,
+  findFirstFreeSlot,
+  getGridColumns,
+  getGridDimensions,
+  getItemSpan,
+  hasPageCollisions,
+  isWidgetSize,
+  itemsOverlap,
+  moveItemAcrossPages,
+  normalizeWidgetSize,
+  placeItemInFirstFreeSlot,
+  placeItemWithReflow,
+  projectPageForColumns,
+  pruneEmptyTrailingPages,
+  resizeWidget,
+  validateLayoutInvariants,
+} from '../src/shared/index.ts'
+
+function makeApp(id, col = 0, row = 0) {
+  return { kind: 'app', itemId: `panel:${id}`, col, row }
+}
+
+function makeWidget(id, size, col = 0, row = 0) {
+  return {
+    kind: 'widget',
+    itemId: `widget:test:${id}`,
+    widgetId: 'test:widget',
+    size,
+    col,
+    row,
+  }
+}
+
+function makeFullPageLayout(prefix = 'a') {
+  const items = []
+  let idx = 0
+  for (let row = 0; row < CANONICAL_GRID_ROWS; row += 1) {
+    for (let col = 0; col < CANONICAL_GRID_COLS; col += 1) {
+      items.push(makeApp(`${prefix}${idx}`, col, row))
+      idx += 1
+    }
+  }
+  return { version: 1, pages: [{ id: 'page-1', items }] }
+}
+
+function countAllItems(layout) {
+  let total = 0
+  for (const page of layout.pages) {
+    total += page.items.length
+  }
+  return total
+}
+
+function assertProjectedNoOverlaps(projected) {
+  const occupied = new Set()
+  for (const entry of projected.items) {
+    assert.ok(entry.col >= 0, `col ${entry.col} must be >= 0`)
+    assert.ok(entry.row >= 0, `row ${entry.row} must be >= 0`)
+    assert.ok(
+      entry.col + entry.colSpan <= projected.cols,
+      `item ${entry.item.itemId} exceeds projected cols (${entry.col}+${entry.colSpan} > ${projected.cols})`,
+    )
+    assert.ok(
+      entry.row + entry.rowSpan <= projected.rows,
+      `item ${entry.item.itemId} exceeds projected rows`,
+    )
+    for (let r = entry.row; r < entry.row + entry.rowSpan; r += 1) {
+      for (let c = entry.col; c < entry.col + entry.colSpan; c += 1) {
+        const key = `${c},${r}`
+        assert.equal(occupied.has(key), false, `projected overlap at ${key}`)
+        occupied.add(key)
+      }
+    }
+  }
+}
+
+test('responsive breakpoints map container width to 5, 4, or 3 columns with 4 rows', () => {
+  assert.deepEqual(getGridDimensions(1440), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(1040), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(1039), { cols: 4, rows: 4 })
+  assert.deepEqual(getGridDimensions(760), { cols: 4, rows: 4 })
+  assert.deepEqual(getGridDimensions(759), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(320), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(0), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(-100), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(Number.NaN), { cols: 3, rows: 4 })
+  assert.equal(getGridColumns(1100), 5)
+  assert.equal(getGridColumns(800), 4)
+  assert.equal(getGridColumns(600), 3)
+})
+
+test('widget size validation, invalid fallback to 2x2, and responsive span clamping', () => {
+  for (const size of WIDGET_SIZES) {
+    assert.equal(isWidgetSize(size), true)
+    assert.equal(normalizeWidgetSize(size), size)
+  }
+  assert.equal(isWidgetSize('5x5'), false)
+  assert.equal(isWidgetSize(''), false)
+  assert.equal(isWidgetSize(null), false)
+  assert.equal(normalizeWidgetSize('9x9'), '2x2')
+  assert.equal(normalizeWidgetSize(undefined), '2x2')
+
+  assert.deepEqual(getItemSpan({ kind: 'app' }, 5, 4), { cols: 1, rows: 1 })
+  assert.deepEqual(getItemSpan({ kind: 'folder' }, 3, 4), { cols: 1, rows: 1 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '1x2' }, 5, 4), { cols: 1, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '2x1' }, 5, 4), { cols: 2, rows: 1 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '2x2' }, 5, 4), { cols: 2, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '3x2' }, 5, 4), { cols: 3, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '4x2' }, 5, 4), { cols: 4, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '4x3' }, 5, 4), { cols: 4, rows: 3 })
+
+  // Clamping on narrow viewports and invalid widget sizes
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '4x3' }, 3, 4), { cols: 3, rows: 3 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '4x2' }, 3, 4), { cols: 3, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: '4x3' }, 3, 2), { cols: 3, rows: 2 })
+  assert.deepEqual(getItemSpan({ kind: 'widget', size: 'invalid' }, 5, 4), { cols: 2, rows: 2 })
+})
+
+test('occupancy matrix, collision detection, and first free slot finder', () => {
+  const w = makeWidget('w1', '2x2', 0, 0)
+  const a = makeApp('a1', 2, 0)
+  const matrix = buildOccupancyMatrix([w, a], 5, 4)
+
+  assert.equal(matrix[0][0], w.itemId)
+  assert.equal(matrix[1][1], w.itemId)
+  assert.equal(matrix[0][2], a.itemId)
+  assert.equal(matrix[0][3], null)
+
+  assert.equal(canPlaceAt(matrix, 0, 0, { cols: 1, rows: 1 }, 5, 4), false)
+  assert.equal(canPlaceAt(matrix, 3, 0, { cols: 2, rows: 2 }, 5, 4), true)
+  assert.equal(canPlaceAt(matrix, 4, 0, { cols: 2, rows: 1 }, 5, 4), false)
+  assert.equal(canPlaceAt(matrix, -1, 0, { cols: 1, rows: 1 }, 5, 4), false)
+
+  assert.equal(itemsOverlap(w, makeApp('x', 1, 1)), true)
+  assert.equal(itemsOverlap(w, a), false)
+  assert.equal(hasPageCollisions([w, a]), false)
+  assert.equal(hasPageCollisions([w, makeApp('x', 1, 1)]), true)
+
+  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 1, rows: 1 }), { col: 3, row: 0 })
+  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 2, rows: 2 }), { col: 3, row: 0 })
+  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 4, rows: 2 }), { col: 0, row: 2 })
+  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 2, rows: 2 }, 5, 4, w.itemId), {
+    col: 0,
+    row: 0,
+  })
+})
+
+test('placeItemWithReflow shifts colliding items in reading order without disturbing non-colliding items', () => {
+  const initial = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [makeApp('a', 0, 0), makeApp('b', 1, 0), makeApp('c', 3, 0)],
+      },
+    ],
+  }
+
+  // Drop new item x at (0,0): a -> (1,0), b -> (2,0), c stays at (3,0)!
+  const next = placeItemWithReflow(initial, 0, makeApp('x', 0, 0), 0, 0)
+  assert.equal(validateLayoutInvariants(next).valid, true)
+
+  const byId = new Map(next.pages[0].items.map((item) => [item.itemId, item]))
+  assert.deepEqual({ col: byId.get('panel:x').col, row: byId.get('panel:x').row }, { col: 0, row: 0 })
+  assert.deepEqual({ col: byId.get('panel:a').col, row: byId.get('panel:a').row }, { col: 1, row: 0 })
+  assert.deepEqual({ col: byId.get('panel:b').col, row: byId.get('panel:b').row }, { col: 2, row: 0 })
+  assert.deepEqual({ col: byId.get('panel:c').col, row: byId.get('panel:c').row }, { col: 3, row: 0 })
+
+  // Original layout must be untouched (immutability).
+  assert.equal(initial.pages[0].items.length, 3)
+  assert.equal(initial.pages[0].items[0].col, 0)
+})
+
+test('placeItemWithReflow handles full 20-cell page reorder in both directions without spurious overflow', () => {
+  const full = makeFullPageLayout('f')
+  assert.equal(full.pages[0].items.length, 20)
+
+  // Move last item (4,3) to (0,0): shifts all 19 other items forward, stays 1 page!
+  const movedToStart = placeItemWithReflow(full, 0, full.pages[0].items[19], 0, 0)
+  assert.equal(movedToStart.pages.length, 1)
+  assert.equal(movedToStart.pages[0].items.length, 20)
+  assert.equal(validateLayoutInvariants(movedToStart).valid, true)
+  const f19 = movedToStart.pages[0].items.find((i) => i.itemId === 'panel:f19')
+  assert.deepEqual({ col: f19.col, row: f19.row }, { col: 0, row: 0 })
+
+  // Move first item (0,0) to (4,3): displaced (4,3) wraps into freed (0,0), stays 1 page!
+  const movedToEnd = placeItemWithReflow(full, 0, full.pages[0].items[0], 4, 3)
+  assert.equal(movedToEnd.pages.length, 1)
+  assert.equal(movedToEnd.pages[0].items.length, 20)
+  assert.equal(validateLayoutInvariants(movedToEnd).valid, true)
+  const f0 = movedToEnd.pages[0].items.find((i) => i.itemId === 'panel:f0')
+  assert.deepEqual({ col: f0.col, row: f0.row }, { col: 4, row: 3 })
+})
+
+test('placeItemWithReflow overflows displaced items onto subsequent or newly created pages for large widgets', () => {
+  const full = makeFullPageLayout('p1_')
+  const bigWidget = makeWidget('dash', '4x3', 0, 0)
+
+  // Drop 4x3 widget (12 cells) onto full 20-item page: 8 apps remain on page 1, 12 overflow to page 2!
+  const afterDrop = placeItemWithReflow(full, 0, bigWidget, 4, 3)
+  assert.equal(validateLayoutInvariants(afterDrop).valid, true)
+  assert.equal(afterDrop.pages.length, 2)
+  assert.equal(countAllItems(afterDrop), 21)
+
+  // Widget dropped at (4,3) must be clamped to (1,1) so 1+4<=5 and 1+3<=4.
+  const placedWidget = afterDrop.pages[0].items.find((i) => i.itemId === bigWidget.itemId)
+  assert.deepEqual({ col: placedWidget.col, row: placedWidget.row }, { col: 1, row: 1 })
+  assert.equal(afterDrop.pages[0].items.length, 9) // 1 widget (12 cells) + 8 apps
+  assert.equal(afterDrop.pages[1].items.length, 12)
+
+  // Drop another 4x2 widget onto page 0 already containing 4x3 widget: 4x3 overflows cleanly!
+  const wideWidget = makeWidget('wide', '4x2', 0, 0)
+  const afterSecond = placeItemWithReflow(afterDrop, 0, wideWidget, 0, 0)
+  assert.equal(validateLayoutInvariants(afterSecond).valid, true)
+  assert.equal(countAllItems(afterSecond), 22)
+})
+
+test('computeDragPreview produces live reflow without mutating persisted state or pruning pages mid-drag', () => {
+  const persisted = {
+    version: 1,
+    pages: [
+      { id: 'page-1', items: [makeApp('a', 0, 0), makeApp('b', 1, 0)] },
+      { id: 'page-2', items: [makeApp('c', 0, 0)] },
+    ],
+  }
+  const snapshotBefore = JSON.stringify(persisted)
+
+  // Preview dragging page-2's sole app onto (0,0) of page-1: page-2 remains during drag preview.
+  const preview = computeDragPreview(persisted, makeApp('c', 0, 0), 0, 0, 0)
+  assert.equal(JSON.stringify(persisted), snapshotBefore)
+  assert.equal(preview.pages.length, 2)
+  assert.equal(preview.pages[1].items.length, 0)
+  assert.equal(validateLayoutInvariants(preview).valid, true)
+
+  const cOnPage1 = preview.pages[0].items.find((i) => i.itemId === 'panel:c')
+  assert.deepEqual({ col: cOnPage1.col, row: cOnPage1.row }, { col: 0, row: 0 })
+})
+
+test('projectPageForColumns losslessly projects 5 -> 4 -> 3 columns without mutating canonical coordinates', () => {
+  const page = {
+    id: 'page-1',
+    items: [
+      makeWidget('big', '4x3', 0, 0),
+      makeApp('r0', 4, 0),
+      makeApp('r1', 4, 1),
+      makeApp('r2', 4, 2),
+      makeWidget('bar', '4x2', 0, 3), // intentionally out-of-row? let's keep canonical valid below
+    ].slice(0, 4),
+  }
+  // Add row 3 items (canonical valid 5x4 page: 1 widget 4x3 + 8 apps = 20 cells)
+  for (let c = 0; c < 5; c += 1) {
+    page.items.push(makeApp(`b${c}`, c, 3))
+  }
+  const canonicalCopy = JSON.stringify(page)
+
+  // 5-col projection preserves exact canonical coordinates
+  const proj5 = projectPageForColumns(page, 5, 4)
+  assert.equal(proj5.cols, 5)
+  assert.equal(proj5.rows, 4)
+  assert.equal(proj5.items.length, page.items.length)
+  assertProjectedNoOverlaps(proj5)
+  assert.deepEqual(
+    proj5.items.map((p) => ({ id: p.item.itemId, col: p.col, row: p.row })),
+    page.items.map((i) => ({ id: i.itemId, col: i.col, row: i.row })),
+  )
+
+  // 4-col projection: zero overlaps, zero dropped items, widget stays 4x3
+  const proj4 = projectPageForColumns(page, 4, 4)
+  assert.equal(proj4.cols, 4)
+  assert.equal(proj4.items.length, page.items.length)
+  assertProjectedNoOverlaps(proj4)
+  const w4 = proj4.items.find((p) => p.item.itemId === 'widget:test:big')
+  assert.deepEqual({ colSpan: w4.colSpan, rowSpan: w4.rowSpan }, { colSpan: 4, rowSpan: 3 })
+
+  // 3-col projection: 4x3 widget clamps to 3x3, all 9 items preserved, rows expand dynamically!
+  const proj3 = projectPageForColumns(page, 3, 4)
+  assert.equal(proj3.cols, 3)
+  assert.equal(proj3.items.length, page.items.length)
+  assert.ok(proj3.rows >= 6) // 3x3 (9 cells) + 8 apps = 17 cells -> 6 rows
+  assertProjectedNoOverlaps(proj3)
+  const w3 = proj3.items.find((p) => p.item.itemId === 'widget:test:big')
+  assert.deepEqual({ colSpan: w3.colSpan, rowSpan: w3.rowSpan }, { colSpan: 3, rowSpan: 3 })
+
+  // Canonical page NEVER mutated!
+  assert.equal(JSON.stringify(page), canonicalCopy)
+})
+
+test('pruneEmptyTrailingPages always keeps at least one page and preserves earlier empty pages', () => {
+  const allEmpty = {
+    version: 1,
+    pages: [
+      { id: 'page-1', items: [] },
+      { id: 'page-2', items: [] },
+      { id: 'page-3', items: [] },
+    ],
+  }
+  const prunedEmpty = pruneEmptyTrailingPages(allEmpty)
+  assert.equal(prunedEmpty.pages.length, 1)
+  assert.equal(prunedEmpty.pages[0].id, 'page-1')
+
+  const middleEmpty = {
+    version: 1,
+    pages: [
+      { id: 'page-1', items: [] },
+      { id: 'page-2', items: [makeApp('a', 0, 0)] },
+      { id: 'page-3', items: [] },
+      { id: 'page-4', items: [] },
+    ],
+  }
+  const prunedMiddle = pruneEmptyTrailingPages(middleEmpty)
+  assert.equal(prunedMiddle.pages.length, 2)
+  assert.equal(prunedMiddle.pages[1].id, 'page-2')
+})
+
+test('moveItemAcrossPages and resizeWidget cleanly reflow neighbors and clamp expanded widgets', () => {
+  const layout = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          makeApp('a', 0, 0),
+          makeApp('b', 1, 0),
+          makeApp('c', 2, 0),
+          makeWidget('clock', '2x2', 3, 2),
+        ],
+      },
+      {
+        id: 'page-2',
+        items: [makeApp('d', 0, 0)],
+      },
+    ],
+  }
+
+  // Expand 2x2 widget at (3,2) to 4x3 -> clamps to (1,1), zero overlaps!
+  const resized = resizeWidget(layout, 'widget:test:clock', '4x3')
+  assert.equal(validateLayoutInvariants(resized).valid, true)
+  const clock = resized.pages[0].items.find((i) => i.itemId === 'widget:test:clock')
+  assert.equal(clock.size, '4x3')
+  assert.deepEqual({ col: clock.col, row: clock.row }, { col: 1, row: 1 })
+
+  // Move sole item from page-2 onto page-1 -> page-2 is pruned!
+  const moved = moveItemAcrossPages(resized, 'panel:d', 0, { col: 0, row: 0 })
+  assert.equal(validateLayoutInvariants(moved).valid, true)
+  assert.equal(moved.pages.length, 1)
+  assert.equal(moved.pages[0].items.length, 5)
+})
+
+test('randomized fuzz/property test: 250 mixed operations maintain zero overlaps and exact item conservation', () => {
+  // Deterministic PRNG (Mulberry32)
+  let seed = 0x1337c0de
+  const nextRand = () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const randInt = (maxExclusive) => Math.floor(nextRand() * maxExclusive)
+
+  let layout = createEmptyLayout('page-1')
+  const expectedIds = new Set()
+
+  // Seed 28 apps and 6 widgets covering every WidgetSize
+  for (let i = 0; i < 28; i += 1) {
+    const app = makeApp(`app${i}`, 0, 0)
+    layout = placeItemInFirstFreeSlot(layout, app)
+    expectedIds.add(app.itemId)
+  }
+  for (let i = 0; i < WIDGET_SIZES.length; i += 1) {
+    const widget = makeWidget(`w${i}`, WIDGET_SIZES[i], 0, 0)
+    layout = placeItemInFirstFreeSlot(layout, widget)
+    expectedIds.add(widget.itemId)
+  }
+
+  assert.equal(validateLayoutInvariants(layout).valid, true)
+
+  for (let step = 0; step < 250; step += 1) {
+    const allItems = layout.pages.flatMap((p) => p.items)
+    const picked = allItems[randInt(allItems.length)]
+    const op = randInt(5)
+
+    if (op === 0 || op === 1) {
+      // Place with reflow on random page & cell (including new trailing page)
+      const targetPage = randInt(layout.pages.length + 1)
+      const targetCol = randInt(CANONICAL_GRID_COLS)
+      const targetRow = randInt(CANONICAL_GRID_ROWS)
+      layout = placeItemWithReflow(layout, targetPage, picked, targetCol, targetRow)
+    } else if (op === 2) {
+      // Move across pages with pruning
+      const targetPage = randInt(layout.pages.length + 1)
+      const hasCell = randInt(2) === 0
+      layout = moveItemAcrossPages(
+        layout,
+        picked.itemId,
+        targetPage,
+        hasCell ? { col: randInt(CANONICAL_GRID_COLS), row: randInt(CANONICAL_GRID_ROWS) } : undefined,
+      )
+    } else if (op === 3) {
+      // Resize a random widget
+      const widgets = allItems.filter((i) => i.kind === 'widget')
+      const w = widgets[randInt(widgets.length)]
+      const newSize = WIDGET_SIZES[randInt(WIDGET_SIZES.length)]
+      layout = resizeWidget(layout, w.itemId, newSize)
+    } else {
+      // Live drag preview must never mutate layout and must also satisfy invariants
+      const preview = computeDragPreview(
+        layout,
+        picked,
+        randInt(layout.pages.length + 1),
+        randInt(CANONICAL_GRID_COLS),
+        randInt(CANONICAL_GRID_ROWS),
+      )
+      const previewCheck = validateLayoutInvariants(preview)
+      assert.equal(
+        previewCheck.valid,
+        true,
+        `Preview invariant failed at step ${step}: ${previewCheck.errors.join('; ')}`,
+      )
+      assert.equal(countAllItems(preview), expectedIds.size)
+    }
+
+    const check = validateLayoutInvariants(layout)
+    assert.equal(
+      check.valid,
+      true,
+      `Layout invariant failed at step ${step}: ${check.errors.join('; ')}`,
+    )
+
+    const currentIds = new Set(layout.pages.flatMap((p) => p.items.map((i) => i.itemId)))
+    assert.equal(currentIds.size, expectedIds.size, `Item count mismatch at step ${step}`)
+    for (const id of expectedIds) {
+      assert.equal(currentIds.has(id), true, `Missing item ${id} at step ${step}`)
+    }
+
+    // Periodically verify lossless 4-col and 3-col projections on every page
+    if (step % 25 === 0) {
+      for (const page of layout.pages) {
+        const p4 = projectPageForColumns(page, 4, 4)
+        const p3 = projectPageForColumns(page, 3, 4)
+        assert.equal(p4.items.length, page.items.length)
+        assert.equal(p3.items.length, page.items.length)
+        assertProjectedNoOverlaps(p4)
+        assertProjectedNoOverlaps(p3)
+      }
+    }
+  }
+})

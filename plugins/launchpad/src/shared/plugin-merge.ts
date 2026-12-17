@@ -1,0 +1,429 @@
+/**
+ * Pure dual-source plugin discovery merger and layout reconciliation engine
+ * for `@local/dsh-launchpad`.
+ *
+ * Classifies plugins into three deterministic categories:
+ * - Class A: Registered in `sidebar.panellist` (excluding `launchpad`), visible by default.
+ * - Class B: Enabled bundle with config/settings UI or client module not in A, visible by default.
+ * - Class C: Pure background/backend enabled bundle, hidden by default unless opted in.
+ */
+
+import {
+  CANONICAL_GRID_COLS,
+  CANONICAL_GRID_ROWS,
+  LAUNCHPAD_PANEL_ID,
+} from './types.ts'
+import type {
+  AppCategory,
+  AppDesktopItem,
+  BundleSource,
+  DesktopItem,
+  DesktopLayoutV1,
+  DesktopPage,
+  DiscoveredApp,
+  SidebarPanelSource,
+  VisibilityConfig,
+} from './types.ts'
+import {
+  createEmptyLayout,
+  placeItemInFirstFreeSlot,
+} from './grid-layout.ts'
+import { dissolveSingleChildFolders } from './folder-ops.ts'
+
+/** Default visibility preferences (no hidden Class A/B apps, no opted-in Class C apps). */
+export const DEFAULT_VISIBILITY_CONFIG: VisibilityConfig = {
+  hiddenIds: [],
+  shownBackgroundIds: [],
+}
+
+const DEFAULT_EXCLUDED_PACKAGES: readonly string[] = ['@local/dsh-launchpad']
+
+/**
+ * Construct the canonical Class A desktop item ID for a sidebar panel.
+ *
+ * @param panelId - Sidebar panel ID (`sidebar.panellist` entry `id`).
+ * @returns Stable desktop item ID (`panel:<panelId>`).
+ */
+export function toPanelItemId(panelId: string): string {
+  return `panel:${panelId}`
+}
+
+/**
+ * Construct the canonical Class B/C desktop item ID for a plugin bundle.
+ *
+ * @param packageName - Bundle npm package name.
+ * @returns Stable desktop item ID (`bundle:<packageName>`).
+ */
+export function toBundleItemId(packageName: string): string {
+  return `bundle:${packageName}`
+}
+
+function extractPackageSlug(packageName: string): string {
+  const withoutScope = packageName.includes('/')
+    ? packageName.slice(packageName.lastIndexOf('/') + 1)
+    : packageName
+  return withoutScope
+    .replace(/^dsh-client-ui-/u, '')
+    .replace(/^dsh-/u, '')
+    .toLowerCase()
+}
+
+function compareCategory(a: AppCategory, b: AppCategory): number {
+  const rank = (cat: AppCategory): number => (cat === 'A' ? 0 : cat === 'B' ? 1 : 2)
+  return rank(a) - rank(b)
+}
+
+/**
+ * Merge live `sidebar.panellist` panels (Class A) and enabled plugin bundles
+ * (Class B & C) into a deduplicated, deterministically ordered `DiscoveredApp[]`.
+ *
+ * When a bundle also provides a `sidebar.panellist` panel, the bundle's metadata
+ * (`packageName`, `iconUrl`, `description`, `settingsSectionId`) is attached to
+ * the Class A app and the bundle is NOT emitted a second time as Class B/C.
+ *
+ * @param panels - Live entries collected from `sidebar.panellist`.
+ * @param bundles - Bundle metadata collected from `pluginManager.listBundles()`.
+ * @param excludePanelIds - Panel IDs excluded from the desktop (defaults to `['launchpad']`).
+ * @param excludePackageNames - Package names excluded from the desktop (defaults to `['@local/dsh-launchpad']`).
+ * @returns Deterministically ordered list of discovered desktop apps.
+ */
+export function mergePluginSources(
+  panels: readonly SidebarPanelSource[],
+  bundles: readonly BundleSource[],
+  excludePanelIds: readonly string[] = [LAUNCHPAD_PANEL_ID],
+  excludePackageNames: readonly string[] = DEFAULT_EXCLUDED_PACKAGES,
+): DiscoveredApp[] {
+  const excludedPanels = new Set(excludePanelIds)
+  const excludedPackages = new Set(excludePackageNames)
+
+  const enabledBundles: BundleSource[] = []
+  const seenBundleNames = new Set<string>()
+  for (const bundle of bundles) {
+    if (!bundle.enabled) continue
+    if (excludedPackages.has(bundle.name)) continue
+    if (bundle.rowModules.some((mod) => excludedPackages.has(mod))) continue
+    if (seenBundleNames.has(bundle.name)) continue
+    seenBundleNames.add(bundle.name)
+    enabledBundles.push(bundle)
+  }
+
+  const bundleByName = new Map<string, BundleSource>()
+  const bundleByRowModule = new Map<string, BundleSource>()
+  const bundlesBySlug = new Map<string, BundleSource[]>()
+
+  for (const bundle of enabledBundles) {
+    bundleByName.set(bundle.name, bundle)
+    for (const rowModule of bundle.rowModules) {
+      if (!bundleByRowModule.has(rowModule)) {
+        bundleByRowModule.set(rowModule, bundle)
+      }
+    }
+    const slug = extractPackageSlug(bundle.name)
+    const bucket = bundlesBySlug.get(slug)
+    if (bucket) {
+      bucket.push(bundle)
+    } else {
+      bundlesBySlug.set(slug, [bundle])
+    }
+  }
+
+  // Deduplicate panels by id while preserving order.
+  const uniquePanels: SidebarPanelSource[] = []
+  const seenPanelIds = new Set<string>()
+  for (const panel of panels) {
+    if (!panel.id || excludedPanels.has(panel.id)) continue
+    if (panel.module !== undefined && excludedPackages.has(panel.module)) continue
+    if (seenPanelIds.has(panel.id)) continue
+    seenPanelIds.add(panel.id)
+    uniquePanels.push(panel)
+  }
+
+  // First pass: authoritative module matches (`panel.module` -> `bundle.name` or `bundle.rowModules`).
+  const matchedBundleByPanelId = new Map<string, BundleSource>()
+  const matchedBundleNames = new Set<string>()
+
+  for (const panel of uniquePanels) {
+    if (!panel.module) continue
+    const bundle = bundleByName.get(panel.module) ?? bundleByRowModule.get(panel.module)
+    if (bundle) {
+      matchedBundleByPanelId.set(panel.id, bundle)
+      matchedBundleNames.add(bundle.name)
+    }
+  }
+
+  // Second pass: unambiguous slug match only for panels lacking an authoritative module match.
+  for (const panel of uniquePanels) {
+    if (matchedBundleByPanelId.has(panel.id)) continue
+    const candidates = (bundlesBySlug.get(panel.id.toLowerCase()) ?? []).filter(
+      (candidate) => !matchedBundleNames.has(candidate.name),
+    )
+    if (candidates.length === 1) {
+      const onlyMatch = candidates[0]
+      if (onlyMatch) {
+        matchedBundleByPanelId.set(panel.id, onlyMatch)
+        matchedBundleNames.add(onlyMatch.name)
+      }
+    }
+  }
+
+  const discovered: DiscoveredApp[] = []
+
+  // Emit Class A apps.
+  const sortedPanels = [...uniquePanels].sort((a, b) => {
+    const orderA = Number.isFinite(a.order) ? a.order : 0
+    const orderB = Number.isFinite(b.order) ? b.order : 0
+    if (orderA !== orderB) return orderA - orderB
+    return a.id.localeCompare(b.id)
+  })
+
+  for (const panel of sortedPanels) {
+    const matched = matchedBundleByPanelId.get(panel.id)
+    const labelTrimmed = panel.label.trim()
+    const bundleTitle = matched?.title.trim() ?? ''
+    const title = labelTrimmed || bundleTitle || panel.id
+    const packageName = matched?.name ?? panel.module
+
+    discovered.push({
+      itemId: toPanelItemId(panel.id),
+      category: 'A',
+      title,
+      ...(matched?.description !== undefined ? { description: matched.description } : {}),
+      panelId: panel.id,
+      ...(packageName !== undefined ? { packageName } : {}),
+      ...(matched?.settingsSectionId !== undefined
+        ? { settingsSectionId: matched.settingsSectionId }
+        : {}),
+      ...(matched?.iconUrl !== undefined ? { iconUrl: matched.iconUrl } : {}),
+      defaultVisible: true,
+      order: Number.isFinite(panel.order) ? panel.order : 0,
+    })
+  }
+
+  // Emit remaining enabled bundles as Class B (UI/config/client) or Class C (pure backend).
+  const remainingBundles = enabledBundles.filter((bundle) => !matchedBundleNames.has(bundle.name))
+  const classBBundles: BundleSource[] = []
+  const classCBundles: BundleSource[] = []
+
+  for (const bundle of remainingBundles) {
+    const isClassB =
+      bundle.hasConfigUi || bundle.hasClientModule || bundle.settingsSectionId !== undefined
+    if (isClassB) {
+      classBBundles.push(bundle)
+    } else {
+      classCBundles.push(bundle)
+    }
+  }
+
+  const sortBundles = (list: BundleSource[]): BundleSource[] =>
+    list.sort((a, b) => {
+      const titleCmp = (a.title.trim() || a.name).localeCompare(b.title.trim() || b.name)
+      if (titleCmp !== 0) return titleCmp
+      return a.name.localeCompare(b.name)
+    })
+
+  sortBundles(classBBundles).forEach((bundle, index) => {
+    discovered.push({
+      itemId: toBundleItemId(bundle.name),
+      category: 'B',
+      title: bundle.title.trim() || bundle.name,
+      ...(bundle.description !== undefined ? { description: bundle.description } : {}),
+      packageName: bundle.name,
+      ...(bundle.settingsSectionId !== undefined
+        ? { settingsSectionId: bundle.settingsSectionId }
+        : {}),
+      ...(bundle.iconUrl !== undefined ? { iconUrl: bundle.iconUrl } : {}),
+      defaultVisible: true,
+      order: 10_000 + index,
+    })
+  })
+
+  sortBundles(classCBundles).forEach((bundle, index) => {
+    discovered.push({
+      itemId: toBundleItemId(bundle.name),
+      category: 'C',
+      title: bundle.title.trim() || bundle.name,
+      ...(bundle.description !== undefined ? { description: bundle.description } : {}),
+      packageName: bundle.name,
+      ...(bundle.settingsSectionId !== undefined
+        ? { settingsSectionId: bundle.settingsSectionId }
+        : {}),
+      ...(bundle.iconUrl !== undefined ? { iconUrl: bundle.iconUrl } : {}),
+      defaultVisible: false,
+      order: 20_000 + index,
+    })
+  })
+
+  return discovered.sort((a, b) => {
+    const catCmp = compareCategory(a.category, b.category)
+    if (catCmp !== 0) return catCmp
+    if (a.order !== b.order) return a.order - b.order
+    return a.itemId.localeCompare(b.itemId)
+  })
+}
+
+/**
+ * Determine whether a discovered app should be shown on the desktop given
+ * user visibility overrides.
+ *
+ * @param app - Discovered app descriptor.
+ * @param visibility - User hidden/shown-background lists.
+ * @returns True if the app should appear on the desktop.
+ */
+export function isAppVisible(app: DiscoveredApp, visibility: VisibilityConfig): boolean {
+  const isHidden = visibility.hiddenIds.includes(app.itemId)
+  if (isHidden) return false
+  if (app.category === 'C') {
+    return visibility.shownBackgroundIds.includes(app.itemId)
+  }
+  return true
+}
+
+/**
+ * Filter discovered apps to those currently visible on the desktop.
+ *
+ * @param discoveredApps - All discovered apps across classes A, B, and C.
+ * @param visibility - User visibility preferences.
+ * @returns Visible apps in deterministic discovery order.
+ */
+export function getVisibleApps(
+  discoveredApps: readonly DiscoveredApp[],
+  visibility: VisibilityConfig,
+): DiscoveredApp[] {
+  const hiddenSet = new Set(visibility.hiddenIds)
+  const shownBgSet = new Set(visibility.shownBackgroundIds)
+  return discoveredApps.filter((app) => {
+    if (hiddenSet.has(app.itemId)) return false
+    if (app.category === 'C') return shownBgSet.has(app.itemId)
+    return true
+  })
+}
+
+/**
+ * Reconcile a persisted layout against the live set of discovered apps, user
+ * visibility rules, and optionally registered widget IDs.
+ *
+ * Guarantees:
+ * - Uninstalled, disabled, or hidden apps are removed from pages and folders
+ *   (any folder reduced to 1 child auto-dissolves in-place into that app).
+ * - Existing coordinates, pages, folders, and widgets remain untouched (zero drift).
+ * - Newly visible apps are appended to the first free `1x1` slot on the last
+ *   page, creating new pages only when the last page is full.
+ *
+ * @param savedLayout - Persisted canonical layout.
+ * @param discoveredApps - Live merged apps from `mergePluginSources`.
+ * @param visibility - User visibility preferences.
+ * @param registeredWidgetIds - Optional set/list of live `launchpad.widget` IDs; when supplied, widgets not in this set are pruned.
+ * @param cols - Canonical column count (defaults to `5`).
+ * @param rows - Canonical row count (defaults to `4`).
+ * @returns Reconciled `DesktopLayoutV1`.
+ */
+export function reconcileLayout(
+  savedLayout: DesktopLayoutV1,
+  discoveredApps: readonly DiscoveredApp[],
+  visibility: VisibilityConfig = DEFAULT_VISIBILITY_CONFIG,
+  registeredWidgetIds?: ReadonlySet<string> | readonly string[],
+  cols: number = CANONICAL_GRID_COLS,
+  rows: number = CANONICAL_GRID_ROWS,
+): DesktopLayoutV1 {
+  const visibleApps = getVisibleApps(discoveredApps, visibility)
+  const visibleAppIdSet = new Set(visibleApps.map((app) => app.itemId))
+  const liveWidgetIds: ReadonlySet<string> | null =
+    registeredWidgetIds === undefined
+      ? null
+      : registeredWidgetIds instanceof Set
+        ? registeredWidgetIds
+        : new Set(registeredWidgetIds)
+
+  const seenAppIds = new Set<string>()
+  const seenItemIds = new Set<string>()
+
+  const sourcePages =
+    savedLayout.pages.length > 0 ? savedLayout.pages : createEmptyLayout('page-1').pages
+
+  const filteredPages: DesktopPage[] = sourcePages.map((page) => {
+    const keptItems: DesktopItem[] = []
+    for (const item of page.items) {
+      if (seenItemIds.has(item.itemId)) continue
+
+      if (item.kind === 'app') {
+        if (!visibleAppIdSet.has(item.itemId) || seenAppIds.has(item.itemId)) {
+          continue
+        }
+        seenItemIds.add(item.itemId)
+        seenAppIds.add(item.itemId)
+        keptItems.push(item)
+        continue
+      }
+
+      if (item.kind === 'folder') {
+        const survivingChildren: string[] = []
+        for (const childId of item.children) {
+          if (!visibleAppIdSet.has(childId) || seenAppIds.has(childId)) continue
+          seenAppIds.add(childId)
+          survivingChildren.push(childId)
+        }
+        if (survivingChildren.length === 0) continue
+        seenItemIds.add(item.itemId)
+        keptItems.push({
+          ...item,
+          children: survivingChildren,
+        })
+        continue
+      }
+
+      // Widget item
+      if (liveWidgetIds !== null && !liveWidgetIds.has(item.widgetId)) {
+        continue
+      }
+      seenItemIds.add(item.itemId)
+      keptItems.push(item)
+    }
+
+    return {
+      id: page.id,
+      items: keptItems,
+    }
+  })
+
+  let reconciled = dissolveSingleChildFolders({ version: 1, pages: filteredPages })
+
+  for (const app of visibleApps) {
+    if (seenAppIds.has(app.itemId)) continue
+    seenAppIds.add(app.itemId)
+    const newItem: AppDesktopItem = {
+      kind: 'app',
+      itemId: app.itemId,
+      col: 0,
+      row: 0,
+    }
+    reconciled = placeItemInFirstFreeSlot(reconciled, newItem, undefined, cols, rows)
+  }
+
+  return reconciled
+}
+
+/**
+ * Rebuild a clean default desktop layout from scratch, packing every visible
+ * app sequentially in discovery order across canonical pages.
+ *
+ * @param discoveredApps - Live merged apps.
+ * @param visibility - Visibility preferences (defaults to `DEFAULT_VISIBILITY_CONFIG`).
+ * @param cols - Canonical column count (defaults to `5`).
+ * @param rows - Canonical row count (defaults to `4`).
+ * @returns Fresh `DesktopLayoutV1` with no folders or widgets.
+ */
+export function resetLayoutToDefault(
+  discoveredApps: readonly DiscoveredApp[],
+  visibility: VisibilityConfig = DEFAULT_VISIBILITY_CONFIG,
+  cols: number = CANONICAL_GRID_COLS,
+  rows: number = CANONICAL_GRID_ROWS,
+): DesktopLayoutV1 {
+  return reconcileLayout(
+    createEmptyLayout('page-1'),
+    discoveredApps,
+    visibility,
+    undefined,
+    cols,
+    rows,
+  )
+}

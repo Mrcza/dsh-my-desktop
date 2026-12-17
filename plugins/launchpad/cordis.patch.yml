@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-launchpad
+      name: '@local/dsh-launchpad'

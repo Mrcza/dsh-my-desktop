@@ -1,0 +1,10796 @@
+window.__ModuleLoader__.load({ id: "@local/dsh-launchpad", factory: (require) => { var module = { exports: {} }; var exports = module.exports;
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/client/index.tsx
+var index_exports = {};
+__export(index_exports, {
+  apply: () => apply,
+  inject: () => inject
+});
+module.exports = __toCommonJS(index_exports);
+var import_react27 = require("react");
+
+// src/shared/types.ts
+var LAUNCHPAD_NAMESPACE = "dsh-launchpad";
+var LAUNCHPAD_PANEL_ID = "launchpad";
+var LAUNCHPAD_LOCALE_NS = "launchpad";
+var LAUNCHPAD_WIDGET_SLOT = "launchpad.widget";
+var LAUNCHPAD_COMPOSER_SLOT = "launchpad.composer";
+var LAUNCHPAD_SHORTCUT_ID = "launchpad.open";
+var LAUNCHPAD_CACHE_KEY = "dsh.launchpad.cache.v1";
+var WALLPAPER_API_PATH = "/api/launchpad/wallpaper";
+var WALLPAPER_MAX_BYTES = 25 * 1024 * 1024;
+var WALLPAPER_ALLOWED_MIMES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif"
+];
+var CANONICAL_GRID_COLS = 5;
+var CANONICAL_GRID_ROWS = 4;
+var GRID_BREAKPOINTS = {
+  wideMinWidth: 1040,
+  mediumMinWidth: 760
+};
+var WIDGET_SIZES = ["1x2", "2x1", "2x2", "3x2", "4x2", "4x3"];
+var WIDGET_SIZE_SPANS = {
+  "1x2": { cols: 1, rows: 2 },
+  "2x1": { cols: 2, rows: 1 },
+  "2x2": { cols: 2, rows: 2 },
+  "3x2": { cols: 3, rows: 2 },
+  "4x2": { cols: 4, rows: 2 },
+  "4x3": { cols: 4, rows: 3 }
+};
+var BACKGROUND_PRESETS = ["minimal", "glow", "dotgrid"];
+var WALLPAPER_FIT_MODES = ["fill", "fit", "stretch", "tile", "center"];
+
+// src/client/i18n/index.ts
+var import_react = require("react");
+
+// src/client/i18n/dictionaries.ts
+var ZH_DICTIONARY = {
+  // Navigation & shell
+  "nav.label": "\u684C\u9762",
+  "desktop.ariaLabel": "\u5E94\u7528\u684C\u9762",
+  "desktop.toolbarAria": "\u684C\u9762\u5DE5\u5177\u680F",
+  "desktop.toolbar.addWidget": "\u6DFB\u52A0\u5C0F\u7EC4\u4EF6",
+  "desktop.toolbar.manage": "\u7BA1\u7406\u684C\u9762",
+  "desktop.toolbar.settings": "\u684C\u9762\u8BBE\u7F6E",
+  "desktop.page.label": "\u7B2C {n} \u9875",
+  "desktop.page.dotsAria": "\u684C\u9762\u9875\u9762\u5BFC\u822A",
+  "desktop.page.prev": "\u4E0A\u4E00\u9875",
+  "desktop.page.next": "\u4E0B\u4E00\u9875",
+  "desktop.empty.title": "\u684C\u9762\u6682\u65E0\u53EF\u89C1\u5E94\u7528",
+  "desktop.empty.description": "\u70B9\u51FB\u53F3\u4E0A\u89D2\u300C\u7BA1\u7406\u684C\u9762\u300D\u6062\u590D\u5DF2\u9690\u85CF\u5E94\u7528\uFF0C\u6216\u6DFB\u52A0\u5C0F\u7EC4\u4EF6\u88C5\u70B9\u684C\u9762\u3002",
+  "desktop.empty.manageAction": "\u7BA1\u7406\u684C\u9762",
+  "desktop.edgeHint.prev": "\u4E0A\u4E00\u9875",
+  "desktop.edgeHint.next": "\u4E0B\u4E00\u9875",
+  "desktop.edgeHint.newPage": "\u65B0\u9875\u9762",
+  // Context menu
+  "menu.openApp": "\u6253\u5F00\u529F\u80FD\u9875",
+  "menu.openSettings": "\u6253\u5F00\u8BBE\u7F6E / \u8BE6\u60C5",
+  "menu.customizeIcon": "\u81EA\u5B9A\u4E49\u5916\u89C2",
+  "menu.removeFromFolder": "\u79FB\u51FA\u6587\u4EF6\u5939",
+  "menu.moveEarlier": "\u5411\u524D\u79FB\u52A8",
+  "menu.moveLater": "\u5411\u540E\u79FB\u52A8",
+  "menu.movePrevPage": "\u79FB\u5230\u4E0A\u4E00\u9875",
+  "menu.moveNextPage": "\u79FB\u5230\u4E0B\u4E00\u9875",
+  "menu.moveIntoFolder": "\u79FB\u5165\u6587\u4EF6\u5939\u300C{name}\u300D",
+  "menu.hideApp": "\u4ECE\u684C\u9762\u9690\u85CF",
+  "menu.openFolder": "\u6253\u5F00\u6587\u4EF6\u5939",
+  "menu.renameFolder": "\u91CD\u547D\u540D\u6587\u4EF6\u5939",
+  "menu.resizeWidget": "\u5207\u6362\u5C3A\u5BF8",
+  "menu.openOwningPlugin": "\u6253\u5F00\u6240\u5C5E\u63D2\u4EF6",
+  "menu.removeWidget": "\u4ECE\u684C\u9762\u79FB\u9664",
+  // Folders
+  "folder.defaultTitle": "\u65B0\u5EFA\u6587\u4EF6\u5939",
+  "folder.renameHint": "\u70B9\u51FB\u91CD\u547D\u540D\u6587\u4EF6\u5939",
+  "folder.renameAria": "\u6587\u4EF6\u5939\u540D\u79F0",
+  "folder.close": "\u5173\u95ED\u6587\u4EF6\u5939",
+  "folder.dragOutHint": "\u62D6\u51FA\u6846\u5916\u4EE5\u79FB\u56DE\u684C\u9762",
+  "folder.mergePreview": "\u677E\u624B\u5408\u5E76\u4E3A\u6587\u4EF6\u5939",
+  "folder.appendPreview": "\u677E\u624B\u52A0\u5165\u6587\u4EF6\u5939",
+  "folder.itemCount": "{count} \u4E2A\u5E94\u7528",
+  // Icon customize dialog
+  "customize.title": "\u81EA\u5B9A\u4E49\u56FE\u6807\u5916\u89C2",
+  "customize.nameLabel": "\u663E\u793A\u540D\u79F0",
+  "customize.namePlaceholder": "\u7559\u7A7A\u5219\u4F7F\u7528\u9ED8\u8BA4\u540D\u79F0",
+  "customize.paletteLabel": "\u5E95\u5EA7\u8272\u677F",
+  "customize.paletteAuto": "\u81EA\u52A8",
+  "customize.customIconNote": "\u6B64\u63D2\u4EF6\u63D0\u4F9B\u81EA\u5E26\u56FE\u6807\uFF1B\u6240\u9009\u8272\u677F\u5C06\u7528\u4F5C\u5FAE\u5149\u80CC\u677F\u6216\u5728\u56FE\u6807\u52A0\u8F7D\u5931\u8D25\u65F6\u663E\u793A\u3002",
+  "customize.reset": "\u6062\u590D\u9ED8\u8BA4",
+  "customize.cancel": "\u53D6\u6D88",
+  "customize.save": "\u4FDD\u5B58",
+  // Toast & undo
+  "toast.appHidden": "\u5DF2\u9690\u85CF\u300C{name}\u300D",
+  "toast.widgetRemoved": "\u5DF2\u79FB\u9664\u5C0F\u7EC4\u4EF6\u300C{name}\u300D",
+  "toast.widgetAdded": "\u5DF2\u6DFB\u52A0\u5C0F\u7EC4\u4EF6\u300C{name}\u300D",
+  "toast.layoutReset": "\u684C\u9762\u5E03\u5C40\u5DF2\u91CD\u7F6E\u4E3A\u9ED8\u8BA4",
+  "toast.undo": "\u64A4\u9500",
+  "toast.dismiss": "\u5173\u95ED",
+  "toast.saveFailed": "\u684C\u9762\u914D\u7F6E\u4FDD\u5B58\u5931\u8D25\uFF0C\u5DF2\u4FDD\u7559\u672C\u5730\u66F4\u6539",
+  "toast.wallpaperMissing": "\u672C\u673A\u58C1\u7EB8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u5DF2\u56DE\u9000\u81F3\u5185\u7F6E\u80CC\u666F",
+  // Spotlight chat pill & embedded composer
+  "spotlight.placeholder": "\u8F93\u5165\u4EFB\u52A1\u6216\u5F00\u59CB\u65B0\u5BF9\u8BDD\u2026",
+  "spotlight.draftPrefix": "\u8349\u7A3F\uFF1A",
+  "spotlight.openAria": "\u5C55\u5F00\u5BF9\u8BDD\u8F93\u5165\u6846",
+  "spotlight.closeAria": "\u6536\u8D77\u5BF9\u8BDD\u8F93\u5165\u6846",
+  "spotlight.escHint": "Esc \u6536\u8D77",
+  "spotlight.noWorkspaceHint": "\u8BF7\u9009\u62E9\u4E00\u4E2A\u5DE5\u4F5C\u533A\u4EE5\u5F00\u59CB\u5BF9\u8BDD",
+  "spotlight.loading": "\u6B63\u5728\u51C6\u5907\u5BF9\u8BDD\u2026",
+  // Widgets
+  "widget.gallery.title": "\u6DFB\u52A0\u5C0F\u7EC4\u4EF6",
+  "widget.menuAria": "{title} \u83DC\u5355",
+  "widget.gallery.subtitle": "\u9009\u62E9\u5C3A\u5BF8\u540E\u4E00\u952E\u6DFB\u52A0\u5230\u5F53\u524D\u684C\u9762\u9875",
+  "widget.gallery.empty": "\u6682\u65E0\u53EF\u7528\u5C0F\u7EC4\u4EF6",
+  "widget.gallery.add": "\u6DFB\u52A0\u5230\u684C\u9762",
+  "widget.gallery.builtinGroup": "\u684C\u9762\u5185\u7F6E",
+  "widget.gallery.thirdPartyGroup": "\u5DF2\u5B89\u88C5\u63D2\u4EF6",
+  "widget.error.title": "\u5C0F\u7EC4\u4EF6\u52A0\u8F7D\u5F02\u5E38",
+  "widget.error.retry": "\u91CD\u8BD5",
+  "widget.error.remove": "\u79FB\u9664",
+  "widget.missing.title": "\u5C0F\u7EC4\u4EF6\u4E0D\u53EF\u7528",
+  "widget.missing.description": "\u6240\u5C5E\u63D2\u4EF6\u53EF\u80FD\u5DF2\u505C\u7528\u6216\u5378\u8F7D",
+  "widget.clock.title": "\u65F6\u949F\u4E0E\u65E5\u671F",
+  "widget.clock.description": "\u5B9E\u65F6\u5C55\u793A\u5F53\u524D\u65F6\u95F4\u3001\u65E5\u671F\u3001\u661F\u671F\u4E0E\u95EE\u5019\u8BED",
+  "widget.clock.greetingMorning": "\u65E9\u4E0A\u597D",
+  "widget.clock.greetingAfternoon": "\u4E0B\u5348\u597D",
+  "widget.clock.greetingEvening": "\u665A\u4E0A\u597D",
+  "widget.clock.greetingNight": "\u591C\u6DF1\u4E86",
+  "widget.recent.title": "\u6700\u8FD1\u4F1A\u8BDD",
+  "widget.recent.description": "\u5FEB\u901F\u7EED\u804A\u6700\u8FD1\u6D3B\u8DC3\u7684\u5DE5\u4F5C\u533A\u5BF9\u8BDD",
+  "widget.recent.empty": "\u6682\u65E0\u8FD1\u671F\u4F1A\u8BDD",
+  "widget.recent.startChat": "\u5F00\u59CB\u65B0\u5BF9\u8BDD",
+  "widget.recent.running": "\u8FD0\u884C\u4E2D",
+  "widget.recent.untitled": "\u672A\u547D\u540D\u5BF9\u8BDD",
+  "widget.recent.justNow": "\u521A\u521A",
+  "widget.recent.minutesAgo": "{n} \u5206\u949F\u524D",
+  "widget.recent.hoursAgo": "{n} \u5C0F\u65F6\u524D",
+  "widget.recent.daysAgo": "{n} \u5929\u524D",
+  "widget.pulse.title": "\u5DE5\u4F5C\u533A\u6982\u89C8",
+  "widget.pulse.description": "\u4E00\u89C8\u6D3B\u8DC3\u5DE5\u4F5C\u533A\u3001\u8FD0\u884C\u4E2D\u4F1A\u8BDD\u4E0E\u5DF2\u542F\u7528\u5E94\u7528",
+  "widget.pulse.workspaces": "\u5DE5\u4F5C\u533A",
+  "widget.pulse.running": "\u8FD0\u884C\u4E2D",
+  "widget.pulse.sessions": "\u4F1A\u8BDD",
+  "widget.pulse.apps": "\u5E94\u7528",
+  "widget.pulse.quickLaunch": "\u5FEB\u901F\u8FDB\u5165\u5DE5\u4F5C\u533A",
+  "widget.pulse.newChat": "\u65B0\u5EFA\u5BF9\u8BDD",
+  "widget.pulse.noWorkspaces": "\u5C1A\u672A\u6253\u5F00\u4EFB\u4F55\u5DE5\u4F5C\u533A",
+  // Shortcuts
+  "shortcut.commandLabel": "\u8FD4\u56DE\u684C\u9762",
+  "shortcut.sectionTitle": "\u8FD4\u56DE\u684C\u9762\u5FEB\u6377\u952E",
+  "shortcut.sectionDesc": "\u5728\u4EFB\u610F\u9875\u9762\u4E00\u952E\u5524\u8D77\u6216\u5207\u6362\u56DE\u5E94\u7528\u684C\u9762",
+  "shortcut.current": "\u5F53\u524D\u5FEB\u6377\u952E",
+  "shortcut.unassigned": "\u672A\u8BBE\u7F6E",
+  "shortcut.change": "\u4FEE\u6539\u5FEB\u6377\u952E",
+  "shortcut.recording": "\u8BF7\u6309\u4E0B\u65B0\u7684\u7EC4\u5408\u952E\u2026\uFF08\u6309 Esc \u53D6\u6D88\uFF09",
+  "shortcut.cancelRecording": "\u53D6\u6D88\u5F55\u5236",
+  "shortcut.restoreDefaults": "\u6062\u590D\u9ED8\u8BA4\u5FEB\u6377\u952E",
+  "shortcut.fixedError": "\u6B64\u952E\u4F4D\u4E3A\u7CFB\u7EDF\u4FDD\u7559\u56FA\u5B9A\u5FEB\u6377\u952E\uFF08{names}\uFF09\uFF0C\u65E0\u6CD5\u8986\u76D6",
+  "shortcut.invalidReserved": "\u6B64\u952E\u4F4D\u4E3A\u7CFB\u7EDF\u4FDD\u7559\u56FA\u5B9A\u5FEB\u6377\u952E\uFF0C\u65E0\u6CD5\u8986\u76D6",
+  "shortcut.invalidBrowser": "\u6D4F\u89C8\u5668\u4FDD\u7559\u4E86\u6B64\u7EC4\u5408\u952E\uFF0C\u8BF7\u9009\u62E9\u5176\u4ED6\u5FEB\u6377\u952E",
+  "shortcut.invalidModifier": "\u5FEB\u6377\u952E\u81F3\u5C11\u9700\u8981\u5305\u542B\u4E00\u4E2A\u4FEE\u9970\u952E\uFF08Cmd / Ctrl / Alt\uFF09",
+  "shortcut.invalidKey": "\u4E0D\u652F\u6301\u6B64\u6309\u952E\uFF0C\u8BF7\u4F7F\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u6216\u529F\u80FD\u952E",
+  "shortcut.conflictTitle": "\u5FEB\u6377\u952E\u51B2\u7A81\u786E\u8BA4",
+  "shortcut.conflictBody": "\u5FEB\u6377\u952E {keys} \u5F53\u524D\u88AB\u300C{label}\u300D\u5360\u7528\u3002\u786E\u8BA4\u66F4\u6539\u540E\u5C06\u6E05\u7A7A\u300C{label}\u300D\u7684\u5FEB\u6377\u952E\u7ED1\u5B9A\uFF1B\u4E4B\u540E\u70B9\u51FB\u6062\u590D\u9ED8\u8BA4\u53EF\u4E00\u5E76\u8FD8\u539F\u3002\u662F\u5426\u7EE7\u7EED\uFF1F",
+  "shortcut.conflictConfirm": "\u786E\u8BA4\u66F4\u6539",
+  "shortcut.conflictCancel": "\u53D6\u6D88",
+  "shortcut.saved": "\u5DF2\u66F4\u65B0\u8FD4\u56DE\u684C\u9762\u5FEB\u6377\u952E",
+  "shortcut.restored": "\u5DF2\u6062\u590D\u9ED8\u8BA4\u5FEB\u6377\u952E",
+  "shortcut.restoredWithDisplaced": "\u5DF2\u6062\u590D\u9ED8\u8BA4\u5FEB\u6377\u952E\uFF0C\u5E76\u540C\u6B65\u8FD8\u539F\uFF1A{names}",
+  "shortcut.saveFailed": "\u4FDD\u5B58\u5FEB\u6377\u952E\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5",
+  "shortcut.displacedNote": "\u5DF2\u8BB0\u5F55 {count} \u4E2A\u88AB\u9876\u66FF\u7684\u539F\u5FEB\u6377\u952E\uFF0C\u6062\u590D\u9ED8\u8BA4\u65F6\u5C06\u540C\u6B65\u8FD8\u539F",
+  // Settings & wallpaper
+  "settings.nav": "\u5E94\u7528\u684C\u9762",
+  "settings.title": "\u5E94\u7528\u684C\u9762\uFF08Launchpad\uFF09",
+  "settings.subtitle": "\u5B9A\u5236 iPadOS \u98CE\u683C\u591A\u9875\u684C\u9762\u3001\u672C\u673A\u58C1\u7EB8\u4E0E\u5168\u5C40\u5FEB\u6377\u952E",
+  "settings.drawerTitle": "\u684C\u9762\u8BBE\u7F6E",
+  "settings.close": "\u5173\u95ED",
+  "settings.startupTitle": "\u542F\u52A8\u884C\u4E3A",
+  "settings.openOnStartup": "\u542F\u52A8\u65F6\u81EA\u52A8\u8FDB\u5165\u684C\u9762",
+  "settings.openOnStartupDesc": "\u6253\u5F00 DeepSeek Harness \u65F6\u81EA\u52A8\u663E\u793A\u5E94\u7528\u684C\u9762\uFF0C\u800C\u975E\u76F4\u63A5\u8FDB\u5165\u5BF9\u8BDD\u533A",
+  "settings.backgroundTitle": "\u80CC\u666F\u4E0E\u672C\u673A\u58C1\u7EB8",
+  "settings.modePreset": "\u5185\u7F6E\u80CC\u666F",
+  "settings.modeImage": "\u672C\u673A\u58C1\u7EB8",
+  "settings.preset.minimal": "\u6781\u7B80\u7EAF\u8272",
+  "settings.preset.glow": "\u5F25\u6563\u5149\u6655",
+  "settings.preset.dotgrid": "\u7EC6\u70B9\u9635",
+  "settings.wallpaper.upload": "\u9009\u62E9\u672C\u673A\u56FE\u7247",
+  "settings.wallpaper.replace": "\u66F4\u6362\u58C1\u7EB8",
+  "settings.wallpaper.remove": "\u79FB\u9664\u58C1\u7EB8",
+  "settings.wallpaper.removeConfirm": "\u786E\u8BA4\u79FB\u9664",
+  "settings.wallpaper.removeConfirmHint": "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u79FB\u9664\uFF1B\u672C\u673A\u58C1\u7EB8\u6587\u4EF6\u5C06\u88AB\u6C38\u4E45\u5220\u9664\u3002",
+  "settings.wallpaper.removeCancel": "\u53D6\u6D88",
+  "settings.wallpaper.dropHint": "\u62D6\u62FD\u6216\u70B9\u51FB\u4E0A\u4F20 PNG / JPG / WebP / GIF / AVIF\uFF08\u4E0A\u9650 25 MB\uFF09",
+  "settings.wallpaper.uploading": "\u6B63\u5728\u4E0A\u4F20\u58C1\u7EB8\u2026",
+  "settings.wallpaper.missingNotice": "\u58C1\u7EB8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9",
+  "settings.wallpaper.invalidType": "\u4E0D\u652F\u6301\u7684\u56FE\u7247\u683C\u5F0F\uFF0C\u8BF7\u9009\u62E9 PNG\u3001JPG\u3001WebP\u3001GIF \u6216 AVIF",
+  "settings.wallpaper.tooLarge": "\u56FE\u7247\u8D85\u8FC7 25 MB \u4E0A\u9650",
+  "settings.wallpaper.uploadFailed": "\u58C1\u7EB8\u4E0A\u4F20\u5931\u8D25\uFF1A{reason}",
+  "settings.wallpaper.removeFailed": "\u79FB\u9664\u58C1\u7EB8\u5931\u8D25\uFF1A{reason}",
+  "settings.wallpaper.fitLabel": "\u663E\u793A\u6A21\u5F0F",
+  "settings.wallpaper.fit.fill": "\u586B\u5145",
+  "settings.wallpaper.fit.fit": "\u9002\u5E94",
+  "settings.wallpaper.fit.stretch": "\u62C9\u4F38",
+  "settings.wallpaper.fit.tile": "\u5E73\u94FA",
+  "settings.wallpaper.fit.center": "\u5C45\u4E2D",
+  "settings.wallpaper.edgeColor": "\u8FB9\u7F18\u5E95\u8272",
+  "settings.wallpaper.scrimOpacity": "\u906E\u7F69\u538B\u6697",
+  "settings.wallpaper.blurPx": "\u80CC\u666F\u6A21\u7CCA",
+  // Desktop manager
+  "manager.title": "\u7BA1\u7406\u684C\u9762",
+  "manager.subtitle": "\u6062\u590D\u5DF2\u9690\u85CF\u5E94\u7528\u3001\u7BA1\u7406\u7EAF\u540E\u53F0\u63D2\u4EF6\u5165\u53E3\u6216\u91CD\u7F6E\u9ED8\u8BA4\u5E03\u5C40",
+  "manager.hiddenTab": "\u5DF2\u9690\u85CF\u5E94\u7528",
+  "manager.backgroundTab": "\u540E\u53F0\u63D2\u4EF6",
+  "manager.hiddenEmpty": "\u5F53\u524D\u6CA1\u6709\u88AB\u9690\u85CF\u7684\u5E94\u7528",
+  "manager.backgroundEmpty": "\u672A\u53D1\u73B0\u53EF\u5C55\u793A\u7684\u7EAF\u540E\u53F0\u63D2\u4EF6",
+  "manager.restoreApp": "\u6062\u590D\u5230\u684C\u9762",
+  "manager.showOnDesktop": "\u663E\u793A\u5728\u684C\u9762",
+  "manager.resetSectionTitle": "\u91CD\u7F6E\u684C\u9762\u5E03\u5C40",
+  "manager.resetSectionDesc": "\u89E3\u6563\u6240\u6709\u6587\u4EF6\u5939\u3001\u6E05\u7A7A\u5DF2\u653E\u7F6E\u7684\u5C0F\u7EC4\u4EF6\uFF0C\u5E76\u6309\u9ED8\u8BA4\u987A\u5E8F\u91CD\u65B0\u6392\u5217\u53EF\u89C1\u5E94\u7528\u3002",
+  "manager.resetButton": "\u6062\u590D\u9ED8\u8BA4\u5E03\u5C40",
+  "manager.resetConfirmTitle": "\u786E\u8BA4\u91CD\u7F6E\u684C\u9762\u5E03\u5C40\uFF1F",
+  "manager.resetConfirmBody": "\u6B64\u64CD\u4F5C\u5C06\u6E05\u9664\u5F53\u524D\u5206\u9875\u987A\u5E8F\u3001\u6587\u4EF6\u5939\u4E0E\u5C0F\u7EC4\u4EF6\uFF0C\u4F46\u4FDD\u7559\u58C1\u7EB8\u548C\u5FEB\u6377\u952E\u8BBE\u7F6E\u3002",
+  "manager.resetConfirmAction": "\u786E\u8BA4\u91CD\u7F6E",
+  "manager.cancel": "\u53D6\u6D88",
+  "manager.categoryA": "\u72EC\u7ACB\u9875\u9762",
+  "manager.categoryB": "\u914D\u7F6E\u9762\u677F",
+  "manager.categoryC": "\u540E\u53F0\u63D2\u4EF6"
+};
+var EN_DICTIONARY = {
+  // Navigation & shell
+  "nav.label": "Launchpad",
+  "desktop.ariaLabel": "App Launchpad",
+  "desktop.toolbarAria": "Desktop toolbar",
+  "desktop.toolbar.addWidget": "Add widget",
+  "desktop.toolbar.manage": "Manage desktop",
+  "desktop.toolbar.settings": "Desktop settings",
+  "desktop.page.label": "Page {n}",
+  "desktop.page.dotsAria": "Desktop page navigation",
+  "desktop.page.prev": "Previous page",
+  "desktop.page.next": "Next page",
+  "desktop.empty.title": "No visible apps on desktop",
+  "desktop.empty.description": "Open Manage desktop to restore hidden apps, or add widgets to personalize your space.",
+  "desktop.empty.manageAction": "Manage desktop",
+  "desktop.edgeHint.prev": "Prev",
+  "desktop.edgeHint.next": "Next",
+  "desktop.edgeHint.newPage": "New page",
+  // Context menu
+  "menu.openApp": "Open app",
+  "menu.openSettings": "Open settings / details",
+  "menu.customizeIcon": "Customize appearance",
+  "menu.removeFromFolder": "Move out of folder",
+  "menu.moveEarlier": "Move earlier",
+  "menu.moveLater": "Move later",
+  "menu.movePrevPage": "Move to previous page",
+  "menu.moveNextPage": "Move to next page",
+  "menu.moveIntoFolder": "Move into folder \u201C{name}\u201D",
+  "menu.hideApp": "Hide from desktop",
+  "menu.openFolder": "Open folder",
+  "menu.renameFolder": "Rename folder",
+  "menu.resizeWidget": "Resize widget",
+  "menu.openOwningPlugin": "Open owning plugin",
+  "menu.removeWidget": "Remove from desktop",
+  // Folders
+  "folder.defaultTitle": "New Folder",
+  "folder.renameHint": "Click to rename folder",
+  "folder.renameAria": "Folder name",
+  "folder.close": "Close folder",
+  "folder.dragOutHint": "Drag outside to move to desktop",
+  "folder.mergePreview": "Drop to create folder",
+  "folder.appendPreview": "Drop to add to folder",
+  "folder.itemCount": "{count} apps",
+  // Icon customize dialog
+  "customize.title": "Customize appearance",
+  "customize.nameLabel": "Display name",
+  "customize.namePlaceholder": "Leave blank for default name",
+  "customize.paletteLabel": "Icon backdrop palette",
+  "customize.paletteAuto": "Auto",
+  "customize.customIconNote": "This plugin ships its own icon; the selected palette tints its backdrop or fallback.",
+  "customize.reset": "Reset to default",
+  "customize.cancel": "Cancel",
+  "customize.save": "Save",
+  // Toast & undo
+  "toast.appHidden": 'Hidden "{name}"',
+  "toast.widgetRemoved": 'Removed widget "{name}"',
+  "toast.widgetAdded": 'Added widget "{name}"',
+  "toast.layoutReset": "Desktop layout reset to defaults",
+  "toast.undo": "Undo",
+  "toast.dismiss": "Dismiss",
+  "toast.saveFailed": "Could not save desktop config; local changes kept",
+  "toast.wallpaperMissing": "Wallpaper file missing; showing built-in background",
+  // Spotlight chat pill & embedded composer
+  "spotlight.placeholder": "Ask anything or start a new chat\u2026",
+  "spotlight.draftPrefix": "Draft: ",
+  "spotlight.openAria": "Expand chat composer",
+  "spotlight.closeAria": "Collapse chat composer",
+  "spotlight.escHint": "Esc to collapse",
+  "spotlight.noWorkspaceHint": "Select a workspace to start chatting",
+  "spotlight.loading": "Preparing conversation\u2026",
+  // Widgets
+  "widget.gallery.title": "Add widgets",
+  "widget.menuAria": "{title} menu",
+  "widget.gallery.subtitle": "Choose a size to place on the current desktop page",
+  "widget.gallery.empty": "No widgets available",
+  "widget.gallery.add": "Add to desktop",
+  "widget.gallery.builtinGroup": "Built-in",
+  "widget.gallery.thirdPartyGroup": "Installed plugins",
+  "widget.error.title": "Widget failed to render",
+  "widget.error.retry": "Retry",
+  "widget.error.remove": "Remove",
+  "widget.missing.title": "Widget unavailable",
+  "widget.missing.description": "The owning plugin may be disabled or removed",
+  "widget.clock.title": "Clock & date",
+  "widget.clock.description": "Live time, date, weekday, and time-of-day greeting",
+  "widget.clock.greetingMorning": "Good morning",
+  "widget.clock.greetingAfternoon": "Good afternoon",
+  "widget.clock.greetingEvening": "Good evening",
+  "widget.clock.greetingNight": "Late night",
+  "widget.recent.title": "Recent sessions",
+  "widget.recent.description": "Jump straight back into your recent workspace chats",
+  "widget.recent.empty": "No recent sessions yet",
+  "widget.recent.startChat": "Start a conversation",
+  "widget.recent.running": "Running",
+  "widget.recent.untitled": "Untitled session",
+  "widget.recent.justNow": "Just now",
+  "widget.recent.minutesAgo": "{n}m ago",
+  "widget.recent.hoursAgo": "{n}h ago",
+  "widget.recent.daysAgo": "{n}d ago",
+  "widget.pulse.title": "Workspace pulse",
+  "widget.pulse.description": "Overview of active workspaces, running sessions, and enabled apps",
+  "widget.pulse.workspaces": "Workspaces",
+  "widget.pulse.running": "Running",
+  "widget.pulse.sessions": "Sessions",
+  "widget.pulse.apps": "Apps",
+  "widget.pulse.quickLaunch": "Quick workspaces",
+  "widget.pulse.newChat": "New chat",
+  "widget.pulse.noWorkspaces": "No workspaces yet",
+  // Shortcuts
+  "shortcut.commandLabel": "Open Launchpad",
+  "shortcut.sectionTitle": "Launchpad shortcut",
+  "shortcut.sectionDesc": "Jump to or toggle the app desktop from anywhere",
+  "shortcut.current": "Current shortcut",
+  "shortcut.unassigned": "Not set",
+  "shortcut.change": "Change shortcut",
+  "shortcut.recording": "Press a new key combination\u2026 (Esc to cancel)",
+  "shortcut.cancelRecording": "Cancel",
+  "shortcut.restoreDefaults": "Restore defaults",
+  "shortcut.fixedError": "Reserved by system fixed shortcut ({names}) and cannot be overridden",
+  "shortcut.invalidReserved": "This combination is reserved by the system and cannot be overridden",
+  "shortcut.invalidBrowser": "This shortcut is reserved by the browser; choose another combination",
+  "shortcut.invalidModifier": "Shortcuts must include at least one modifier key (Cmd / Ctrl / Alt)",
+  "shortcut.invalidKey": "This key is not supported; try a letter, number, or function key",
+  "shortcut.conflictTitle": "Shortcut conflict",
+  "shortcut.conflictBody": 'Shortcut {keys} is currently assigned to "{label}". Continuing will clear "{label}" \u2014 clicking Restore defaults later will restore both. Continue?',
+  "shortcut.conflictConfirm": "Confirm change",
+  "shortcut.conflictCancel": "Cancel",
+  "shortcut.saved": "Launchpad shortcut updated",
+  "shortcut.restored": "Default shortcut restored",
+  "shortcut.restoredWithDisplaced": "Restored defaults, including: {names}",
+  "shortcut.saveFailed": "Failed to save shortcut; please try again",
+  "shortcut.displacedNote": "{count} displaced shortcut(s) recorded and will be restored with defaults",
+  // Settings & wallpaper
+  "settings.nav": "Launchpad",
+  "settings.title": "Launchpad",
+  "settings.subtitle": "Customize your iPadOS-style desktop, local wallpaper, and global shortcut",
+  "settings.drawerTitle": "Desktop settings",
+  "settings.close": "Close",
+  "settings.startupTitle": "Startup",
+  "settings.openOnStartup": "Open Launchpad on startup",
+  "settings.openOnStartupDesc": "Start on the app desktop instead of a blank conversation when launching DSH",
+  "settings.backgroundTitle": "Background & wallpaper",
+  "settings.modePreset": "Built-in preset",
+  "settings.modeImage": "Local wallpaper",
+  "settings.preset.minimal": "Minimal",
+  "settings.preset.glow": "Ambient glow",
+  "settings.preset.dotgrid": "Dot grid",
+  "settings.wallpaper.upload": "Choose image",
+  "settings.wallpaper.replace": "Replace image",
+  "settings.wallpaper.remove": "Remove wallpaper",
+  "settings.wallpaper.removeConfirm": "Confirm removal",
+  "settings.wallpaper.removeConfirmHint": "Confirm again to permanently delete the local wallpaper file.",
+  "settings.wallpaper.removeCancel": "Cancel",
+  "settings.wallpaper.dropHint": "Drop or choose PNG / JPG / WebP / GIF / AVIF (max 25 MB)",
+  "settings.wallpaper.uploading": "Uploading wallpaper\u2026",
+  "settings.wallpaper.missingNotice": "Wallpaper file is missing; please choose a new image",
+  "settings.wallpaper.invalidType": "Unsupported image format; choose PNG, JPG, WebP, GIF, or AVIF",
+  "settings.wallpaper.tooLarge": "Image exceeds the 25 MB size limit",
+  "settings.wallpaper.uploadFailed": "Wallpaper upload failed: {reason}",
+  "settings.wallpaper.removeFailed": "Failed to remove wallpaper: {reason}",
+  "settings.wallpaper.fitLabel": "Display mode",
+  "settings.wallpaper.fit.fill": "Fill",
+  "settings.wallpaper.fit.fit": "Fit",
+  "settings.wallpaper.fit.stretch": "Stretch",
+  "settings.wallpaper.fit.tile": "Tile",
+  "settings.wallpaper.fit.center": "Center",
+  "settings.wallpaper.edgeColor": "Edge fill color",
+  "settings.wallpaper.scrimOpacity": "Scrim darkening",
+  "settings.wallpaper.blurPx": "Background blur",
+  // Desktop manager
+  "manager.title": "Manage desktop",
+  "manager.subtitle": "Restore hidden apps, surface background plugins, or reset your default layout",
+  "manager.hiddenTab": "Hidden apps",
+  "manager.backgroundTab": "Background plugins",
+  "manager.hiddenEmpty": "No hidden apps",
+  "manager.backgroundEmpty": "No background plugins discovered",
+  "manager.restoreApp": "Restore",
+  "manager.showOnDesktop": "Show on desktop",
+  "manager.resetSectionTitle": "Reset desktop layout",
+  "manager.resetSectionDesc": "Dissolves all folders, clears placed widgets, and restores visible apps to default order.",
+  "manager.resetButton": "Reset layout",
+  "manager.resetConfirmTitle": "Reset desktop layout?",
+  "manager.resetConfirmBody": "This clears current pages, folders, and widgets while keeping your wallpaper and shortcuts.",
+  "manager.resetConfirmAction": "Reset now",
+  "manager.cancel": "Cancel",
+  "manager.categoryA": "App panel",
+  "manager.categoryB": "Settings UI",
+  "manager.categoryC": "Background"
+};
+var LAUNCHPAD_DICTIONARIES = {
+  zh: ZH_DICTIONARY,
+  en: EN_DICTIONARY
+};
+
+// src/client/i18n/index.ts
+function interpolateTemplate(template, params) {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name) => {
+    const value = params[name];
+    return value === void 0 ? match : String(value);
+  });
+}
+function isChineseLocale(localeId) {
+  return typeof localeId === "string" && localeId.toLowerCase().startsWith("zh");
+}
+function createFallbackTranslate(localeId) {
+  const dict = isChineseLocale(localeId) ? ZH_DICTIONARY : EN_DICTIONARY;
+  return (key, params) => {
+    const raw = dict[key] ?? EN_DICTIONARY[key] ?? key;
+    return interpolateTemplate(raw, params);
+  };
+}
+function createLaunchpadTranslator(slotT, localeId) {
+  const fallback = createFallbackTranslate(localeId);
+  if (!slotT) return fallback;
+  return (key, params) => {
+    const resolved = slotT(key, params);
+    if (!resolved || resolved === key) {
+      return fallback(key, params);
+    }
+    return resolved;
+  };
+}
+function useLaunchpadLocale(localeService, slotT) {
+  const snapshot = (0, import_react.useSyncExternalStore)(
+    (onStoreChange) => localeService ? localeService.subscribe(onStoreChange) : () => {
+    },
+    () => localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "en"),
+    () => "en"
+  );
+  const isZh = isChineseLocale(snapshot);
+  const t = (0, import_react.useMemo)(
+    () => createLaunchpadTranslator(slotT, snapshot),
+    [slotT, snapshot]
+  );
+  return { localeId: snapshot, isZh, t };
+}
+
+// src/client/sidebar/sidebar-style.ts
+var SIDEBAR_STYLE_MARKER = "sidebar";
+var SIDEBAR_SIMPLIFY_CSS = `
+/* Keep only the Launchpad entry inside the sidebar panel navigation (expanded, rail, and drawer modes). */
+[data-slot="sidebar"] nav:has([data-launchpad-entry="true"]) > :not(:has([data-launchpad-entry="true"])),
+[data-sidebar-scrollport] nav:has([data-launchpad-entry="true"]) > :not(:has([data-launchpad-entry="true"])) {
+  display: none !important;
+}
+
+/* Hide the hover unpin control on Launchpad's own row so it cannot be unpinned into the hidden More menu. */
+[data-slot="sidebar"] nav:has([data-launchpad-entry="true"]) > :has([data-launchpad-entry="true"]) > button:not(:has([data-launchpad-entry="true"])),
+[data-sidebar-scrollport] nav:has([data-launchpad-entry="true"]) > :has([data-launchpad-entry="true"]) > button:not(:has([data-launchpad-entry="true"])) {
+  display: none !important;
+}
+`.trim();
+function installSidebarSimplificationStyle(doc = document) {
+  const existing = doc.head.querySelector(
+    `style[data-dsh-launchpad="${SIDEBAR_STYLE_MARKER}"]`
+  );
+  if (existing) {
+    existing.textContent = SIDEBAR_SIMPLIFY_CSS;
+    return () => {
+      existing.remove();
+    };
+  }
+  const style = doc.createElement("style");
+  style.setAttribute("data-dsh-launchpad", SIDEBAR_STYLE_MARKER);
+  style.textContent = SIDEBAR_SIMPLIFY_CSS;
+  doc.head.appendChild(style);
+  return () => {
+    style.remove();
+  };
+}
+
+// src/client/sidebar/LaunchpadSidebarIcon.tsx
+var import_jsx_runtime = require("react/jsx-runtime");
+function LaunchpadSidebarIcon({
+  size = 16,
+  active = false
+}) {
+  const strokeWidth = active ? 1.7 : 1.6;
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    "span",
+    {
+      "data-launchpad-entry": "true",
+      style: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        lineHeight: 0
+      },
+      children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "svg",
+        {
+          width: size,
+          height: size,
+          viewBox: "0 0 20 20",
+          fill: "none",
+          "aria-hidden": "true",
+          focusable: "false",
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "rect",
+              {
+                x: "2.25",
+                y: "2.25",
+                width: "6.5",
+                height: "6.5",
+                rx: "2.1",
+                fill: active ? "currentColor" : "none",
+                fillOpacity: active ? 0.92 : 0,
+                stroke: "currentColor",
+                strokeWidth
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "rect",
+              {
+                x: "11.25",
+                y: "2.25",
+                width: "6.5",
+                height: "6.5",
+                rx: "2.1",
+                fill: active ? "currentColor" : "none",
+                fillOpacity: active ? 0.52 : 0,
+                stroke: "currentColor",
+                strokeWidth
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "rect",
+              {
+                x: "2.25",
+                y: "11.25",
+                width: "6.5",
+                height: "6.5",
+                rx: "2.1",
+                fill: active ? "currentColor" : "none",
+                fillOpacity: active ? 0.52 : 0,
+                stroke: "currentColor",
+                strokeWidth
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "rect",
+              {
+                x: "11.25",
+                y: "11.25",
+                width: "6.5",
+                height: "6.5",
+                rx: "2.1",
+                fill: active ? "currentColor" : "none",
+                fillOpacity: active ? 0.92 : 0,
+                stroke: "currentColor",
+                strokeWidth
+              }
+            )
+          ]
+        }
+      )
+    }
+  );
+}
+
+// src/client/store/launchpad-store.ts
+var import_react2 = require("react");
+
+// src/shared/grid-layout.ts
+var WIDGET_SIZE_SET = new Set(WIDGET_SIZES);
+var DEFAULT_WIDGET_SIZE = "2x2";
+function clampInt(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  const floored = Math.floor(value);
+  if (floored < min) return min;
+  if (floored > max) return max;
+  return floored;
+}
+function sanitizeGridLimit(value, fallback) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(1, Math.floor(value));
+}
+function markOccupied(occupancy, itemId, col, row, span, cols, rows) {
+  const startRow = Math.max(0, row);
+  const endRow = Math.min(rows, row + span.rows);
+  const startCol = Math.max(0, col);
+  const endCol = Math.min(cols, col + span.cols);
+  for (let r = startRow; r < endRow; r += 1) {
+    const gridRow = occupancy[r];
+    if (!gridRow) continue;
+    for (let c = startCol; c < endCol; c += 1) {
+      gridRow[c] = itemId;
+    }
+  }
+}
+function normalizeItemForPlacement(item, col, row) {
+  if (item.kind === "widget") {
+    return {
+      ...item,
+      size: normalizeWidgetSize(item.size),
+      col,
+      row
+    };
+  }
+  if (item.kind === "folder") {
+    return {
+      ...item,
+      children: [...item.children],
+      col,
+      row
+    };
+  }
+  return {
+    ...item,
+    col,
+    row
+  };
+}
+function getGridDimensions(width) {
+  if (!Number.isFinite(width) || width < GRID_BREAKPOINTS.mediumMinWidth) {
+    return { cols: 3, rows: CANONICAL_GRID_ROWS };
+  }
+  if (width < GRID_BREAKPOINTS.wideMinWidth) {
+    return { cols: 4, rows: CANONICAL_GRID_ROWS };
+  }
+  return { cols: CANONICAL_GRID_COLS, rows: CANONICAL_GRID_ROWS };
+}
+function isWidgetSize(value) {
+  return typeof value === "string" && WIDGET_SIZE_SET.has(value);
+}
+function normalizeWidgetSize(size, fallback = DEFAULT_WIDGET_SIZE) {
+  if (isWidgetSize(size)) return size;
+  return isWidgetSize(fallback) ? fallback : DEFAULT_WIDGET_SIZE;
+}
+function getItemSpan(item, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const maxCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const maxRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  if (item.kind !== "widget") {
+    return { cols: 1, rows: 1 };
+  }
+  const raw = WIDGET_SIZE_SPANS[normalizeWidgetSize(item.size)];
+  return {
+    cols: Math.max(1, Math.min(raw.cols, maxCols)),
+    rows: Math.max(1, Math.min(raw.rows, maxRows))
+  };
+}
+function createPageId(existingPages) {
+  const used = new Set(existingPages.map((page) => page.id));
+  let index = 1;
+  while (used.has(`page-${index}`)) {
+    index += 1;
+  }
+  return `page-${index}`;
+}
+function createEmptyPage(pageId = "page-1") {
+  return { id: pageId, items: [] };
+}
+function createEmptyLayout(pageId = "page-1") {
+  return {
+    version: 1,
+    pages: [createEmptyPage(pageId)]
+  };
+}
+function sortItemsReadingOrder(items) {
+  return items.map((item, index) => ({ item, index })).sort((a, b) => {
+    if (a.item.row !== b.item.row) return a.item.row - b.item.row;
+    if (a.item.col !== b.item.col) return a.item.col - b.item.col;
+    return a.index - b.index;
+  }).map((entry) => entry.item);
+}
+function buildOccupancyMatrix(items, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS, excludeItemId) {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const matrix = Array.from(
+    { length: gridRows },
+    () => Array.from({ length: gridCols }, () => null)
+  );
+  for (const item of items) {
+    if (excludeItemId !== void 0 && item.itemId === excludeItemId) continue;
+    const span = getItemSpan(item, gridCols, gridRows);
+    markOccupied(matrix, item.itemId, Math.floor(item.col), Math.floor(item.row), span, gridCols, gridRows);
+  }
+  return matrix;
+}
+function canPlaceAt(occupancy, col, row, span, cols = occupancy[0]?.length ?? CANONICAL_GRID_COLS, rows = occupancy.length || CANONICAL_GRID_ROWS) {
+  if (!Number.isInteger(col) || !Number.isInteger(row)) return false;
+  if (col < 0 || row < 0 || col + span.cols > cols || row + span.rows > rows) {
+    return false;
+  }
+  for (let r = row; r < row + span.rows; r += 1) {
+    const gridRow = occupancy[r];
+    if (!gridRow) return false;
+    for (let c = col; c < col + span.cols; c += 1) {
+      if (gridRow[c] !== null) return false;
+    }
+  }
+  return true;
+}
+function hasPageCollisions(items, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const occupancy = Array.from(
+    { length: gridRows },
+    () => Array.from({ length: gridCols }, () => null)
+  );
+  for (const item of items) {
+    const span = getItemSpan(item, gridCols, gridRows);
+    if (!canPlaceAt(occupancy, item.col, item.row, span, gridCols, gridRows)) {
+      return true;
+    }
+    markOccupied(occupancy, item.itemId, item.col, item.row, span, gridCols, gridRows);
+  }
+  return false;
+}
+function findFirstFreeSlot(items, span, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS, excludeItemId, startCell = { col: 0, row: 0 }) {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const occupancy = buildOccupancyMatrix(items, gridCols, gridRows, excludeItemId);
+  return findFirstFreeSlotInMatrix(occupancy, span, gridCols, gridRows, startCell);
+}
+function findFirstFreeSlotInMatrix(occupancy, span, cols, rows, startCell = { col: 0, row: 0 }) {
+  if (span.cols > cols || span.rows > rows) return null;
+  const startRow = clampInt(startCell.row, 0, rows - 1);
+  const startCol = clampInt(startCell.col, 0, cols - 1);
+  const maxRow = rows - span.rows;
+  const maxCol = cols - span.cols;
+  for (let r = startRow; r <= maxRow; r += 1) {
+    const firstCol = r === startRow ? startCol : 0;
+    for (let c = firstCol; c <= maxCol; c += 1) {
+      if (canPlaceAt(occupancy, c, r, span, cols, rows)) {
+        return { col: c, row: r };
+      }
+    }
+  }
+  return null;
+}
+function findItemLocation(layout, itemId) {
+  for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
+    const page = layout.pages[pageIndex];
+    if (!page) continue;
+    for (let itemIndex = 0; itemIndex < page.items.length; itemIndex += 1) {
+      const item = page.items[itemIndex];
+      if (item && item.itemId === itemId) {
+        return { pageIndex, itemIndex, item };
+      }
+    }
+  }
+  return null;
+}
+function pruneEmptyTrailingPages(layout) {
+  if (layout.pages.length === 0) {
+    return createEmptyLayout("page-1");
+  }
+  let end = layout.pages.length;
+  while (end > 1 && (layout.pages[end - 1]?.items.length ?? 0) === 0) {
+    end -= 1;
+  }
+  if (end === layout.pages.length) {
+    return {
+      version: 1,
+      pages: layout.pages.map((page) => ({ id: page.id, items: [...page.items] }))
+    };
+  }
+  return {
+    version: 1,
+    pages: layout.pages.slice(0, end).map((page) => ({ id: page.id, items: [...page.items] }))
+  };
+}
+function placeItemWithReflow(layout, pageIndex, item, targetCol, targetRow, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const safePageIndex = Math.max(0, Number.isFinite(pageIndex) ? Math.floor(pageIndex) : 0);
+  const pages = layout.pages.length > 0 ? layout.pages.map((page) => ({
+    id: page.id,
+    items: page.items.filter((existing) => existing.itemId !== item.itemId)
+  })) : [createEmptyPage("page-1")];
+  while (pages.length <= safePageIndex) {
+    pages.push(createEmptyPage(createPageId(pages)));
+  }
+  const targetSpan = getItemSpan(item, gridCols, gridRows);
+  const clampedCol = clampInt(targetCol, 0, gridCols - targetSpan.cols);
+  const clampedRow = clampInt(targetRow, 0, gridRows - targetSpan.rows);
+  const pinnedItem = normalizeItemForPlacement(item, clampedCol, clampedRow);
+  const targetPage = pages[safePageIndex];
+  const existingSorted = sortItemsReadingOrder(targetPage ? targetPage.items : []);
+  const occupancy = Array.from(
+    { length: gridRows },
+    () => Array.from({ length: gridCols }, () => null)
+  );
+  markOccupied(occupancy, pinnedItem.itemId, clampedCol, clampedRow, targetSpan, gridCols, gridRows);
+  const placedOnTarget = [pinnedItem];
+  const overflow = [];
+  for (const existing of existingSorted) {
+    const existingSpan = getItemSpan(existing, gridCols, gridRows);
+    const origCol = Math.floor(existing.col);
+    const origRow = Math.floor(existing.row);
+    let chosenSlot = null;
+    if (canPlaceAt(occupancy, origCol, origRow, existingSpan, gridCols, gridRows)) {
+      chosenSlot = { col: origCol, row: origRow };
+    } else {
+      const forwardStart = {
+        col: clampInt(origCol, 0, gridCols - 1),
+        row: clampInt(origRow, 0, gridRows - 1)
+      };
+      chosenSlot = findFirstFreeSlotInMatrix(occupancy, existingSpan, gridCols, gridRows, forwardStart) ?? findFirstFreeSlotInMatrix(occupancy, existingSpan, gridCols, gridRows, { col: 0, row: 0 });
+    }
+    if (chosenSlot !== null) {
+      markOccupied(
+        occupancy,
+        existing.itemId,
+        chosenSlot.col,
+        chosenSlot.row,
+        existingSpan,
+        gridCols,
+        gridRows
+      );
+      placedOnTarget.push(normalizeItemForPlacement(existing, chosenSlot.col, chosenSlot.row));
+    } else {
+      overflow.push(existing);
+    }
+  }
+  pages[safePageIndex] = {
+    id: targetPage ? targetPage.id : createPageId(pages),
+    items: sortItemsReadingOrder(placedOnTarget)
+  };
+  for (const displaced of overflow) {
+    const displacedSpan = getItemSpan(displaced, gridCols, gridRows);
+    let placed = false;
+    for (let nextIdx = safePageIndex + 1; nextIdx < pages.length; nextIdx += 1) {
+      const candidatePage = pages[nextIdx];
+      if (!candidatePage) continue;
+      const slot = findFirstFreeSlot(candidatePage.items, displacedSpan, gridCols, gridRows);
+      if (slot !== null) {
+        const updatedItems = sortItemsReadingOrder([
+          ...candidatePage.items,
+          normalizeItemForPlacement(displaced, slot.col, slot.row)
+        ]);
+        pages[nextIdx] = { id: candidatePage.id, items: updatedItems };
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      const newPageId = createPageId(pages);
+      pages.push({
+        id: newPageId,
+        items: [normalizeItemForPlacement(displaced, 0, 0)]
+      });
+    }
+  }
+  return { version: 1, pages };
+}
+function computeDragPreview(layout, dragItem, targetPageIndex, targetCol, targetRow, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  return placeItemWithReflow(layout, targetPageIndex, dragItem, targetCol, targetRow, cols, rows);
+}
+function projectPageForColumns(page, cols, rows = CANONICAL_GRID_ROWS) {
+  const targetCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const baseRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  if (targetCols >= CANONICAL_GRID_COLS && !hasPageCollisions(page.items, targetCols, baseRows)) {
+    const projected2 = page.items.map((item) => {
+      const span = getItemSpan(item, targetCols, baseRows);
+      return {
+        item,
+        col: item.col,
+        row: item.row,
+        colSpan: span.cols,
+        rowSpan: span.rows
+      };
+    });
+    return {
+      pageId: page.id,
+      cols: targetCols,
+      rows: baseRows,
+      items: projected2
+    };
+  }
+  const sorted = sortItemsReadingOrder(page.items);
+  const occupancy = Array.from(
+    { length: baseRows },
+    () => Array.from({ length: targetCols }, () => null)
+  );
+  const ensureRows = (neededRows) => {
+    while (occupancy.length < neededRows) {
+      occupancy.push(Array.from({ length: targetCols }, () => null));
+    }
+  };
+  const projected = [];
+  let maxRowExtent = baseRows;
+  for (const item of sorted) {
+    const span = getItemSpan(item, targetCols, baseRows);
+    let placedCell = null;
+    let r = 0;
+    while (placedCell === null) {
+      ensureRows(r + span.rows);
+      for (let c = 0; c <= targetCols - span.cols; c += 1) {
+        if (canPlaceAt(occupancy, c, r, span, targetCols, occupancy.length)) {
+          placedCell = { col: c, row: r };
+          break;
+        }
+      }
+      if (placedCell === null) {
+        r += 1;
+      }
+    }
+    markOccupied(occupancy, item.itemId, placedCell.col, placedCell.row, span, targetCols, occupancy.length);
+    maxRowExtent = Math.max(maxRowExtent, placedCell.row + span.rows);
+    projected.push({
+      item,
+      col: placedCell.col,
+      row: placedCell.row,
+      colSpan: span.cols,
+      rowSpan: span.rows
+    });
+  }
+  return {
+    pageId: page.id,
+    cols: targetCols,
+    rows: maxRowExtent,
+    items: projected
+  };
+}
+function placeItemInFirstFreeSlot(layout, item, preferredPageIndex, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const pages = layout.pages.length > 0 ? layout.pages.map((page) => ({
+    id: page.id,
+    items: page.items.filter((existing) => existing.itemId !== item.itemId)
+  })) : [createEmptyPage("page-1")];
+  const startIdx = preferredPageIndex !== void 0 && Number.isFinite(preferredPageIndex) ? clampInt(preferredPageIndex, 0, pages.length - 1) : pages.length - 1;
+  const span = getItemSpan(item, gridCols, gridRows);
+  for (let idx = startIdx; idx < pages.length; idx += 1) {
+    const page = pages[idx];
+    if (!page) continue;
+    const slot = findFirstFreeSlot(page.items, span, gridCols, gridRows);
+    if (slot !== null) {
+      pages[idx] = {
+        id: page.id,
+        items: sortItemsReadingOrder([
+          ...page.items,
+          normalizeItemForPlacement(item, slot.col, slot.row)
+        ])
+      };
+      return { version: 1, pages };
+    }
+  }
+  pages.push({
+    id: createPageId(pages),
+    items: [normalizeItemForPlacement(item, 0, 0)]
+  });
+  return { version: 1, pages };
+}
+function removeItemFromLayout(layout, itemId, prune = true) {
+  const next = {
+    version: 1,
+    pages: layout.pages.length > 0 ? layout.pages.map((page) => ({
+      id: page.id,
+      items: page.items.filter((item) => item.itemId !== itemId)
+    })) : [createEmptyPage("page-1")]
+  };
+  return prune ? pruneEmptyTrailingPages(next) : next;
+}
+function moveItemAcrossPages(layout, itemId, targetPageIndex, targetCell, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const located = findItemLocation(layout, itemId);
+  if (located === null) return layout;
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS);
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS);
+  const safeTargetPage = Math.max(0, Number.isFinite(targetPageIndex) ? Math.floor(targetPageIndex) : 0);
+  if (targetCell !== void 0) {
+    const moved = placeItemWithReflow(
+      layout,
+      safeTargetPage,
+      located.item,
+      targetCell.col,
+      targetCell.row,
+      gridCols,
+      gridRows
+    );
+    return pruneEmptyTrailingPages(moved);
+  }
+  const withoutItem = removeItemFromLayout(layout, itemId, false);
+  const pages = [...withoutItem.pages];
+  while (pages.length <= safeTargetPage) {
+    pages.push(createEmptyPage(createPageId(pages)));
+  }
+  const destPage = pages[safeTargetPage];
+  const span = getItemSpan(located.item, gridCols, gridRows);
+  const freeSlot = destPage ? findFirstFreeSlot(destPage.items, span, gridCols, gridRows) : null;
+  if (freeSlot !== null && destPage) {
+    pages[safeTargetPage] = {
+      id: destPage.id,
+      items: sortItemsReadingOrder([
+        ...destPage.items,
+        normalizeItemForPlacement(located.item, freeSlot.col, freeSlot.row)
+      ])
+    };
+    return pruneEmptyTrailingPages({ version: 1, pages });
+  }
+  const reflowed = placeItemWithReflow(
+    { version: 1, pages },
+    safeTargetPage,
+    located.item,
+    0,
+    0,
+    gridCols,
+    gridRows
+  );
+  return pruneEmptyTrailingPages(reflowed);
+}
+function resizeWidget(layout, itemId, newSize, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  if (!isWidgetSize(newSize)) return layout;
+  const located = findItemLocation(layout, itemId);
+  if (located === null || located.item.kind !== "widget") return layout;
+  if (located.item.size === newSize) return layout;
+  const resized = {
+    ...located.item,
+    size: newSize
+  };
+  return placeItemWithReflow(
+    layout,
+    located.pageIndex,
+    resized,
+    located.item.col,
+    located.item.row,
+    cols,
+    rows
+  );
+}
+
+// src/shared/folder-ops.ts
+var DEFAULT_FALLBACK_FOLDER_TITLE = "New Folder";
+var fallbackIdCounter = 0;
+function defaultUuid() {
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  fallbackIdCounter += 1;
+  return `lp-${Date.now().toString(36)}-${fallbackIdCounter.toString(36)}`;
+}
+function normalizeFolderTitle(title, fallback) {
+  const trimmed = title.trim();
+  if (trimmed.length > 0) return trimmed;
+  const trimmedFallback = fallback.trim();
+  return trimmedFallback.length > 0 ? trimmedFallback : DEFAULT_FALLBACK_FOLDER_TITLE;
+}
+function dedupeStrings(values) {
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const value of values) {
+    if (!seen.has(value)) {
+      seen.add(value);
+      result.push(value);
+    }
+  }
+  return result;
+}
+function findAppInFolders(layout, appId) {
+  for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
+    const page = layout.pages[pageIndex];
+    if (!page) continue;
+    for (const item of page.items) {
+      if (item.kind !== "folder") continue;
+      const childIndex = item.children.indexOf(appId);
+      if (childIndex !== -1) {
+        return { pageIndex, folderId: item.itemId, childIndex };
+      }
+    }
+  }
+  return null;
+}
+function dissolveSingleChildFolders(layout) {
+  const pages = layout.pages.map((page) => {
+    const nextItems = [];
+    for (const item of page.items) {
+      if (item.kind !== "folder") {
+        nextItems.push(item);
+        continue;
+      }
+      const children = dedupeStrings(item.children);
+      if (children.length === 0) {
+        continue;
+      }
+      if (children.length === 1) {
+        const soleChildId = children[0];
+        if (soleChildId !== void 0) {
+          const dissolvedApp = {
+            kind: "app",
+            itemId: soleChildId,
+            col: item.col,
+            row: item.row
+          };
+          nextItems.push(dissolvedApp);
+        }
+        continue;
+      }
+      const normalizedFolder = {
+        ...item,
+        children
+      };
+      nextItems.push(normalizedFolder);
+    }
+    return {
+      id: page.id,
+      items: nextItems
+    };
+  });
+  return pruneEmptyTrailingPages({ version: 1, pages });
+}
+function mergeAppsIntoFolder(layout, draggedAppId, targetAppId, defaultTitle = DEFAULT_FALLBACK_FOLDER_TITLE, uuidFn = defaultUuid) {
+  if (draggedAppId === targetAppId) return layout;
+  const targetLoc = findItemLocation(layout, targetAppId);
+  if (targetLoc === null || targetLoc.item.kind !== "app") return layout;
+  const draggedTopLoc = findItemLocation(layout, draggedAppId);
+  let draggedFromFolderId = null;
+  if (draggedTopLoc !== null) {
+    if (draggedTopLoc.item.kind !== "app") return layout;
+  } else {
+    const inFolder = findAppInFolders(layout, draggedAppId);
+    if (inFolder === null) return layout;
+    draggedFromFolderId = inFolder.folderId;
+  }
+  const newFolder = {
+    kind: "folder",
+    itemId: `folder:${uuidFn()}`,
+    title: normalizeFolderTitle(defaultTitle, DEFAULT_FALLBACK_FOLDER_TITLE),
+    col: targetLoc.item.col,
+    row: targetLoc.item.row,
+    children: [targetAppId, draggedAppId]
+  };
+  const pages = layout.pages.map((page, pageIndex) => {
+    const nextItems = [];
+    for (const item of page.items) {
+      if (draggedTopLoc !== null && item.itemId === draggedAppId) {
+        continue;
+      }
+      if (pageIndex === targetLoc.pageIndex && item.itemId === targetAppId) {
+        nextItems.push(newFolder);
+        continue;
+      }
+      if (draggedFromFolderId !== null && item.kind === "folder" && item.itemId === draggedFromFolderId) {
+        nextItems.push({
+          ...item,
+          children: item.children.filter((childId) => childId !== draggedAppId)
+        });
+        continue;
+      }
+      nextItems.push(item);
+    }
+    return { id: page.id, items: nextItems };
+  });
+  return dissolveSingleChildFolders({ version: 1, pages });
+}
+function addAppToFolder(layout, draggedAppId, folderId) {
+  if (draggedAppId === folderId) return layout;
+  const folderLoc = findItemLocation(layout, folderId);
+  if (folderLoc === null || folderLoc.item.kind !== "folder") return layout;
+  if (folderLoc.item.children.includes(draggedAppId)) {
+    return layout;
+  }
+  const draggedTopLoc = findItemLocation(layout, draggedAppId);
+  let sourceFolderId = null;
+  if (draggedTopLoc !== null) {
+    if (draggedTopLoc.item.kind !== "app") return layout;
+  } else {
+    const inFolder = findAppInFolders(layout, draggedAppId);
+    if (inFolder === null) return layout;
+    sourceFolderId = inFolder.folderId;
+  }
+  const pages = layout.pages.map((page) => {
+    const nextItems = [];
+    for (const item of page.items) {
+      if (draggedTopLoc !== null && item.itemId === draggedAppId) {
+        continue;
+      }
+      if (item.kind === "folder" && item.itemId === folderId) {
+        nextItems.push({
+          ...item,
+          children: dedupeStrings([...item.children, draggedAppId])
+        });
+        continue;
+      }
+      if (sourceFolderId !== null && item.kind === "folder" && item.itemId === sourceFolderId) {
+        nextItems.push({
+          ...item,
+          children: item.children.filter((childId) => childId !== draggedAppId)
+        });
+        continue;
+      }
+      nextItems.push(item);
+    }
+    return { id: page.id, items: nextItems };
+  });
+  return dissolveSingleChildFolders({ version: 1, pages });
+}
+function renameFolder(layout, folderId, newTitle, fallbackTitle) {
+  const located = findItemLocation(layout, folderId);
+  if (located === null || located.item.kind !== "folder") return layout;
+  const resolvedTitle = normalizeFolderTitle(
+    newTitle,
+    fallbackTitle !== void 0 ? fallbackTitle : located.item.title
+  );
+  if (resolvedTitle === located.item.title) return layout;
+  const pages = layout.pages.map((page, pageIndex) => {
+    if (pageIndex !== located.pageIndex) return page;
+    return {
+      id: page.id,
+      items: page.items.map(
+        (item) => item.kind === "folder" && item.itemId === folderId ? { ...item, title: resolvedTitle } : item
+      )
+    };
+  });
+  return { version: 1, pages };
+}
+function reorderFolderChildren(layout, folderId, fromIndex, toIndex) {
+  const located = findItemLocation(layout, folderId);
+  if (located === null || located.item.kind !== "folder") return layout;
+  const children = located.item.children;
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex < 0 || fromIndex >= children.length || toIndex >= children.length || fromIndex === toIndex) {
+    return layout;
+  }
+  const reordered = [...children];
+  const [moved] = reordered.splice(fromIndex, 1);
+  if (moved === void 0) return layout;
+  reordered.splice(toIndex, 0, moved);
+  const pages = layout.pages.map((page, pageIndex) => {
+    if (pageIndex !== located.pageIndex) return page;
+    return {
+      id: page.id,
+      items: page.items.map(
+        (item) => item.kind === "folder" && item.itemId === folderId ? { ...item, children: reordered } : item
+      )
+    };
+  });
+  return { version: 1, pages };
+}
+function extractAppFromFolder(layout, folderId, appId, dropTarget, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const located = findItemLocation(layout, folderId);
+  if (located === null || located.item.kind !== "folder") return layout;
+  if (!located.item.children.includes(appId)) return layout;
+  const folder = located.item;
+  const remaining = folder.children.filter((id) => id !== appId);
+  const pagesAfterRemoval = layout.pages.map((page, pageIndex) => {
+    if (pageIndex !== located.pageIndex) {
+      return { id: page.id, items: [...page.items] };
+    }
+    const nextItems = [];
+    for (const item of page.items) {
+      if (item.itemId !== folderId) {
+        nextItems.push(item);
+        continue;
+      }
+      if (remaining.length === 1) {
+        const soleChildId = remaining[0];
+        if (soleChildId !== void 0) {
+          nextItems.push({
+            kind: "app",
+            itemId: soleChildId,
+            col: folder.col,
+            row: folder.row
+          });
+        }
+      } else if (remaining.length >= 2) {
+        nextItems.push({
+          ...folder,
+          children: remaining
+        });
+      }
+    }
+    return { id: page.id, items: nextItems };
+  });
+  const extractedApp = {
+    kind: "app",
+    itemId: appId,
+    col: folder.col,
+    row: folder.row
+  };
+  if (dropTarget !== void 0) {
+    const placed = placeItemWithReflow(
+      { version: 1, pages: pagesAfterRemoval },
+      dropTarget.pageIndex,
+      extractedApp,
+      dropTarget.col,
+      dropTarget.row,
+      cols,
+      rows
+    );
+    return pruneEmptyTrailingPages(placed);
+  }
+  const samePage = pagesAfterRemoval[located.pageIndex];
+  const span = { cols: 1, rows: 1 };
+  if (samePage) {
+    const slot = findFirstFreeSlot(samePage.items, span, cols, rows, void 0, {
+      col: folder.col,
+      row: folder.row
+    }) ?? findFirstFreeSlot(samePage.items, span, cols, rows);
+    if (slot !== null) {
+      pagesAfterRemoval[located.pageIndex] = {
+        id: samePage.id,
+        items: sortItemsReadingOrder([
+          ...samePage.items,
+          { ...extractedApp, col: slot.col, row: slot.row }
+        ])
+      };
+      return pruneEmptyTrailingPages({ version: 1, pages: pagesAfterRemoval });
+    }
+  }
+  for (let idx = located.pageIndex + 1; idx < pagesAfterRemoval.length; idx += 1) {
+    const page = pagesAfterRemoval[idx];
+    if (!page) continue;
+    const slot = findFirstFreeSlot(page.items, span, cols, rows);
+    if (slot !== null) {
+      pagesAfterRemoval[idx] = {
+        id: page.id,
+        items: sortItemsReadingOrder([
+          ...page.items,
+          { ...extractedApp, col: slot.col, row: slot.row }
+        ])
+      };
+      return pruneEmptyTrailingPages({ version: 1, pages: pagesAfterRemoval });
+    }
+  }
+  pagesAfterRemoval.push({
+    id: createPageId(pagesAfterRemoval),
+    items: [{ ...extractedApp, col: 0, row: 0 }]
+  });
+  return pruneEmptyTrailingPages({ version: 1, pages: pagesAfterRemoval });
+}
+
+// src/shared/plugin-merge.ts
+var DEFAULT_VISIBILITY_CONFIG = {
+  hiddenIds: [],
+  shownBackgroundIds: []
+};
+var DEFAULT_EXCLUDED_PACKAGES = ["@local/dsh-launchpad"];
+function toPanelItemId(panelId) {
+  return `panel:${panelId}`;
+}
+function toBundleItemId(packageName) {
+  return `bundle:${packageName}`;
+}
+function extractPackageSlug(packageName) {
+  const withoutScope = packageName.includes("/") ? packageName.slice(packageName.lastIndexOf("/") + 1) : packageName;
+  return withoutScope.replace(/^dsh-client-ui-/u, "").replace(/^dsh-/u, "").toLowerCase();
+}
+function compareCategory(a, b) {
+  const rank = (cat) => cat === "A" ? 0 : cat === "B" ? 1 : 2;
+  return rank(a) - rank(b);
+}
+function mergePluginSources(panels, bundles, excludePanelIds = [LAUNCHPAD_PANEL_ID], excludePackageNames = DEFAULT_EXCLUDED_PACKAGES) {
+  const excludedPanels = new Set(excludePanelIds);
+  const excludedPackages = new Set(excludePackageNames);
+  const enabledBundles = [];
+  const seenBundleNames = /* @__PURE__ */ new Set();
+  for (const bundle of bundles) {
+    if (!bundle.enabled) continue;
+    if (excludedPackages.has(bundle.name)) continue;
+    if (bundle.rowModules.some((mod) => excludedPackages.has(mod))) continue;
+    if (seenBundleNames.has(bundle.name)) continue;
+    seenBundleNames.add(bundle.name);
+    enabledBundles.push(bundle);
+  }
+  const bundleByName = /* @__PURE__ */ new Map();
+  const bundleByRowModule = /* @__PURE__ */ new Map();
+  const bundlesBySlug = /* @__PURE__ */ new Map();
+  for (const bundle of enabledBundles) {
+    bundleByName.set(bundle.name, bundle);
+    for (const rowModule of bundle.rowModules) {
+      if (!bundleByRowModule.has(rowModule)) {
+        bundleByRowModule.set(rowModule, bundle);
+      }
+    }
+    const slug = extractPackageSlug(bundle.name);
+    const bucket = bundlesBySlug.get(slug);
+    if (bucket) {
+      bucket.push(bundle);
+    } else {
+      bundlesBySlug.set(slug, [bundle]);
+    }
+  }
+  const uniquePanels = [];
+  const seenPanelIds = /* @__PURE__ */ new Set();
+  for (const panel of panels) {
+    if (!panel.id || excludedPanels.has(panel.id)) continue;
+    if (panel.module !== void 0 && excludedPackages.has(panel.module)) continue;
+    if (seenPanelIds.has(panel.id)) continue;
+    seenPanelIds.add(panel.id);
+    uniquePanels.push(panel);
+  }
+  const matchedBundleByPanelId = /* @__PURE__ */ new Map();
+  const matchedBundleNames = /* @__PURE__ */ new Set();
+  for (const panel of uniquePanels) {
+    if (!panel.module) continue;
+    const bundle = bundleByName.get(panel.module) ?? bundleByRowModule.get(panel.module);
+    if (bundle) {
+      matchedBundleByPanelId.set(panel.id, bundle);
+      matchedBundleNames.add(bundle.name);
+    }
+  }
+  for (const panel of uniquePanels) {
+    if (matchedBundleByPanelId.has(panel.id)) continue;
+    const candidates = (bundlesBySlug.get(panel.id.toLowerCase()) ?? []).filter(
+      (candidate) => !matchedBundleNames.has(candidate.name)
+    );
+    if (candidates.length === 1) {
+      const onlyMatch = candidates[0];
+      if (onlyMatch) {
+        matchedBundleByPanelId.set(panel.id, onlyMatch);
+        matchedBundleNames.add(onlyMatch.name);
+      }
+    }
+  }
+  const discovered = [];
+  const sortedPanels = [...uniquePanels].sort((a, b) => {
+    const orderA = Number.isFinite(a.order) ? a.order : 0;
+    const orderB = Number.isFinite(b.order) ? b.order : 0;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.id.localeCompare(b.id);
+  });
+  for (const panel of sortedPanels) {
+    const matched = matchedBundleByPanelId.get(panel.id);
+    const labelTrimmed = panel.label.trim();
+    const bundleTitle = matched?.title.trim() ?? "";
+    const title = labelTrimmed || bundleTitle || panel.id;
+    const packageName = matched?.name ?? panel.module;
+    discovered.push({
+      itemId: toPanelItemId(panel.id),
+      category: "A",
+      title,
+      ...matched?.description !== void 0 ? { description: matched.description } : {},
+      panelId: panel.id,
+      ...packageName !== void 0 ? { packageName } : {},
+      ...matched?.settingsSectionId !== void 0 ? { settingsSectionId: matched.settingsSectionId } : {},
+      ...matched?.iconUrl !== void 0 ? { iconUrl: matched.iconUrl } : {},
+      defaultVisible: true,
+      order: Number.isFinite(panel.order) ? panel.order : 0
+    });
+  }
+  const remainingBundles = enabledBundles.filter((bundle) => !matchedBundleNames.has(bundle.name));
+  const classBBundles = [];
+  const classCBundles = [];
+  for (const bundle of remainingBundles) {
+    const isClassB = bundle.hasConfigUi || bundle.hasClientModule || bundle.settingsSectionId !== void 0;
+    if (isClassB) {
+      classBBundles.push(bundle);
+    } else {
+      classCBundles.push(bundle);
+    }
+  }
+  const sortBundles = (list) => list.sort((a, b) => {
+    const titleCmp = (a.title.trim() || a.name).localeCompare(b.title.trim() || b.name);
+    if (titleCmp !== 0) return titleCmp;
+    return a.name.localeCompare(b.name);
+  });
+  sortBundles(classBBundles).forEach((bundle, index) => {
+    discovered.push({
+      itemId: toBundleItemId(bundle.name),
+      category: "B",
+      title: bundle.title.trim() || bundle.name,
+      ...bundle.description !== void 0 ? { description: bundle.description } : {},
+      packageName: bundle.name,
+      ...bundle.settingsSectionId !== void 0 ? { settingsSectionId: bundle.settingsSectionId } : {},
+      ...bundle.iconUrl !== void 0 ? { iconUrl: bundle.iconUrl } : {},
+      defaultVisible: true,
+      order: 1e4 + index
+    });
+  });
+  sortBundles(classCBundles).forEach((bundle, index) => {
+    discovered.push({
+      itemId: toBundleItemId(bundle.name),
+      category: "C",
+      title: bundle.title.trim() || bundle.name,
+      ...bundle.description !== void 0 ? { description: bundle.description } : {},
+      packageName: bundle.name,
+      ...bundle.settingsSectionId !== void 0 ? { settingsSectionId: bundle.settingsSectionId } : {},
+      ...bundle.iconUrl !== void 0 ? { iconUrl: bundle.iconUrl } : {},
+      defaultVisible: false,
+      order: 2e4 + index
+    });
+  });
+  return discovered.sort((a, b) => {
+    const catCmp = compareCategory(a.category, b.category);
+    if (catCmp !== 0) return catCmp;
+    if (a.order !== b.order) return a.order - b.order;
+    return a.itemId.localeCompare(b.itemId);
+  });
+}
+function getVisibleApps(discoveredApps, visibility) {
+  const hiddenSet = new Set(visibility.hiddenIds);
+  const shownBgSet = new Set(visibility.shownBackgroundIds);
+  return discoveredApps.filter((app) => {
+    if (hiddenSet.has(app.itemId)) return false;
+    if (app.category === "C") return shownBgSet.has(app.itemId);
+    return true;
+  });
+}
+function reconcileLayout(savedLayout, discoveredApps, visibility = DEFAULT_VISIBILITY_CONFIG, registeredWidgetIds, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  const visibleApps = getVisibleApps(discoveredApps, visibility);
+  const visibleAppIdSet = new Set(visibleApps.map((app) => app.itemId));
+  const liveWidgetIds = registeredWidgetIds === void 0 ? null : registeredWidgetIds instanceof Set ? registeredWidgetIds : new Set(registeredWidgetIds);
+  const seenAppIds = /* @__PURE__ */ new Set();
+  const seenItemIds = /* @__PURE__ */ new Set();
+  const sourcePages = savedLayout.pages.length > 0 ? savedLayout.pages : createEmptyLayout("page-1").pages;
+  const filteredPages = sourcePages.map((page) => {
+    const keptItems = [];
+    for (const item of page.items) {
+      if (seenItemIds.has(item.itemId)) continue;
+      if (item.kind === "app") {
+        if (!visibleAppIdSet.has(item.itemId) || seenAppIds.has(item.itemId)) {
+          continue;
+        }
+        seenItemIds.add(item.itemId);
+        seenAppIds.add(item.itemId);
+        keptItems.push(item);
+        continue;
+      }
+      if (item.kind === "folder") {
+        const survivingChildren = [];
+        for (const childId of item.children) {
+          if (!visibleAppIdSet.has(childId) || seenAppIds.has(childId)) continue;
+          seenAppIds.add(childId);
+          survivingChildren.push(childId);
+        }
+        if (survivingChildren.length === 0) continue;
+        seenItemIds.add(item.itemId);
+        keptItems.push({
+          ...item,
+          children: survivingChildren
+        });
+        continue;
+      }
+      if (liveWidgetIds !== null && !liveWidgetIds.has(item.widgetId)) {
+        continue;
+      }
+      seenItemIds.add(item.itemId);
+      keptItems.push(item);
+    }
+    return {
+      id: page.id,
+      items: keptItems
+    };
+  });
+  let reconciled = dissolveSingleChildFolders({ version: 1, pages: filteredPages });
+  for (const app of visibleApps) {
+    if (seenAppIds.has(app.itemId)) continue;
+    seenAppIds.add(app.itemId);
+    const newItem = {
+      kind: "app",
+      itemId: app.itemId,
+      col: 0,
+      row: 0
+    };
+    reconciled = placeItemInFirstFreeSlot(reconciled, newItem, void 0, cols, rows);
+  }
+  return reconciled;
+}
+function resetLayoutToDefault(discoveredApps, visibility = DEFAULT_VISIBILITY_CONFIG, cols = CANONICAL_GRID_COLS, rows = CANONICAL_GRID_ROWS) {
+  return reconcileLayout(
+    createEmptyLayout("page-1"),
+    discoveredApps,
+    visibility,
+    void 0,
+    cols,
+    rows
+  );
+}
+
+// src/shared/shortcut-restore.ts
+var LAUNCHPAD_DEFAULT_SHORTCUTS = {
+  "desktop:macos": { code: "KeyH", modifiers: ["primary", "shift"] },
+  "desktop:windows": { code: "KeyH", modifiers: ["primary", "shift"] },
+  "desktop:linux": { code: "KeyH", modifiers: ["alt", "shift"] },
+  "web:macos": { code: "KeyH", modifiers: ["primary", "alt"] },
+  "web:windows": { code: "KeyH", modifiers: ["primary", "alt"] }
+};
+function cloneNormalizedBinding(binding) {
+  if (binding === null) return null;
+  return {
+    code: binding.code,
+    ...binding.secondCode !== void 0 ? { secondCode: binding.secondCode } : {},
+    modifiers: [...binding.modifiers]
+  };
+}
+function classifyShortcutCandidate(describeResult, catalog, fixedCatalog, selfCommandId = LAUNCHPAD_SHORTCUT_ID) {
+  if (describeResult.issue !== null) {
+    return { kind: "invalid", issue: describeResult.issue };
+  }
+  if (describeResult.binding === null) {
+    return { kind: "clear" };
+  }
+  const uniqueConflictIds = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const id of describeResult.conflicts) {
+    if (id === selfCommandId || seen.has(id)) continue;
+    seen.add(id);
+    uniqueConflictIds.push(id);
+  }
+  if (uniqueConflictIds.length === 0) {
+    return { kind: "clear" };
+  }
+  const fixedById = /* @__PURE__ */ new Map();
+  for (const entry of fixedCatalog) {
+    fixedById.set(entry.id, entry);
+  }
+  const fixedConflictIds = [];
+  const fixedConflictLabels = [];
+  for (const id of uniqueConflictIds) {
+    const fixedEntry = fixedById.get(id);
+    if (fixedEntry) {
+      fixedConflictIds.push(fixedEntry.id);
+      fixedConflictLabels.push(fixedEntry.label);
+    }
+  }
+  if (fixedConflictIds.length > 0) {
+    return {
+      kind: "fixed",
+      conflictIds: fixedConflictIds,
+      conflictLabels: fixedConflictLabels
+    };
+  }
+  const catalogById = /* @__PURE__ */ new Map();
+  for (const entry of catalog) {
+    catalogById.set(entry.id, entry);
+  }
+  const editableConflicts = uniqueConflictIds.map((id) => {
+    const entry = catalogById.get(id);
+    return {
+      id,
+      label: entry?.label ?? id,
+      binding: cloneNormalizedBinding(entry?.binding ?? null),
+      modified: entry?.modified ?? false
+    };
+  });
+  return {
+    kind: "editable-conflict",
+    conflicts: editableConflicts
+  };
+}
+function recordDisplacedShortcuts(existing, newlyDisplaced, selfCommandId = LAUNCHPAD_SHORTCUT_ID) {
+  const result = [];
+  const recordedIds = /* @__PURE__ */ new Set();
+  for (const record of existing) {
+    if (!record.commandId || record.commandId === selfCommandId || recordedIds.has(record.commandId)) {
+      continue;
+    }
+    recordedIds.add(record.commandId);
+    result.push({
+      commandId: record.commandId,
+      wasModified: Boolean(record.wasModified),
+      previousBinding: cloneNormalizedBinding(record.previousBinding)
+    });
+  }
+  for (const candidate of newlyDisplaced) {
+    if (!candidate.id || candidate.id === selfCommandId || recordedIds.has(candidate.id)) {
+      continue;
+    }
+    recordedIds.add(candidate.id);
+    result.push({
+      commandId: candidate.id,
+      wasModified: Boolean(candidate.modified),
+      previousBinding: cloneNormalizedBinding(candidate.binding)
+    });
+  }
+  return result;
+}
+function planShortcutOverwrite(candidate, conflicts, selfCommandId = LAUNCHPAD_SHORTCUT_ID) {
+  const ops = [];
+  const clearedIds = /* @__PURE__ */ new Set();
+  if (candidate !== null) {
+    for (const conflict of conflicts) {
+      if (!conflict.id || conflict.id === selfCommandId || clearedIds.has(conflict.id)) {
+        continue;
+      }
+      clearedIds.add(conflict.id);
+      ops.push({ type: "set", id: conflict.id, binding: null });
+    }
+  }
+  ops.push({
+    type: "set",
+    id: selfCommandId,
+    binding: candidate === null ? null : {
+      code: candidate.code,
+      ...candidate.secondCode !== void 0 ? { secondCode: candidate.secondCode } : {},
+      modifiers: [...candidate.modifiers]
+    }
+  });
+  return ops;
+}
+function planRestoreDefaults(displaced, currentCatalog, selfCommandId = LAUNCHPAD_SHORTCUT_ID) {
+  const operations = [{ type: "reset", id: selfCommandId }];
+  const restoredCommandIds = [];
+  const skippedCommandIds = [];
+  const currentById = /* @__PURE__ */ new Map();
+  for (const entry of currentCatalog) {
+    currentById.set(entry.id, entry);
+  }
+  const seen = /* @__PURE__ */ new Set();
+  for (const record of displaced) {
+    if (!record.commandId || record.commandId === selfCommandId || seen.has(record.commandId)) {
+      continue;
+    }
+    seen.add(record.commandId);
+    const current = currentById.get(record.commandId);
+    if (current === void 0 || current.binding !== null) {
+      skippedCommandIds.push(record.commandId);
+      continue;
+    }
+    if (!record.wasModified) {
+      operations.push({ type: "reset", id: record.commandId });
+      restoredCommandIds.push(record.commandId);
+      continue;
+    }
+    if (record.previousBinding !== null) {
+      operations.push({
+        type: "set",
+        id: record.commandId,
+        binding: {
+          code: record.previousBinding.code,
+          ...record.previousBinding.secondCode !== void 0 ? { secondCode: record.previousBinding.secondCode } : {},
+          modifiers: [...record.previousBinding.modifiers]
+        }
+      });
+      restoredCommandIds.push(record.commandId);
+      continue;
+    }
+    skippedCommandIds.push(record.commandId);
+  }
+  return {
+    operations,
+    restoredCommandIds,
+    skippedCommandIds
+  };
+}
+
+// src/shared/background.ts
+var MIN_SCRIM_OPACITY = 0;
+var MAX_SCRIM_OPACITY = 0.6;
+var MIN_BLUR_PX = 0;
+var MAX_BLUR_PX = 16;
+var WALLPAPER_BLUR_SCALE = 1.06;
+var DEFAULT_BACKGROUND_CONFIG = {
+  mode: "preset",
+  preset: "glow",
+  imageFit: "fill",
+  imageBgColor: "#10141c",
+  imageVersion: 0,
+  scrimOpacity: 0.15,
+  blurPx: 0
+};
+var PRESET_SET = new Set(BACKGROUND_PRESETS);
+var FIT_MODE_SET = new Set(WALLPAPER_FIT_MODES);
+var HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/u;
+var RGB_COLOR_RE = /^rgba?\(\s*(?:\d{1,3}%?)\s*,\s*(?:\d{1,3}%?)\s*,\s*(?:\d{1,3}%?)(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/u;
+var HSL_COLOR_RE = /^hsla?\(\s*\d{1,3}(?:deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/u;
+function clampNumber(value, min, max, fallback) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+function isBackgroundMode(value) {
+  return value === "preset" || value === "image";
+}
+function isBackgroundPreset(value) {
+  return typeof value === "string" && PRESET_SET.has(value);
+}
+function isWallpaperFitMode(value) {
+  return typeof value === "string" && FIT_MODE_SET.has(value);
+}
+function isValidCssColor(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 64) return false;
+  if (trimmed.toLowerCase() === "transparent") return true;
+  return HEX_COLOR_RE.test(trimmed) || RGB_COLOR_RE.test(trimmed) || HSL_COLOR_RE.test(trimmed);
+}
+function sanitizeBackgroundConfig(input) {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return { ...DEFAULT_BACKGROUND_CONFIG };
+  }
+  const obj = input;
+  const mode = isBackgroundMode(obj.mode) ? obj.mode : DEFAULT_BACKGROUND_CONFIG.mode;
+  const preset = isBackgroundPreset(obj.preset) ? obj.preset : DEFAULT_BACKGROUND_CONFIG.preset;
+  const imageFit = isWallpaperFitMode(obj.imageFit) ? obj.imageFit : DEFAULT_BACKGROUND_CONFIG.imageFit;
+  const imageBgColor = isValidCssColor(obj.imageBgColor) ? obj.imageBgColor.trim() : DEFAULT_BACKGROUND_CONFIG.imageBgColor;
+  const rawVersion = obj.imageVersion;
+  const imageVersion = typeof rawVersion === "number" && Number.isFinite(rawVersion) && rawVersion >= 0 ? Math.floor(rawVersion) : DEFAULT_BACKGROUND_CONFIG.imageVersion;
+  const scrimOpacity = Math.round(
+    clampNumber(
+      obj.scrimOpacity,
+      MIN_SCRIM_OPACITY,
+      MAX_SCRIM_OPACITY,
+      DEFAULT_BACKGROUND_CONFIG.scrimOpacity
+    ) * 1e3
+  ) / 1e3;
+  const blurPx = Math.round(
+    clampNumber(obj.blurPx, MIN_BLUR_PX, MAX_BLUR_PX, DEFAULT_BACKGROUND_CONFIG.blurPx) * 100
+  ) / 100;
+  return {
+    mode,
+    preset,
+    imageFit,
+    imageBgColor,
+    imageVersion,
+    scrimOpacity,
+    blurPx
+  };
+}
+function buildWallpaperUrl(imageVersion, apiPath = WALLPAPER_API_PATH) {
+  const safeVersion = Number.isFinite(imageVersion) && imageVersion > 0 ? Math.floor(imageVersion) : 0;
+  return safeVersion > 0 ? `${apiPath}?v=${safeVersion}` : apiPath;
+}
+function buildWallpaperLayerStyle(config, wallpaperUrl) {
+  const safe = sanitizeBackgroundConfig(config);
+  const resolvedUrl = wallpaperUrl ?? buildWallpaperUrl(safe.imageVersion);
+  const sanitizedUrl = resolvedUrl.replace(/["'()\\\r\n]/gu, "");
+  const backgroundImage = `url("${sanitizedUrl}")`;
+  let fitProps;
+  switch (safe.imageFit) {
+    case "fill":
+      fitProps = {
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat"
+      };
+      break;
+    case "fit":
+      fitProps = {
+        backgroundSize: "contain",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundColor: safe.imageBgColor
+      };
+      break;
+    case "stretch":
+      fitProps = {
+        backgroundSize: "100% 100%",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat"
+      };
+      break;
+    case "tile":
+      fitProps = {
+        backgroundSize: "auto",
+        backgroundPosition: "top left",
+        backgroundRepeat: "repeat"
+      };
+      break;
+    case "center":
+      fitProps = {
+        backgroundSize: "auto",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundColor: safe.imageBgColor
+      };
+      break;
+  }
+  if (safe.blurPx > 0) {
+    return {
+      backgroundImage,
+      ...fitProps,
+      filter: `blur(${safe.blurPx}px)`,
+      transform: `scale(${WALLPAPER_BLUR_SCALE})`
+    };
+  }
+  return {
+    backgroundImage,
+    ...fitProps
+  };
+}
+function buildScrimLayerStyle(config) {
+  const safe = sanitizeBackgroundConfig(config);
+  return {
+    backgroundColor: "#000000",
+    opacity: safe.scrimOpacity
+  };
+}
+function useLightForegroundOverImage(config, wallpaperAvailable = true) {
+  const safe = sanitizeBackgroundConfig(config);
+  return safe.mode === "image" && wallpaperAvailable;
+}
+function shouldUseLightForegroundOverImage(config, wallpaperAvailable = true) {
+  return useLightForegroundOverImage(config, wallpaperAvailable);
+}
+
+// src/shared/icon-palette.ts
+var ICON_PALETTE = [
+  {
+    id: "indigo",
+    labelZh: "\u975B\u84DD",
+    labelEn: "Indigo",
+    gradient: "linear-gradient(145deg, #6378ff 0%, #4854e8 52%, #2f35b8 100%)",
+    accent: "#4f5ef0",
+    rim: "rgba(189, 200, 255, 0.42)"
+  },
+  {
+    id: "amber",
+    labelZh: "\u7425\u73C0\u6A59",
+    labelEn: "Amber",
+    gradient: "linear-gradient(145deg, #ffb443 0%, #f5821f 54%, #d4550c 100%)",
+    accent: "#f5821f",
+    rim: "rgba(255, 224, 173, 0.45)"
+  },
+  {
+    id: "emerald",
+    labelZh: "\u7FE1\u7FE0\u7EFF",
+    labelEn: "Emerald",
+    gradient: "linear-gradient(145deg, #34d399 0%, #10b981 52%, #05835c 100%)",
+    accent: "#10b981",
+    rim: "rgba(167, 243, 208, 0.42)"
+  },
+  {
+    id: "coral",
+    labelZh: "\u73CA\u745A\u7EA2",
+    labelEn: "Coral",
+    gradient: "linear-gradient(145deg, #ff7b72 0%, #f24b53 54%, #c7283b 100%)",
+    accent: "#f24b53",
+    rim: "rgba(255, 198, 194, 0.44)"
+  },
+  {
+    id: "ocean-teal",
+    labelZh: "\u6DF1\u6D77\u9752",
+    labelEn: "Ocean Teal",
+    gradient: "linear-gradient(145deg, #2ec7d6 0%, #0e94b4 54%, #0a6385 100%)",
+    accent: "#0e94b4",
+    rim: "rgba(174, 238, 247, 0.42)"
+  },
+  {
+    id: "violet",
+    labelZh: "\u7D2B\u7F57\u5170",
+    labelEn: "Violet",
+    gradient: "linear-gradient(145deg, #a774ff 0%, #7d48eb 54%, #5725bf 100%)",
+    accent: "#7d48eb",
+    rim: "rgba(219, 198, 255, 0.44)"
+  },
+  {
+    id: "rose",
+    labelZh: "\u73AB\u7470\u7C89",
+    labelEn: "Rose",
+    gradient: "linear-gradient(145deg, #ff75b5 0%, #e83e8c 54%, #b81d66 100%)",
+    accent: "#e83e8c",
+    rim: "rgba(255, 201, 227, 0.44)"
+  },
+  {
+    id: "graphite",
+    labelZh: "\u77F3\u58A8\u7070",
+    labelEn: "Graphite",
+    gradient: "linear-gradient(145deg, #747d8c 0%, #4b5262 54%, #2c313c 100%)",
+    accent: "#4b5262",
+    rim: "rgba(214, 220, 232, 0.36)"
+  },
+  {
+    id: "warm-gold",
+    labelZh: "\u6696\u91D1",
+    labelEn: "Warm Gold",
+    gradient: "linear-gradient(145deg, #f7d154 0%, #dca01a 54%, #a86f08 100%)",
+    accent: "#dca01a",
+    rim: "rgba(255, 240, 184, 0.48)"
+  },
+  {
+    id: "turquoise",
+    labelZh: "\u677E\u77F3\u84DD",
+    labelEn: "Turquoise",
+    gradient: "linear-gradient(145deg, #43d9c8 0%, #18b0a8 54%, #0d7d7d 100%)",
+    accent: "#18b0a8",
+    rim: "rgba(181, 245, 238, 0.44)"
+  }
+];
+var PALETTE_BY_ID = new Map(
+  ICON_PALETTE.map((entry) => [entry.id, entry])
+);
+var FNV1A_OFFSET_BASIS = 2166136261;
+var FNV1A_PRIME = 16777619;
+function fnv1aHash(input) {
+  let hash = FNV1A_OFFSET_BASIS;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, FNV1A_PRIME) >>> 0;
+  }
+  return hash >>> 0;
+}
+function getPaletteById(paletteId) {
+  if (!paletteId) return void 0;
+  return PALETTE_BY_ID.get(paletteId);
+}
+function getDefaultPaletteForItem(itemId) {
+  const index = fnv1aHash(itemId) % ICON_PALETTE.length;
+  return ICON_PALETTE[index] ?? ICON_PALETTE[0];
+}
+function resolveIconPalette(itemId, overrides) {
+  const overridePaletteId = overrides?.[itemId]?.paletteId;
+  const matched = getPaletteById(overridePaletteId);
+  return matched ?? getDefaultPaletteForItem(itemId);
+}
+function resolveIconDisplayTitle(itemId, defaultTitle, overrides) {
+  const customTitle = overrides?.[itemId]?.customTitle?.trim();
+  return customTitle && customTitle.length > 0 ? customTitle : defaultTitle;
+}
+
+// src/shared/persistence.ts
+var PHYSICAL_MODIFIER_ORDER = ["control", "alt", "shift", "meta"];
+var PHYSICAL_MODIFIER_SET = new Set(PHYSICAL_MODIFIER_ORDER);
+var MAX_CUSTOM_TITLE_LENGTH = 80;
+var MAX_FOLDER_TITLE_LENGTH = 80;
+function isPlainRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function safeJsonParse(raw) {
+  if (typeof raw !== "string") return void 0;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return void 0;
+  try {
+    return JSON.parse(trimmed);
+  } catch (_error) {
+    return void 0;
+  }
+}
+function clampCoord(value, max) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  const floored = Math.floor(value);
+  if (floored < 0) return 0;
+  if (floored > max) return max;
+  return floored;
+}
+function dedupeNonEmptyStrings(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+  }
+  return result;
+}
+function sanitizeDesktopItem(raw, seenItemIds, seenAppIds) {
+  if (!isPlainRecord(raw)) return null;
+  const kind = raw.kind;
+  const itemId = typeof raw.itemId === "string" ? raw.itemId.trim() : "";
+  if (itemId.length === 0 || seenItemIds.has(itemId)) return null;
+  if (kind === "app") {
+    if (seenAppIds.has(itemId)) return null;
+    seenItemIds.add(itemId);
+    seenAppIds.add(itemId);
+    const app = {
+      kind: "app",
+      itemId,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1)
+    };
+    return app;
+  }
+  if (kind === "folder") {
+    const rawChildren = dedupeNonEmptyStrings(raw.children).filter(
+      (childId) => childId !== itemId && !childId.startsWith("folder:") && !childId.startsWith("widget:") && !seenAppIds.has(childId) && !seenItemIds.has(childId)
+    );
+    if (rawChildren.length === 0) return null;
+    for (const childId of rawChildren) {
+      seenAppIds.add(childId);
+    }
+    seenItemIds.add(itemId);
+    const rawTitle = typeof raw.title === "string" ? raw.title.trim() : "";
+    const title = (rawTitle.length > 0 ? rawTitle : "New Folder").slice(0, MAX_FOLDER_TITLE_LENGTH);
+    const folder = {
+      kind: "folder",
+      itemId,
+      title,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
+      children: rawChildren
+    };
+    return folder;
+  }
+  if (kind === "widget") {
+    const widgetId = typeof raw.widgetId === "string" ? raw.widgetId.trim() : "";
+    if (widgetId.length === 0) return null;
+    const size = normalizeWidgetSize(raw.size);
+    const span = getItemSpan({ kind: "widget", size }, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS);
+    seenItemIds.add(itemId);
+    const widget = {
+      kind: "widget",
+      itemId,
+      widgetId,
+      size,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - span.cols),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - span.rows)
+    };
+    return widget;
+  }
+  return null;
+}
+function sanitizeLayoutValue(value) {
+  if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
+    return createEmptyLayout("page-1");
+  }
+  const seenItemIds = /* @__PURE__ */ new Set();
+  const seenAppIds = /* @__PURE__ */ new Set();
+  const pages = [];
+  const seenPageIds = /* @__PURE__ */ new Set();
+  for (const rawPage of value.pages) {
+    if (!isPlainRecord(rawPage) || !Array.isArray(rawPage.items)) continue;
+    const rawId = typeof rawPage.id === "string" ? rawPage.id.trim() : "";
+    const pageId = rawId.length > 0 && !seenPageIds.has(rawId) ? rawId : createPageId(pages);
+    seenPageIds.add(pageId);
+    const items = [];
+    for (const rawItem of rawPage.items) {
+      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds);
+      if (sanitized !== null) {
+        items.push(sanitized);
+      }
+    }
+    pages.push({ id: pageId, items });
+  }
+  if (pages.length === 0) {
+    return createEmptyLayout("page-1");
+  }
+  let layout = dissolveSingleChildFolders({ version: 1, pages });
+  for (let i = 0; i < layout.pages.length; i += 1) {
+    const page = layout.pages[i];
+    if (!page || !hasPageCollisions(page.items, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)) {
+      continue;
+    }
+    const itemsToPlace = [...page.items];
+    const clearedPages = layout.pages.map((p, idx) => idx === i ? { id: p.id, items: [] } : p);
+    layout = { version: 1, pages: clearedPages };
+    for (const item of itemsToPlace) {
+      layout = placeItemWithReflow(
+        layout,
+        i,
+        item,
+        item.col,
+        item.row,
+        CANONICAL_GRID_COLS,
+        CANONICAL_GRID_ROWS
+      );
+    }
+  }
+  return pruneEmptyTrailingPages(layout);
+}
+function sanitizeNormalizedBinding(value) {
+  if (value === null || value === void 0) return null;
+  if (!isPlainRecord(value)) return null;
+  if (typeof value.code !== "string" || value.code.trim().length === 0) return null;
+  if (!Array.isArray(value.modifiers)) return null;
+  const seenMods = /* @__PURE__ */ new Set();
+  for (const mod of value.modifiers) {
+    if (typeof mod !== "string" || !PHYSICAL_MODIFIER_SET.has(mod)) {
+      return null;
+    }
+    seenMods.add(mod);
+  }
+  const orderedModifiers = PHYSICAL_MODIFIER_ORDER.filter((mod) => seenMods.has(mod));
+  const secondCode = typeof value.secondCode === "string" && value.secondCode.trim().length > 0 ? value.secondCode.trim() : void 0;
+  return {
+    code: value.code.trim(),
+    ...secondCode !== void 0 ? { secondCode } : {},
+    modifiers: orderedModifiers
+  };
+}
+function sanitizeIconOverridesValue(value) {
+  if (!isPlainRecord(value)) return {};
+  const result = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const itemId = key.trim();
+    if (itemId.length === 0 || !isPlainRecord(entry)) continue;
+    const rawCustomTitle = typeof entry.customTitle === "string" ? entry.customTitle.trim().slice(0, MAX_CUSTOM_TITLE_LENGTH) : "";
+    const rawPaletteId = typeof entry.paletteId === "string" ? entry.paletteId.trim() : "";
+    const override = {
+      ...rawCustomTitle.length > 0 ? { customTitle: rawCustomTitle } : {},
+      ...rawPaletteId.length > 0 ? { paletteId: rawPaletteId } : {}
+    };
+    if (override.customTitle !== void 0 || override.paletteId !== void 0) {
+      result[itemId] = override;
+    }
+  }
+  return result;
+}
+function sanitizeVisibilityValue(value) {
+  if (!isPlainRecord(value)) {
+    return {
+      hiddenIds: [...DEFAULT_VISIBILITY_CONFIG.hiddenIds],
+      shownBackgroundIds: [...DEFAULT_VISIBILITY_CONFIG.shownBackgroundIds]
+    };
+  }
+  return {
+    hiddenIds: dedupeNonEmptyStrings(value.hiddenIds),
+    shownBackgroundIds: dedupeNonEmptyStrings(value.shownBackgroundIds)
+  };
+}
+function sanitizeDisplacedShortcutsValue(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = /* @__PURE__ */ new Set();
+  const records = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const commandId = typeof entry.commandId === "string" ? entry.commandId.trim() : "";
+    if (commandId.length === 0 || seen.has(commandId)) continue;
+    if (typeof entry.wasModified !== "boolean") continue;
+    const previousBinding = sanitizeNormalizedBinding(entry.previousBinding);
+    if (entry.previousBinding !== null && entry.previousBinding !== void 0 && previousBinding === null) {
+      continue;
+    }
+    seen.add(commandId);
+    records.push({
+      commandId,
+      wasModified: entry.wasModified,
+      previousBinding
+    });
+  }
+  return records;
+}
+function createDefaultSnapshot() {
+  return {
+    openOnStartup: false,
+    layout: createEmptyLayout("page-1"),
+    background: { ...DEFAULT_BACKGROUND_CONFIG },
+    iconOverrides: {},
+    visibility: { hiddenIds: [], shownBackgroundIds: [] },
+    displacedShortcuts: []
+  };
+}
+function parseLayoutJson(raw) {
+  return sanitizeLayoutValue(safeJsonParse(raw));
+}
+function serializeLayoutJson(layout) {
+  return JSON.stringify(sanitizeLayoutValue(layout));
+}
+function parseBackgroundJson(raw) {
+  return sanitizeBackgroundConfig(safeJsonParse(raw));
+}
+function serializeBackgroundJson(config) {
+  return JSON.stringify(sanitizeBackgroundConfig(config));
+}
+function parseIconOverridesJson(raw) {
+  return sanitizeIconOverridesValue(safeJsonParse(raw));
+}
+function serializeIconOverridesJson(overrides) {
+  return JSON.stringify(sanitizeIconOverridesValue(overrides));
+}
+function parseVisibilityJson(raw) {
+  return sanitizeVisibilityValue(safeJsonParse(raw));
+}
+function serializeVisibilityJson(visibility) {
+  return JSON.stringify(sanitizeVisibilityValue(visibility));
+}
+function parseDisplacedShortcutsJson(raw) {
+  return sanitizeDisplacedShortcutsValue(safeJsonParse(raw));
+}
+function serializeDisplacedShortcutsJson(records) {
+  return JSON.stringify(sanitizeDisplacedShortcutsValue(records));
+}
+function parseHostConfig(raw) {
+  if (!isPlainRecord(raw)) {
+    return createDefaultSnapshot();
+  }
+  return {
+    openOnStartup: typeof raw.openOnStartup === "boolean" ? raw.openOnStartup : false,
+    layout: parseLayoutJson(raw.layoutJson),
+    background: parseBackgroundJson(raw.backgroundJson),
+    iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
+    visibility: parseVisibilityJson(raw.visibilityJson),
+    displacedShortcuts: parseDisplacedShortcutsJson(raw.displacedShortcutsJson)
+  };
+}
+function serializeSnapshotToHostConfig(snapshot) {
+  return {
+    openOnStartup: Boolean(snapshot.openOnStartup),
+    layoutJson: serializeLayoutJson(snapshot.layout),
+    backgroundJson: serializeBackgroundJson(snapshot.background),
+    iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
+    visibilityJson: serializeVisibilityJson(snapshot.visibility),
+    displacedShortcutsJson: serializeDisplacedShortcutsJson(snapshot.displacedShortcuts)
+  };
+}
+function parseWarmCacheJson(raw) {
+  const parsed = safeJsonParse(raw);
+  if (!isPlainRecord(parsed) || parsed.version !== 1) return null;
+  if (!isPlainRecord(parsed.snapshot)) return null;
+  const savedAt = typeof parsed.savedAt === "number" && Number.isFinite(parsed.savedAt) && parsed.savedAt >= 0 ? Math.floor(parsed.savedAt) : 0;
+  const rawSnap = parsed.snapshot;
+  const snapshot = {
+    openOnStartup: typeof rawSnap.openOnStartup === "boolean" ? rawSnap.openOnStartup : false,
+    layout: sanitizeLayoutValue(rawSnap.layout),
+    background: sanitizeBackgroundConfig(rawSnap.background),
+    iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
+    visibility: sanitizeVisibilityValue(rawSnap.visibility),
+    displacedShortcuts: sanitizeDisplacedShortcutsValue(rawSnap.displacedShortcuts)
+  };
+  return {
+    version: 1,
+    savedAt,
+    snapshot
+  };
+}
+function serializeWarmCache(snapshot, savedAt = Date.now()) {
+  const safeSavedAt = Number.isFinite(savedAt) && savedAt >= 0 ? Math.floor(savedAt) : 0;
+  const payload = {
+    version: 1,
+    savedAt: safeSavedAt,
+    snapshot: {
+      openOnStartup: Boolean(snapshot.openOnStartup),
+      layout: sanitizeLayoutValue(snapshot.layout),
+      background: sanitizeBackgroundConfig(snapshot.background),
+      iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
+      visibility: sanitizeVisibilityValue(snapshot.visibility),
+      displacedShortcuts: sanitizeDisplacedShortcutsValue(snapshot.displacedShortcuts)
+    }
+  };
+  return JSON.stringify(payload);
+}
+
+// src/client/store/launchpad-store.ts
+var DEBOUNCE_MS = 250;
+var DEFAULT_TOAST_MS = 4500;
+function getBrowserStorage() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    return window.localStorage;
+  } catch (_err) {
+    return null;
+  }
+}
+function readWarmSnapshot(storage) {
+  if (!storage) return createDefaultSnapshot();
+  try {
+    const raw = storage.getItem(LAUNCHPAD_CACHE_KEY);
+    const parsed = parseWarmCacheJson(raw);
+    return parsed ? parsed.snapshot : createDefaultSnapshot();
+  } catch (_err) {
+    return createDefaultSnapshot();
+  }
+}
+function writeWarmSnapshot(storage, snapshot) {
+  if (!storage) return;
+  try {
+    storage.setItem(LAUNCHPAD_CACHE_KEY, serializeWarmCache(snapshot));
+  } catch (_err) {
+  }
+}
+function generateInstanceUuid() {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function extractConfigSnapshot(state) {
+  return {
+    openOnStartup: state.openOnStartup,
+    layout: state.layout,
+    background: state.background,
+    iconOverrides: state.iconOverrides,
+    visibility: state.visibility,
+    displacedShortcuts: state.displacedShortcuts
+  };
+}
+function clampPageIndex(index, layout) {
+  const maxPage = Math.max(0, layout.pages.length - 1);
+  if (!Number.isFinite(index)) return 0;
+  return Math.max(0, Math.min(Math.floor(index), maxPage));
+}
+function removeAppEverywhere(layout, itemId) {
+  const pagesWithoutApp = layout.pages.map((page) => ({
+    id: page.id,
+    items: page.items.flatMap((item) => {
+      if (item.kind === "app" && item.itemId === itemId) return [];
+      if (item.kind === "folder" && item.children.includes(itemId)) {
+        const remaining = item.children.filter((cid) => cid !== itemId);
+        if (remaining.length === 0) return [];
+        if (remaining.length === 1 && remaining[0] !== void 0) {
+          return [
+            {
+              kind: "app",
+              itemId: remaining[0],
+              col: item.col,
+              row: item.row
+            }
+          ];
+        }
+        return [{ ...item, children: remaining }];
+      }
+      return [item];
+    })
+  }));
+  return pruneEmptyTrailingPages({
+    version: 1,
+    pages: pagesWithoutApp.length > 0 ? pagesWithoutApp : layout.pages
+  });
+}
+function findContainingTopLevelItem(layout, itemId) {
+  for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
+    const page = layout.pages[pageIndex];
+    if (!page) continue;
+    for (const item of page.items) {
+      if (item.kind === "app" && item.itemId === itemId) return { pageIndex, item };
+      if (item.kind === "folder" && item.children.includes(itemId)) return { pageIndex, item };
+    }
+  }
+  return null;
+}
+function restoreHiddenAppLayout(current, previous, itemId) {
+  const containing = findContainingTopLevelItem(previous, itemId);
+  if (!containing) return current;
+  if (containing.item.kind === "app") {
+    if (findItemLocation(current, containing.item.itemId)) return current;
+    return placeItemWithReflow(
+      current,
+      containing.pageIndex,
+      containing.item,
+      containing.item.col,
+      containing.item.row
+    );
+  }
+  if (containing.item.kind !== "folder") return current;
+  const prevFolder = containing.item;
+  const currentFolderLoc = findItemLocation(current, prevFolder.itemId);
+  if (currentFolderLoc && currentFolderLoc.item.kind === "folder") {
+    if (currentFolderLoc.item.children.includes(itemId)) return current;
+    const prevIndex = prevFolder.children.indexOf(itemId);
+    const children = [...currentFolderLoc.item.children];
+    const insertAt = prevIndex >= 0 ? Math.min(prevIndex, children.length) : children.length;
+    children.splice(insertAt, 0, itemId);
+    return {
+      version: 1,
+      pages: current.pages.map(
+        (page, pageIndex) => pageIndex === currentFolderLoc.pageIndex ? {
+          ...page,
+          items: page.items.map(
+            (item, itemIndex) => itemIndex === currentFolderLoc.itemIndex ? { ...currentFolderLoc.item, children } : item
+          )
+        } : page
+      )
+    };
+  }
+  const childSet = new Set(prevFolder.children);
+  const cleaned = pruneEmptyTrailingPages({
+    version: 1,
+    pages: current.pages.map((page) => ({
+      ...page,
+      items: page.items.filter(
+        (item) => !(item.kind === "app" && childSet.has(item.itemId))
+      )
+    }))
+  });
+  return placeItemWithReflow(
+    cleaned,
+    containing.pageIndex,
+    prevFolder,
+    prevFolder.col,
+    prevFolder.row
+  );
+}
+function hostConfigsEqual(a, b) {
+  return a.openOnStartup === b.openOnStartup && a.layoutJson === b.layoutJson && a.backgroundJson === b.backgroundJson && a.iconOverridesJson === b.iconOverridesJson && a.visibilityJson === b.visibilityJson && a.displacedShortcutsJson === b.displacedShortcutsJson;
+}
+function createLaunchpadStore(ctx, options) {
+  const storage = options?.storage !== void 0 ? options.storage : getBrowserStorage();
+  const debounceMs = options?.debounceMs ?? DEBOUNCE_MS;
+  const form = ctx.configForms?.get(LAUNCHPAD_NAMESPACE);
+  const warm = readWarmSnapshot(storage);
+  let state = {
+    ...warm,
+    activePageIndex: 0,
+    hydrated: false,
+    configWritable: false,
+    saveError: false,
+    wallpaperMissing: false,
+    toast: null
+  };
+  const listeners = /* @__PURE__ */ new Set();
+  const dirtyFields = /* @__PURE__ */ new Set();
+  let debounceTimer = null;
+  let toastTimer = null;
+  let pendingWrites = 0;
+  let toastSeq = 0;
+  let disposed = false;
+  const emit = () => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+  const setState = (patch) => {
+    state = { ...state, ...patch };
+    emit();
+  };
+  const flushDirtyFields = async () => {
+    if (disposed || !form || dirtyFields.size === 0) return;
+    const fieldsToWrite = [...dirtyFields];
+    dirtyFields.clear();
+    const serialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state));
+    pendingWrites += 1;
+    let accepted = true;
+    try {
+      if (typeof form.mutate === "function") {
+        const ops = fieldsToWrite.map((field) => ({
+          op: "set",
+          path: [field],
+          value: serialized[field]
+        }));
+        const ok = await form.mutate(ops);
+        accepted = ok !== false;
+      } else {
+        for (const field of fieldsToWrite) {
+          const ok = await form.set(field, serialized[field]);
+          if (ok === false) accepted = false;
+        }
+      }
+    } catch (_err) {
+      accepted = false;
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+      if (!disposed) {
+        if (!accepted) {
+          for (const field of fieldsToWrite) {
+            dirtyFields.add(field);
+          }
+        }
+        if (state.saveError !== !accepted) {
+          setState({ saveError: !accepted });
+        }
+        if (accepted) {
+          if (dirtyFields.size > 0) {
+            scheduleFlush();
+          } else if (pendingWrites === 0) {
+            adoptFromHost();
+          }
+        }
+      }
+    }
+  };
+  const scheduleFlush = () => {
+    if (disposed || !form) return;
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+    }
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void flushDirtyFields();
+    }, debounceMs);
+  };
+  const commitLocalChange = (patch, changedFields) => {
+    const nextLayout = patch.layout ?? state.layout;
+    const nextPageIndex = patch.activePageIndex !== void 0 ? clampPageIndex(patch.activePageIndex, nextLayout) : clampPageIndex(state.activePageIndex, nextLayout);
+    state = {
+      ...state,
+      ...patch,
+      activePageIndex: nextPageIndex
+    };
+    writeWarmSnapshot(storage, extractConfigSnapshot(state));
+    for (const field of changedFields) {
+      dirtyFields.add(field);
+    }
+    emit();
+    scheduleFlush();
+  };
+  const adoptFromHost = () => {
+    if (disposed || !form) return;
+    const snap = form.getSnapshot();
+    const nextHydrated = snap.status !== "loading";
+    const nextWritable = snap.writable;
+    if (pendingWrites > 0 || dirtyFields.size > 0) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable });
+      }
+      return;
+    }
+    if (snap.status !== "ready" || snap.value === void 0) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable });
+      }
+      return;
+    }
+    const parsedHost = parseHostConfig(snap.value);
+    const currentSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state));
+    const incomingSerialized = serializeSnapshotToHostConfig(parsedHost);
+    if (hostConfigsEqual(currentSerialized, incomingSerialized)) {
+      if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
+        setState({ hydrated: nextHydrated, configWritable: nextWritable });
+      }
+      return;
+    }
+    const wallpaperChanged = parsedHost.background.imageVersion !== state.background.imageVersion || parsedHost.background.mode !== state.background.mode;
+    state = {
+      ...state,
+      ...parsedHost,
+      activePageIndex: clampPageIndex(state.activePageIndex, parsedHost.layout),
+      hydrated: nextHydrated,
+      configWritable: nextWritable,
+      wallpaperMissing: wallpaperChanged ? false : state.wallpaperMissing
+    };
+    writeWarmSnapshot(storage, extractConfigSnapshot(state));
+    emit();
+  };
+  const unsubscribeForm = form ? form.subscribe(adoptFromHost) : () => {
+  };
+  adoptFromHost();
+  const showToast = (toast, durationMs = DEFAULT_TOAST_MS) => {
+    if (toastTimer !== null) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    const id = ++toastSeq;
+    setState({ toast: { ...toast, id } });
+    if (durationMs > 0) {
+      toastTimer = setTimeout(() => {
+        toastTimer = null;
+        if (state.toast?.id === id) {
+          setState({ toast: null });
+        }
+      }, durationMs);
+    }
+  };
+  const dismissToast = () => {
+    if (toastTimer !== null) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (state.toast !== null) {
+      setState({ toast: null });
+    }
+  };
+  const store = {
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispose() {
+      disposed = true;
+      unsubscribeForm();
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      if (toastTimer !== null) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      listeners.clear();
+    },
+    setActivePageIndex(index) {
+      const clamped = clampPageIndex(index, state.layout);
+      if (clamped !== state.activePageIndex) {
+        setState({ activePageIndex: clamped });
+      }
+    },
+    setWallpaperMissing(missing) {
+      if (state.wallpaperMissing !== missing) {
+        setState({ wallpaperMissing: missing });
+      }
+    },
+    showToast,
+    dismissToast,
+    setOpenOnStartup(value) {
+      const next = Boolean(value);
+      if (state.openOnStartup === next) return;
+      commitLocalChange({ openOnStartup: next }, ["openOnStartup"]);
+    },
+    setLayout(nextLayout, nextPageIndex) {
+      const prevJson = serializeLayoutJson(state.layout);
+      const nextJson = serializeLayoutJson(nextLayout);
+      if (prevJson === nextJson && nextPageIndex === void 0) return;
+      commitLocalChange(
+        {
+          layout: nextLayout,
+          ...nextPageIndex !== void 0 ? { activePageIndex: nextPageIndex } : {}
+        },
+        ["layoutJson"]
+      );
+    },
+    updateLayout(updater, nextPageIndex) {
+      const nextLayout = updater(state.layout);
+      store.setLayout(nextLayout, nextPageIndex);
+    },
+    reconcileWithApps(apps, reconcileOpts) {
+      const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true;
+      if (!allowPruneAndPersist) {
+        const presentAppIds = /* @__PURE__ */ new Set();
+        for (const page of state.layout.pages) {
+          for (const item of page.items) {
+            if (item.kind === "app") presentAppIds.add(item.itemId);
+            else if (item.kind === "folder") {
+              for (const childId of item.children) presentAppIds.add(childId);
+            }
+          }
+        }
+        const hiddenSet = new Set(state.visibility.hiddenIds);
+        const shownBgSet = new Set(state.visibility.shownBackgroundIds);
+        let nextLayout = state.layout;
+        let added = false;
+        for (const app of apps) {
+          if (hiddenSet.has(app.itemId)) continue;
+          if (app.category === "C" && !shownBgSet.has(app.itemId)) continue;
+          if (presentAppIds.has(app.itemId)) continue;
+          presentAppIds.add(app.itemId);
+          nextLayout = placeItemInFirstFreeSlot(nextLayout, {
+            kind: "app",
+            itemId: app.itemId,
+            col: 0,
+            row: 0
+          });
+          added = true;
+        }
+        if (added) {
+          setState({
+            layout: nextLayout,
+            activePageIndex: clampPageIndex(state.activePageIndex, nextLayout)
+          });
+        }
+        return;
+      }
+      const reconciled = reconcileLayout(
+        state.layout,
+        apps,
+        state.visibility,
+        reconcileOpts?.registeredWidgetIds
+      );
+      if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
+        return;
+      }
+      commitLocalChange({ layout: reconciled }, ["layoutJson"]);
+    },
+    resetLayout(apps) {
+      const fresh = resetLayoutToDefault(apps, state.visibility);
+      commitLocalChange({ layout: fresh, activePageIndex: 0 }, ["layoutJson"]);
+    },
+    hideApp(itemId, undoLabel, hiddenText) {
+      const prevLayout = state.layout;
+      const prevVisibility = state.visibility;
+      const nextHidden = prevVisibility.hiddenIds.includes(itemId) ? prevVisibility.hiddenIds : [...prevVisibility.hiddenIds, itemId];
+      const nextShownBg = prevVisibility.shownBackgroundIds.filter((id) => id !== itemId);
+      const nextVisibility = {
+        hiddenIds: nextHidden,
+        shownBackgroundIds: nextShownBg
+      };
+      const nextLayout = removeAppEverywhere(prevLayout, itemId);
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ["layoutJson", "visibilityJson"]
+      );
+      showToast({
+        text: hiddenText,
+        tone: "neutral",
+        undoLabel,
+        onUndo: () => {
+          const restoredLayout = restoreHiddenAppLayout(state.layout, prevLayout, itemId);
+          const shownSet = new Set(state.visibility.shownBackgroundIds);
+          if (prevVisibility.shownBackgroundIds.includes(itemId)) shownSet.add(itemId);
+          const nextVisibility2 = {
+            hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
+            shownBackgroundIds: [...shownSet]
+          };
+          commitLocalChange(
+            { layout: restoredLayout, visibility: nextVisibility2 },
+            ["layoutJson", "visibilityJson"]
+          );
+          dismissToast();
+        }
+      });
+    },
+    restoreApp(itemId) {
+      const nextHidden = state.visibility.hiddenIds.filter((id) => id !== itemId);
+      if (nextHidden.length === state.visibility.hiddenIds.length) return;
+      const nextVisibility = {
+        ...state.visibility,
+        hiddenIds: nextHidden
+      };
+      const nextLayout = placeItemInFirstFreeSlot(state.layout, {
+        kind: "app",
+        itemId,
+        col: 0,
+        row: 0
+      });
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ["layoutJson", "visibilityJson"]
+      );
+    },
+    setBackgroundPluginShown(itemId, shown) {
+      const hasShown = state.visibility.shownBackgroundIds.includes(itemId);
+      if (shown === hasShown && !state.visibility.hiddenIds.includes(itemId)) return;
+      const nextVisibility = {
+        hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
+        shownBackgroundIds: shown ? hasShown ? state.visibility.shownBackgroundIds : [...state.visibility.shownBackgroundIds, itemId] : state.visibility.shownBackgroundIds.filter((id) => id !== itemId)
+      };
+      const nextLayout = shown ? placeItemInFirstFreeSlot(state.layout, {
+        kind: "app",
+        itemId,
+        col: 0,
+        row: 0
+      }) : removeAppEverywhere(state.layout, itemId);
+      commitLocalChange(
+        { layout: nextLayout, visibility: nextVisibility },
+        ["layoutJson", "visibilityJson"]
+      );
+    },
+    setIconOverride(itemId, override) {
+      const next = { ...state.iconOverrides };
+      const customTitle = override?.customTitle?.trim();
+      const paletteId = override?.paletteId?.trim();
+      if (!override || !customTitle && !paletteId) {
+        delete next[itemId];
+      } else {
+        next[itemId] = {
+          ...customTitle ? { customTitle } : {},
+          ...paletteId ? { paletteId } : {}
+        };
+      }
+      commitLocalChange({ iconOverrides: next }, ["iconOverridesJson"]);
+    },
+    addWidget(widgetId, size, pageIndex) {
+      const itemId = `widget:${widgetId}:${generateInstanceUuid()}`;
+      const widgetItem = {
+        kind: "widget",
+        itemId,
+        widgetId,
+        size,
+        col: 0,
+        row: 0
+      };
+      const targetPage = pageIndex ?? state.activePageIndex;
+      const nextLayout = placeItemInFirstFreeSlot(state.layout, widgetItem, targetPage);
+      const placed = findItemLocation(nextLayout, itemId);
+      commitLocalChange(
+        {
+          layout: nextLayout,
+          ...placed ? { activePageIndex: placed.pageIndex } : {}
+        },
+        ["layoutJson"]
+      );
+      return itemId;
+    },
+    resizeWidget(itemId, newSize) {
+      const nextLayout = resizeWidget(state.layout, itemId, newSize);
+      if (nextLayout === state.layout) return;
+      commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
+    },
+    removeWidget(itemId, undoLabel, removedText) {
+      const prevLayout = state.layout;
+      const prevLocation = findItemLocation(prevLayout, itemId);
+      const nextLayout = removeItemFromLayout(prevLayout, itemId);
+      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return;
+      commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
+      showToast({
+        text: removedText,
+        tone: "neutral",
+        undoLabel,
+        onUndo: () => {
+          const current = state.layout;
+          let restored = current;
+          if (prevLocation && prevLocation.item.kind === "widget" && !findItemLocation(current, itemId)) {
+            restored = placeItemWithReflow(
+              current,
+              prevLocation.pageIndex,
+              prevLocation.item,
+              prevLocation.item.col,
+              prevLocation.item.row
+            );
+          }
+          commitLocalChange({ layout: restored }, ["layoutJson"]);
+          dismissToast();
+        }
+      });
+    },
+    updateBackground(patch) {
+      const merged = sanitizeBackgroundConfig({ ...state.background, ...patch });
+      const resetMissing = patch.mode !== void 0 || patch.imageVersion !== void 0;
+      commitLocalChange(
+        {
+          background: merged,
+          ...resetMissing ? { wallpaperMissing: false } : {}
+        },
+        ["backgroundJson"]
+      );
+    },
+    setBackground(next) {
+      const sanitized = sanitizeBackgroundConfig(next);
+      commitLocalChange(
+        { background: sanitized, wallpaperMissing: false },
+        ["backgroundJson"]
+      );
+    },
+    setDisplacedShortcuts(records) {
+      commitLocalChange({ displacedShortcuts: [...records] }, ["displacedShortcutsJson"]);
+    }
+  };
+  return store;
+}
+function useLaunchpadStore(store) {
+  return (0, import_react2.useSyncExternalStore)(store.subscribe, store.getSnapshot, store.getSnapshot);
+}
+
+// src/client/desktop/LaunchpadDesktop.tsx
+var import_react13 = require("react");
+var import_react_dom4 = require("react-dom");
+
+// src/client/discovery/useDiscoveredApps.ts
+var import_react3 = require("react");
+var DISCOVERY_SLOTS = [
+  "sidebar.panellist",
+  "settings.section",
+  "plugins.bundle.config",
+  "plugins.row.config"
+];
+var NOOP_SUBSCRIBE = () => () => {
+};
+var EMPTY_BRIDGE_SNAPSHOT = Object.freeze({
+  pluginManager: void 0,
+  revision: 0
+});
+function resolveSlotLabel(label) {
+  if (typeof label === "function") {
+    try {
+      return label();
+    } catch (_err) {
+      return void 0;
+    }
+  }
+  return label;
+}
+function collectLoadedModuleIds(ctx) {
+  const modules = ctx.get("modules");
+  if (!modules?.loadCache || typeof modules.loadCache.keys !== "function") {
+    return /* @__PURE__ */ new Set();
+  }
+  const ids = /* @__PURE__ */ new Set();
+  for (const key of modules.loadCache.keys()) {
+    ids.add(key);
+    if (key.endsWith("/client")) {
+      ids.add(key.slice(0, -"/client".length));
+    }
+  }
+  return ids;
+}
+function readSlotSources(ctx) {
+  const panels = [];
+  for (const entry of ctx.slots.entriesOfSlot("sidebar.panellist")) {
+    const id = entry.options.id;
+    if (!id) continue;
+    const resolved = resolveSlotLabel(entry.options.label);
+    panels.push({
+      id,
+      label: resolved && resolved.trim().length > 0 ? resolved : id,
+      order: entry.options.order ?? 0,
+      ...entry.module !== void 0 ? { module: entry.module } : {}
+    });
+  }
+  const settingsSectionByModule = /* @__PURE__ */ new Map();
+  for (const entry of ctx.slots.entries("settings.section")) {
+    const id = entry.options.id;
+    if (id && entry.module && !settingsSectionByModule.has(entry.module)) {
+      settingsSectionByModule.set(entry.module, id);
+    }
+  }
+  const configBundleNames = /* @__PURE__ */ new Set();
+  for (const entry of ctx.slots.entries("plugins.bundle.config")) {
+    if (entry.options.key) {
+      configBundleNames.add(entry.options.key);
+    }
+  }
+  for (const entry of ctx.slots.entries("plugins.row.config")) {
+    const key = entry.options.key;
+    if (!key) continue;
+    const hashIdx = key.indexOf("#");
+    const bundleName = hashIdx > 0 ? key.slice(0, hashIdx) : key;
+    if (bundleName) configBundleNames.add(bundleName);
+  }
+  return { panels, settingsSectionByModule, configBundleNames };
+}
+function toBundleSources(ctx, bundles, settingsSectionByModule, configBundleNames, loadedModules) {
+  return bundles.map((bundle) => {
+    const rowModules = bundle.rows.map((row) => row.moduleName).filter(Boolean);
+    const resolvedTitle = bundle.meta?.title !== void 0 ? ctx.locale.resolveText(bundle.meta.title) : bundle.name;
+    const resolvedDescription = bundle.meta?.description !== void 0 ? ctx.locale.resolveText(bundle.meta.description) || void 0 : bundle.description;
+    const iconUrl = bundle.meta?.icon ?? bundle.rows.find((row) => typeof row.meta?.icon === "string" && row.meta.icon.length > 0)?.meta?.icon;
+    let settingsSectionId = settingsSectionByModule.get(bundle.name);
+    if (settingsSectionId === void 0) {
+      for (const rowMod of rowModules) {
+        const hit = settingsSectionByModule.get(rowMod);
+        if (hit !== void 0) {
+          settingsSectionId = hit;
+          break;
+        }
+      }
+    }
+    const hasConfigUi = configBundleNames.has(bundle.name) || settingsSectionId !== void 0;
+    const hasClientModule = loadedModules.has(bundle.name) || loadedModules.has(`${bundle.name}/client`) || rowModules.some(
+      (mod) => loadedModules.has(mod) || loadedModules.has(`${mod}/client`)
+    );
+    return {
+      name: bundle.name,
+      title: resolvedTitle || bundle.name,
+      ...resolvedDescription !== void 0 ? { description: resolvedDescription } : {},
+      ...iconUrl !== void 0 ? { iconUrl } : {},
+      enabled: bundle.enabled,
+      hasClientModule,
+      hasConfigUi,
+      ...settingsSectionId !== void 0 ? { settingsSectionId } : {},
+      rowModules
+    };
+  });
+}
+function useDiscoveredApps(ctx, pluginManagerBridge) {
+  const bridgeSnapshot = (0, import_react3.useSyncExternalStore)(
+    (0, import_react3.useCallback)(
+      (onStoreChange) => pluginManagerBridge ? pluginManagerBridge.subscribe(onStoreChange) : NOOP_SUBSCRIBE(),
+      [pluginManagerBridge]
+    ),
+    (0, import_react3.useCallback)(
+      () => pluginManagerBridge?.getSnapshot() ?? EMPTY_BRIDGE_SNAPSHOT,
+      [pluginManagerBridge]
+    ),
+    () => EMPTY_BRIDGE_SNAPSHOT
+  );
+  const pluginManager = bridgeSnapshot.pluginManager;
+  const bridgeRevision = bridgeSnapshot.revision;
+  const slotAndLocaleStamp = (0, import_react3.useSyncExternalStore)(
+    (onStoreChange) => {
+      const disposers = [
+        ...DISCOVERY_SLOTS.map((slot) => ctx.slots.subscribe(slot, onStoreChange)),
+        ctx.locale.subscribe(onStoreChange)
+      ];
+      return () => {
+        for (const dispose of disposers) dispose();
+      };
+    },
+    () => {
+      const slotVersions = DISCOVERY_SLOTS.map((slot) => ctx.slots.getVersion(slot)).join(":");
+      const localeRev = ctx.locale.getSnapshot().revision;
+      return `${slotVersions}|${localeRev}`;
+    },
+    () => "0:0:0:0|0"
+  );
+  const [bundles, setBundles] = (0, import_react3.useState)([]);
+  const [bundlesAvailable, setBundlesAvailable] = (0, import_react3.useState)(false);
+  const [loadingBundles, setLoadingBundles] = (0, import_react3.useState)(false);
+  const [bundlesSettled, setBundlesSettled] = (0, import_react3.useState)(false);
+  (0, import_react3.useEffect)(() => {
+    let disposed = false;
+    let requestSeq = 0;
+    let accessAllowed = true;
+    let disposeAccess;
+    const remoteAccess = ctx.get("remoteAccess");
+    const loadBundles = async () => {
+      if (!pluginManager || typeof pluginManager.listBundles !== "function") {
+        if (!disposed) {
+          setBundles([]);
+          setBundlesAvailable(false);
+          setLoadingBundles(false);
+          setBundlesSettled(false);
+        }
+        return;
+      }
+      const seq = ++requestSeq;
+      if (!disposed) {
+        setLoadingBundles(true);
+        setBundlesSettled(false);
+      }
+      try {
+        const result = await pluginManager.listBundles({});
+        if (disposed || seq !== requestSeq) return;
+        if (result && result.ok && Array.isArray(result.value)) {
+          setBundles(result.value);
+          setBundlesAvailable(true);
+          setBundlesSettled(true);
+        } else {
+          setBundles([]);
+          setBundlesAvailable(false);
+          setBundlesSettled(false);
+        }
+      } catch (_err) {
+        if (!disposed && seq === requestSeq) {
+          setBundles([]);
+          setBundlesAvailable(false);
+          setBundlesSettled(false);
+        }
+      } finally {
+        if (!disposed && seq === requestSeq) {
+          setLoadingBundles(false);
+        }
+      }
+    };
+    if (!pluginManager || typeof pluginManager.listBundles !== "function") {
+      setBundles([]);
+      setBundlesAvailable(false);
+      setLoadingBundles(false);
+      setBundlesSettled(false);
+    } else if (remoteAccess && typeof remoteAccess.whenAccess === "function") {
+      accessAllowed = false;
+      disposeAccess = remoteAccess.whenAccess("pluginManager/listBundles", () => {
+        accessAllowed = true;
+        void loadBundles();
+        return () => {
+          accessAllowed = false;
+          requestSeq += 1;
+          if (!disposed) {
+            setBundles([]);
+            setBundlesAvailable(false);
+            setLoadingBundles(false);
+            setBundlesSettled(false);
+          }
+        };
+      });
+    } else {
+      void loadBundles();
+    }
+    const disposers = [];
+    if (typeof ctx.on === "function") {
+      disposers.push(
+        ctx.on("connection/reset", () => {
+          if (accessAllowed) void loadBundles();
+        })
+      );
+    }
+    return () => {
+      disposed = true;
+      disposeAccess?.();
+      for (const dispose of disposers) dispose();
+    };
+  }, [ctx, pluginManager, bridgeRevision]);
+  const apps = (0, import_react3.useMemo)(() => {
+    void slotAndLocaleStamp;
+    const { panels, settingsSectionByModule, configBundleNames } = readSlotSources(ctx);
+    const loadedModules = collectLoadedModuleIds(ctx);
+    const bundleSources = toBundleSources(
+      ctx,
+      bundles,
+      settingsSectionByModule,
+      configBundleNames,
+      loadedModules
+    );
+    return mergePluginSources(panels, bundleSources);
+  }, [ctx, bundles, slotAndLocaleStamp]);
+  return {
+    apps,
+    bundlesAvailable,
+    loadingBundles,
+    bundlesSettled
+  };
+}
+
+// src/client/discovery/plugin-manager-bridge.ts
+var EMPTY_SNAPSHOT = Object.freeze({
+  pluginManager: void 0,
+  revision: 0
+});
+function createPluginManagerBridge(ctx) {
+  let snapshot = EMPTY_SNAPSHOT;
+  let disposed = false;
+  const listeners = /* @__PURE__ */ new Set();
+  const notify = () => {
+    if (disposed) return;
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error("[dsh-launchpad] plugin-manager bridge listener failed:", error);
+      }
+    }
+  };
+  const publish = (pluginManager) => {
+    if (disposed) return;
+    if (snapshot.pluginManager === pluginManager && snapshot.revision > 0) return;
+    snapshot = Object.freeze({
+      pluginManager,
+      revision: snapshot.revision + 1
+    });
+    notify();
+  };
+  const notifyChanged = () => {
+    if (disposed) return;
+    snapshot = Object.freeze({
+      pluginManager: snapshot.pluginManager,
+      revision: snapshot.revision + 1
+    });
+    notify();
+  };
+  ctx.inject(["remote", "remote.pluginManager"], (scope) => {
+    scope.effect(() => {
+      if (disposed) return void 0;
+      const remote = scope.get("remote");
+      const pluginManager = remote?.pluginManager;
+      publish(pluginManager);
+      let disposeChanged;
+      try {
+        if (remote && typeof remote.$on === "function") {
+          disposeChanged = remote.$on("plugin-manager/changed", notifyChanged);
+        }
+      } catch (error) {
+        console.warn("[dsh-launchpad] plugin-manager change subscription unavailable:", error);
+      }
+      return () => {
+        disposeChanged?.();
+        publish(void 0);
+      };
+    }, "launchpad: plugin-manager remote bridge");
+  });
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      if (disposed) return () => {
+      };
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      listeners.clear();
+      snapshot = EMPTY_SNAPSHOT;
+    }
+  };
+}
+
+// src/client/desktop/AppIconTile.tsx
+var import_react4 = require("react");
+var import_jsx_runtime2 = require("react/jsx-runtime");
+function buildAppMonogram(title) {
+  const cleaned = title.trim();
+  if (!cleaned) return "?";
+  const firstChar = Array.from(cleaned)[0] ?? "?";
+  if (/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/u.test(firstChar)) {
+    return firstChar;
+  }
+  const words = cleaned.split(/[\s\-_/.]+/u).filter(Boolean);
+  if (words.length >= 2) {
+    const a = Array.from(words[0] ?? "")[0] ?? "";
+    const b = Array.from(words[1] ?? "")[0] ?? "";
+    return (a + b).toUpperCase();
+  }
+  return Array.from(cleaned).slice(0, 2).join("").toUpperCase();
+}
+function AppIconVisual({
+  app,
+  overrides,
+  renderFactorySlot,
+  variant = "full",
+  compact = false
+}) {
+  const [failedUrl, setFailedUrl] = (0, import_react4.useState)(null);
+  const palette = resolveIconPalette(app.itemId, overrides);
+  const hasExplicitPalette = Boolean(overrides?.[app.itemId]?.paletteId);
+  const canUseCustomImg = typeof app.iconUrl === "string" && app.iconUrl.length > 0 && app.iconUrl !== failedUrl;
+  const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides);
+  const glyphSize = variant === "mini" ? 12 : compact ? 26 : 30;
+  const renderInner = () => {
+    if (canUseCustomImg && app.iconUrl) {
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        "img",
+        {
+          src: app.iconUrl,
+          alt: "",
+          draggable: false,
+          className: "dsh-lp-squircle-custom-img",
+          "data-padded": hasExplicitPalette ? "true" : void 0,
+          onError: () => {
+            setFailedUrl(app.iconUrl ?? null);
+          }
+        }
+      );
+    }
+    if (app.panelId && renderFactorySlot) {
+      const rendered = renderFactorySlot("sidebar.panel.icon", {
+        id: app.panelId,
+        size: glyphSize,
+        active: false
+      });
+      if (rendered !== null && rendered !== void 0 && rendered !== false) {
+        return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-squircle-glyph", children: rendered });
+      }
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      "span",
+      {
+        className: "dsh-lp-squircle-monogram",
+        style: variant === "mini" ? { fontSize: 9 } : void 0,
+        children: buildAppMonogram(displayTitle)
+      }
+    );
+  };
+  const className = variant === "mini" ? "dsh-lp-mini-squircle" : "dsh-lp-squircle";
+  const useNeutralImgBacking = canUseCustomImg && !hasExplicitPalette;
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    "span",
+    {
+      className,
+      "data-lp-squircle": variant === "full" ? "true" : void 0,
+      "data-custom-icon": useNeutralImgBacking ? "true" : void 0,
+      style: useNeutralImgBacking ? void 0 : {
+        background: palette.gradient,
+        border: `1px solid ${palette.rim}`
+      },
+      "aria-hidden": "true",
+      children: renderInner()
+    }
+  );
+}
+function AppIconTile({
+  app,
+  overrides,
+  renderFactorySlot,
+  compact = false,
+  isMergeTarget = false,
+  mergeHintLabel,
+  onActivate,
+  onContextMenu,
+  onPointerDown
+}) {
+  const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides);
+  const longPressTimerRef = (0, import_react4.useRef)(null);
+  const longPressFiredRef = (0, import_react4.useRef)(false);
+  const pressOriginRef = (0, import_react4.useRef)(null);
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pressOriginRef.current = null;
+  };
+  (0, import_react4.useEffect)(
+    () => () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+    },
+    []
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+    "button",
+    {
+      type: "button",
+      className: "dsh-lp-tile",
+      "data-lp-drop-target": "true",
+      "data-lp-item-id": app.itemId,
+      "data-lp-item-kind": "app",
+      "data-merge-target": isMergeTarget ? "true" : void 0,
+      "aria-label": displayTitle,
+      title: app.description ? `${displayTitle} \u2014 ${app.description}` : displayTitle,
+      onClick: () => {
+        if (longPressFiredRef.current) {
+          longPressFiredRef.current = false;
+          return;
+        }
+        onActivate(app);
+      },
+      onContextMenu: (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onContextMenu({ clientX: event.clientX, clientY: event.clientY }, app);
+      },
+      onKeyDown: (event) => {
+        if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+          event.preventDefault();
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            app
+          );
+        }
+      },
+      onPointerDown: (event) => {
+        onPointerDown?.(event);
+        if (event.pointerType === "mouse") return;
+        clearLongPress();
+        longPressFiredRef.current = false;
+        const rect = event.currentTarget.getBoundingClientRect();
+        pressOriginRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId
+        };
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null;
+          if (!pressOriginRef.current) return;
+          longPressFiredRef.current = true;
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            app
+          );
+        }, 500);
+      },
+      onPointerMove: (event) => {
+        const origin = pressOriginRef.current;
+        if (!origin || origin.pointerId !== event.pointerId) return;
+        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
+          clearLongPress();
+        }
+      },
+      onPointerUp: () => {
+        if (longPressTimerRef.current !== null) {
+          window.clearTimeout(longPressTimerRef.current);
+          longPressTimerRef.current = null;
+        }
+        pressOriginRef.current = null;
+      },
+      onPointerCancel: () => {
+        clearLongPress();
+        longPressFiredRef.current = false;
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "dsh-lp-squircle-wrap", children: [
+          isMergeTarget && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-ring", "aria-hidden": "true" }),
+            mergeHintLabel && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-badge", "aria-hidden": "true", children: mergeHintLabel })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            AppIconVisual,
+            {
+              app,
+              overrides,
+              renderFactorySlot,
+              variant: "full",
+              compact
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-tile-label", children: displayTitle })
+      ]
+    }
+  );
+}
+
+// src/client/desktop/BackgroundLayer.tsx
+var import_react5 = require("react");
+var import_jsx_runtime3 = require("react/jsx-runtime");
+function BackgroundLayer({
+  config,
+  colorScheme,
+  onWallpaperStateChange
+}) {
+  const safe = sanitizeBackgroundConfig(config);
+  const hasUploadedWallpaper = safe.mode === "image" && safe.imageVersion > 0;
+  const imageUrl = hasUploadedWallpaper ? buildWallpaperUrl(safe.imageVersion) : null;
+  const [status, setStatus] = (0, import_react5.useState)("idle");
+  (0, import_react5.useEffect)(() => {
+    if (!imageUrl) {
+      setStatus("idle");
+      onWallpaperStateChange?.("idle");
+      return;
+    }
+    let cancelled = false;
+    setStatus("idle");
+    onWallpaperStateChange?.("idle");
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      setStatus("loaded");
+      onWallpaperStateChange?.("loaded");
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      setStatus("missing");
+      onWallpaperStateChange?.("missing");
+    };
+    img.src = imageUrl;
+    return () => {
+      cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+    };
+  }, [imageUrl, onWallpaperStateChange]);
+  const showImage = imageUrl !== null && status !== "missing";
+  const fallbackPreset = safe.mode === "image" ? "glow" : safe.preset;
+  const wallpaperStyle = showImage ? buildWallpaperLayerStyle(safe, imageUrl) : void 0;
+  const scrimStyle = showImage ? buildScrimLayerStyle(safe) : void 0;
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+    "div",
+    {
+      className: "dsh-lp-bg-layer",
+      "data-bg-mode": showImage ? "image" : "preset",
+      "data-bg-preset": fallbackPreset,
+      "data-color-scheme": colorScheme,
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: `dsh-lp-preset-${fallbackPreset}` }),
+        showImage && wallpaperStyle && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "div",
+            {
+              className: "dsh-lp-wallpaper-canvas",
+              "data-wallpaper-fit": safe.imageFit,
+              style: {
+                backgroundImage: wallpaperStyle.backgroundImage,
+                backgroundSize: wallpaperStyle.backgroundSize,
+                backgroundPosition: wallpaperStyle.backgroundPosition,
+                backgroundRepeat: wallpaperStyle.backgroundRepeat,
+                backgroundColor: wallpaperStyle.backgroundColor,
+                filter: wallpaperStyle.filter,
+                transform: wallpaperStyle.transform,
+                opacity: status === "loaded" ? 1 : 0
+              }
+            }
+          ),
+          scrimStyle && scrimStyle.opacity > 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "div",
+            {
+              className: "dsh-lp-scrim",
+              style: {
+                backgroundColor: scrimStyle.backgroundColor,
+                opacity: status === "loaded" ? scrimStyle.opacity : 0
+              }
+            }
+          )
+        ] })
+      ]
+    }
+  );
+}
+
+// src/client/desktop/ContextMenu.tsx
+var import_react6 = require("react");
+var import_react_dom = require("react-dom");
+var import_jsx_runtime4 = require("react/jsx-runtime");
+var VIEWPORT_MARGIN = 12;
+function ContextMenu({
+  menu,
+  colorScheme,
+  onClose
+}) {
+  const menuRef = (0, import_react6.useRef)(null);
+  const [position, setPosition] = (0, import_react6.useState)(null);
+  const restoreFocusRef = (0, import_react6.useRef)(null);
+  (0, import_react6.useLayoutEffect)(() => {
+    if (!menu) {
+      setPosition(null);
+      return;
+    }
+    const el = menuRef.current;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const width = el?.offsetWidth ?? 224;
+    const height = el?.offsetHeight ?? 200;
+    const left2 = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(menu.x, vw - width - VIEWPORT_MARGIN)
+    );
+    const top2 = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(menu.y, vh - height - VIEWPORT_MARGIN)
+    );
+    setPosition({ left: left2, top: top2 });
+  }, [menu]);
+  (0, import_react6.useEffect)(() => {
+    if (!menu) return;
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      restoreFocusRef.current = document.activeElement;
+    }
+    const focusFrame = window.requestAnimationFrame(() => {
+      menuRef.current?.querySelector('button[role="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
+    });
+    const onPointerDown = (event) => {
+      const target = event.target;
+      if (target instanceof Node && menuRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+        const buttons = menuRef.current?.querySelectorAll(
+          'button[role="menuitem"]:not(:disabled)'
+        );
+        if (!buttons || buttons.length === 0) return;
+        event.preventDefault();
+        const list = Array.from(buttons);
+        const currentIndex = list.indexOf(document.activeElement);
+        let nextIndex = 0;
+        if (event.key === "ArrowDown") {
+          nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % list.length;
+        } else if (event.key === "ArrowUp") {
+          nextIndex = currentIndex <= 0 ? list.length - 1 : currentIndex - 1;
+        } else if (event.key === "End") {
+          nextIndex = list.length - 1;
+        }
+        list[nextIndex]?.focus();
+      }
+    };
+    const onWindowDismiss = () => {
+      onClose();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onWindowDismiss);
+    window.addEventListener("blur", onWindowDismiss);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onWindowDismiss);
+      window.removeEventListener("blur", onWindowDismiss);
+      const target = restoreFocusRef.current;
+      restoreFocusRef.current = null;
+      if (target && target.isConnected) {
+        const activeEl = document.activeElement;
+        if (!activeEl || activeEl === document.body || menuRef.current?.contains(activeEl)) {
+          target.focus({ preventScroll: true });
+        }
+      }
+    };
+  }, [menu, onClose]);
+  if (!menu || typeof document === "undefined") return null;
+  const left = position?.left ?? menu.x;
+  const top = position?.top ?? menu.y;
+  const content = /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    "div",
+    {
+      ref: menuRef,
+      role: "menu",
+      "aria-label": menu.ariaLabel,
+      className: "dsh-lp-context-menu",
+      "data-color-scheme": colorScheme,
+      style: { left, top },
+      onContextMenu: (event) => {
+        event.preventDefault();
+        onClose();
+      },
+      children: menu.items.map((entry) => {
+        if (entry.kind === "separator") {
+          return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { role: "separator", className: "dsh-lp-menu-sep" }, entry.id);
+        }
+        if (entry.kind === "sizes") {
+          return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dsh-lp-menu-section-label", children: entry.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dsh-lp-menu-size-row", children: entry.sizes.map((size) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              "button",
+              {
+                type: "button",
+                role: "menuitem",
+                className: "dsh-lp-menu-size-chip",
+                "data-active": size === entry.currentSize ? "true" : void 0,
+                onClick: () => {
+                  entry.onSelectSize(size);
+                  onClose();
+                },
+                children: size.replace("x", "\xD7")
+              },
+              size
+            )) })
+          ] }, entry.id);
+        }
+        return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+          "button",
+          {
+            type: "button",
+            role: "menuitem",
+            className: "dsh-lp-menu-item",
+            "data-danger": entry.danger ? "true" : void 0,
+            disabled: entry.disabled,
+            onClick: () => {
+              entry.onSelect();
+              onClose();
+            },
+            children: [
+              entry.icon && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": "true", children: entry.icon }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: entry.label })
+            ]
+          },
+          entry.id
+        );
+      })
+    }
+  );
+  return (0, import_react_dom.createPortal)(content, document.body);
+}
+
+// src/client/desktop/DesktopGrid.tsx
+var import_react8 = require("react");
+
+// src/client/desktop/FolderTile.tsx
+var import_react7 = require("react");
+var import_jsx_runtime5 = require("react/jsx-runtime");
+function FolderTile({
+  folder,
+  appsById,
+  overrides,
+  renderFactorySlot,
+  isMergeTarget = false,
+  mergeHintLabel,
+  itemCountAria,
+  onOpen,
+  onContextMenu,
+  onPointerDown
+}) {
+  const longPressTimerRef = (0, import_react7.useRef)(null);
+  const longPressFiredRef = (0, import_react7.useRef)(false);
+  const pressOriginRef = (0, import_react7.useRef)(null);
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pressOriginRef.current = null;
+  };
+  (0, import_react7.useEffect)(
+    () => () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+    },
+    []
+  );
+  const previewApps = folder.children.map((childId) => appsById.get(childId)).filter((app) => app !== void 0).slice(0, 4);
+  const ariaLabel = itemCountAria ? `${folder.title}, ${itemCountAria}` : folder.title;
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    "button",
+    {
+      type: "button",
+      className: "dsh-lp-tile",
+      "data-lp-drop-target": "true",
+      "data-lp-item-id": folder.itemId,
+      "data-lp-item-kind": "folder",
+      "data-merge-target": isMergeTarget ? "true" : void 0,
+      "aria-label": ariaLabel,
+      onClick: () => {
+        if (longPressFiredRef.current) {
+          longPressFiredRef.current = false;
+          return;
+        }
+        onOpen(folder);
+      },
+      onContextMenu: (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onContextMenu({ clientX: event.clientX, clientY: event.clientY }, folder);
+      },
+      onKeyDown: (event) => {
+        if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+          event.preventDefault();
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            folder
+          );
+        }
+      },
+      onPointerDown: (event) => {
+        onPointerDown?.(event);
+        if (event.pointerType === "mouse") return;
+        clearLongPress();
+        longPressFiredRef.current = false;
+        const rect = event.currentTarget.getBoundingClientRect();
+        pressOriginRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId
+        };
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null;
+          if (!pressOriginRef.current) return;
+          longPressFiredRef.current = true;
+          onContextMenu(
+            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+            folder
+          );
+        }, 500);
+      },
+      onPointerMove: (event) => {
+        const origin = pressOriginRef.current;
+        if (!origin || origin.pointerId !== event.pointerId) return;
+        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
+          clearLongPress();
+        }
+      },
+      onPointerUp: () => {
+        if (longPressTimerRef.current !== null) {
+          window.clearTimeout(longPressTimerRef.current);
+          longPressTimerRef.current = null;
+        }
+        pressOriginRef.current = null;
+      },
+      onPointerCancel: () => {
+        clearLongPress();
+        longPressFiredRef.current = false;
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "dsh-lp-squircle-wrap", children: [
+          isMergeTarget && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dsh-lp-merge-ring", "aria-hidden": "true" }),
+            mergeHintLabel && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dsh-lp-merge-badge", "aria-hidden": "true", children: mergeHintLabel })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            "span",
+            {
+              className: "dsh-lp-folder-squircle",
+              "data-lp-squircle": "true",
+              "aria-hidden": "true",
+              children: previewApps.map((childApp) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                AppIconVisual,
+                {
+                  app: childApp,
+                  overrides,
+                  renderFactorySlot,
+                  variant: "mini"
+                },
+                childApp.itemId
+              ))
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "dsh-lp-tile-label", children: folder.title })
+      ]
+    }
+  );
+}
+
+// src/client/desktop/DesktopGrid.tsx
+var import_jsx_runtime6 = require("react/jsx-runtime");
+function DesktopGrid({
+  page,
+  pageIndex,
+  cols,
+  rows,
+  colorScheme,
+  appsById,
+  overrides,
+  activeDrag,
+  t,
+  renderFactorySlot,
+  renderWidgetItem,
+  setGridElementRef,
+  onActivateApp,
+  onOpenFolder,
+  onAppContextMenu,
+  onFolderContextMenu,
+  onItemPointerDown,
+  onResizeWidget,
+  onRemoveWidget
+}) {
+  const projected = (0, import_react8.useMemo)(
+    () => projectPageForColumns(page, cols, rows),
+    [page, cols, rows]
+  );
+  const compact = cols <= 3;
+  const gridStyle = {
+    "--dsh-lp-cols": projected.cols,
+    "--dsh-lp-rows": Math.max(rows, projected.rows)
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    "div",
+    {
+      ref: (el) => {
+        setGridElementRef(pageIndex, el);
+      },
+      className: "dsh-lp-grid",
+      "data-lp-page-index": pageIndex,
+      style: gridStyle,
+      children: projected.items.map((placed) => {
+        const { item, col, row, colSpan, rowSpan } = placed;
+        const isDraggedOrigin = activeDrag?.item.itemId === item.itemId;
+        const isMergeTarget = activeDrag?.armedMerge?.targetId === item.itemId && activeDrag.currentPageIndex === pageIndex;
+        const cellStyle = {
+          gridColumn: `${col + 1} / span ${colSpan}`,
+          gridRow: `${row + 1} / span ${rowSpan}`
+        };
+        if (item.kind === "app") {
+          const app = appsById.get(item.itemId);
+          if (!app) return null;
+          return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+            "div",
+            {
+              className: "dsh-lp-grid-cell",
+              "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+              style: cellStyle,
+              children: [
+                isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                  AppIconTile,
+                  {
+                    app,
+                    overrides,
+                    renderFactorySlot,
+                    compact,
+                    isMergeTarget,
+                    mergeHintLabel: isMergeTarget ? t("folder.mergePreview") : void 0,
+                    onActivate: onActivateApp,
+                    onContextMenu: onAppContextMenu,
+                    onPointerDown: (event) => {
+                      onItemPointerDown(event, item, pageIndex);
+                    }
+                  }
+                )
+              ]
+            },
+            item.itemId
+          );
+        }
+        if (item.kind === "folder") {
+          return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+            "div",
+            {
+              className: "dsh-lp-grid-cell",
+              "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+              style: cellStyle,
+              children: [
+                isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                  FolderTile,
+                  {
+                    folder: item,
+                    appsById,
+                    overrides,
+                    renderFactorySlot,
+                    isMergeTarget,
+                    mergeHintLabel: isMergeTarget ? t("folder.appendPreview") : void 0,
+                    itemCountAria: t("folder.itemCount", { count: item.children.length }),
+                    onOpen: onOpenFolder,
+                    onContextMenu: onFolderContextMenu,
+                    onPointerDown: (event) => {
+                      onItemPointerDown(event, item, pageIndex);
+                    }
+                  }
+                )
+              ]
+            },
+            item.itemId
+          );
+        }
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+          "div",
+          {
+            className: "dsh-lp-grid-cell dsh-lp-grid-cell-widget",
+            "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+            "data-lp-item-id": item.itemId,
+            "data-lp-item-kind": "widget",
+            style: cellStyle,
+            onPointerDown: (event) => {
+              onItemPointerDown(event, item, pageIndex);
+            },
+            children: [
+              isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
+              renderWidgetItem ? renderWidgetItem({
+                item,
+                colSpan,
+                rowSpan,
+                colorScheme,
+                isDragging: isDraggedOrigin,
+                onResizeWidget,
+                onRemoveWidget
+              }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-widget-surface", style: { padding: 14 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 13, fontWeight: 600 }, children: item.widgetId }) })
+            ]
+          },
+          item.itemId
+        );
+      })
+    }
+  );
+}
+
+// src/client/desktop/FolderModal.tsx
+var import_react10 = require("react");
+var import_react_dom2 = require("react-dom");
+
+// src/client/a11y/useFocusTrap.ts
+var import_react9 = require("react");
+var FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]'
+].join(",");
+var trapStack = [];
+function visibleFocusables(container) {
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getClientRects().length > 0 && el.getAttribute("aria-hidden") !== "true" && !el.hasAttribute("inert") && !el.closest("[inert]")
+  );
+}
+function useFocusTrap(active, containerRef, options) {
+  const optionsRef = (0, import_react9.useRef)(options);
+  optionsRef.current = options;
+  (0, import_react9.useLayoutEffect)(() => {
+    if (!active) return void 0;
+    const container = containerRef.current;
+    if (!container || typeof document === "undefined") return void 0;
+    const entry = {
+      id: Symbol("launchpad-focus-trap"),
+      container,
+      restore: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    };
+    trapStack.push(entry);
+    const focusInitial = () => {
+      if (trapStack[trapStack.length - 1] !== entry) return;
+      const opts = optionsRef.current;
+      if (opts?.skipInitialFocus) return;
+      const explicit = opts?.initialFocusRef?.current;
+      if (explicit && explicit.isConnected) {
+        explicit.focus({ preventScroll: true });
+        return;
+      }
+      if (opts?.initialFocusSelector) {
+        const selectorTarget = container.querySelector(opts.initialFocusSelector);
+        if (selectorTarget && selectorTarget.isConnected) {
+          selectorTarget.focus({ preventScroll: true });
+          return;
+        }
+      }
+      const focusables = visibleFocusables(container);
+      if (focusables[0]) {
+        focusables[0].focus({ preventScroll: true });
+        return;
+      }
+      if (!container.hasAttribute("tabindex")) container.setAttribute("tabindex", "-1");
+      container.focus({ preventScroll: true });
+    };
+    focusInitial();
+    const onKeyDown = (event) => {
+      if (event.key !== "Tab" || trapStack[trapStack.length - 1] !== entry) return;
+      const focusables = visibleFocusables(container);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        container.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      const activeEl = document.activeElement;
+      if (event.shiftKey) {
+        if (activeEl === first || activeEl === container || !container.contains(activeEl)) {
+          event.preventDefault();
+          last.focus({ preventScroll: true });
+        }
+      } else if (activeEl === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      const idx = trapStack.indexOf(entry);
+      if (idx >= 0) trapStack.splice(idx, 1);
+      if (optionsRef.current?.skipRestoreFocus) return;
+      if (entry.restore && entry.restore.isConnected) {
+        const activeEl = document.activeElement;
+        if (!activeEl || activeEl === document.body || container.contains(activeEl)) {
+          entry.restore.focus({ preventScroll: true });
+        }
+      }
+    };
+  }, [active, containerRef]);
+}
+
+// src/client/desktop/FolderModal.tsx
+var import_jsx_runtime7 = require("react/jsx-runtime");
+var DRAG_THRESHOLD_PX = 6;
+var DRAG_OUTSIDE_HANDOFF_MS = 300;
+var CLICK_SUPPRESS_MAX_MS = 1500;
+function FolderModal({
+  folder,
+  folderPageIndex,
+  autoFocusRename = false,
+  appsById,
+  overrides,
+  colorScheme,
+  t,
+  renderFactorySlot,
+  onClose,
+  onRename,
+  onReorderChildren,
+  onActivateApp,
+  onAppContextMenu,
+  onHandoffToDesktopDrag
+}) {
+  const titleId = (0, import_react10.useId)();
+  const modalCardRef = (0, import_react10.useRef)(null);
+  const gridRef = (0, import_react10.useRef)(null);
+  const titleInputRef = (0, import_react10.useRef)(null);
+  const ghostRef = (0, import_react10.useRef)(null);
+  const [editingTitle, setEditingTitle] = (0, import_react10.useState)(false);
+  const [titleDraft, setTitleDraft] = (0, import_react10.useState)("");
+  const [internalDrag, setInternalDrag] = (0, import_react10.useState)(null);
+  const folderRef = (0, import_react10.useRef)(folder);
+  folderRef.current = folder;
+  const dragRef = (0, import_react10.useRef)(null);
+  const pendingRef = (0, import_react10.useRef)(null);
+  const outsideTimerRef = (0, import_react10.useRef)(null);
+  const lastPointerRef = (0, import_react10.useRef)({ x: 0, y: 0 });
+  const suppressClickRef = (0, import_react10.useRef)(false);
+  const suppressClickTimerRef = (0, import_react10.useRef)(null);
+  const windowCleanupRef = (0, import_react10.useRef)(null);
+  const rafRef = (0, import_react10.useRef)(null);
+  useFocusTrap(folder !== null, modalCardRef);
+  const folderId = folder?.itemId ?? null;
+  const folderTitle = folder?.title ?? "";
+  (0, import_react10.useEffect)(() => {
+    if (!folderId) {
+      setEditingTitle(false);
+      return;
+    }
+    setTitleDraft(folderTitle);
+    if (autoFocusRename) {
+      setEditingTitle(true);
+    } else {
+      setEditingTitle(false);
+    }
+  }, [folderId, folderTitle, autoFocusRename]);
+  (0, import_react10.useEffect)(() => {
+    if (!editingTitle) return;
+    const timer = setTimeout(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }, 20);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [editingTitle]);
+  const clearDragTimers = (0, import_react10.useCallback)(() => {
+    if (outsideTimerRef.current !== null) {
+      clearTimeout(outsideTimerRef.current);
+      outsideTimerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+  const clearSuppressClickTimer = (0, import_react10.useCallback)(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+  const scheduleSuppressClickExpiry = (0, import_react10.useCallback)(() => {
+    clearSuppressClickTimer();
+    suppressClickTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressClickTimerRef.current = null;
+    }, CLICK_SUPPRESS_MAX_MS);
+  }, [clearSuppressClickTimer]);
+  const stopInternalDrag = (0, import_react10.useCallback)(() => {
+    clearDragTimers();
+    windowCleanupRef.current?.();
+    windowCleanupRef.current = null;
+    pendingRef.current = null;
+    dragRef.current = null;
+    setInternalDrag(null);
+  }, [clearDragTimers]);
+  (0, import_react10.useEffect)(() => {
+    return () => {
+      stopInternalDrag();
+      clearSuppressClickTimer();
+      suppressClickRef.current = false;
+    };
+  }, [stopInternalDrag, clearSuppressClickTimer]);
+  (0, import_react10.useEffect)(() => {
+    if (!folder) return;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (dragRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        stopInternalDrag();
+        return;
+      }
+      if (editingTitle) {
+        event.preventDefault();
+        event.stopPropagation();
+        setTitleDraft(folder.title);
+        setEditingTitle(false);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [folder, editingTitle, onClose, stopInternalDrag]);
+  const commitTitle = () => {
+    if (!folder) return;
+    const trimmed = titleDraft.trim();
+    if (trimmed.length > 0 && trimmed !== folder.title) {
+      onRename(folder.itemId, trimmed);
+    } else {
+      setTitleDraft(folder.title);
+    }
+    setEditingTitle(false);
+  };
+  const updateGhostPosition = (0, import_react10.useCallback)((clientX, clientY) => {
+    lastPointerRef.current = { x: clientX, y: clientY };
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = ghostRef.current;
+      const cur = dragRef.current;
+      if (!el || !cur) return;
+      const x = lastPointerRef.current.x - cur.offsetX;
+      const y = lastPointerRef.current.y - cur.offsetY;
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.06)`;
+    });
+  }, []);
+  const findHoveredChildIndex = (0, import_react10.useCallback)((clientX, clientY) => {
+    const grid = gridRef.current;
+    if (!grid) return null;
+    const cells = grid.querySelectorAll("[data-lp-folder-child-index]");
+    for (const cell of cells) {
+      const rect = cell.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        const raw = Number.parseInt(cell.getAttribute("data-lp-folder-child-index") ?? "", 10);
+        if (Number.isInteger(raw) && raw >= 0) return raw;
+      }
+    }
+    return null;
+  }, []);
+  const handleChildPointerDown = (event, appId, index) => {
+    if (event.button !== 0 || editingTitle || !folder) return;
+    if (dragRef.current || pendingRef.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    pendingRef.current = {
+      pointerId: event.pointerId,
+      appId,
+      index,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top
+    };
+    suppressClickRef.current = false;
+    clearSuppressClickTimer();
+    const onMove = (moveEvent) => {
+      const pending = pendingRef.current;
+      if (pending && moveEvent.pointerId === pending.pointerId && !dragRef.current) {
+        const dist = Math.hypot(
+          moveEvent.clientX - pending.startX,
+          moveEvent.clientY - pending.startY
+        );
+        if (dist < DRAG_THRESHOLD_PX) return;
+        const started = {
+          pointerId: pending.pointerId,
+          appId: pending.appId,
+          currentIndex: pending.index,
+          offsetX: pending.offsetX,
+          offsetY: pending.offsetY,
+          leaving: false
+        };
+        pendingRef.current = null;
+        dragRef.current = started;
+        setInternalDrag(started);
+        suppressClickRef.current = true;
+        clearSuppressClickTimer();
+        updateGhostPosition(moveEvent.clientX, moveEvent.clientY);
+        return;
+      }
+      const active = dragRef.current;
+      if (!active) return;
+      if (moveEvent.pointerId !== active.pointerId) return;
+      updateGhostPosition(moveEvent.clientX, moveEvent.clientY);
+      const cardRect = modalCardRef.current?.getBoundingClientRect();
+      const isOutside = cardRect !== void 0 && (moveEvent.clientX < cardRect.left || moveEvent.clientX > cardRect.right || moveEvent.clientY < cardRect.top || moveEvent.clientY > cardRect.bottom);
+      if (isOutside) {
+        if (!active.leaving) {
+          const updated = { ...active, leaving: true };
+          dragRef.current = updated;
+          setInternalDrag(updated);
+        }
+        if (outsideTimerRef.current === null) {
+          outsideTimerRef.current = setTimeout(() => {
+            outsideTimerRef.current = null;
+            const liveDrag = dragRef.current;
+            const liveFolder2 = folderRef.current;
+            if (!liveDrag || !liveFolder2) return;
+            const pointer = lastPointerRef.current;
+            stopInternalDrag();
+            onClose();
+            onHandoffToDesktopDrag({
+              pointerId: liveDrag.pointerId,
+              appId: liveDrag.appId,
+              sourceFolderId: liveFolder2.itemId,
+              originPageIndex: folderPageIndex,
+              clientX: pointer.x,
+              clientY: pointer.y
+            });
+          }, DRAG_OUTSIDE_HANDOFF_MS);
+        }
+        return;
+      }
+      if (outsideTimerRef.current !== null) {
+        clearTimeout(outsideTimerRef.current);
+        outsideTimerRef.current = null;
+      }
+      if (active.leaving) {
+        const backInside = { ...active, leaving: false };
+        dragRef.current = backInside;
+        setInternalDrag(backInside);
+      }
+      const hoveredIndex = findHoveredChildIndex(moveEvent.clientX, moveEvent.clientY);
+      const liveFolder = folderRef.current;
+      if (liveFolder && hoveredIndex !== null && hoveredIndex !== active.currentIndex && hoveredIndex < liveFolder.children.length) {
+        onReorderChildren(liveFolder.itemId, active.currentIndex, hoveredIndex);
+        const moved = { ...active, currentIndex: hoveredIndex };
+        dragRef.current = moved;
+        setInternalDrag(moved);
+      }
+    };
+    const onEnd = (event2) => {
+      const pointerId = "pointerId" in event2 ? event2.pointerId : void 0;
+      const active = dragRef.current;
+      const pending = pendingRef.current;
+      if (active && pointerId !== active.pointerId) return;
+      if (!active && pending && pointerId !== pending.pointerId) return;
+      const wasDragging = active !== null;
+      stopInternalDrag();
+      if (wasDragging && event2.type === "pointerup") {
+        scheduleSuppressClickExpiry();
+      } else if (event2.type !== "pointerup") {
+        suppressClickRef.current = false;
+        clearSuppressClickTimer();
+      }
+    };
+    windowCleanupRef.current?.();
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("blur", onEnd);
+    };
+    windowCleanupRef.current = cleanup;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    window.addEventListener("blur", onEnd);
+  };
+  if (!folder || typeof document === "undefined") return null;
+  const childApps = folder.children.map((childId) => appsById.get(childId)).filter((app) => app !== void 0);
+  const draggedApp = internalDrag ? appsById.get(internalDrag.appId) : void 0;
+  return (0, import_react_dom2.createPortal)(
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+      "div",
+      {
+        className: "dsh-lp-modal-backdrop",
+        "data-color-scheme": colorScheme,
+        onPointerDown: (event) => {
+          if (event.target === event.currentTarget) {
+            if (editingTitle) commitTitle();
+            onClose();
+          }
+        },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+            "div",
+            {
+              ref: modalCardRef,
+              role: "dialog",
+              "aria-modal": "true",
+              "aria-labelledby": titleId,
+              className: "dsh-lp-folder-modal",
+              "data-color-scheme": colorScheme,
+              "data-drag-leaving": internalDrag?.leaving ? "true" : void 0,
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "dsh-lp-folder-header", children: editingTitle ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  "input",
+                  {
+                    ref: titleInputRef,
+                    id: titleId,
+                    type: "text",
+                    className: "dsh-lp-folder-title-input",
+                    "aria-label": t("folder.renameAria"),
+                    maxLength: 80,
+                    value: titleDraft,
+                    onChange: (event) => {
+                      setTitleDraft(event.target.value);
+                    },
+                    onBlur: commitTitle,
+                    onKeyDown: (event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        commitTitle();
+                      }
+                    }
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  "button",
+                  {
+                    id: titleId,
+                    type: "button",
+                    className: "dsh-lp-folder-title-btn",
+                    title: t("folder.renameHint"),
+                    onClick: () => {
+                      setTitleDraft(folder.title);
+                      setEditingTitle(true);
+                    },
+                    children: folder.title
+                  }
+                ) }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { ref: gridRef, className: "dsh-lp-folder-grid", children: childApps.map((app, index) => {
+                  const isBeingDragged = internalDrag?.appId === app.itemId;
+                  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                    "div",
+                    {
+                      "data-lp-folder-child-index": index,
+                      style: {
+                        opacity: isBeingDragged ? 0.25 : 1,
+                        transform: isBeingDragged ? "scale(0.94)" : void 0,
+                        transition: "opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)"
+                      },
+                      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                        AppIconTile,
+                        {
+                          app,
+                          overrides,
+                          renderFactorySlot,
+                          onActivate: (clicked) => {
+                            if (suppressClickRef.current) {
+                              suppressClickRef.current = false;
+                              if (suppressClickTimerRef.current !== null) {
+                                clearTimeout(suppressClickTimerRef.current);
+                                suppressClickTimerRef.current = null;
+                              }
+                              return;
+                            }
+                            onClose();
+                            onActivateApp(clicked);
+                          },
+                          onContextMenu: (event, target) => {
+                            onAppContextMenu(event, target, folder.itemId);
+                          },
+                          onPointerDown: (event) => {
+                            handleChildPointerDown(event, app.itemId, index);
+                          }
+                        }
+                      )
+                    },
+                    app.itemId
+                  );
+                }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { className: "dsh-lp-folder-hint", children: t("folder.dragOutHint") })
+              ]
+            }
+          ),
+          internalDrag && draggedApp && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+            "div",
+            {
+              ref: ghostRef,
+              className: "dsh-lp-drag-ghost",
+              "data-color-scheme": colorScheme,
+              style: {
+                transform: `translate3d(${lastPointerRef.current.x - internalDrag.offsetX}px, ${lastPointerRef.current.y - internalDrag.offsetY}px, 0) scale(1.06)`
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                AppIconVisual,
+                {
+                  app: draggedApp,
+                  overrides,
+                  renderFactorySlot,
+                  variant: "full"
+                }
+              )
+            }
+          )
+        ]
+      }
+    ),
+    document.body
+  );
+}
+
+// src/client/desktop/IconCustomizeDialog.tsx
+var import_react11 = require("react");
+var import_react_dom3 = require("react-dom");
+var import_jsx_runtime8 = require("react/jsx-runtime");
+function IconCustomizeDialog({
+  app,
+  currentOverride,
+  colorScheme,
+  isZh,
+  t,
+  renderFactorySlot,
+  onSave,
+  onClose
+}) {
+  const titleId = (0, import_react11.useId)();
+  const inputId = (0, import_react11.useId)();
+  const inputRef = (0, import_react11.useRef)(null);
+  const [nameDraft, setNameDraft] = (0, import_react11.useState)("");
+  const [paletteDraft, setPaletteDraft] = (0, import_react11.useState)(void 0);
+  (0, import_react11.useEffect)(() => {
+    if (!app) return;
+    setNameDraft(currentOverride?.customTitle ?? "");
+    setPaletteDraft(currentOverride?.paletteId);
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 30);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [app, currentOverride]);
+  (0, import_react11.useEffect)(() => {
+    if (!app) return;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [app, onClose]);
+  const previewOverrides = (0, import_react11.useMemo)(() => {
+    if (!app) return {};
+    const trimmed = nameDraft.trim();
+    if (!trimmed && !paletteDraft) return {};
+    return {
+      [app.itemId]: {
+        ...trimmed ? { customTitle: trimmed } : {},
+        ...paletteDraft ? { paletteId: paletteDraft } : {}
+      }
+    };
+  }, [app, nameDraft, paletteDraft]);
+  if (!app || typeof document === "undefined") return null;
+  const previewLabel = nameDraft.trim() || app.title;
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const trimmed = nameDraft.trim();
+    if (!trimmed && !paletteDraft) {
+      onSave(app.itemId, null);
+    } else {
+      onSave(app.itemId, {
+        ...trimmed ? { customTitle: trimmed } : {},
+        ...paletteDraft ? { paletteId: paletteDraft } : {}
+      });
+    }
+    onClose();
+  };
+  const handleReset = () => {
+    onSave(app.itemId, null);
+    onClose();
+  };
+  return (0, import_react_dom3.createPortal)(
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      "div",
+      {
+        className: "dsh-lp-modal-backdrop",
+        "data-color-scheme": colorScheme,
+        onPointerDown: (event) => {
+          if (event.target === event.currentTarget) onClose();
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+          "form",
+          {
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": titleId,
+            className: "dsh-lp-modal-card",
+            "data-color-scheme": colorScheme,
+            onSubmit: handleSubmit,
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-modal-header", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h2", { id: titleId, className: "dsh-lp-modal-title", children: t("customize.title") }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-modal-close",
+                    "aria-label": t("customize.cancel"),
+                    onClick: onClose,
+                    children: "\u2715"
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-customize-preview", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  AppIconVisual,
+                  {
+                    app,
+                    overrides: previewOverrides,
+                    renderFactorySlot,
+                    variant: "full"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "dsh-lp-tile-label", style: { maxWidth: 200 }, children: previewLabel })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("label", { htmlFor: inputId, className: "dsh-lp-field-label", children: t("customize.nameLabel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  "input",
+                  {
+                    ref: inputRef,
+                    id: inputId,
+                    type: "text",
+                    className: "dsh-lp-input",
+                    maxLength: 80,
+                    value: nameDraft,
+                    placeholder: t("customize.namePlaceholder"),
+                    onChange: (event) => {
+                      setNameDraft(event.target.value);
+                    }
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-field", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "dsh-lp-field-label", children: t("customize.paletteLabel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-palette-grid", role: "group", "aria-label": t("customize.paletteLabel"), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-lp-palette-swatch dsh-lp-palette-auto",
+                      "aria-pressed": paletteDraft === void 0,
+                      title: t("customize.paletteAuto"),
+                      onClick: () => {
+                        setPaletteDraft(void 0);
+                      },
+                      children: isZh ? "\u81EA\u52A8" : "Auto"
+                    }
+                  ),
+                  ICON_PALETTE.map((swatch) => {
+                    const label = isZh ? swatch.labelZh : swatch.labelEn;
+                    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dsh-lp-palette-swatch",
+                        style: { background: swatch.gradient },
+                        "aria-label": label,
+                        "aria-pressed": paletteDraft === swatch.id,
+                        title: label,
+                        onClick: () => {
+                          setPaletteDraft(swatch.id);
+                        }
+                      },
+                      swatch.id
+                    );
+                  })
+                ] }),
+                app.iconUrl && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { className: "dsh-lp-note", children: t("customize.customIconNote") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-modal-actions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-btn dsh-lp-btn-ghost",
+                    onClick: handleReset,
+                    children: t("customize.reset")
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "dsh-lp-modal-actions-end", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "dsh-lp-btn", onClick: onClose, children: t("customize.cancel") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "submit", className: "dsh-lp-btn dsh-lp-btn-primary", children: t("customize.save") })
+                ] })
+              ] })
+            ]
+          }
+        )
+      }
+    ),
+    document.body
+  );
+}
+
+// src/client/desktop/useDesktopDrag.ts
+var import_react12 = require("react");
+var DRAG_THRESHOLD_PX2 = 6;
+var MERGE_HOVER_MS = 350;
+var EDGE_FLIP_MS = 400;
+var EDGE_ZONE_WIDTH_PX = 48;
+var MERGE_CORE_INSET_RATIO = 0.2;
+var CLICK_SUPPRESS_MAX_MS2 = 1500;
+function isInteractiveWidgetControl(target) {
+  if (!(target instanceof Element)) return false;
+  return target.closest('button, a, input, textarea, select, [data-no-drag="true"]') !== null;
+}
+function findMergeCandidateAtPoint(layout, pageIndex, gridEl, clientX, clientY, draggedItemId, sourceFolderId, visibleCols, visibleRows) {
+  if (!gridEl) return null;
+  const gridRect = gridEl.getBoundingClientRect();
+  if (gridRect.width <= 0 || gridRect.height <= 0) return null;
+  const page = layout.pages[pageIndex];
+  if (!page) return null;
+  const style = getComputedStyle(gridEl);
+  const colGap = Number.parseFloat(style.columnGap) || 0;
+  const rowGap = Number.parseFloat(style.rowGap) || 0;
+  const cellWidth = (gridRect.width - colGap * Math.max(0, visibleCols - 1)) / visibleCols;
+  const cellHeight = (gridRect.height - rowGap * Math.max(0, visibleRows - 1)) / visibleRows;
+  if (cellWidth <= 0 || cellHeight <= 0) return null;
+  const projected = projectPageForColumns(page, visibleCols, visibleRows).items;
+  for (const placed of projected) {
+    const item = placed.item;
+    if (item.kind !== "app" && item.kind !== "folder") continue;
+    if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue;
+    const cellLeft = gridRect.left + placed.col * (cellWidth + colGap);
+    const cellTop = gridRect.top + placed.row * (cellHeight + rowGap);
+    const cellW = placed.colSpan * cellWidth + (placed.colSpan - 1) * colGap;
+    const cellH = placed.rowSpan * cellHeight + (placed.rowSpan - 1) * rowGap;
+    const cellCenterX = cellLeft + cellW / 2;
+    const cellCenterY = cellTop + cellH / 2;
+    const squircle = gridEl.querySelector(
+      `[data-lp-item-id="${CSS.escape(item.itemId)}"] [data-lp-squircle="true"]`
+    );
+    const squircleRect = squircle?.getBoundingClientRect();
+    if (!squircle || !squircleRect || squircleRect.width <= 0 || squircleRect.height <= 0) continue;
+    const cellEl = squircle.closest(".dsh-lp-grid-cell");
+    const cellElRect = cellEl?.getBoundingClientRect();
+    const offsetX = cellElRect ? squircleRect.left + squircleRect.width / 2 - (cellElRect.left + cellElRect.width / 2) : 0;
+    const offsetY = cellElRect ? squircleRect.top + squircleRect.height / 2 - (cellElRect.top + cellElRect.height / 2) : 0;
+    const centerX = cellCenterX + offsetX;
+    const centerY = cellCenterY + offsetY;
+    const halfCoreW = squircleRect.width * (0.5 - MERGE_CORE_INSET_RATIO);
+    const halfCoreH = squircleRect.height * (0.5 - MERGE_CORE_INSET_RATIO);
+    if (Math.abs(clientX - centerX) <= halfCoreW && Math.abs(clientY - centerY) <= halfCoreH) {
+      return { itemId: item.itemId, kind: item.kind };
+    }
+  }
+  return null;
+}
+function computeCellFromPoint(gridEl, clientX, clientY, visibleCols, visibleRows) {
+  if (!gridEl) return null;
+  const rect = gridEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const relX = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
+  const relY = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
+  const rawCol = Math.floor(relX / rect.width * visibleCols);
+  const rawRow = Math.floor(relY / rect.height * visibleRows);
+  return {
+    col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, Math.min(visibleCols - 1, rawCol))),
+    row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, Math.min(visibleRows - 1, rawRow)))
+  };
+}
+function useDesktopDrag(options) {
+  const optionsRef = (0, import_react12.useRef)(options);
+  optionsRef.current = options;
+  const ghostRef = (0, import_react12.useRef)(null);
+  const [activeDrag, setActiveDrag] = (0, import_react12.useState)(null);
+  const [previewLayout, setPreviewLayout] = (0, import_react12.useState)(null);
+  const pendingRef = (0, import_react12.useRef)(null);
+  const activeRef = (0, import_react12.useRef)(null);
+  const previewRef = (0, import_react12.useRef)(null);
+  const baseLayoutRef = (0, import_react12.useRef)(options.layout);
+  const suppressClickRef = (0, import_react12.useRef)(false);
+  const suppressClickTimerRef = (0, import_react12.useRef)(null);
+  const mergeTimerRef = (0, import_react12.useRef)(null);
+  const mergeCandidateIdRef = (0, import_react12.useRef)(null);
+  const edgeTimerRef = (0, import_react12.useRef)(null);
+  const edgeDirectionRef = (0, import_react12.useRef)(null);
+  const rafRef = (0, import_react12.useRef)(null);
+  const ghostCoordsRef = (0, import_react12.useRef)({ x: 0, y: 0 });
+  const lastPointerRef = (0, import_react12.useRef)({ x: 0, y: 0 });
+  const clearTimers = (0, import_react12.useCallback)(() => {
+    if (mergeTimerRef.current !== null) {
+      clearTimeout(mergeTimerRef.current);
+      mergeTimerRef.current = null;
+    }
+    mergeCandidateIdRef.current = null;
+    if (edgeTimerRef.current !== null) {
+      clearTimeout(edgeTimerRef.current);
+      edgeTimerRef.current = null;
+    }
+    edgeDirectionRef.current = null;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+  const scheduleGhostTransform = (0, import_react12.useCallback)((x, y) => {
+    ghostCoordsRef.current = { x, y };
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = ghostRef.current;
+      if (!el) return;
+      const coords = ghostCoordsRef.current;
+      el.style.transform = `translate3d(${coords.x}px, ${coords.y}px, 0) scale(1.06)`;
+    });
+  }, []);
+  const clearSuppressClickTimer = (0, import_react12.useCallback)(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+  const markSuppressClick = (0, import_react12.useCallback)(() => {
+    suppressClickRef.current = true;
+    clearSuppressClickTimer();
+  }, [clearSuppressClickTimer]);
+  const scheduleSuppressClickExpiry = (0, import_react12.useCallback)(() => {
+    clearSuppressClickTimer();
+    suppressClickTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressClickTimerRef.current = null;
+    }, CLICK_SUPPRESS_MAX_MS2);
+  }, [clearSuppressClickTimer]);
+  const shouldSuppressClick = (0, import_react12.useCallback)(() => {
+    if (!suppressClickRef.current) return false;
+    suppressClickRef.current = false;
+    clearSuppressClickTimer();
+    return true;
+  }, [clearSuppressClickTimer]);
+  const resetClickSuppression = (0, import_react12.useCallback)(() => {
+    suppressClickRef.current = false;
+    clearSuppressClickTimer();
+  }, [clearSuppressClickTimer]);
+  const resetAllDragState = (0, import_react12.useCallback)(
+    (restorePage) => {
+      clearTimers();
+      const current = activeRef.current;
+      pendingRef.current = null;
+      activeRef.current = null;
+      previewRef.current = null;
+      setActiveDrag(null);
+      setPreviewLayout(null);
+      suppressClickRef.current = false;
+      clearSuppressClickTimer();
+      if (restorePage && current && current.hasTempTrailingPage) {
+        const safeIdx = Math.min(
+          current.originPageIndex,
+          Math.max(0, optionsRef.current.layout.pages.length - 1)
+        );
+        optionsRef.current.onPageChange(safeIdx);
+      }
+    },
+    [clearTimers, clearSuppressClickTimer]
+  );
+  const cancelDrag = (0, import_react12.useCallback)(() => {
+    resetAllDragState(true);
+  }, [resetAllDragState]);
+  const computeWorkingLayout = (0, import_react12.useCallback)(
+    (base, hasTempTrailingPage) => {
+      if (!hasTempTrailingPage) return base;
+      return {
+        version: 1,
+        pages: [...base.pages, createEmptyPage(createPageId(base.pages))]
+      };
+    },
+    []
+  );
+  const refreshPreview = (0, import_react12.useCallback)(
+    (drag) => {
+      const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage);
+      if (drag.armedMerge !== null || drag.mergeCandidate !== null) {
+        previewRef.current = workingBase;
+        setPreviewLayout(workingBase);
+        return;
+      }
+      if (drag.sourceFolderId !== null) {
+        const extractedPreview = extractAppFromFolder(
+          workingBase,
+          drag.sourceFolderId,
+          drag.item.itemId,
+          {
+            pageIndex: drag.currentPageIndex,
+            col: drag.targetCol,
+            row: drag.targetRow
+          },
+          CANONICAL_GRID_COLS,
+          CANONICAL_GRID_ROWS
+        );
+        previewRef.current = extractedPreview;
+        setPreviewLayout(extractedPreview);
+        return;
+      }
+      const nextPreview = computeDragPreview(
+        workingBase,
+        drag.item,
+        drag.currentPageIndex,
+        drag.targetCol,
+        drag.targetRow,
+        CANONICAL_GRID_COLS,
+        CANONICAL_GRID_ROWS
+      );
+      previewRef.current = nextPreview;
+      setPreviewLayout(nextPreview);
+    },
+    [computeWorkingLayout]
+  );
+  const armEdgeFlip = (0, import_react12.useCallback)(
+    (direction) => {
+      if (edgeDirectionRef.current === direction) return;
+      if (edgeTimerRef.current !== null) {
+        clearTimeout(edgeTimerRef.current);
+        edgeTimerRef.current = null;
+      }
+      edgeDirectionRef.current = direction;
+      if (direction !== null) {
+        if (mergeTimerRef.current !== null) {
+          clearTimeout(mergeTimerRef.current);
+          mergeTimerRef.current = null;
+        }
+        mergeCandidateIdRef.current = null;
+      }
+      const cur = activeRef.current;
+      if (!cur) return;
+      if (direction !== null && (cur.mergeCandidate !== null || cur.armedMerge !== null)) {
+        const cleaned = {
+          ...cur,
+          pointerX: lastPointerRef.current.x,
+          pointerY: lastPointerRef.current.y,
+          mergeCandidate: null,
+          armedMerge: null
+        };
+        activeRef.current = cleaned;
+        setActiveDrag(cleaned);
+      }
+      if (cur.armedEdge !== direction) {
+        const updated = {
+          ...cur,
+          pointerX: lastPointerRef.current.x,
+          pointerY: lastPointerRef.current.y,
+          armedEdge: direction
+        };
+        activeRef.current = updated;
+        setActiveDrag(updated);
+      }
+      if (direction === null) return;
+      edgeTimerRef.current = setTimeout(() => {
+        edgeTimerRef.current = null;
+        edgeDirectionRef.current = null;
+        const live = activeRef.current;
+        if (!live) return;
+        if (mergeTimerRef.current !== null) {
+          clearTimeout(mergeTimerRef.current);
+          mergeTimerRef.current = null;
+        }
+        mergeCandidateIdRef.current = null;
+        const basePagesCount = baseLayoutRef.current.pages.length;
+        const totalPages = basePagesCount + (live.hasTempTrailingPage ? 1 : 0);
+        if (direction === "left" && live.currentPageIndex > 0) {
+          const nextPageIndex = live.currentPageIndex - 1;
+          const nextDrag = {
+            ...live,
+            pointerX: lastPointerRef.current.x,
+            pointerY: lastPointerRef.current.y,
+            currentPageIndex: nextPageIndex,
+            mergeCandidate: null,
+            armedMerge: null,
+            armedEdge: null
+          };
+          activeRef.current = nextDrag;
+          setActiveDrag(nextDrag);
+          optionsRef.current.onPageChange(nextPageIndex);
+          refreshPreview(nextDrag);
+          return;
+        }
+        if (direction === "right") {
+          if (live.currentPageIndex + 1 < totalPages) {
+            const nextPageIndex = live.currentPageIndex + 1;
+            const nextDrag = {
+              ...live,
+              pointerX: lastPointerRef.current.x,
+              pointerY: lastPointerRef.current.y,
+              currentPageIndex: nextPageIndex,
+              mergeCandidate: null,
+              armedMerge: null,
+              armedEdge: null
+            };
+            activeRef.current = nextDrag;
+            setActiveDrag(nextDrag);
+            optionsRef.current.onPageChange(nextPageIndex);
+            refreshPreview(nextDrag);
+            return;
+          }
+          const currentPage = baseLayoutRef.current.pages[live.currentPageIndex];
+          const hasOtherContent = (currentPage?.items.some((it) => it.itemId !== live.item.itemId) ?? false) || live.sourceFolderId !== null;
+          if (!live.hasTempTrailingPage && hasOtherContent) {
+            const nextPageIndex = basePagesCount;
+            const nextDrag = {
+              ...live,
+              pointerX: lastPointerRef.current.x,
+              pointerY: lastPointerRef.current.y,
+              currentPageIndex: nextPageIndex,
+              targetCol: 0,
+              targetRow: 0,
+              mergeCandidate: null,
+              armedMerge: null,
+              armedEdge: null,
+              hasTempTrailingPage: true
+            };
+            activeRef.current = nextDrag;
+            setActiveDrag(nextDrag);
+            optionsRef.current.onPageChange(nextPageIndex);
+            refreshPreview(nextDrag);
+          }
+        }
+      }, EDGE_FLIP_MS);
+    },
+    [refreshPreview]
+  );
+  const handlePointerMove = (0, import_react12.useCallback)(
+    (event) => {
+      lastPointerRef.current = { x: event.clientX, y: event.clientY };
+      const pending = pendingRef.current;
+      if (pending && event.pointerId === pending.pointerId && !activeRef.current) {
+        const dist = Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY);
+        if (dist < DRAG_THRESHOLD_PX2) return;
+        window.getSelection?.()?.removeAllRanges();
+        baseLayoutRef.current = optionsRef.current.layout;
+        const started = {
+          pointerId: pending.pointerId,
+          item: pending.item,
+          sourceFolderId: null,
+          originPageIndex: pending.originPageIndex,
+          currentPageIndex: optionsRef.current.activePageIndex,
+          targetCol: pending.item.col,
+          targetRow: pending.item.row,
+          pointerX: event.clientX,
+          pointerY: event.clientY,
+          offsetX: pending.offsetX,
+          offsetY: pending.offsetY,
+          ghostWidth: pending.ghostWidth,
+          ghostHeight: pending.ghostHeight,
+          mergeCandidate: null,
+          armedMerge: null,
+          armedEdge: null,
+          hasTempTrailingPage: false
+        };
+        pendingRef.current = null;
+        activeRef.current = started;
+        setActiveDrag(started);
+        markSuppressClick();
+        scheduleGhostTransform(event.clientX - started.offsetX, event.clientY - started.offsetY);
+        refreshPreview(started);
+        return;
+      }
+      const active = activeRef.current;
+      if (!active || event.pointerId !== active.pointerId) return;
+      scheduleGhostTransform(event.clientX - active.offsetX, event.clientY - active.offsetY);
+      const stageRect = optionsRef.current.stageRef.current?.getBoundingClientRect();
+      let inEdgeZone = false;
+      if (stageRect && stageRect.width > EDGE_ZONE_WIDTH_PX * 3) {
+        if (event.clientX <= stageRect.left + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
+          armEdgeFlip("left");
+          inEdgeZone = true;
+        } else if (event.clientX >= stageRect.right - EDGE_ZONE_WIDTH_PX) {
+          armEdgeFlip("right");
+          inEdgeZone = true;
+        } else {
+          armEdgeFlip(null);
+        }
+      }
+      if (inEdgeZone) {
+        const live2 = activeRef.current;
+        if (live2 && (live2.mergeCandidate !== null || live2.armedMerge !== null)) {
+          const cleaned = {
+            ...live2,
+            pointerX: event.clientX,
+            pointerY: event.clientY,
+            mergeCandidate: null,
+            armedMerge: null
+          };
+          activeRef.current = cleaned;
+          setActiveDrag(cleaned);
+        }
+        return;
+      }
+      const gridEl = optionsRef.current.getActiveGridElement(active.currentPageIndex);
+      if (active.item.kind === "app" && active.sourceFolderId === null) {
+        const hit = findMergeCandidateAtPoint(
+          baseLayoutRef.current,
+          active.currentPageIndex,
+          gridEl,
+          event.clientX,
+          event.clientY,
+          active.item.itemId,
+          active.sourceFolderId,
+          optionsRef.current.visibleCols,
+          optionsRef.current.visibleRows
+        );
+        if (hit) {
+          if (mergeCandidateIdRef.current !== hit.itemId) {
+            if (mergeTimerRef.current !== null) clearTimeout(mergeTimerRef.current);
+            mergeCandidateIdRef.current = hit.itemId;
+            const pendingCandidate = {
+              ...active,
+              pointerX: event.clientX,
+              pointerY: event.clientY,
+              mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+              armedMerge: null
+            };
+            activeRef.current = pendingCandidate;
+            setActiveDrag(pendingCandidate);
+            previewRef.current = null;
+            setPreviewLayout(null);
+            mergeTimerRef.current = setTimeout(() => {
+              mergeTimerRef.current = null;
+              const cur = activeRef.current;
+              if (!cur || mergeCandidateIdRef.current !== hit.itemId || cur.currentPageIndex !== active.currentPageIndex) {
+                return;
+              }
+              if (!baseLayoutRef.current.pages[active.currentPageIndex]?.items.some(
+                (item) => item.itemId === hit.itemId
+              )) {
+                return;
+              }
+              const armed = {
+                ...cur,
+                pointerX: lastPointerRef.current.x,
+                pointerY: lastPointerRef.current.y,
+                mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+                armedMerge: { targetId: hit.itemId, targetKind: hit.kind }
+              };
+              activeRef.current = armed;
+              setActiveDrag(armed);
+              refreshPreview(armed);
+            }, MERGE_HOVER_MS);
+          }
+          return;
+        }
+      }
+      if (mergeTimerRef.current !== null) {
+        clearTimeout(mergeTimerRef.current);
+        mergeTimerRef.current = null;
+      }
+      mergeCandidateIdRef.current = null;
+      if (active.armedMerge !== null || active.mergeCandidate !== null) {
+        const disarmed = {
+          ...active,
+          pointerX: event.clientX,
+          pointerY: event.clientY,
+          mergeCandidate: null,
+          armedMerge: null
+        };
+        activeRef.current = disarmed;
+        setActiveDrag(disarmed);
+      }
+      const cell = computeCellFromPoint(
+        gridEl,
+        event.clientX,
+        event.clientY,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows
+      );
+      if (!cell) return;
+      const live = activeRef.current;
+      if (!live) return;
+      if (cell.col === live.targetCol && cell.row === live.targetRow && previewRef.current !== null) {
+        return;
+      }
+      const nextDrag = {
+        ...live,
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        targetCol: cell.col,
+        targetRow: cell.row
+      };
+      activeRef.current = nextDrag;
+      setActiveDrag(nextDrag);
+      refreshPreview(nextDrag);
+    },
+    [armEdgeFlip, markSuppressClick, refreshPreview, scheduleGhostTransform]
+  );
+  const handlePointerUp = (0, import_react12.useCallback)((event) => {
+    if (pendingRef.current && !activeRef.current) {
+      if (event && event.pointerId !== pendingRef.current.pointerId) return false;
+      pendingRef.current = null;
+      return true;
+    }
+    const active = activeRef.current;
+    if (!active) return false;
+    if (event && event.pointerId !== active.pointerId) return false;
+    clearTimers();
+    const base = baseLayoutRef.current;
+    const working = computeWorkingLayout(base, active.hasTempTrailingPage);
+    let committed;
+    const mergeTargetStillOnPage = active.armedMerge !== null && (baseLayoutRef.current.pages[active.currentPageIndex]?.items.some(
+      (item) => item.itemId === active.armedMerge?.targetId
+    ) ?? false);
+    if (active.armedMerge !== null && mergeTargetStillOnPage && active.item.kind === "app") {
+      committed = active.armedMerge.targetKind === "app" ? mergeAppsIntoFolder(
+        base,
+        active.item.itemId,
+        active.armedMerge.targetId,
+        optionsRef.current.defaultFolderTitle
+      ) : addAppToFolder(base, active.item.itemId, active.armedMerge.targetId);
+    } else if (active.mergeCandidate !== null) {
+      committed = base;
+    } else if (active.sourceFolderId !== null) {
+      committed = extractAppFromFolder(
+        working,
+        active.sourceFolderId,
+        active.item.itemId,
+        {
+          pageIndex: active.currentPageIndex,
+          col: active.targetCol,
+          row: active.targetRow
+        },
+        CANONICAL_GRID_COLS,
+        CANONICAL_GRID_ROWS
+      );
+    } else {
+      committed = previewRef.current ?? computeDragPreview(
+        working,
+        active.item,
+        active.currentPageIndex,
+        active.targetCol,
+        active.targetRow,
+        CANONICAL_GRID_COLS,
+        CANONICAL_GRID_ROWS
+      );
+    }
+    const pruned = pruneEmptyTrailingPages(committed);
+    const clampedPage = Math.max(0, Math.min(active.currentPageIndex, pruned.pages.length - 1));
+    activeRef.current = null;
+    previewRef.current = null;
+    setActiveDrag(null);
+    setPreviewLayout(null);
+    optionsRef.current.onCommitLayout(pruned, clampedPage);
+    if (suppressClickRef.current) {
+      scheduleSuppressClickExpiry();
+    }
+    return true;
+  }, [clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry]);
+  const bindWindowListeners = (0, import_react12.useCallback)(() => {
+    const onMove = (event) => {
+      handlePointerMove(event);
+    };
+    const onUp = (event) => {
+      if (handlePointerUp(event)) cleanup();
+    };
+    const onCancel = (event) => {
+      const owner = activeRef.current?.pointerId ?? pendingRef.current?.pointerId;
+      if (owner !== void 0 && event.pointerId !== owner) return;
+      resetAllDragState(true);
+      cleanup();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        resetAllDragState(true);
+        cleanup();
+      }
+    };
+    const onBlur = () => {
+      resetAllDragState(true);
+      cleanup();
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("blur", onBlur);
+      activeCleanupRef.current = null;
+    };
+    activeCleanupRef.current?.();
+    activeCleanupRef.current = cleanup;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("blur", onBlur);
+    return cleanup;
+  }, [handlePointerMove, handlePointerUp, resetAllDragState]);
+  const activeCleanupRef = (0, import_react12.useRef)(null);
+  (0, import_react12.useEffect)(() => {
+    return () => {
+      activeCleanupRef.current?.();
+      clearTimers();
+      clearSuppressClickTimer();
+    };
+  }, [clearTimers, clearSuppressClickTimer]);
+  const onItemPointerDown = (0, import_react12.useCallback)(
+    (event, item, pageIndex) => {
+      if (optionsRef.current.disabled) return;
+      if (event.button !== 0) return;
+      if (activeRef.current || pendingRef.current) return;
+      if (item.kind === "widget" && isInteractiveWidgetControl(event.target)) return;
+      resetClickSuppression();
+      const rect = event.currentTarget.getBoundingClientRect();
+      pendingRef.current = {
+        pointerId: event.pointerId,
+        item,
+        originPageIndex: pageIndex,
+        startX: event.clientX,
+        startY: event.clientY,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+        ghostWidth: Math.max(72, Math.round(rect.width)),
+        ghostHeight: Math.max(72, Math.round(rect.height))
+      };
+      bindWindowListeners();
+    },
+    [bindWindowListeners, resetClickSuppression]
+  );
+  const startExtractedAppDrag = (0, import_react12.useCallback)(
+    (args) => {
+      resetClickSuppression();
+      lastPointerRef.current = { x: args.clientX, y: args.clientY };
+      baseLayoutRef.current = optionsRef.current.layout;
+      const ghostWidth = args.ghostWidth ?? 96;
+      const ghostHeight = args.ghostHeight ?? 100;
+      const item = {
+        kind: "app",
+        itemId: args.appId,
+        col: 0,
+        row: 0
+      };
+      const gridEl = optionsRef.current.getActiveGridElement(args.originPageIndex);
+      const cell = computeCellFromPoint(
+        gridEl,
+        args.clientX,
+        args.clientY,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows
+      ) ?? { col: 0, row: 0 };
+      const started = {
+        pointerId: args.pointerId,
+        item,
+        sourceFolderId: args.sourceFolderId,
+        originPageIndex: args.originPageIndex,
+        currentPageIndex: args.originPageIndex,
+        targetCol: cell.col,
+        targetRow: cell.row,
+        pointerX: args.clientX,
+        pointerY: args.clientY,
+        offsetX: ghostWidth / 2,
+        offsetY: ghostHeight / 2,
+        ghostWidth,
+        ghostHeight,
+        mergeCandidate: null,
+        armedMerge: null,
+        armedEdge: null,
+        hasTempTrailingPage: false
+      };
+      pendingRef.current = null;
+      activeRef.current = started;
+      setActiveDrag(started);
+      markSuppressClick();
+      scheduleGhostTransform(args.clientX - started.offsetX, args.clientY - started.offsetY);
+      refreshPreview(started);
+      bindWindowListeners();
+    },
+    [bindWindowListeners, markSuppressClick, refreshPreview, resetClickSuppression, scheduleGhostTransform]
+  );
+  return {
+    activeDrag,
+    displayLayout: previewLayout ?? options.layout,
+    ghostRef,
+    onItemPointerDown,
+    startExtractedAppDrag,
+    shouldSuppressClick,
+    cancelDrag
+  };
+}
+
+// src/client/desktop/LaunchpadDesktop.tsx
+var import_jsx_runtime9 = require("react/jsx-runtime");
+var WHEEL_COOLDOWN_MS = 420;
+var WHEEL_MIN_DELTA_X = 28;
+function isEditableElement(el) {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return el.isContentEditable;
+}
+function ToolbarPlusIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    "path",
+    {
+      d: "M8 3.25v9.5M3.25 8h9.5",
+      stroke: "currentColor",
+      strokeWidth: "1.6",
+      strokeLinecap: "round"
+    }
+  ) });
+}
+function ToolbarManageIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("rect", { x: "2.25", y: "2.25", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.4" }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("rect", { x: "9", y: "2.25", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.4" }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("rect", { x: "2.25", y: "9", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.4" }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "11.375", cy: "11.375", r: "2.1", stroke: "currentColor", strokeWidth: "1.4" })
+  ] });
+}
+function ToolbarSettingsIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      "path",
+      {
+        d: "M2.5 4.5h11M2.5 8h11M2.5 11.5h11",
+        stroke: "currentColor",
+        strokeWidth: "1.4",
+        strokeLinecap: "round"
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "5.5", cy: "4.5", r: "1.4", fill: "currentColor" }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "10.5", cy: "8", r: "1.4", fill: "currentColor" }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "6.5", cy: "11.5", r: "1.4", fill: "currentColor" })
+  ] });
+}
+function LaunchpadDesktop({
+  ctx,
+  store,
+  pluginManagerBridge,
+  t: slotT,
+  useTheme,
+  usePanelInfo,
+  renderFactorySlot,
+  renderWidgetItem,
+  renderSpotlight,
+  renderWidgetGallery,
+  renderSettingsDrawer,
+  renderDesktopManager,
+  widgetGalleryOpen: controlledGalleryOpen,
+  onOpenWidgetGallery,
+  settingsDrawerOpen: controlledSettingsOpen,
+  onOpenSettings,
+  managerOpen: controlledManagerOpen,
+  onOpenManager
+}) {
+  const state = useLaunchpadStore(store);
+  const { isZh, t } = useLaunchpadLocale(ctx.locale, slotT);
+  const {
+    apps: discoveredApps,
+    loadingBundles,
+    bundlesSettled
+  } = useDiscoveredApps(ctx, pluginManagerBridge);
+  const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme);
+  const colorScheme = themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? "light";
+  const activePanelId = usePanelInfo?.((info) => info.activePanelId);
+  const isDesktopActive = activePanelId === void 0 || activePanelId === LAUNCHPAD_PANEL_ID;
+  const [uncontrolledGalleryOpen, setUncontrolledGalleryOpen] = (0, import_react13.useState)(false);
+  const [uncontrolledSettingsOpen, setUncontrolledSettingsOpen] = (0, import_react13.useState)(false);
+  const [uncontrolledManagerOpen, setUncontrolledManagerOpen] = (0, import_react13.useState)(false);
+  const [spotlightExpanded, setSpotlightExpanded] = (0, import_react13.useState)(false);
+  const galleryOpen = controlledGalleryOpen ?? uncontrolledGalleryOpen;
+  const settingsOpen = controlledSettingsOpen ?? uncontrolledSettingsOpen;
+  const managerOpen = controlledManagerOpen ?? uncontrolledManagerOpen;
+  const setGalleryOpen = (0, import_react13.useCallback)(
+    (open) => {
+      if (onOpenWidgetGallery) onOpenWidgetGallery(open);
+      else setUncontrolledGalleryOpen(open);
+    },
+    [onOpenWidgetGallery]
+  );
+  const setSettingsOpen = (0, import_react13.useCallback)(
+    (open) => {
+      if (onOpenSettings) onOpenSettings(open);
+      else setUncontrolledSettingsOpen(open);
+    },
+    [onOpenSettings]
+  );
+  const setManagerOpen = (0, import_react13.useCallback)(
+    (open) => {
+      if (onOpenManager) onOpenManager(open);
+      else setUncontrolledManagerOpen(open);
+    },
+    [onOpenManager]
+  );
+  const [openFolderState, setOpenFolderState] = (0, import_react13.useState)(null);
+  const [contextMenu, setContextMenu] = (0, import_react13.useState)(null);
+  const closeContextMenu = (0, import_react13.useCallback)(() => {
+    setContextMenu(null);
+  }, []);
+  const [customizingAppId, setCustomizingAppId] = (0, import_react13.useState)(null);
+  const [wallpaperLoadState, setWallpaperLoadState] = (0, import_react13.useState)("idle");
+  const rootRef = (0, import_react13.useRef)(null);
+  const stageRef = (0, import_react13.useRef)(null);
+  const gridRefs = (0, import_react13.useRef)(/* @__PURE__ */ new Map());
+  const lastWheelFlipRef = (0, import_react13.useRef)(0);
+  const [gridDims, setGridDims] = (0, import_react13.useState)({
+    cols: CANONICAL_GRID_COLS,
+    rows: CANONICAL_GRID_ROWS
+  });
+  (0, import_react13.useEffect)(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let raf = null;
+    let disposed = false;
+    const measure = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width <= 0) return;
+      const next = getGridDimensions(width);
+      setGridDims(
+        (prev) => prev.cols === next.cols && prev.rows === next.rows ? prev : next
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(() => {
+      if (disposed) return;
+      raf ??= requestAnimationFrame(() => {
+        raf = null;
+        measure();
+      });
+    });
+    observer.observe(el);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      if (raf !== null) cancelAnimationFrame(raf);
+    };
+  }, []);
+  (0, import_react13.useEffect)(() => {
+    store.reconcileWithApps(discoveredApps, {
+      // Never prune saved Class B/C entries until a real `listBundles` response
+      // succeeded; absent, pending, denied, or failed discovery preserves layout.
+      allowPruneAndPersist: state.hydrated && bundlesSettled
+    });
+  }, [store, discoveredApps, state.hydrated, bundlesSettled, state.visibility]);
+  const prevSaveErrorRef = (0, import_react13.useRef)(false);
+  (0, import_react13.useEffect)(() => {
+    if (state.saveError && !prevSaveErrorRef.current) {
+      store.showToast({ text: t("toast.saveFailed"), tone: "danger" });
+    }
+    prevSaveErrorRef.current = state.saveError;
+  }, [state.saveError, store, t]);
+  const appsById = (0, import_react13.useMemo)(() => {
+    const map = /* @__PURE__ */ new Map();
+    for (const app of discoveredApps) {
+      map.set(app.itemId, app);
+    }
+    return map;
+  }, [discoveredApps]);
+  const setGridElementRef = (0, import_react13.useCallback)(
+    (pageIndex, el) => {
+      if (el) gridRefs.current.set(pageIndex, el);
+      else gridRefs.current.delete(pageIndex);
+    },
+    []
+  );
+  const getActiveGridElement = (0, import_react13.useCallback)(
+    (pageIndex) => gridRefs.current.get(pageIndex) ?? null,
+    []
+  );
+  const handleWallpaperStateChange = (0, import_react13.useCallback)(
+    (loadState) => {
+      setWallpaperLoadState(loadState);
+      if (loadState === "missing") {
+        store.setWallpaperMissing(true);
+      } else if (loadState === "loaded") {
+        store.setWallpaperMissing(false);
+      }
+    },
+    [store]
+  );
+  const overlayActive = openFolderState !== null || customizingAppId !== null || galleryOpen || settingsOpen || managerOpen || spotlightExpanded;
+  const drag = useDesktopDrag({
+    layout: state.layout,
+    activePageIndex: state.activePageIndex,
+    visibleCols: gridDims.cols,
+    visibleRows: gridDims.rows,
+    stageRef,
+    getActiveGridElement,
+    defaultFolderTitle: t("folder.defaultTitle"),
+    disabled: overlayActive,
+    onPageChange: (nextIdx) => {
+      store.setActivePageIndex(nextIdx);
+    },
+    onCommitLayout: (nextLayout, nextPageIndex) => {
+      store.setLayout(nextLayout, nextPageIndex);
+    }
+  });
+  const pageCount = drag.displayLayout.pages.length;
+  const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? state.activePageIndex;
+  const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)));
+  (0, import_react13.useEffect)(() => {
+    if (!isDesktopActive || overlayActive || contextMenu !== null || drag.activeDrag !== null) {
+      return;
+    }
+    const onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (isEditableElement(document.activeElement)) return;
+      if (event.key === "ArrowLeft" && safePageIndex > 0) {
+        event.preventDefault();
+        store.setActivePageIndex(safePageIndex - 1);
+      } else if (event.key === "ArrowRight" && safePageIndex < pageCount - 1) {
+        event.preventDefault();
+        store.setActivePageIndex(safePageIndex + 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [
+    isDesktopActive,
+    overlayActive,
+    contextMenu,
+    drag.activeDrag,
+    safePageIndex,
+    pageCount,
+    store
+  ]);
+  const handleWheel = (0, import_react13.useCallback)(
+    (event) => {
+      if (overlayActive || drag.activeDrag !== null || pageCount <= 1) return;
+      const absX = Math.abs(event.deltaX);
+      const absY = Math.abs(event.deltaY);
+      if (absX < WHEEL_MIN_DELTA_X || absX <= absY * 1.25) return;
+      const now = Date.now();
+      if (now - lastWheelFlipRef.current < WHEEL_COOLDOWN_MS) return;
+      if (event.deltaX > 0 && safePageIndex < pageCount - 1) {
+        lastWheelFlipRef.current = now;
+        store.setActivePageIndex(safePageIndex + 1);
+      } else if (event.deltaX < 0 && safePageIndex > 0) {
+        lastWheelFlipRef.current = now;
+        store.setActivePageIndex(safePageIndex - 1);
+      }
+    },
+    [overlayActive, drag.activeDrag, pageCount, safePageIndex, store]
+  );
+  const openAppTarget = (0, import_react13.useCallback)(
+    (app) => {
+      if (app.category === "A" && app.panelId) {
+        ctx.layout.selectPanel(app.panelId);
+        return;
+      }
+      if (app.packageName) {
+        ctx.get("pluginNavigation")?.openBundle(app.packageName);
+        return;
+      }
+      if (app.settingsSectionId) {
+        ctx.get("pluginNavigation")?.openItem(app.settingsSectionId);
+      }
+    },
+    [ctx]
+  );
+  const handleActivateApp = (0, import_react13.useCallback)(
+    (app) => {
+      if (drag.shouldSuppressClick()) return;
+      openAppTarget(app);
+    },
+    [drag, openAppTarget]
+  );
+  const handleOpenFolder = (0, import_react13.useCallback)(
+    (folder) => {
+      if (drag.shouldSuppressClick()) return;
+      setContextMenu(null);
+      setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false });
+    },
+    [drag]
+  );
+  const openAppContextMenu = (0, import_react13.useCallback)(
+    (point, app, folderId) => {
+      const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides);
+      const items = [];
+      if (app.category === "A" && app.panelId) {
+        items.push({
+          kind: "action",
+          id: "open-app",
+          label: t("menu.openApp"),
+          onSelect: () => {
+            setOpenFolderState(null);
+            ctx.layout.selectPanel(app.panelId ?? null);
+          }
+        });
+      }
+      if (app.packageName) {
+        items.push({
+          kind: "action",
+          id: "open-settings",
+          label: t("menu.openSettings"),
+          onSelect: () => {
+            setOpenFolderState(null);
+            ctx.get("pluginNavigation")?.openBundle(app.packageName);
+          }
+        });
+      } else if (app.settingsSectionId) {
+        items.push({
+          kind: "action",
+          id: "open-settings",
+          label: t("menu.openSettings"),
+          onSelect: () => {
+            setOpenFolderState(null);
+            ctx.get("pluginNavigation")?.openItem(app.settingsSectionId);
+          }
+        });
+      }
+      const layout = store.getSnapshot().layout;
+      const location = findItemLocation(layout, app.itemId);
+      if (!folderId && location && location.item.kind === "app") {
+        const siblings = layout.pages[location.pageIndex]?.items ?? [];
+        const prev = location.itemIndex > 0 ? siblings[location.itemIndex - 1] : void 0;
+        const next = location.itemIndex < siblings.length - 1 ? siblings[location.itemIndex + 1] : void 0;
+        if (prev) {
+          items.push({
+            kind: "action",
+            id: "move-earlier",
+            label: t("menu.moveEarlier"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  prev.col,
+                  prev.row
+                )
+              );
+            }
+          });
+        }
+        if (next) {
+          items.push({
+            kind: "action",
+            id: "move-later",
+            label: t("menu.moveLater"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  next.col,
+                  next.row
+                )
+              );
+            }
+          });
+        }
+        if (location.pageIndex > 0) {
+          items.push({
+            kind: "action",
+            id: "move-prev-page",
+            label: t("menu.movePrevPage"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => moveItemAcrossPages(cur, app.itemId, location.pageIndex - 1)
+              );
+            }
+          });
+        }
+        if (location.pageIndex < layout.pages.length - 1) {
+          items.push({
+            kind: "action",
+            id: "move-next-page",
+            label: t("menu.moveNextPage"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => moveItemAcrossPages(cur, app.itemId, location.pageIndex + 1)
+              );
+            }
+          });
+        }
+        const folders = layout.pages.flatMap((page) => page.items).filter(
+          (item) => item.kind === "folder" && !item.children.includes(app.itemId)
+        );
+        for (const folder of folders.slice(0, 3)) {
+          items.push({
+            kind: "action",
+            id: `move-into-folder:${folder.itemId}`,
+            label: t("menu.moveIntoFolder", { name: folder.title }),
+            onSelect: () => {
+              store.updateLayout((cur) => addAppToFolder(cur, app.itemId, folder.itemId));
+            }
+          });
+        }
+      }
+      items.push({
+        kind: "action",
+        id: "customize",
+        label: t("menu.customizeIcon"),
+        onSelect: () => {
+          setCustomizingAppId(app.itemId);
+        }
+      });
+      if (folderId) {
+        items.push({
+          kind: "action",
+          id: "remove-from-folder",
+          label: t("menu.removeFromFolder"),
+          onSelect: () => {
+            store.updateLayout((cur) => extractAppFromFolder(cur, folderId, app.itemId));
+          }
+        });
+      }
+      items.push({ kind: "separator", id: "sep-danger" });
+      items.push({
+        kind: "action",
+        id: "hide-app",
+        label: t("menu.hideApp"),
+        danger: true,
+        onSelect: () => {
+          store.hideApp(
+            app.itemId,
+            t("toast.undo"),
+            t("toast.appHidden", { name: displayTitle })
+          );
+        }
+      });
+      setContextMenu({
+        x: point.clientX,
+        y: point.clientY,
+        ariaLabel: displayTitle,
+        items
+      });
+    },
+    [ctx, state.iconOverrides, store, t]
+  );
+  const openFolderContextMenu = (0, import_react13.useCallback)(
+    (point, folder) => {
+      const items = [
+        {
+          kind: "action",
+          id: "open-folder",
+          label: t("menu.openFolder"),
+          onSelect: () => {
+            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false });
+          }
+        },
+        {
+          kind: "action",
+          id: "rename-folder",
+          label: t("menu.renameFolder"),
+          onSelect: () => {
+            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: true });
+          }
+        }
+      ];
+      const layout = store.getSnapshot().layout;
+      const location = findItemLocation(layout, folder.itemId);
+      if (location) {
+        const siblings = layout.pages[location.pageIndex]?.items ?? [];
+        const prev = location.itemIndex > 0 ? siblings[location.itemIndex - 1] : void 0;
+        const next = location.itemIndex < siblings.length - 1 ? siblings[location.itemIndex + 1] : void 0;
+        if (prev) {
+          items.push({
+            kind: "action",
+            id: "move-earlier",
+            label: t("menu.moveEarlier"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => computeDragPreview(cur, location.item, location.pageIndex, prev.col, prev.row)
+              );
+            }
+          });
+        }
+        if (next) {
+          items.push({
+            kind: "action",
+            id: "move-later",
+            label: t("menu.moveLater"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => computeDragPreview(cur, location.item, location.pageIndex, next.col, next.row)
+              );
+            }
+          });
+        }
+        if (location.pageIndex > 0) {
+          items.push({
+            kind: "action",
+            id: "move-prev-page",
+            label: t("menu.movePrevPage"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => moveItemAcrossPages(cur, folder.itemId, location.pageIndex - 1)
+              );
+            }
+          });
+        }
+        if (location.pageIndex < layout.pages.length - 1) {
+          items.push({
+            kind: "action",
+            id: "move-next-page",
+            label: t("menu.moveNextPage"),
+            onSelect: () => {
+              store.updateLayout(
+                (cur) => moveItemAcrossPages(cur, folder.itemId, location.pageIndex + 1)
+              );
+            }
+          });
+        }
+      }
+      setContextMenu({
+        x: point.clientX,
+        y: point.clientY,
+        ariaLabel: folder.title,
+        items
+      });
+    },
+    [store, t]
+  );
+  const handleResizeWidget = (0, import_react13.useCallback)(
+    (itemId, newSize) => {
+      store.resizeWidget(itemId, newSize);
+    },
+    [store]
+  );
+  const handleRemoveWidget = (0, import_react13.useCallback)(
+    (itemId, displayName) => {
+      store.removeWidget(
+        itemId,
+        t("toast.undo"),
+        t("toast.widgetRemoved", { name: displayName })
+      );
+    },
+    [store, t]
+  );
+  const openFolderLocated = (0, import_react13.useMemo)(() => {
+    if (!openFolderState) return null;
+    const loc = findItemLocation(state.layout, openFolderState.folderId);
+    if (!loc || loc.item.kind !== "folder") return null;
+    return { folder: loc.item, pageIndex: loc.pageIndex };
+  }, [openFolderState, state.layout]);
+  (0, import_react13.useEffect)(() => {
+    if (openFolderState && !openFolderLocated) {
+      setOpenFolderState(null);
+    }
+  }, [openFolderState, openFolderLocated]);
+  const customizingApp = customizingAppId ? appsById.get(customizingAppId) ?? null : null;
+  const useWallpaperLightText = shouldUseLightForegroundOverImage(
+    state.background,
+    wallpaperLoadState === "loaded"
+  );
+  const isDesktopEmpty = drag.displayLayout.pages.length === 1 && (drag.displayLayout.pages[0]?.items.length ?? 0) === 0 && !loadingBundles;
+  const toggleGallery = () => {
+    const next = !galleryOpen;
+    setSettingsOpen(false);
+    setManagerOpen(false);
+    setSpotlightExpanded(false);
+    setGalleryOpen(next);
+  };
+  const toggleManager = () => {
+    const next = !managerOpen;
+    setGalleryOpen(false);
+    setSettingsOpen(false);
+    setSpotlightExpanded(false);
+    setManagerOpen(next);
+  };
+  const toggleSettings = () => {
+    const next = !settingsOpen;
+    setGalleryOpen(false);
+    setManagerOpen(false);
+    setSpotlightExpanded(false);
+    setSettingsOpen(next);
+  };
+  const renderDragGhost = () => {
+    const active = drag.activeDrag;
+    if (!active || typeof document === "undefined") return null;
+    const initialX = active.pointerX - active.offsetX;
+    const initialY = active.pointerY - active.offsetY;
+    let inner = null;
+    if (active.item.kind === "app") {
+      const app = appsById.get(active.item.itemId);
+      if (!app) return null;
+      const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides);
+      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: active.ghostWidth }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          AppIconVisual,
+          {
+            app,
+            overrides: state.iconOverrides,
+            renderFactorySlot,
+            variant: "full",
+            compact: gridDims.cols <= 3
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-tile-label", children: displayTitle })
+      ] });
+    } else if (active.item.kind === "folder") {
+      const folder = active.item;
+      const previewApps = folder.children.map((cid) => appsById.get(cid)).filter((a) => a !== void 0).slice(0, 4);
+      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: active.ghostWidth }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-folder-squircle", children: previewApps.map((childApp) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          AppIconVisual,
+          {
+            app: childApp,
+            overrides: state.iconOverrides,
+            renderFactorySlot,
+            variant: "mini"
+          },
+          childApp.itemId
+        )) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-tile-label", children: folder.title })
+      ] });
+    } else {
+      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        "div",
+        {
+          className: "dsh-lp-widget-surface",
+          style: {
+            width: Math.min(active.ghostWidth, 340),
+            height: Math.min(active.ghostHeight, 220),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: 0.92
+          },
+          children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 13, fontWeight: 600 }, children: active.item.widgetId })
+        }
+      );
+    }
+    return (0, import_react_dom4.createPortal)(
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        "div",
+        {
+          ref: drag.ghostRef,
+          className: "dsh-lp-drag-ghost",
+          "data-color-scheme": colorScheme,
+          style: {
+            transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`
+          },
+          children: inner
+        }
+      ),
+      document.body
+    );
+  };
+  const showRightNewPageHint = drag.activeDrag !== null && drag.activeDrag.currentPageIndex >= state.layout.pages.length - 1 && !drag.activeDrag.hasTempTrailingPage;
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+    "div",
+    {
+      ref: rootRef,
+      className: `dsh-lp-root${useWallpaperLightText ? " dsh-lp-on-wallpaper" : ""}`,
+      "data-color-scheme": colorScheme,
+      "data-cols": gridDims.cols,
+      "data-compact": gridDims.cols <= 3 ? "true" : void 0,
+      role: "region",
+      "aria-label": t("desktop.ariaLabel"),
+      onDragStart: (event) => {
+        event.preventDefault();
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          BackgroundLayer,
+          {
+            config: state.background,
+            colorScheme,
+            onWallpaperStateChange: handleWallpaperStateChange
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("header", { className: "dsh-lp-header", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-toolbar", role: "toolbar", "aria-label": t("desktop.toolbarAria"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-toolbar-btn",
+              "aria-label": t("desktop.toolbar.addWidget"),
+              "aria-expanded": galleryOpen,
+              title: t("desktop.toolbar.addWidget"),
+              onClick: toggleGallery,
+              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarPlusIcon, {})
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-toolbar-btn",
+              "aria-label": t("desktop.toolbar.manage"),
+              "aria-expanded": managerOpen,
+              title: t("desktop.toolbar.manage"),
+              onClick: toggleManager,
+              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarManageIcon, {})
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-toolbar-btn",
+              "aria-label": t("desktop.toolbar.settings"),
+              "aria-expanded": settingsOpen,
+              title: t("desktop.toolbar.settings"),
+              onClick: toggleSettings,
+              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarSettingsIcon, {})
+            }
+          )
+        ] }) }),
+        state.toast && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          "div",
+          {
+            role: "status",
+            "aria-live": "polite",
+            className: "dsh-lp-toast",
+            "data-tone": state.toast.tone ?? "neutral",
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: state.toast.text }),
+              state.toast.undoLabel && state.toast.onUndo && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-toast-undo",
+                  onClick: state.toast.onUndo,
+                  children: state.toast.undoLabel
+                }
+              )
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          "div",
+          {
+            ref: stageRef,
+            className: "dsh-lp-stage",
+            "data-dimmed": spotlightExpanded ? "true" : void 0,
+            children: [
+              drag.activeDrag && safePageIndex > 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "div",
+                {
+                  className: "dsh-lp-edge-zone dsh-lp-edge-zone-left",
+                  "data-visible": "true",
+                  "data-armed": drag.activeDrag.armedEdge === "left" ? "true" : void 0,
+                  "aria-hidden": "true",
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "dsh-lp-edge-pill", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "\u2039" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("desktop.edgeHint.prev") })
+                  ] })
+                }
+              ),
+              drag.activeDrag && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "div",
+                {
+                  className: "dsh-lp-edge-zone dsh-lp-edge-zone-right",
+                  "data-visible": "true",
+                  "data-armed": drag.activeDrag.armedEdge === "right" ? "true" : void 0,
+                  "aria-hidden": "true",
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "dsh-lp-edge-pill", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: showRightNewPageHint ? "+" : "\u203A" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: showRightNewPageHint ? t("desktop.edgeHint.newPage") : t("desktop.edgeHint.next") })
+                  ] })
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dsh-lp-carousel-viewport", onWheel: handleWheel, children: isDesktopEmpty ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dsh-lp-page-slide", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-empty", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h2", { className: "dsh-lp-empty-title", children: t("desktop.empty.title") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "dsh-lp-empty-desc", children: t("desktop.empty.description") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-btn dsh-lp-btn-primary",
+                    onClick: toggleManager,
+                    children: t("desktop.empty.manageAction")
+                  }
+                )
+              ] }) }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "div",
+                {
+                  className: "dsh-lp-carousel-track",
+                  style: {
+                    transform: `translate3d(${-safePageIndex * 100}%, 0, 0)`
+                  },
+                  children: drag.displayLayout.pages.map((page, pageIndex) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    "section",
+                    {
+                      id: `dsh-lp-page-${page.id}`,
+                      className: "dsh-lp-page-slide",
+                      role: "tabpanel",
+                      "aria-label": t("desktop.page.label", { n: pageIndex + 1 }),
+                      "aria-hidden": pageIndex !== safePageIndex,
+                      inert: pageIndex !== safePageIndex,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                        DesktopGrid,
+                        {
+                          page,
+                          pageIndex,
+                          cols: gridDims.cols,
+                          rows: gridDims.rows,
+                          colorScheme,
+                          appsById,
+                          overrides: state.iconOverrides,
+                          activeDrag: drag.activeDrag,
+                          t,
+                          renderFactorySlot,
+                          renderWidgetItem,
+                          setGridElementRef,
+                          onActivateApp: handleActivateApp,
+                          onOpenFolder: handleOpenFolder,
+                          onAppContextMenu: openAppContextMenu,
+                          onFolderContextMenu: openFolderContextMenu,
+                          onItemPointerDown: drag.onItemPointerDown,
+                          onResizeWidget: handleResizeWidget,
+                          onRemoveWidget: handleRemoveWidget
+                        }
+                      )
+                    },
+                    page.id
+                  ))
+                }
+              ) })
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("footer", { className: "dsh-lp-footer", children: [
+          pageCount > 1 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "div",
+            {
+              className: "dsh-lp-page-dots",
+              role: "tablist",
+              "aria-label": t("desktop.page.dotsAria"),
+              children: drag.displayLayout.pages.map((page, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  role: "tab",
+                  className: "dsh-lp-page-dot",
+                  "aria-selected": index === safePageIndex,
+                  "aria-controls": `dsh-lp-page-${page.id}`,
+                  tabIndex: index === safePageIndex ? 0 : -1,
+                  "aria-label": t("desktop.page.label", { n: index + 1 }),
+                  onClick: () => {
+                    store.setActivePageIndex(index);
+                  }
+                },
+                page.id
+              ))
+            }
+          ),
+          renderSpotlight && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dsh-lp-spotlight-slot", children: renderSpotlight({
+            colorScheme,
+            expanded: spotlightExpanded,
+            onExpandedChange: (expanded) => {
+              if (expanded) {
+                setGalleryOpen(false);
+                setSettingsOpen(false);
+                setManagerOpen(false);
+                setOpenFolderState(null);
+                setContextMenu(null);
+              }
+              setSpotlightExpanded(expanded);
+            },
+            isDesktopActive
+          }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          FolderModal,
+          {
+            folder: openFolderLocated?.folder ?? null,
+            folderPageIndex: openFolderLocated?.pageIndex ?? safePageIndex,
+            autoFocusRename: openFolderState?.autoFocusRename ?? false,
+            appsById,
+            overrides: state.iconOverrides,
+            colorScheme,
+            t,
+            renderFactorySlot,
+            onClose: () => {
+              setOpenFolderState(null);
+            },
+            onRename: (folderId, nextTitle) => {
+              store.updateLayout((cur) => renameFolder(cur, folderId, nextTitle));
+            },
+            onReorderChildren: (folderId, fromIdx, toIdx) => {
+              store.updateLayout((cur) => reorderFolderChildren(cur, folderId, fromIdx, toIdx));
+            },
+            onActivateApp: openAppTarget,
+            onAppContextMenu: (event, app, folderId) => {
+              openAppContextMenu(event, app, folderId);
+            },
+            onHandoffToDesktopDrag: (args) => {
+              drag.startExtractedAppDrag(args);
+            }
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          IconCustomizeDialog,
+          {
+            app: customizingApp,
+            currentOverride: customizingApp ? state.iconOverrides[customizingApp.itemId] : void 0,
+            colorScheme,
+            isZh,
+            t,
+            renderFactorySlot,
+            onSave: (itemId, override) => {
+              store.setIconOverride(itemId, override);
+            },
+            onClose: () => {
+              setCustomizingAppId(null);
+            }
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          ContextMenu,
+          {
+            menu: contextMenu,
+            colorScheme,
+            onClose: closeContextMenu,
+            t
+          }
+        ),
+        renderDragGhost(),
+        renderWidgetGallery?.({
+          open: galleryOpen,
+          onClose: () => {
+            setGalleryOpen(false);
+          },
+          currentPageIndex: safePageIndex,
+          colorScheme
+        }),
+        renderSettingsDrawer?.({
+          open: settingsOpen,
+          onClose: () => {
+            setSettingsOpen(false);
+          },
+          colorScheme
+        }),
+        renderDesktopManager?.({
+          open: managerOpen,
+          onClose: () => {
+            setManagerOpen(false);
+          },
+          discoveredApps,
+          colorScheme
+        })
+      ]
+    }
+  );
+}
+
+// src/client/styles/launchpad.css
+var launchpad_default = '/* ==========================================================================\n   @local/dsh-launchpad \u2014 iPadOS Boutique Visual System\n   Strictly scoped under `.dsh-lp-*` (zero bleed into DSH host styles).\n   Honors DSH light/dark themes (`body[data-ds-dark-theme]`), macOS/Windows\n   safe-area clearance (`--dsh-frame-top-clearance`, `--dsh-frame-leading-clearance`),\n   `corner-shape` continuous squircles + explicit `round` opt-out for pills/circles,\n   and `@media (prefers-reduced-motion: reduce)`.\n   ========================================================================== */\n\n.dsh-lp-root,\n.dsh-lp-modal-backdrop,\n.dsh-lp-drawer-backdrop,\n.dsh-lp-context-menu,\n.dsh-lp-drag-ghost,\n.dsh-lp-portal-scope,\n.dsh-lp-settings-slot-host {\n  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);\n  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n\n  --lp-ink: var(--dsw-alias-label-primary, #171a20);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #525965);\n  /* Use DSH\'s secondary token for tertiary/caption text so small labels keep\n     WCAG AA contrast on both light and dark glass surfaces. */\n  --lp-ink-tertiary: var(--dsw-alias-label-secondary, #525965);\n  --lp-accent: var(--dsw-alias-state-business-primary, #4176e6);\n  --lp-danger: var(--dsw-alias-state-error-primary, #e5484d);\n  --lp-success: var(--dsw-alias-state-success-primary, #22a06b);\n\n  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);\n  --lp-glass-bg: rgba(255, 255, 255, 0.68);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.88);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.48);\n  --lp-glass-hover: rgba(255, 255, 255, 0.92);\n  --lp-glass-border: rgba(15, 23, 42, 0.09);\n  --lp-glass-rim: rgba(255, 255, 255, 0.72);\n  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);\n  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.08);\n  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.24), 0 8px 24px -6px rgba(15, 23, 42, 0.12);\n  --lp-icon-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.22), 0 3px 8px -2px rgba(15, 23, 42, 0.12);\n  --lp-icon-shadow-hover: 0 16px 30px -6px rgba(15, 23, 42, 0.28), 0 6px 14px -3px rgba(15, 23, 42, 0.16);\n  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);\n\n  --lp-folder-glass: rgba(255, 255, 255, 0.52);\n  --lp-folder-border: rgba(255, 255, 255, 0.65);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.22);\n  --lp-dot-active: rgba(15, 23, 42, 0.78);\n  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);\n\n  --lp-icon-size: 64px;\n  --lp-tile-label-color: var(--lp-ink);\n  --lp-tile-label-shadow: none;\n}\n\n.dsh-lp-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: hidden;\n  background-color: var(--lp-surface-base);\n  color: var(--lp-ink);\n  user-select: none;\n  -webkit-user-select: none;\n  font-family: inherit;\n  isolation: isolate;\n}\n\nbody[data-ds-dark-theme] .dsh-lp-root,\nbody[data-ds-dark-theme] .dsh-lp-modal-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-drawer-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-context-menu,\nbody[data-ds-dark-theme] .dsh-lp-drag-ghost,\nbody[data-ds-dark-theme] .dsh-lp-portal-scope,\nbody[data-ds-dark-theme] .dsh-lp-settings-slot-host,\n.dsh-lp-root[data-color-scheme="dark"],\n.dsh-lp-modal-backdrop[data-color-scheme="dark"],\n.dsh-lp-drawer-backdrop[data-color-scheme="dark"],\n.dsh-lp-context-menu[data-color-scheme="dark"],\n.dsh-lp-drag-ghost[data-color-scheme="dark"],\n.dsh-lp-portal-scope[data-color-scheme="dark"],\n.dsh-lp-settings-slot-host[data-color-scheme="dark"] {\n  --lp-surface-base: var(--dsw-alias-bg-base, #151618);\n  --lp-glass-bg: rgba(34, 37, 44, 0.68);\n  --lp-glass-bg-strong: rgba(30, 33, 40, 0.86);\n  --lp-glass-bg-subtle: rgba(42, 46, 54, 0.44);\n  --lp-glass-hover: rgba(54, 58, 68, 0.78);\n  --lp-glass-border: rgba(255, 255, 255, 0.11);\n  --lp-glass-rim: rgba(255, 255, 255, 0.16);\n  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.26), 0 1px 2px rgba(0, 0, 0, 0.18);\n  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.44), 0 4px 14px -2px rgba(0, 0, 0, 0.28);\n  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.62), 0 10px 26px -6px rgba(0, 0, 0, 0.36);\n  --lp-icon-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.46), 0 4px 10px -2px rgba(0, 0, 0, 0.3);\n  --lp-icon-shadow-hover: 0 18px 34px -6px rgba(0, 0, 0, 0.56), 0 6px 14px -3px rgba(0, 0, 0, 0.34);\n  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);\n\n  --lp-folder-glass: rgba(255, 255, 255, 0.13);\n  --lp-folder-border: rgba(255, 255, 255, 0.19);\n  --lp-dot-inactive: rgba(255, 255, 255, 0.26);\n  --lp-dot-active: rgba(255, 255, 255, 0.92);\n  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);\n}\n\n/* Automatic high-contrast typography & chrome over local image wallpapers */\n.dsh-lp-root.dsh-lp-on-wallpaper {\n  --lp-tile-label-color: #ffffff;\n  --lp-tile-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.64), 0 0 12px rgba(0, 0, 0, 0.3);\n  --lp-dot-inactive: rgba(255, 255, 255, 0.42);\n  --lp-dot-active: #ffffff;\n}\n\n.dsh-lp-root[data-compact="true"] {\n  --lp-icon-size: 56px;\n}\n\n/* ==========================================================================\n   Background & Local Wallpaper Layer\n   ========================================================================== */\n\n.dsh-lp-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: 0;\n  overflow: hidden;\n  pointer-events: none;\n}\n\n.dsh-lp-preset-minimal {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(\n    180deg,\n    var(--lp-surface-base) 0%,\n    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink)) 100%\n  );\n}\n\n.dsh-lp-preset-glow {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),\n    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),\n    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),\n    var(--lp-surface-base);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-preset-glow,\n.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-preset-glow {\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),\n    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),\n    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),\n    var(--lp-surface-base);\n}\n\n.dsh-lp-preset-dotgrid {\n  position: absolute;\n  inset: 0;\n  background-color: var(--lp-surface-base);\n  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);\n  background-size: 24px 24px;\n  background-position: center center;\n}\n\n.dsh-lp-wallpaper-canvas {\n  position: absolute;\n  inset: 0;\n  will-change: transform, filter;\n  transition: filter 180ms ease, transform 220ms var(--lp-ease-out);\n}\n\n.dsh-lp-scrim {\n  position: absolute;\n  inset: 0;\n  background-color: #000000;\n  transition: opacity 180ms ease;\n}\n\n/* ==========================================================================\n   Top Safe-Area Toolbar\n   ========================================================================== */\n\n.dsh-lp-header {\n  position: relative;\n  z-index: 20;\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 8px;\n  padding-top: calc(var(--dsh-frame-top-clearance, 0px) + 14px);\n  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 24px);\n  padding-right: 24px;\n  padding-bottom: 6px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-toolbar {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-sm);\n  backdrop-filter: blur(20px) saturate(160%);\n  -webkit-backdrop-filter: blur(20px) saturate(160%);\n  pointer-events: auto;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar {\n  background: rgba(24, 26, 32, 0.42);\n  border-color: rgba(255, 255, 255, 0.18);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.26);\n}\n\n.dsh-lp-toolbar-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--lp-ease-spring);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {\n  color: rgba(255, 255, 255, 0.9);\n}\n\n.dsh-lp-toolbar-btn:hover {\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));\n  color: var(--lp-ink);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.18);\n  color: #ffffff;\n}\n\n.dsh-lp-toolbar-btn[aria-expanded="true"],\n.dsh-lp-toolbar-btn[data-active="true"] {\n  background: color-mix(in srgb, var(--lp-accent) 16%, transparent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded="true"],\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active="true"] {\n  background: rgba(255, 255, 255, 0.26);\n  color: #ffffff;\n}\n\n.dsh-lp-toolbar-btn:active {\n  transform: scale(0.92);\n}\n\n.dsh-lp-toolbar-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ==========================================================================\n   Main Carousel Stage & Responsive Grid\n   ========================================================================== */\n\n.dsh-lp-stage {\n  position: relative;\n  z-index: 10;\n  flex: 1 1 auto;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  overflow: hidden;\n  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;\n}\n\n.dsh-lp-stage[data-dimmed="true"] {\n  transform: scale(0.985);\n  opacity: 0.42;\n  filter: blur(2.5px);\n  pointer-events: none;\n}\n\n.dsh-lp-carousel-viewport {\n  position: relative;\n  width: 100%;\n  flex: 1 1 auto;\n  min-height: 0;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n}\n\n.dsh-lp-carousel-track {\n  display: flex;\n  width: 100%;\n  height: 100%;\n  will-change: transform;\n  transition: transform 400ms var(--lp-ease-spring);\n}\n\n.dsh-lp-page-slide {\n  flex: 0 0 100%;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 8px 44px 12px;\n  box-sizing: border-box;\n  overflow-y: auto;\n  overflow-x: hidden;\n}\n\n.dsh-lp-root[data-compact="true"] .dsh-lp-page-slide {\n  padding: 6px 20px 10px;\n}\n\n.dsh-lp-grid {\n  --dsh-lp-cols: 5;\n  --dsh-lp-rows: 4;\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(var(--dsh-lp-cols), minmax(0, 1fr));\n  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(112px, 1fr));\n  column-gap: 18px;\n  row-gap: 16px;\n  width: 100%;\n  max-width: 960px;\n  height: 100%;\n  max-height: 544px;\n  box-sizing: border-box;\n  align-items: stretch;\n  justify-items: stretch;\n}\n\n.dsh-lp-root[data-cols="4"] .dsh-lp-grid {\n  max-width: 760px;\n  column-gap: 14px;\n}\n\n.dsh-lp-root[data-cols="3"] .dsh-lp-grid {\n  max-width: 520px;\n  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(98px, 1fr));\n  column-gap: 10px;\n  row-gap: 12px;\n}\n\n.dsh-lp-grid-cell {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 0;\n  min-height: 0;\n  transition: transform 240ms var(--lp-ease-spring), opacity 180ms ease;\n}\n\n.dsh-lp-grid-cell-widget {\n  align-items: stretch;\n  justify-content: stretch;\n  padding: 4px;\n  box-sizing: border-box;\n}\n\n.dsh-lp-grid-cell[data-drag-origin="true"] {\n  opacity: 0.24;\n  transform: scale(0.95);\n}\n\n.dsh-lp-placeholder-outline {\n  position: absolute;\n  inset: 6px;\n  border-radius: 22px;\n  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 45%, transparent);\n  background: color-mix(in srgb, var(--lp-accent) 6%, transparent);\n  pointer-events: none;\n}\n\n/* ==========================================================================\n   App Icon Tile & iPadOS Continuous-Curve Squircle\n   ========================================================================== */\n\n.dsh-lp-tile {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: flex-start;\n  gap: 8px;\n  width: 100%;\n  max-width: 112px;\n  padding: 6px 4px;\n  border: none;\n  border-radius: 18px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n  touch-action: none;\n  outline: none;\n  transition: transform 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-tile:focus-visible .dsh-lp-squircle,\n.dsh-lp-tile:focus-visible .dsh-lp-folder-squircle {\n  outline: 2.5px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-squircle-wrap {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-squircle {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.5%;\n  overflow: hidden;\n  color: #ffffff;\n  box-shadow:\n    inset 0 1px 0.75px rgba(255, 255, 255, 0.44),\n    inset 0 -1px 1.5px rgba(0, 0, 0, 0.16),\n    var(--lp-icon-shadow);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);\n  will-change: transform;\n}\n\n@supports (corner-shape: superellipse(2)) {\n  .dsh-lp-squircle,\n  .dsh-lp-folder-squircle,\n  .dsh-lp-mini-squircle {\n    corner-shape: superellipse(2);\n  }\n}\n\n/* Subtle Apple-style upper specular sheen */\n.dsh-lp-squircle::after {\n  content: \'\';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  background: linear-gradient(\n    158deg,\n    rgba(255, 255, 255, 0.24) 0%,\n    rgba(255, 255, 255, 0.05) 38%,\n    rgba(255, 255, 255, 0) 54%\n  );\n  pointer-events: none;\n}\n\n.dsh-lp-squircle[data-custom-icon="true"],\n.dsh-lp-mini-squircle[data-custom-icon="true"] {\n  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 244, 249, 0.92) 100%);\n  border: 1px solid rgba(15, 23, 42, 0.08);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-squircle[data-custom-icon="true"],\nbody[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon="true"],\n.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],\n.dsh-lp-root[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"],\n.dsh-lp-modal-backdrop[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],\n.dsh-lp-modal-backdrop[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"],\n.dsh-lp-drag-ghost[data-color-scheme="dark"] .dsh-lp-squircle[data-custom-icon="true"],\n.dsh-lp-drag-ghost[data-color-scheme="dark"] .dsh-lp-mini-squircle[data-custom-icon="true"] {\n  background: linear-gradient(155deg, rgba(48, 52, 64, 0.94) 0%, rgba(32, 35, 44, 0.94) 100%);\n  border: 1px solid rgba(255, 255, 255, 0.14);\n}\n\n.dsh-lp-squircle-custom-img {\n  width: 86%;\n  height: 86%;\n  object-fit: contain;\n  display: block;\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-custom-img[data-padded="true"] {\n  width: 72%;\n  height: 72%;\n  object-fit: contain;\n}\n\n.dsh-lp-squircle-glyph {\n  position: relative;\n  z-index: 1;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: #ffffff;\n  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-monogram {\n  position: relative;\n  z-index: 1;\n  font-size: 24px;\n  font-weight: 650;\n  letter-spacing: -0.02em;\n  line-height: 1;\n  color: #ffffff;\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);\n  pointer-events: none;\n}\n\n@media (hover: hover) {\n  .dsh-lp-tile:hover .dsh-lp-squircle,\n  .dsh-lp-tile:hover .dsh-lp-folder-squircle {\n    transform: translateY(-2px) scale(1.045);\n    box-shadow:\n      inset 0 1px 1px rgba(255, 255, 255, 0.5),\n      inset 0 -1px 1.5px rgba(0, 0, 0, 0.16),\n      var(--lp-icon-shadow-hover);\n  }\n}\n\n.dsh-lp-tile:active .dsh-lp-squircle,\n.dsh-lp-tile:active .dsh-lp-folder-squircle {\n  transform: scale(0.94);\n}\n\n.dsh-lp-tile-label {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n  max-width: 100%;\n  font-size: 12.5px;\n  font-weight: 500;\n  line-height: 1.28;\n  letter-spacing: -0.005em;\n  text-align: center;\n  color: var(--lp-tile-label-color);\n  text-shadow: var(--lp-tile-label-shadow);\n  word-break: break-word;\n  pointer-events: none;\n}\n\n/* ==========================================================================\n   Folder Tile (Live 2\xD72 Miniature Grid) & Merge Halo\n   ========================================================================== */\n\n.dsh-lp-folder-squircle {\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  grid-template-rows: repeat(2, 1fr);\n  gap: 5px;\n  padding: 8px;\n  box-sizing: border-box;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.5%;\n  background: var(--lp-folder-glass);\n  border: 1px solid var(--lp-folder-border);\n  box-shadow:\n    inset 0 1px 0.75px rgba(255, 255, 255, 0.42),\n    var(--lp-icon-shadow);\n  backdrop-filter: blur(18px) saturate(170%);\n  -webkit-backdrop-filter: blur(18px) saturate(170%);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {\n  background: rgba(255, 255, 255, 0.24);\n  border-color: rgba(255, 255, 255, 0.34);\n}\n\n.dsh-lp-mini-squircle {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  height: 100%;\n  border-radius: 24%;\n  overflow: hidden;\n  color: #ffffff;\n  font-size: 9px;\n  font-weight: 700;\n  box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);\n}\n\n.dsh-lp-mini-squircle img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}\n\n/* Hover 350ms Folder Merge Halo */\n.dsh-lp-merge-ring {\n  position: absolute;\n  inset: -9px;\n  border-radius: 26%;\n  background: rgba(255, 255, 255, 0.26);\n  border: 2px solid color-mix(in srgb, var(--lp-accent) 76%, #ffffff);\n  box-shadow:\n    0 0 0 6px color-mix(in srgb, var(--lp-accent) 18%, transparent),\n    inset 0 1px 1px rgba(255, 255, 255, 0.65);\n  backdrop-filter: blur(14px) saturate(170%);\n  -webkit-backdrop-filter: blur(14px) saturate(170%);\n  pointer-events: none;\n  animation: dsh-lp-merge-pop 220ms var(--lp-ease-spring) forwards;\n}\n\n.dsh-lp-merge-badge {\n  position: absolute;\n  top: -32px;\n  left: 50%;\n  transform: translateX(-50%);\n  padding: 3px 10px;\n  border-radius: 999px;\n  corner-shape: round;\n  white-space: nowrap;\n  font-size: 11px;\n  font-weight: 600;\n  color: #ffffff;\n  background: rgba(20, 24, 34, 0.86);\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);\n  pointer-events: none;\n  z-index: 5;\n  animation: dsh-lp-fade-in 140ms ease;\n}\n\n.dsh-lp-tile[data-merge-target="true"] .dsh-lp-squircle,\n.dsh-lp-tile[data-merge-target="true"] .dsh-lp-folder-squircle {\n  transform: scale(0.9);\n}\n\n@keyframes dsh-lp-merge-pop {\n  from {\n    opacity: 0;\n    transform: scale(0.84);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n\n@keyframes dsh-lp-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n/* ==========================================================================\n   Edge-Drag Page Flip Hotzones (48px left/right)\n   ========================================================================== */\n\n.dsh-lp-edge-zone {\n  position: absolute;\n  top: 72px;\n  bottom: 108px;\n  width: 48px;\n  z-index: 30;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, background-color 180ms ease;\n}\n\n.dsh-lp-edge-zone-left {\n  left: 0;\n  border-radius: 0 20px 20px 0;\n}\n\n.dsh-lp-edge-zone-right {\n  right: 0;\n  border-radius: 20px 0 0 20px;\n}\n\n.dsh-lp-edge-zone[data-visible="true"] {\n  opacity: 0.65;\n}\n\n.dsh-lp-edge-zone[data-armed="true"] {\n  opacity: 1;\n  background: color-mix(in srgb, var(--lp-accent) 16%, var(--lp-glass-bg));\n  backdrop-filter: blur(12px);\n  -webkit-backdrop-filter: blur(12px);\n  box-shadow: var(--lp-shadow-sm);\n}\n\n.dsh-lp-edge-pill {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  color: var(--lp-ink);\n  font-size: 10px;\n  font-weight: 600;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-edge-pill {\n  color: #ffffff;\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);\n}\n\n/* ==========================================================================\n   Pointer Drag Ghost Layer\n   ========================================================================== */\n\n.dsh-lp-drag-ghost {\n  position: fixed;\n  top: 0;\n  left: 0;\n  z-index: 960;\n  pointer-events: none;\n  will-change: transform;\n  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));\n}\n\n.dsh-lp-drag-ghost .dsh-lp-squircle,\n.dsh-lp-drag-ghost .dsh-lp-folder-squircle {\n  box-shadow:\n    inset 0 1px 1px rgba(255, 255, 255, 0.5),\n    var(--lp-icon-shadow-drag);\n}\n\n/* ==========================================================================\n   Bottom Fixed Dock: Page Dots + Spotlight Chat Pill\n   ========================================================================== */\n\n.dsh-lp-footer {\n  position: relative;\n  z-index: 30;\n  flex: none;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 12px;\n  padding: 6px 20px 22px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-page-dots {\n  display: inline-flex;\n  align-items: center;\n  gap: 0;\n  padding: 4px 8px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  backdrop-filter: blur(14px) saturate(150%);\n  -webkit-backdrop-filter: blur(14px) saturate(150%);\n  pointer-events: auto;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-page-dots {\n  background: rgba(18, 20, 26, 0.34);\n  border-color: rgba(255, 255, 255, 0.16);\n}\n\n.dsh-lp-page-dot {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border: none;\n  border-radius: 999px;\n  corner-shape: round;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-page-dot::before {\n  content: \'\';\n  display: block;\n  width: 7px;\n  height: 7px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-dot-inactive);\n  transition: width 240ms var(--lp-ease-spring), background-color 180ms ease, transform 140ms ease;\n}\n\n.dsh-lp-page-dot:hover::before {\n  transform: scale(1.22);\n}\n\n.dsh-lp-page-dot[aria-selected="true"]::before {\n  width: 20px;\n  background: var(--lp-dot-active);\n}\n\n.dsh-lp-page-dot:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-spotlight-slot,\n.dsh-lp-spotlight-dock {\n  width: 100%;\n  display: flex;\n  justify-content: center;\n  pointer-events: auto;\n}\n\n/* ==========================================================================\n   Empty State\n   ========================================================================== */\n\n.dsh-lp-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  padding: 28px 32px;\n  max-width: 380px;\n  text-align: center;\n  border-radius: 24px;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);\n  backdrop-filter: blur(22px) saturate(160%);\n  -webkit-backdrop-filter: blur(22px) saturate(160%);\n}\n\n.dsh-lp-empty-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  color: var(--lp-ink);\n}\n\n.dsh-lp-empty-desc {\n  margin: 0;\n  font-size: 13px;\n  line-height: 1.5;\n  color: var(--lp-ink-secondary);\n}\n\n/* ==========================================================================\n   Frosted Glass Folder Modal\n   ========================================================================== */\n\n.dsh-lp-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 820;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  box-sizing: border-box;\n  background: rgba(10, 14, 24, 0.34);\n  backdrop-filter: blur(12px);\n  -webkit-backdrop-filter: blur(12px);\n  animation: dsh-lp-fade-in 180ms ease;\n}\n\n.dsh-lp-folder-modal {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 18px;\n  width: min(410px, 92vw);\n  max-height: min(520px, 82vh);\n  padding: 24px 24px 20px;\n  box-sizing: border-box;\n  border-radius: 32px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);\n  backdrop-filter: blur(28px) saturate(180%);\n  -webkit-backdrop-filter: blur(28px) saturate(180%);\n  animation: dsh-lp-spring-in 260ms var(--lp-ease-spring);\n  transition: transform 220ms var(--lp-ease-spring), border-color 180ms ease;\n}\n\n.dsh-lp-folder-modal[data-drag-leaving="true"] {\n  transform: scale(0.96);\n  border-color: color-mix(in srgb, var(--lp-accent) 60%, transparent);\n}\n\n.dsh-lp-folder-header {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  min-height: 36px;\n}\n\n.dsh-lp-folder-title-btn {\n  max-width: 85%;\n  padding: 4px 14px;\n  border: 1px solid transparent;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink);\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: -0.015em;\n  text-align: center;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: text;\n  transition: background-color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-folder-title-btn:hover {\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.06));\n}\n\n.dsh-lp-folder-title-input {\n  width: 85%;\n  padding: 5px 12px;\n  border: 1.5px solid var(--lp-accent);\n  border-radius: 10px;\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink);\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n  text-align: center;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n.dsh-lp-folder-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 14px 10px;\n  width: 100%;\n  padding: 6px 4px;\n  overflow-y: auto;\n  max-height: 360px;\n  box-sizing: border-box;\n  justify-items: center;\n}\n\n.dsh-lp-folder-hint {\n  margin: 0;\n  font-size: 11.5px;\n  color: var(--lp-ink-tertiary);\n}\n\n@keyframes dsh-lp-spring-in {\n  from {\n    opacity: 0;\n    transform: scale(0.86) translateY(8px);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1) translateY(0);\n  }\n}\n\n/* ==========================================================================\n   Boutique Frosted Context Menu\n   ========================================================================== */\n\n.dsh-lp-context-menu {\n  position: fixed;\n  z-index: 940;\n  min-width: 208px;\n  max-width: 272px;\n  padding: 6px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);\n  backdrop-filter: blur(26px) saturate(180%);\n  -webkit-backdrop-filter: blur(26px) saturate(180%);\n  animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);\n  transform-origin: top left;\n}\n\n@keyframes dsh-lp-menu-in {\n  from {\n    opacity: 0;\n    transform: scale(0.94);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n\n.dsh-lp-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  padding: 8px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background-color 110ms ease, color 110ms ease;\n}\n\n.dsh-lp-menu-item:hover:not(:disabled),\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));\n}\n\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-menu-item[data-danger="true"] {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-menu-item[data-danger="true"]:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--lp-danger) 12%, transparent);\n}\n\n.dsh-lp-menu-item:disabled {\n  opacity: 0.44;\n  cursor: not-allowed;\n}\n\n.dsh-lp-menu-sep {\n  height: 1px;\n  margin: 5px 6px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-menu-section-label {\n  padding: 5px 10px 3px;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-tertiary);\n  letter-spacing: 0.02em;\n}\n\n.dsh-lp-menu-size-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 4px 8px 6px;\n}\n\n.dsh-lp-menu-size-chip {\n  padding: 4px 9px;\n  border: 1px solid var(--lp-glass-border);\n  border-radius: 8px;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-menu-size-chip:hover {\n  border-color: var(--lp-accent);\n  color: var(--lp-ink);\n}\n\n.dsh-lp-menu-size-chip[data-active="true"] {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: #ffffff;\n}\n\n/* ==========================================================================\n   Icon Customize Dialog & Shared Modals / Drawers\n   ========================================================================== */\n\n.dsh-lp-modal-card {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n  width: min(440px, 92vw);\n  max-height: 86vh;\n  padding: 22px 24px;\n  box-sizing: border-box;\n  border-radius: 24px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-lg);\n  backdrop-filter: blur(28px) saturate(180%);\n  -webkit-backdrop-filter: blur(28px) saturate(180%);\n  overflow-y: auto;\n  animation: dsh-lp-spring-in 240ms var(--lp-ease-spring);\n  color: var(--lp-ink);\n}\n\n.dsh-lp-modal-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-modal-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 650;\n  letter-spacing: -0.01em;\n  color: var(--lp-ink);\n}\n\n.dsh-lp-modal-close {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.06));\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-modal-close:hover {\n  background: var(--dsw-alias-interactive-bg-active, rgba(15, 23, 42, 0.12));\n  color: var(--lp-ink);\n}\n\n.dsh-lp-customize-preview {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 10px;\n  padding: 18px;\n  border-radius: 18px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-field {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-label {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-input {\n  width: 100%;\n  padding: 9px 12px;\n  box-sizing: border-box;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink);\n  font: inherit;\n  font-size: 13.5px;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n  transition: border-color 140ms ease, box-shadow 140ms ease;\n}\n\n.dsh-lp-input:focus {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-accent) 18%, transparent);\n}\n\n.dsh-lp-palette-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-palette-swatch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 38px;\n  height: 38px;\n  padding: 0;\n  border: 2px solid transparent;\n  border-radius: 50%;\n  corner-shape: round;\n  cursor: pointer;\n  transition: transform 160ms var(--lp-ease-spring), border-color 140ms ease, box-shadow 140ms ease;\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.14);\n}\n\n.dsh-lp-palette-swatch:hover {\n  transform: scale(1.1);\n}\n\n.dsh-lp-palette-swatch[aria-pressed="true"] {\n  border-color: var(--lp-ink);\n  box-shadow: 0 0 0 2px var(--lp-glass-bg-strong), 0 0 0 4px var(--lp-accent);\n}\n\n.dsh-lp-palette-auto {\n  background: conic-gradient(from 30deg, #5b6cf9, #f59e0b, #10b981, #ef4444, #8b5cf6, #5b6cf9);\n  font-size: 10px;\n  font-weight: 700;\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\n}\n\n.dsh-lp-note {\n  margin: 0;\n  font-size: 12px;\n  line-height: 1.45;\n  color: var(--lp-ink-tertiary);\n}\n\n.dsh-lp-modal-actions {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding-top: 4px;\n}\n\n.dsh-lp-modal-actions-end {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-left: auto;\n}\n\n/* ==========================================================================\n   Shared Buttons, Glass Drawers & Widget Surface\n   ========================================================================== */\n\n.dsh-lp-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 7px 14px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background-color 130ms ease, border-color 130ms ease, transform 120ms var(--lp-ease-spring);\n}\n\n.dsh-lp-btn:hover:not(:disabled) {\n  background: var(--lp-glass-hover);\n}\n\n.dsh-lp-btn:active:not(:disabled) {\n  transform: scale(0.97);\n}\n\n.dsh-lp-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n.dsh-lp-btn-primary {\n  background: var(--lp-accent);\n  border-color: transparent;\n  color: #ffffff;\n}\n\n.dsh-lp-btn-primary:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--lp-accent) 88%, #000000);\n}\n\n.dsh-lp-btn-ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-btn-ghost:hover:not(:disabled) {\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.07));\n  color: var(--lp-ink);\n}\n\n.dsh-lp-btn-danger {\n  background: color-mix(in srgb, var(--lp-danger) 12%, transparent);\n  border-color: color-mix(in srgb, var(--lp-danger) 28%, transparent);\n  color: var(--lp-danger);\n}\n\n.dsh-lp-btn-danger:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--lp-danger) 20%, transparent);\n}\n\n.dsh-lp-drawer-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 810;\n  display: flex;\n  justify-content: flex-end;\n  background: rgba(10, 14, 24, 0.28);\n  backdrop-filter: blur(6px);\n  -webkit-backdrop-filter: blur(6px);\n  animation: dsh-lp-fade-in 160ms ease;\n}\n\n.dsh-lp-drawer-panel {\n  display: flex;\n  flex-direction: column;\n  width: min(460px, 94vw);\n  height: 100%;\n  padding: calc(var(--dsh-frame-top-clearance, 0px) + 18px) 22px 24px;\n  box-sizing: border-box;\n  background: var(--lp-glass-bg-strong);\n  border-left: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-lg);\n  backdrop-filter: blur(30px) saturate(180%);\n  -webkit-backdrop-filter: blur(30px) saturate(180%);\n  overflow-y: auto;\n  color: var(--lp-ink);\n  animation: dsh-lp-slide-in-right 240ms var(--lp-ease-spring);\n}\n\n@keyframes dsh-lp-slide-in-right {\n  from {\n    opacity: 0;\n    transform: translateX(28px);\n  }\n  to {\n    opacity: 1;\n    transform: translateX(0);\n  }\n}\n\n.dsh-lp-widget-surface {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  border-radius: 22px;\n  overflow: hidden;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-sm);\n  backdrop-filter: blur(22px) saturate(165%);\n  -webkit-backdrop-filter: blur(22px) saturate(165%);\n  color: var(--lp-ink);\n  box-sizing: border-box;\n  transition: transform 220ms var(--lp-ease-spring), box-shadow 220ms ease, border-color 180ms ease;\n}\n\n@media (hover: hover) {\n  .dsh-lp-widget-surface:hover {\n    box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);\n  }\n}\n\n/* ==========================================================================\n   In-Desktop Floating Toast / Undo Banner\n   ========================================================================== */\n\n.dsh-lp-toast {\n  position: absolute;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 16px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: 60;\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(460px, 88vw);\n  padding: 8px 14px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: inset 0 1px 0 var(--lp-glass-rim), var(--lp-shadow-md);\n  backdrop-filter: blur(24px) saturate(170%);\n  -webkit-backdrop-filter: blur(24px) saturate(170%);\n  color: var(--lp-ink);\n  font-size: 13px;\n  font-weight: 500;\n  animation: dsh-lp-toast-in 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-settings-slot-host {\n  position: relative;\n  color: var(--lp-ink);\n}\n\n.dsh-lp-toast[data-tone="danger"],\n.dsh-lp-toast.is-danger {\n  border-color: color-mix(in srgb, var(--lp-danger) 36%, transparent);\n}\n\n.dsh-lp-toast[data-tone="success"],\n.dsh-lp-toast.is-success {\n  border-color: color-mix(in srgb, var(--lp-success) 36%, transparent);\n}\n\n.dsh-lp-toast-text {\n  min-width: 0;\n  line-height: 1.35;\n}\n\n.dsh-lp-toast-undo {\n  padding: 3px 10px;\n  border: none;\n  border-radius: 999px;\n  corner-shape: round;\n  background: color-mix(in srgb, var(--lp-accent) 16%, transparent);\n  color: var(--lp-accent);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 650;\n  cursor: pointer;\n}\n\n.dsh-lp-toast-undo:hover {\n  background: color-mix(in srgb, var(--lp-accent) 24%, transparent);\n}\n\n.dsh-lp-toast-dismiss {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  padding: 0;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 15px;\n  line-height: 1;\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-toast-dismiss:hover {\n  background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.08));\n  color: var(--lp-ink);\n}\n\n.dsh-lp-toast-dismiss:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n@keyframes dsh-lp-toast-in {\n  from {\n    opacity: 0;\n    transform: translate(-50%, -10px) scale(0.96);\n  }\n  to {\n    opacity: 1;\n    transform: translate(-50%, 0) scale(1);\n  }\n}\n\n/* ==========================================================================\n   Reduced Motion Compliance\n   ========================================================================== */\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-lp-root *,\n  .dsh-lp-modal-backdrop,\n  .dsh-lp-folder-modal,\n  .dsh-lp-modal-card,\n  .dsh-lp-drawer-backdrop,\n  .dsh-lp-drawer-panel,\n  .dsh-lp-context-menu,\n  .dsh-lp-toast {\n    animation: none !important;\n    transition-duration: 0.01ms !important;\n  }\n}\n';
+
+// src/client/styles/index.ts
+var DESKTOP_STYLE_MARKER = "desktop";
+var LAUNCHPAD_DESKTOP_CSS = launchpad_default;
+function installLaunchpadDesktopStyle(extraCss = [], doc = document) {
+  const combined = [LAUNCHPAD_DESKTOP_CSS, ...extraCss].filter(Boolean).join("\n\n");
+  const existing = doc.head.querySelector(
+    `style[data-dsh-launchpad="${DESKTOP_STYLE_MARKER}"]`
+  );
+  if (existing) {
+    existing.textContent = combined;
+    return () => {
+      existing.remove();
+    };
+  }
+  const style = doc.createElement("style");
+  style.setAttribute("data-dsh-launchpad", DESKTOP_STYLE_MARKER);
+  style.textContent = combined;
+  doc.head.appendChild(style);
+  return () => {
+    style.remove();
+  };
+}
+
+// src/client/widgets/index.ts
+var import_react20 = __toESM(require("react"), 1);
+
+// src/client/widgets/ClockWidget.tsx
+var import_react14 = require("react");
+var import_jsx_runtime10 = require("react/jsx-runtime");
+var CLOCK_WIDGET_ID = "launchpad:clock";
+function resolveGreetingPeriod(hour) {
+  if (hour >= 5 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "afternoon";
+  if (hour >= 18 && hour < 23) return "evening";
+  return "night";
+}
+function greetingLabel(period, t) {
+  switch (period) {
+    case "morning":
+      return t("widget.clock.greetingMorning");
+    case "afternoon":
+      return t("widget.clock.greetingAfternoon");
+    case "evening":
+      return t("widget.clock.greetingEvening");
+    case "night":
+      return t("widget.clock.greetingNight");
+  }
+}
+function PeriodGlyph({ period }) {
+  if (period === "night") {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      "path",
+      {
+        d: "M12.6 9.8A5.2 5.2 0 0 1 6.2 3.4a5.4 5.4 0 1 0 6.4 6.4Z",
+        stroke: "currentColor",
+        strokeWidth: "1.4",
+        strokeLinejoin: "round"
+      }
+    ) });
+  }
+  if (period === "evening") {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      "path",
+      {
+        d: "M3 11.5h10M4.5 9a3.5 3.5 0 0 1 7 0M8 3.2v1.6M4.2 5.2l1.1 1.1M11.8 5.2l-1.1 1.1",
+        stroke: "currentColor",
+        strokeWidth: "1.4",
+        strokeLinecap: "round"
+      }
+    ) });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("circle", { cx: "8", cy: "8", r: "2.8", stroke: "currentColor", strokeWidth: "1.4" }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      "path",
+      {
+        d: "M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1",
+        stroke: "currentColor",
+        strokeWidth: "1.35",
+        strokeLinecap: "round"
+      }
+    )
+  ] });
+}
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+function createClockWidgetMeta(t) {
+  return {
+    id: CLOCK_WIDGET_ID,
+    pluginName: "@local/dsh-launchpad",
+    title: () => t("widget.clock.title"),
+    description: () => t("widget.clock.description"),
+    sizes: ["1x2", "2x1", "2x2"],
+    defaultSize: "2x2"
+  };
+}
+function ClockWidget({
+  size,
+  cols,
+  rows,
+  colorScheme,
+  usePanelInfo,
+  t: slotT,
+  localeService
+}) {
+  const { localeId, isZh, t } = useLaunchpadLocale(localeService, slotT);
+  const isDesktopActive = usePanelInfo ? usePanelInfo((info) => info.activePanelId === LAUNCHPAD_PANEL_ID) : true;
+  const [now, setNow] = (0, import_react14.useState)(() => /* @__PURE__ */ new Date());
+  const [docVisible, setDocVisible] = (0, import_react14.useState)(
+    () => typeof document === "undefined" ? true : !document.hidden
+  );
+  (0, import_react14.useEffect)(() => {
+    if (typeof document === "undefined") return void 0;
+    const onVisibility = () => {
+      const visible = !document.hidden;
+      setDocVisible(visible);
+      if (visible) {
+        setNow(/* @__PURE__ */ new Date());
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+  const timerActive = isDesktopActive && docVisible;
+  (0, import_react14.useEffect)(() => {
+    if (!timerActive) return void 0;
+    setNow(/* @__PURE__ */ new Date());
+    const timer = window.setInterval(() => {
+      setNow(/* @__PURE__ */ new Date());
+    }, 1e3);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [timerActive]);
+  const hours = pad2(now.getHours());
+  const minutes = pad2(now.getMinutes());
+  const seconds = pad2(now.getSeconds());
+  const period = resolveGreetingPeriod(now.getHours());
+  const greeting = greetingLabel(period, t);
+  const dayProgress = (now.getHours() * 60 + now.getMinutes()) / 1440 * 100;
+  const { weekdayText, dateText, compactDateText } = (0, import_react14.useMemo)(() => {
+    const tag = isZh ? "zh-CN" : localeId || "en-US";
+    try {
+      return {
+        weekdayText: new Intl.DateTimeFormat(tag, { weekday: "long" }).format(now),
+        dateText: new Intl.DateTimeFormat(tag, { month: "long", day: "numeric" }).format(now),
+        compactDateText: new Intl.DateTimeFormat(tag, { month: "short", day: "numeric", weekday: "short" }).format(now)
+      };
+    } catch {
+      return {
+        weekdayText: now.toDateString().slice(0, 3),
+        dateText: `${now.getMonth() + 1}/${now.getDate()}`,
+        compactDateText: `${now.getMonth() + 1}/${now.getDate()}`
+      };
+    }
+  }, [now.getFullYear(), now.getMonth(), now.getDate(), isZh, localeId]);
+  const layoutVariant = cols === 1 && rows >= 2 ? "1x2" : rows === 1 ? "2x1" : size === "1x2" ? "1x2" : size === "2x1" ? "2x1" : "2x2";
+  if (layoutVariant === "1x2") {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+      "div",
+      {
+        className: `dsh-lp-clock dsh-lp-clock--1x2 is-${period}`,
+        "data-color-scheme": colorScheme,
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-badge", title: greeting, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PeriodGlyph, { period }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-stack-time", "aria-label": `${hours}:${minutes}`, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-hour", children: hours }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-minute", children: minutes })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-stack-date", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-weekday", children: weekdayText }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-date", children: dateText })
+          ] })
+        ]
+      }
+    );
+  }
+  if (layoutVariant === "2x1") {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+      "div",
+      {
+        className: `dsh-lp-clock dsh-lp-clock--2x1 is-${period}`,
+        "data-color-scheme": colorScheme,
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-left", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-time-row", "aria-label": `${hours}:${minutes}`, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: hours }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-colon", "aria-hidden": "true", children: ":" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: minutes })
+          ] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-right", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-greeting-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PeriodGlyph, { period }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: greeting })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-date", children: compactDateText })
+          ] })
+        ]
+      }
+    );
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-clock dsh-lp-clock--2x2 is-${period}`,
+      "data-color-scheme": colorScheme,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "dsh-lp-clock-greeting-pill", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PeriodGlyph, { period }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: greeting })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "dsh-lp-clock-seconds", "aria-hidden": "true", children: [
+            ":",
+            seconds
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-hero", "aria-label": `${hours}:${minutes}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: hours }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-colon", "aria-hidden": "true", children: ":" }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: minutes })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-footer", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "dsh-lp-clock-date-line", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-date", children: dateText }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-dot", "aria-hidden": "true", children: "\xB7" }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "dsh-lp-clock-weekday", children: weekdayText })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-progress", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "dsh-lp-clock-progress-fill", style: { width: `${Math.min(100, Math.max(2, dayProgress))}%` } }) })
+        ] })
+      ]
+    }
+  );
+}
+
+// src/client/widgets/RecentSessionsWidget.tsx
+var import_react15 = require("react");
+var import_jsx_runtime11 = require("react/jsx-runtime");
+var RECENT_SESSIONS_WIDGET_ID = "launchpad:recent-sessions";
+var EMPTY_SESSIONS = { ids: [], byId: {}, phase: "pending" };
+var EMPTY_WORKSPACES = {
+  items: [],
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: "idle",
+  phase: "pending"
+};
+function basenameOfPath(path) {
+  if (!path) return void 0;
+  const trimmed = path.replace(/[/\\]+$/u, "");
+  if (trimmed.length === 0) return path;
+  const parts = trimmed.split(/[/\\]/u);
+  const last = parts[parts.length - 1];
+  return last && last.length > 0 ? last : trimmed;
+}
+function formatRelativeTime(updatedAt, t) {
+  if (!Number.isFinite(updatedAt) || updatedAt <= 0) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - updatedAt) / 1e3));
+  if (diffSec < 60) return t("widget.recent.justNow");
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return t("widget.recent.minutesAgo", { n: diffMin });
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return t("widget.recent.hoursAgo", { n: diffHr });
+  const diffDay = Math.floor(diffHr / 24);
+  return t("widget.recent.daysAgo", { n: diffDay });
+}
+function maxItemsForSpan(cols, rows) {
+  if (rows <= 1) return 2;
+  if (cols >= 4) return 6;
+  if (cols >= 3) return 5;
+  return 4;
+}
+function createRecentSessionsWidgetMeta(t) {
+  return {
+    id: RECENT_SESSIONS_WIDGET_ID,
+    pluginName: "@local/dsh-launchpad",
+    title: () => t("widget.recent.title"),
+    description: () => t("widget.recent.description"),
+    sizes: ["2x1", "2x2", "3x2", "4x2"],
+    defaultSize: "2x2"
+  };
+}
+function RecentSessionsWidget({
+  cols,
+  rows,
+  colorScheme,
+  useSessions,
+  useWorkspaces,
+  t: slotT,
+  localeService,
+  getUiWorkspace,
+  getLayout,
+  onStartNewChat
+}) {
+  const { t } = useLaunchpadLocale(localeService, slotT);
+  const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS;
+  const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES;
+  const limit = maxItemsForSpan(cols, rows);
+  const isCompact = rows <= 1;
+  const isTwoColumn = cols >= 4 && rows >= 2;
+  const recentRows = (0, import_react15.useMemo)(() => {
+    const archivedSet = new Set(workspacesState.archivedSessionIds);
+    const workspaceBySessionId = /* @__PURE__ */ new Map();
+    for (const ws of workspacesState.items) {
+      const label = ws.title || basenameOfPath(ws.path) || ws.path;
+      for (const sid of ws.sessionIds) {
+        workspaceBySessionId.set(sid, label);
+      }
+    }
+    const candidates = [];
+    for (const id of sessionsState.ids) {
+      if (archivedSet.has(id)) continue;
+      const summary = sessionsState.byId[id];
+      if (summary === void 0) continue;
+      if (summary.blank) continue;
+      if (summary.parentId !== void 0) continue;
+      candidates.push(summary);
+    }
+    candidates.sort((a, b) => b.updatedAt - a.updatedAt);
+    return candidates.slice(0, limit).map((summary) => ({
+      id: summary.id,
+      title: summary.title?.trim() || summary.displayTitle?.trim() || t("widget.recent.untitled"),
+      workspaceLabel: workspaceBySessionId.get(summary.id) ?? basenameOfPath(summary.cwd),
+      updatedAt: summary.updatedAt,
+      running: summary.running
+    }));
+  }, [sessionsState, workspacesState, limit, t]);
+  const handleOpenSession = (sessionId) => {
+    const uiWorkspace = getUiWorkspace?.();
+    uiWorkspace?.openSession(sessionId);
+    getLayout?.()?.selectPanel(null);
+  };
+  const handleStartChat = () => {
+    if (onStartNewChat) {
+      onStartNewChat();
+      return;
+    }
+    const uiWorkspace = getUiWorkspace?.();
+    if (uiWorkspace) {
+      uiWorkspace.startSession();
+      getLayout?.()?.selectPanel(null);
+    }
+  };
+  const loading = sessionsState.phase === "pending" && recentRows.length === 0;
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-recent${isCompact ? " is-compact" : ""}${isTwoColumn ? " is-wide" : ""}`,
+      "data-color-scheme": colorScheme,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-widget-head-dot dsh-lp-widget-head-dot--indigo", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.recent.title") })
+          ] }),
+          !isCompact && recentRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-widget-mini-action",
+              "data-no-drag": "true",
+              onClick: handleStartChat,
+              children: t("widget.pulse.newChat")
+            }
+          )
+        ] }),
+        loading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-recent-skeleton", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
+          !isCompact && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" })
+        ] }) : recentRows.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-recent-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-recent-empty-text", children: t("widget.recent.empty") }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+              "data-no-drag": "true",
+              onClick: handleStartChat,
+              children: t("widget.recent.startChat")
+            }
+          )
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: `dsh-lp-recent-list${isTwoColumn ? " is-two-col" : ""}`, role: "list", children: recentRows.map((row) => {
+          const rel = formatRelativeTime(row.updatedAt, t);
+          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+            "button",
+            {
+              type: "button",
+              role: "listitem",
+              className: "dsh-lp-recent-row",
+              "data-no-drag": "true",
+              onClick: () => {
+                handleOpenSession(row.id);
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                  "span",
+                  {
+                    className: `dsh-lp-recent-status${row.running ? " is-running" : ""}`,
+                    "aria-label": row.running ? t("widget.recent.running") : void 0
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "dsh-lp-recent-main", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-title", children: row.title }),
+                  !isCompact && row.workspaceLabel && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-ws", children: row.workspaceLabel })
+                ] }),
+                rel && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-time", children: rel })
+              ]
+            },
+            row.id
+          );
+        }) })
+      ]
+    }
+  );
+}
+
+// src/client/widgets/WorkspacePulseWidget.tsx
+var import_react16 = require("react");
+var import_jsx_runtime12 = require("react/jsx-runtime");
+var WORKSPACE_PULSE_WIDGET_ID = "launchpad:workspace-pulse";
+var EMPTY_SESSIONS2 = { ids: [], byId: {}, phase: "pending" };
+var EMPTY_WORKSPACES2 = {
+  items: [],
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: "idle",
+  phase: "pending"
+};
+function basenameOfPath2(path) {
+  const trimmed = path.replace(/[/\\]+$/u, "");
+  if (trimmed.length === 0) return path;
+  const parts = trimmed.split(/[/\\]/u);
+  return parts[parts.length - 1] || trimmed;
+}
+function createWorkspacePulseWidgetMeta(t) {
+  return {
+    id: WORKSPACE_PULSE_WIDGET_ID,
+    pluginName: "@local/dsh-launchpad",
+    title: () => t("widget.pulse.title"),
+    description: () => t("widget.pulse.description"),
+    sizes: ["2x1", "2x2", "3x2", "4x2", "4x3"],
+    defaultSize: "4x2"
+  };
+}
+function WorkspacePulseWidget({
+  cols,
+  rows,
+  colorScheme,
+  useSessions,
+  useWorkspaces,
+  t: slotT,
+  localeService,
+  getUiWorkspace,
+  getLayout,
+  getInstalledAppCount,
+  onStartNewChat
+}) {
+  const { t } = useLaunchpadLocale(localeService, slotT);
+  const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS2;
+  const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES2;
+  const installedAppCount = getInstalledAppCount ? getInstalledAppCount() : 0;
+  const metrics = (0, import_react16.useMemo)(() => {
+    const archivedSet = new Set(workspacesState.archivedSessionIds);
+    let activeSessions = 0;
+    let runningSessions = 0;
+    const liveActivity = [];
+    for (const id of sessionsState.ids) {
+      if (archivedSet.has(id)) continue;
+      const summary = sessionsState.byId[id];
+      if (summary === void 0 || summary.blank || summary.parentId !== void 0) continue;
+      activeSessions += 1;
+      if (summary.running) runningSessions += 1;
+      liveActivity.push({
+        id: summary.id,
+        title: summary.title?.trim() || summary.displayTitle?.trim() || t("widget.recent.untitled"),
+        running: summary.running,
+        updatedAt: summary.updatedAt
+      });
+    }
+    liveActivity.sort((a, b) => {
+      if (a.running !== b.running) return a.running ? -1 : 1;
+      return b.updatedAt - a.updatedAt;
+    });
+    const workspaceItems = workspacesState.items.map((ws) => {
+      let count = 0;
+      let running = 0;
+      let latest = Date.parse(ws.updatedAt || ws.createdAt) || 0;
+      for (const sid of ws.sessionIds) {
+        if (archivedSet.has(sid)) continue;
+        const summary = sessionsState.byId[sid];
+        if (summary === void 0 || summary.blank) continue;
+        count += 1;
+        if (summary.running) running += 1;
+        if (summary.updatedAt > latest) latest = summary.updatedAt;
+      }
+      return {
+        workspaceId: ws.workspaceId,
+        title: ws.title?.trim() || basenameOfPath2(ws.path),
+        sessionCount: count,
+        runningCount: running,
+        latestUpdatedAt: latest
+      };
+    });
+    workspaceItems.sort((a, b) => b.latestUpdatedAt - a.latestUpdatedAt);
+    return {
+      workspaceCount: workspacesState.items.length,
+      activeSessions,
+      runningSessions,
+      workspaceItems,
+      liveActivity: liveActivity.slice(0, 4)
+    };
+  }, [sessionsState, workspacesState, t]);
+  const handleOpenWorkspace = (workspaceId) => {
+    const uiWorkspace = getUiWorkspace?.();
+    if (!uiWorkspace) return;
+    uiWorkspace.startSession(workspaceId);
+    getLayout?.()?.selectPanel(null);
+  };
+  const handleOpenSession = (sessionId) => {
+    const uiWorkspace = getUiWorkspace?.();
+    if (!uiWorkspace) return;
+    uiWorkspace.openSession(sessionId);
+    getLayout?.()?.selectPanel(null);
+  };
+  const handleNewChat = () => {
+    if (onStartNewChat) {
+      onStartNewChat();
+      return;
+    }
+    const uiWorkspace = getUiWorkspace?.();
+    if (uiWorkspace) {
+      uiWorkspace.startSession();
+      getLayout?.()?.selectPanel(null);
+    }
+  };
+  const isCompactStrip = rows <= 1;
+  const isSquare = cols <= 2 && rows >= 2;
+  const isLargeDashboard = cols >= 4 && rows >= 3;
+  const maxWorkspaces = isLargeDashboard ? 6 : cols >= 3 ? 4 : 2;
+  if (isCompactStrip) {
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse dsh-lp-pulse--2x1", "data-color-scheme": colorScheme, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-strip-metrics", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: metrics.runningSessions }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+          "data-no-drag": "true",
+          onClick: handleNewChat,
+          children: t("widget.pulse.newChat")
+        }
+      )
+    ] });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-pulse${isSquare ? " dsh-lp-pulse--square" : ""}${isLargeDashboard ? " dsh-lp-pulse--dashboard" : ""}`,
+      "data-color-scheme": colorScheme,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              "span",
+              {
+                className: `dsh-lp-widget-head-dot${metrics.runningSessions > 0 ? " dsh-lp-widget-head-dot--live" : " dsh-lp-widget-head-dot--teal"}`,
+                "aria-hidden": "true"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.pulse.title") })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pill-btn--xs",
+              "data-no-drag": "true",
+              onClick: handleNewChat,
+              children: t("widget.pulse.newChat")
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: `dsh-lp-pulse-kpis${isSquare ? " is-2col" : " is-4col"}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: [
+              metrics.runningSessions > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-live-dot", "aria-hidden": "true" }),
+              metrics.runningSessions
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
+          ] }),
+          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.activeSessions }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.sessions") })
+          ] }),
+          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-section", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.pulse.quickLaunch") }),
+          metrics.workspaceItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-empty", children: t("widget.pulse.noWorkspaces") }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-pills", children: metrics.workspaceItems.slice(0, maxWorkspaces).map((ws) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pulse-ws-pill",
+              "data-no-drag": "true",
+              onClick: () => {
+                handleOpenWorkspace(ws.workspaceId);
+              },
+              title: ws.title,
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-pulse-ws-dot${ws.runningCount > 0 ? " is-running" : ""}`, "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-ws-name", children: ws.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-ws-count", children: ws.sessionCount })
+              ]
+            },
+            ws.workspaceId
+          )) })
+        ] }),
+        isLargeDashboard && metrics.liveActivity.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-section dsh-lp-pulse-activity", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.recent.title") }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-activity-grid", children: metrics.liveActivity.map((item) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pulse-activity-row",
+              "data-no-drag": "true",
+              onClick: () => {
+                handleOpenSession(item.id);
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-recent-status${item.running ? " is-running" : ""}`, "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-activity-title", children: item.title })
+              ]
+            },
+            item.id
+          )) })
+        ] })
+      ]
+    }
+  );
+}
+
+// src/client/widgets/ecosys.css
+var ecosys_default = "/**\n * Boutique Apple / iPadOS styles for Launchpad's Widget Ecosystem, Spotlight\n * Pill & Native Composer Overlay, Shortcut Recorder, Settings Section,\n * Wallpaper Controls, and Desktop Manager Modal.\n *\n * Strictly scoped under `.dsh-lp-*` to guarantee zero bleed into DSH host chrome.\n */\n\n/* -------------------------------------------------------------------------- */\n/* Scoped surface tokens (light & dark DSH theme harmony)                     */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-widget-card,\n.dsh-lp-widget-menu,\n.dsh-lp-drawer-backdrop,\n.dsh-lp-modal-backdrop,\n.dsh-lp-spotlight-dock,\n.dsh-lp-spotlight-backdrop,\n.dsh-lp-settings,\n.dsh-lp-shortcut-card,\n.dsh-lp-wp-controls {\n  --lp-glass-bg: rgba(255, 255, 255, 0.72);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.88);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.045);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.08);\n  --lp-glass-border: rgba(15, 23, 42, 0.1);\n  --lp-glass-border-strong: rgba(15, 23, 42, 0.18);\n  --lp-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.75);\n  --lp-shadow-card: 0 10px 28px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.05);\n  --lp-shadow-float: 0 24px 64px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.08);\n  --lp-ink-primary: var(--dsw-alias-label-primary, #111827);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #4b5563);\n  /* Caption/muted copy uses the secondary token in light mode to maintain\n     >= 4.5:1 contrast over translucent glass cards and drawers. */\n  --lp-ink-muted: var(--dsw-alias-label-secondary, #4b5563);\n  --lp-accent: var(--dsw-alias-state-business-primary, #2563eb);\n  --lp-accent-soft: rgba(37, 99, 235, 0.12);\n  --lp-accent-ink: #ffffff;\n  --lp-live: #10b981;\n  --lp-danger: #dc2626;\n  --lp-danger-soft: rgba(220, 38, 38, 0.11);\n  --lp-warn: #d97706;\n  --lp-warn-soft: rgba(217, 119, 6, 0.13);\n  --lp-success: #059669;\n  --lp-success-soft: rgba(5, 150, 105, 0.12);\n  --lp-backdrop: rgba(15, 23, 42, 0.28);\n  --lp-spring: cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n[data-color-scheme='dark'].dsh-lp-widget-card,\n[data-color-scheme='dark'].dsh-lp-widget-menu,\n[data-color-scheme='dark'].dsh-lp-drawer-backdrop,\n[data-color-scheme='dark'].dsh-lp-modal-backdrop,\n[data-color-scheme='dark'].dsh-lp-spotlight-dock,\n[data-color-scheme='dark'].dsh-lp-spotlight-backdrop,\n[data-color-scheme='dark'].dsh-lp-settings,\n[data-color-scheme='dark'].dsh-lp-shortcut-card,\n[data-color-scheme='dark'].dsh-lp-wp-controls,\nbody[data-ds-dark-theme] .dsh-lp-settings,\nbody[data-ds-dark-theme] .dsh-lp-shortcut-card,\nbody[data-ds-dark-theme] .dsh-lp-wp-controls {\n  --lp-glass-bg: rgba(28, 31, 38, 0.72);\n  --lp-glass-bg-strong: rgba(24, 27, 34, 0.9);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.06);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.11);\n  --lp-glass-border: rgba(255, 255, 255, 0.12);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.22);\n  --lp-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14);\n  --lp-shadow-card: 0 14px 36px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);\n  --lp-shadow-float: 0 28px 72px rgba(0, 0, 0, 0.56), 0 8px 24px rgba(0, 0, 0, 0.32);\n  --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);\n  --lp-ink-muted: var(--dsw-alias-label-tertiary, #94a3b8);\n  --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);\n  --lp-accent-soft: rgba(91, 140, 255, 0.18);\n  --lp-live: #34d399;\n  --lp-danger: #f87171;\n  --lp-danger-soft: rgba(248, 113, 113, 0.15);\n  --lp-warn: #fbbf24;\n  --lp-warn-soft: rgba(251, 191, 36, 0.16);\n  --lp-success: #34d399;\n  --lp-success-soft: rgba(52, 211, 153, 0.16);\n  --lp-backdrop: rgba(0, 0, 0, 0.48);\n}\n\n.dsh-lp-sr-only {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Shared Apple-style buttons, switches, close controls, and notices          */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-pill-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 13px;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid transparent;\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;\n}\n\n.dsh-lp-pill-btn:active:not(:disabled) {\n  transform: scale(0.97);\n}\n\n.dsh-lp-pill-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n.dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-pill-btn--xs {\n  padding: 4px 10px;\n  font-size: 11.5px;\n  line-height: 16px;\n}\n\n.dsh-lp-pill-btn--primary {\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.26);\n}\n\n.dsh-lp-pill-btn--primary:hover:not(:disabled) {\n  filter: brightness(1.07);\n}\n\n.dsh-lp-pill-btn--subtle {\n  background: var(--lp-glass-bg-subtle);\n  border-color: var(--lp-glass-border);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--subtle:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-pill-btn--subtle.is-recording {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-pill-btn--danger {\n  background: var(--lp-danger-soft);\n  border-color: transparent;\n  color: var(--lp-danger);\n}\n\n.dsh-lp-pill-btn--danger:hover:not(:disabled) {\n  background: rgba(220, 38, 38, 0.2);\n}\n\n.dsh-lp-pill-btn--danger-solid {\n  background: var(--lp-danger);\n  color: #ffffff;\n}\n\n.dsh-lp-pill-btn--danger-solid:hover:not(:disabled) {\n  filter: brightness(1.06);\n}\n\n.dsh-lp-icon-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-icon-close-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-icon-close-btn:active {\n  transform: scale(0.94);\n}\n\n.dsh-lp-icon-close-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  width: 42px;\n  height: 24px;\n  padding: 2px;\n  border: none;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-border-strong);\n  cursor: pointer;\n  flex: none;\n  transition: background 180ms ease;\n}\n\n.dsh-lp-switch.is-on {\n  background: var(--lp-accent);\n}\n\n.dsh-lp-switch:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch-thumb {\n  width: 20px;\n  height: 20px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: #ffffff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);\n  transform: translateX(0);\n  transition: transform 200ms var(--lp-spring);\n}\n\n.dsh-lp-switch.is-on .dsh-lp-switch-thumb {\n  transform: translateX(18px);\n}\n\n.dsh-lp-segmented {\n  display: inline-grid;\n  grid-auto-flow: column;\n  grid-auto-columns: 1fr;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 12px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  width: 100%;\n  box-sizing: border-box;\n}\n\n.dsh-lp-segmented-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border: none;\n  border-radius: 9px;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-segmented-btn:hover:not(.is-active) {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-segmented-btn.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.dsh-lp-inline-notice {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 9px 12px;\n  border-radius: 12px;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n}\n\n.dsh-lp-inline-notice.is-error {\n  background: var(--lp-danger-soft);\n  color: var(--lp-danger);\n  border: 1px solid rgba(220, 38, 38, 0.22);\n}\n\n.dsh-lp-inline-notice.is-warn {\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n  border: 1px solid rgba(217, 119, 6, 0.25);\n}\n\n.dsh-lp-inline-notice.is-success {\n  background: var(--lp-success-soft);\n  color: var(--lp-success);\n  border: 1px solid rgba(5, 150, 105, 0.24);\n}\n\n.dsh-lp-inline-notice.is-info {\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  border: 1px solid rgba(37, 99, 235, 0.24);\n}\n\n/* -------------------------------------------------------------------------- */\n/* Widget Card container, ErrorBoundary fallback, & Right-click menu          */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: 22px;\n  corner-shape: superellipse(2);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim);\n  backdrop-filter: blur(26px) saturate(180%);\n  -webkit-backdrop-filter: blur(26px) saturate(180%);\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  transition: transform 200ms var(--lp-spring), box-shadow 200ms ease, border-color 180ms ease;\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card.is-dragging {\n  opacity: 0.36;\n  transform: scale(0.98);\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  cursor: pointer;\n  transition: opacity 150ms ease, background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'] {\n  opacity: 1;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 1;\n  }\n}\n\n.dsh-lp-widget-more-btn:focus-visible,\n.dsh-lp-segmented-btn:focus-visible,\n.dsh-lp-preset-card:focus-visible,\n.dsh-lp-fit-btn:focus-visible,\n.dsh-lp-color-swatch:focus-visible,\n.dsh-lp-gallery-size-chip:focus-visible,\n.dsh-lp-gallery-card .dsh-lp-pill-btn:focus-visible,\n.dsh-lp-shortcut-actions .dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n  background: var(--lp-glass-bg-strong);\n}\n\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget context menu */\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: 1200;\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);\n  backdrop-filter: blur(28px) saturate(180%);\n  -webkit-backdrop-filter: blur(28px) saturate(180%);\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* -------------------------------------------------------------------------- */\n/* Built-in Widget 1: Clock & Date (`launchpad:clock`)                        */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: 16px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.45;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.24), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.26), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n\n.dsh-lp-clock-greeting-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  padding: 3px 9px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-seconds {\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  margin-right: 22px;\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(34px, 4.2vw, 48px);\n  line-height: 1;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.45;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: 100%;\n  height: 3px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.78;\n}\n\n/* 1x2 vertical clock */\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 700;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n/* 2x1 horizontal clock */\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 32px;\n  line-height: 1;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  text-align: right;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n/* -------------------------------------------------------------------------- */\n/* Shared Widget Header & Built-in Widget 2: Recent Sessions                  */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding-right: 26px;\n  flex: none;\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 999px;\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 2px 8px;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 14px 16px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 6px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 9px;\n  border: 1px solid transparent;\n  border-radius: 12px;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: 999px;\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-text {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: 10px;\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* -------------------------------------------------------------------------- */\n/* Built-in Widget 3: Workspace Pulse Dashboard (`launchpad:workspace-pulse`) */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 15px 16px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 9px 11px;\n  border-radius: 14px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 20px;\n  line-height: 1.15;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 10px;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 6px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: 11px;\n  border: 1px solid transparent;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Bottom iOS Spotlight Pill & 320ms Spring-Eased Composer Overlay            */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 4px 16px 0;\n  box-sizing: border-box;\n  transition: opacity 220ms ease, transform 280ms var(--lp-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 86vw);\n  height: 44px;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim);\n  backdrop-filter: blur(26px) saturate(185%);\n  -webkit-backdrop-filter: blur(26px) saturate(185%);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  transition: transform 220ms var(--lp-spring), background 180ms ease, border-color 180ms ease, box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  padding: 2px 7px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 980;\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(8px);\n  -webkit-backdrop-filter: blur(8px);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: 24px;\n  corner-shape: superellipse(2);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);\n  backdrop-filter: blur(32px) saturate(190%);\n  -webkit-backdrop-filter: blur(32px) saturate(190%);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-spring);\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n.dsh-lp-spotlight-sheet-bar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 14px 4px 18px;\n}\n\n.dsh-lp-spotlight-sheet-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-spotlight-sheet-controls {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.dsh-lp-spotlight-esc-hint {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 6px 12px 16px;\n  min-height: 168px;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 10px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Drawers & Modals (Widget Gallery, Settings Drawer, Desktop Manager)        */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-drawer-backdrop,\n.dsh-lp-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 1050;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(6px);\n  -webkit-backdrop-filter: blur(6px);\n  display: flex;\n}\n\n.dsh-lp-drawer-backdrop {\n  justify-content: flex-end;\n}\n\n.dsh-lp-modal-backdrop {\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  box-sizing: border-box;\n}\n\n.dsh-lp-drawer {\n  width: min(440px, 94vw);\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  background: var(--lp-glass-bg-strong);\n  border-left: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  animation: dsh-lp-drawer-in 260ms var(--lp-spring);\n}\n\n.dsh-lp-drawer-header,\n.dsh-lp-modal-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-drawer-title-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-drawer-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-drawer-subtitle {\n  margin: 0;\n  font-size: 12.5px;\n  line-height: 18px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-drawer-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 24px;\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-modal {\n  width: min(520px, 94vw);\n  max-height: min(82vh, 680px);\n  display: flex;\n  flex-direction: column;\n  border-radius: 22px;\n  corner-shape: superellipse(2);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  animation: dsh-lp-modal-in 240ms var(--lp-spring);\n}\n\n/* Widget Gallery specifics */\n.dsh-lp-gallery-empty {\n  padding: 40px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-group-title {\n  margin: 0;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group-count {\n  padding: 1px 6px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  font-size: 10.5px;\n}\n\n.dsh-lp-gallery-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-card {\n  padding: 14px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-meta {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-gallery-card-title {\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-card-desc {\n  margin: 0;\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 7px;\n}\n\n.dsh-lp-gallery-size-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 5px 10px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-gallery-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-size-chip.is-selected {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-size-grid-badge {\n  display: inline-grid;\n  grid-template-columns: repeat(4, 4px);\n  grid-template-rows: repeat(3, 4px);\n  gap: 1.5px;\n}\n\n.dsh-lp-size-grid-cell {\n  width: 4px;\n  height: 4px;\n  border-radius: 1px;\n  background: currentColor;\n  opacity: 0.18;\n}\n\n.dsh-lp-size-grid-cell.is-filled {\n  opacity: 0.92;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Settings Section, Wallpaper Controls & Shortcut Recorder                   */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-settings {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  min-width: 0;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings.is-page {\n  max-width: 680px;\n  padding: 4px 0 28px;\n  gap: 20px;\n}\n\n.dsh-lp-settings.is-drawer {\n  height: 100%;\n  min-height: 0;\n}\n\n.dsh-lp-settings-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-header {\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-settings-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-settings-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings-subtitle {\n  margin: 3px 0 0;\n  font-size: 13px;\n  line-height: 19px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-body {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 26px;\n}\n\n.dsh-lp-settings-group {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-settings-group-title {\n  margin: 0;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-card {\n  padding: 14px 16px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-toggle-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n}\n\n.dsh-lp-toggle-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-toggle-title {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toggle-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n/* Wallpaper Controls */\n.dsh-lp-wp-controls {\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n}\n\n.dsh-lp-preset-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-preset-card {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  padding: 7px;\n  border-radius: 14px;\n  border: 1.5px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;\n}\n\n.dsh-lp-preset-card:hover {\n  border-color: var(--lp-glass-border-strong);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-card.is-active {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-thumb {\n  position: relative;\n  width: 100%;\n  height: 58px;\n  border-radius: 9px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: space-between;\n  padding: 9px 10px 7px;\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.16);\n}\n\n.dsh-lp-preset-thumb--minimal {\n  background: #f5f7fb;\n}\n\n.dsh-lp-preset-thumb--minimal[data-color-scheme='dark'] {\n  background: #14171f;\n}\n\n.dsh-lp-preset-thumb--glow {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.28), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(20, 184, 166, 0.22), transparent 56%),\n    #f6f8fc;\n}\n\n.dsh-lp-preset-thumb--glow[data-color-scheme='dark'] {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.34), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(45, 212, 191, 0.24), transparent 56%),\n    #11141c;\n}\n\n.dsh-lp-preset-thumb--dotgrid {\n  background-color: #f6f8fc;\n  background-image: radial-gradient(rgba(15, 23, 42, 0.18) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb--dotgrid[data-color-scheme='dark'] {\n  background-color: #13161e;\n  background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 10px);\n  gap: 5px;\n}\n\n.dsh-lp-preset-thumb-grid > span {\n  width: 10px;\n  height: 10px;\n  border-radius: 3px;\n  background: rgba(99, 102, 241, 0.45);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(2) {\n  background: rgba(245, 158, 11, 0.55);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(3) {\n  background: rgba(16, 185, 129, 0.55);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(4) {\n  background: rgba(244, 63, 94, 0.52);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(5) {\n  background: rgba(14, 165, 233, 0.52);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(6) {\n  background: rgba(168, 85, 247, 0.52);\n}\n\n.dsh-lp-preset-thumb-pill {\n  width: 34px;\n  height: 5px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: rgba(128, 128, 128, 0.35);\n}\n\n.dsh-lp-preset-name {\n  font-size: 12px;\n  font-weight: 500;\n  text-align: center;\n}\n\n.dsh-lp-wp-upload-block {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-wp-remove-confirm {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-wp-dropzone {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 12px 14px;\n  border-radius: 14px;\n  border: 1.5px dashed var(--lp-glass-border-strong);\n  background: transparent;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.dsh-lp-wp-dropzone.is-drag-over {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n}\n\n.dsh-lp-wp-thumb {\n  width: 82px;\n  height: 54px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border-strong);\n  flex: none;\n  overflow: hidden;\n}\n\n.dsh-lp-wp-dropzone-body {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-wp-dropzone-hint {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-wp-dropzone-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-wp-tuning {\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  padding-top: 4px;\n  border-top: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-field-group {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-label {\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-fit-modes {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(0, 1fr));\n  gap: 6px;\n}\n\n.dsh-lp-fit-btn {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  padding: 8px 4px;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-fit-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-fit-btn.is-active {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-edge-colors {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-color-swatch {\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 2px solid var(--lp-glass-border-strong);\n  cursor: pointer;\n  transition: transform 120ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-color-swatch:hover {\n  transform: scale(1.08);\n}\n\n.dsh-lp-color-swatch.is-active {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 2px var(--lp-accent-soft);\n}\n\n.dsh-lp-color-picker-wrap {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 3px 9px 3px 5px;\n  border-radius: 999px;\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  cursor: pointer;\n}\n\n.dsh-lp-color-input {\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  border: none;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-color-hex {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-slider-row {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.dsh-lp-slider-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n}\n\n.dsh-lp-slider-val {\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-range {\n  width: 100%;\n  accent-color: var(--lp-accent);\n  cursor: pointer;\n}\n\n/* Shortcut Recorder */\n.dsh-lp-shortcut-card {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-shortcut-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n  flex-wrap: wrap;\n}\n\n.dsh-lp-shortcut-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-shortcut-label {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-shortcut-desc {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-keycaps {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  flex: none;\n}\n\n.dsh-lp-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 24px;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 7px;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-strong);\n  box-shadow: 0 1px 0 var(--lp-glass-border-strong);\n  font-family: inherit;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-kbd-sep {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  border: none;\n  background: transparent;\n  padding: 0 1px;\n}\n\n.dsh-lp-shortcut-recording-pill {\n  padding: 5px 12px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  border: 1px solid var(--lp-accent);\n  color: var(--lp-accent);\n  font-size: 12px;\n  font-weight: 600;\n}\n\n.dsh-lp-shortcut-unassigned {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-shortcut-displaced-note {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-conflict-modal {\n  width: min(420px, 92vw);\n  padding: 20px 22px;\n  gap: 12px;\n}\n\n.dsh-lp-conflict-title {\n  margin: 0;\n  font-size: 15.5px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-conflict-body {\n  margin: 0;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-conflict-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 4px;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Desktop Manager Modal                                                      */\n/* -------------------------------------------------------------------------- */\n\n.dsh-lp-manager-body {\n  padding: 16px 20px 20px;\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-tab-count {\n  padding: 0 6px;\n  border-radius: 999px;\n  corner-shape: round;\n  background: var(--lp-glass-bg-hover);\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-manager-list {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  overflow-y: auto;\n  max-height: 300px;\n  min-height: 110px;\n  padding-right: 2px;\n}\n\n.dsh-lp-manager-empty {\n  padding: 34px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-row {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 12px;\n  border-radius: 13px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-manager-avatar {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: 10px;\n  corner-shape: superellipse(2);\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 14px;\n  font-weight: 700;\n  overflow: hidden;\n  flex: none;\n}\n\n.dsh-lp-manager-avatar img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n\n.dsh-lp-manager-row-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-row-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-manager-row-meta {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-cat-badge {\n  padding: 1px 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-hover);\n  font-size: 10.5px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-manager-reset {\n  padding-top: 12px;\n  border-top: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-manager-reset-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n}\n\n.dsh-lp-manager-reset-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-manager-reset-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-manager-reset-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-confirm {\n  padding: 12px 14px;\n  border-radius: 14px;\n  background: var(--lp-danger-soft);\n  border: 1px solid rgba(220, 38, 38, 0.25);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-manager-confirm-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n/* -------------------------------------------------------------------------- */\n/* Keyframes & Reduced Motion                                                 */\n/* -------------------------------------------------------------------------- */\n\n@keyframes dsh-lp-pulse-ring {\n  0%,\n  100% {\n    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);\n  }\n  50% {\n    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.08);\n  }\n}\n\n@keyframes dsh-lp-drawer-in {\n  from {\n    transform: translate3d(28px, 0, 0);\n    opacity: 0;\n  }\n  to {\n    transform: translate3d(0, 0, 0);\n    opacity: 1;\n  }\n}\n\n@keyframes dsh-lp-modal-in {\n  from {\n    transform: scale(0.95) translateY(8px);\n    opacity: 0;\n  }\n  to {\n    transform: scale(1) translateY(0);\n    opacity: 1;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-lp-spotlight-dock,\n  .dsh-lp-spotlight-pill,\n  .dsh-lp-spotlight-backdrop,\n  .dsh-lp-spotlight-sheet,\n  .dsh-lp-widget-card,\n  .dsh-lp-switch,\n  .dsh-lp-switch-thumb,\n  .dsh-lp-pill-btn {\n    transition: none !important;\n  }\n  .dsh-lp-drawer,\n  .dsh-lp-modal,\n  .dsh-lp-recent-status.is-running,\n  .dsh-lp-pulse-live-dot {\n    animation: none !important;\n  }\n  .dsh-lp-spotlight-sheet {\n    transform: none !important;\n  }\n}\n";
+
+// src/client/widgets/widget-registry.ts
+var VALID_SIZE_SET = new Set(WIDGET_SIZES);
+function sanitizeSizes(sizes) {
+  if (!Array.isArray(sizes) || sizes.length === 0) return ["2x2"];
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const size of sizes) {
+    if (VALID_SIZE_SET.has(size) && !seen.has(size)) {
+      seen.add(size);
+      result.push(size);
+    }
+  }
+  return result.length > 0 ? result : ["2x2"];
+}
+function resolveDynamicText(value, fallback) {
+  if (typeof value === "function") {
+    try {
+      const resolved = value();
+      return typeof resolved === "string" && resolved.trim().length > 0 ? resolved : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return typeof value === "string" && value.trim().length > 0 ? value : fallback;
+}
+function resolveOptionalText(value) {
+  if (value === void 0) return void 0;
+  if (typeof value === "function") {
+    try {
+      const resolved = value();
+      return typeof resolved === "string" && resolved.trim().length > 0 ? resolved : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return typeof value === "string" && value.trim().length > 0 ? value : void 0;
+}
+function formatErrorMessage(error) {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  if (typeof error === "string" && error.trim().length > 0) return error;
+  return "Unexpected widget error";
+}
+function isStoredEntry(registration) {
+  return "options" in registration && typeof registration.options === "object" && registration.options !== null;
+}
+function createLaunchpadWidgetRegistry(ctx) {
+  const metaById = /* @__PURE__ */ new Map();
+  const crashesById = /* @__PURE__ */ new Map();
+  const listeners = /* @__PURE__ */ new Set();
+  let snapshot = [];
+  let disposed = false;
+  const resolveFromMeta = (id, meta, slotEntry) => {
+    const sizes = sanitizeSizes(meta.sizes);
+    const defaultSize = meta.defaultSize !== void 0 && sizes.includes(meta.defaultSize) ? meta.defaultSize : sizes[0] ?? "2x2";
+    const pluginName = meta.pluginName ?? slotEntry?.module;
+    const description = resolveOptionalText(meta.description);
+    return {
+      id,
+      ...pluginName !== void 0 ? { pluginName } : {},
+      ...meta.panelId !== void 0 ? { panelId: meta.panelId } : {},
+      title: resolveDynamicText(meta.title, id),
+      ...description !== void 0 ? { description } : {},
+      sizes,
+      defaultSize,
+      fromSlotFallback: false
+    };
+  };
+  const resolveFromSlotFallback = (id, slotEntry) => {
+    const pluginName = slotEntry.module;
+    return {
+      id,
+      ...pluginName !== void 0 ? { pluginName } : {},
+      title: resolveDynamicText(slotEntry.options.label, id),
+      sizes: ["2x2"],
+      defaultSize: "2x2",
+      fromSlotFallback: true
+    };
+  };
+  const rebuildSnapshot = () => {
+    const slotEntries = ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT);
+    const seenIds = /* @__PURE__ */ new Set();
+    const next = [];
+    for (const entry of slotEntries) {
+      const id = entry.options.id;
+      if (typeof id !== "string" || id.trim().length === 0 || seenIds.has(id)) continue;
+      seenIds.add(id);
+      const explicit = metaById.get(id);
+      if (explicit !== void 0) {
+        next.push(resolveFromMeta(id, explicit, entry));
+      } else {
+        next.push(resolveFromSlotFallback(id, entry));
+      }
+    }
+    snapshot = next;
+  };
+  const notify = () => {
+    if (disposed) return;
+    rebuildSnapshot();
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error("[dsh-launchpad] widget registry listener failed:", error);
+      }
+    }
+  };
+  const disposeSlotSub = ctx.slots.subscribe(LAUNCHPAD_WIDGET_SLOT, notify);
+  const disposeLocaleSub = ctx.locale.subscribe(notify);
+  const disposeErrorSub = ctx.slots.onEntryError((key, registration, error, info) => {
+    if (key !== LAUNCHPAD_WIDGET_SLOT || !isStoredEntry(registration)) return;
+    const widgetId = registration.options.id;
+    if (typeof widgetId !== "string" || widgetId.length === 0) return;
+    crashesById.set(widgetId, {
+      widgetId,
+      message: formatErrorMessage(error),
+      abdicated: info.abdicated,
+      timestamp: Date.now()
+    });
+    notify();
+  });
+  rebuildSnapshot();
+  return {
+    registerMeta(meta) {
+      if (disposed) return () => {
+      };
+      const id = meta.id.trim();
+      if (id.length === 0) return () => {
+      };
+      const normalized = { ...meta, id };
+      metaById.set(id, normalized);
+      notify();
+      let active = true;
+      return () => {
+        if (!active) return;
+        active = false;
+        if (metaById.get(id) === normalized) {
+          metaById.delete(id);
+          notify();
+        }
+      };
+    },
+    listWidgets() {
+      return snapshot;
+    },
+    getSnapshot() {
+      return snapshot;
+    },
+    getMeta(id) {
+      const fromList = snapshot.find((item) => item.id === id);
+      if (fromList !== void 0) return fromList;
+      const explicit = metaById.get(id);
+      if (explicit !== void 0) {
+        return resolveFromMeta(id, explicit);
+      }
+      return void 0;
+    },
+    subscribe(listener) {
+      if (disposed) return () => {
+      };
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSlotEntry(id) {
+      const winners = ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT);
+      const winner = winners.find((entry) => entry.options.id === id);
+      if (winner !== void 0) return winner;
+      return ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT).find((entry) => entry.options.id === id);
+    },
+    isSlotLive(id) {
+      return ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id);
+    },
+    isSlotAbdicated(id) {
+      const hasAny = ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id);
+      if (!hasAny) return false;
+      return !ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id);
+    },
+    getSlotCrash(id) {
+      return crashesById.get(id);
+    },
+    clearSlotCrash(id) {
+      if (crashesById.delete(id)) {
+        notify();
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      disposeSlotSub();
+      disposeLocaleSub();
+      disposeErrorSub();
+      metaById.clear();
+      crashesById.clear();
+      listeners.clear();
+      snapshot = [];
+    }
+  };
+}
+
+// src/client/widgets/WidgetErrorBoundary.tsx
+var import_react17 = __toESM(require("react"), 1);
+var import_jsx_runtime13 = require("react/jsx-runtime");
+function WidgetCrashFallback({
+  widgetTitle,
+  errorMessage,
+  onRetry,
+  onRemove,
+  t
+}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+    "div",
+    {
+      className: "dsh-lp-widget-fallback",
+      role: "alert",
+      "data-launchpad-widget-error": "true",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+            "path",
+            {
+              d: "M10 2.75L17.6 16a1 1 0 0 1-.86 1.5H3.26A1 1 0 0 1 2.4 16L10 2.75Z",
+              stroke: "currentColor",
+              strokeWidth: "1.5",
+              strokeLinejoin: "round"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10 7.5v4", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "10", cy: "14", r: "0.9", fill: "currentColor" })
+        ] }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.error.title") }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: errorMessage ?? widgetTitle, children: widgetTitle })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+              onClick: onRetry,
+              children: t("widget.error.retry")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger",
+              onClick: onRemove,
+              children: t("widget.error.remove")
+            }
+          )
+        ] })
+      ]
+    }
+  );
+}
+var WidgetErrorBoundary = class extends import_react17.default.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: null };
+  }
+  static getDerivedStateFromError(error) {
+    const message = error instanceof Error && error.message.trim().length > 0 ? error.message : typeof error === "string" && error.trim().length > 0 ? error : "Widget render failed";
+    return { hasError: true, errorMessage: message };
+  }
+  componentDidCatch(error) {
+    console.error(`[dsh-launchpad] widget "${this.props.widgetId}" crashed:`, error);
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: null });
+    }
+  }
+  handleRetry = () => {
+    this.setState({ hasError: false, errorMessage: null });
+    this.props.onRetry();
+  };
+  render() {
+    const activeError = this.state.hasError ? this.state.errorMessage : this.props.externalError ?? null;
+    if (this.state.hasError || activeError !== null) {
+      return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        WidgetCrashFallback,
+        {
+          widgetTitle: this.props.widgetTitle,
+          errorMessage: activeError,
+          onRetry: this.handleRetry,
+          onRemove: this.props.onRemove,
+          t: this.props.t
+        }
+      );
+    }
+    return this.props.children;
+  }
+};
+
+// src/client/widgets/WidgetCard.tsx
+var import_react18 = __toESM(require("react"), 1);
+var import_react_dom5 = require("react-dom");
+var import_jsx_runtime14 = require("react/jsx-runtime");
+function formatSizeLabel(size) {
+  const span = WIDGET_SIZE_SPANS[size];
+  return `${span.cols}\xD7${span.rows}`;
+}
+function clampMenuCoords(x, y, width, height) {
+  if (typeof window === "undefined") return { x, y };
+  const pad = 12;
+  return {
+    x: Math.max(pad, Math.min(x, window.innerWidth - width - pad)),
+    y: Math.max(pad, Math.min(y, window.innerHeight - height - pad))
+  };
+}
+function isReactComponentFn(value) {
+  return typeof value === "function";
+}
+function MissingWidgetCard({
+  widgetId,
+  onRemove,
+  t
+}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback is-missing", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.missing.title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: widgetId, children: t("widget.missing.description") })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+      "button",
+      {
+        type: "button",
+        className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger",
+        onClick: onRemove,
+        children: t("widget.error.remove")
+      }
+    ) })
+  ] });
+}
+function WidgetCard({
+  item,
+  cols,
+  rows,
+  colorScheme,
+  registry,
+  renderSlot,
+  standardProps,
+  getLayout,
+  getPluginNavigation,
+  onResize,
+  onRemove,
+  onPointerDown,
+  isDragging = false,
+  t
+}) {
+  const widgets = (0, import_react18.useSyncExternalStore)(
+    (listener) => registry.subscribe(listener),
+    () => registry.getSnapshot(),
+    () => registry.getSnapshot()
+  );
+  const meta = (0, import_react18.useMemo)(
+    () => widgets.find((w) => w.id === item.widgetId) ?? registry.getMeta(item.widgetId),
+    [widgets, registry, item.widgetId]
+  );
+  const [retryKey, setRetryKey] = (0, import_react18.useState)(0);
+  const [directRetryMode, setDirectRetryMode] = (0, import_react18.useState)(false);
+  const [menuPos, setMenuPos] = (0, import_react18.useState)(null);
+  const menuRef = (0, import_react18.useRef)(null);
+  const menuReturnFocusRef = (0, import_react18.useRef)(null);
+  const slotCrash = registry.getSlotCrash(item.widgetId);
+  const slotAbdicated = registry.isSlotAbdicated(item.widgetId);
+  const slotEntry = registry.getSlotEntry(item.widgetId);
+  const openApp = (0, import_react18.useCallback)(() => {
+    if (meta?.panelId) {
+      getLayout?.()?.selectPanel(meta.panelId);
+      return;
+    }
+    if (meta?.pluginName) {
+      getPluginNavigation?.()?.openBundle(meta.pluginName);
+    }
+  }, [meta?.panelId, meta?.pluginName, getLayout, getPluginNavigation]);
+  const canOpenOwningPlugin = Boolean(
+    meta?.panelId || meta?.pluginName && meta.pluginName !== "@local/dsh-launchpad"
+  );
+  const ownerProps = (0, import_react18.useMemo)(
+    () => ({
+      size: item.size,
+      cols,
+      rows,
+      colorScheme,
+      openApp
+    }),
+    [item.size, cols, rows, colorScheme, openApp]
+  );
+  const handleRetry = (0, import_react18.useCallback)(() => {
+    registry.clearSlotCrash(item.widgetId);
+    if (registry.isSlotAbdicated(item.widgetId)) {
+      setDirectRetryMode(true);
+    }
+    setRetryKey((k) => k + 1);
+  }, [registry, item.widgetId]);
+  const handleRemove = (0, import_react18.useCallback)(() => {
+    setMenuPos(null);
+    onRemove(item.itemId);
+  }, [onRemove, item.itemId]);
+  const openMenuAt = (0, import_react18.useCallback)((clientX, clientY) => {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      menuReturnFocusRef.current = document.activeElement;
+    }
+    setMenuPos(clampMenuCoords(clientX, clientY, 224, 240));
+  }, []);
+  const handleContextMenu = (0, import_react18.useCallback)(
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      openMenuAt(event.clientX, event.clientY);
+    },
+    [openMenuAt]
+  );
+  const handleMoreButtonClick = (0, import_react18.useCallback)(
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = event.currentTarget.getBoundingClientRect();
+      openMenuAt(rect.right - 216, rect.bottom + 6);
+    },
+    [openMenuAt]
+  );
+  (0, import_react18.useEffect)(() => {
+    if (menuPos === null) return void 0;
+    const focusTimer = window.setTimeout(() => {
+      const first = menuRef.current?.querySelector("button:not(:disabled)");
+      first?.focus({ preventScroll: true });
+    }, 0);
+    const onPointerDownDoc = (event) => {
+      const target = event.target;
+      if (menuRef.current && target && menuRef.current.contains(target)) return;
+      setMenuPos(null);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuPos(null);
+      }
+    };
+    const onScroll = () => {
+      setMenuPos(null);
+    };
+    document.addEventListener("pointerdown", onPointerDownDoc, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("pointerdown", onPointerDownDoc, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [menuPos]);
+  (0, import_react18.useEffect)(() => {
+    if (menuPos !== null) return void 0;
+    const target = menuReturnFocusRef.current;
+    menuReturnFocusRef.current = null;
+    const activeEl = document.activeElement;
+    if (target && target.isConnected && (!activeEl || activeEl === document.body || menuRef.current?.contains(activeEl))) {
+      target.focus({ preventScroll: true });
+    }
+    return void 0;
+  }, [menuPos]);
+  const widgetTitle = meta?.title ?? item.widgetId;
+  const allowedSizes = meta?.sizes ?? ["2x2"];
+  const externalError = !directRetryMode && (slotCrash !== void 0 || slotAbdicated) ? slotCrash?.message ?? t("widget.error.title") : null;
+  const renderWidgetBody = () => {
+    if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
+      const DirectWidget = slotEntry.component;
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(DirectWidget, { ...standardProps, ...ownerProps }, retryKey);
+    }
+    if (renderSlot) {
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(import_react18.default.Fragment, { children: renderSlot(
+        LAUNCHPAD_WIDGET_SLOT,
+        {
+          size: ownerProps.size,
+          cols: ownerProps.cols,
+          rows: ownerProps.rows,
+          colorScheme: ownerProps.colorScheme,
+          openApp: ownerProps.openApp
+        },
+        {
+          only: item.widgetId,
+          fallback: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+            MissingWidgetCard,
+            {
+              widgetId: item.widgetId,
+              onRemove: handleRemove,
+              t
+            }
+          )
+        }
+      ) }, retryKey);
+    }
+    if (slotEntry && isReactComponentFn(slotEntry.component)) {
+      const FallbackWidget = slotEntry.component;
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(FallbackWidget, { ...standardProps, ...ownerProps }, retryKey);
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(MissingWidgetCard, { widgetId: item.widgetId, onRemove: handleRemove, t });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-widget-card${isDragging ? " is-dragging" : ""}`,
+      "data-widget-card": "true",
+      "data-widget-id": item.widgetId,
+      "data-widget-item-id": item.itemId,
+      "data-widget-size": item.size,
+      "data-color-scheme": colorScheme,
+      onContextMenu: handleContextMenu,
+      onPointerDown,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "dsh-lp-widget-more-btn",
+            "data-no-drag": "true",
+            "aria-label": t("widget.menuAria", { title: widgetTitle }),
+            "aria-haspopup": "menu",
+            "aria-expanded": menuPos !== null,
+            onClick: handleMoreButtonClick,
+            children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "currentColor", "aria-hidden": "true", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "3.2", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "8", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "12.8", cy: "8", r: "1.35" })
+            ] })
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-inner", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          WidgetErrorBoundary,
+          {
+            widgetId: item.widgetId,
+            widgetTitle,
+            resetKey: retryKey,
+            externalError,
+            onRetry: handleRetry,
+            onRemove: handleRemove,
+            t,
+            children: renderWidgetBody()
+          }
+        ) }),
+        menuPos !== null && typeof document !== "undefined" && (0, import_react_dom5.createPortal)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+            "div",
+            {
+              ref: menuRef,
+              className: "dsh-lp-widget-menu",
+              role: "menu",
+              "aria-label": widgetTitle,
+              "data-color-scheme": colorScheme,
+              "data-no-drag": "true",
+              style: { left: `${menuPos.x}px`, top: `${menuPos.y}px` },
+              onPointerDown: (event) => {
+                event.stopPropagation();
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-section-title", children: t("menu.resizeWidget") }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-sizes", role: "group", "aria-label": t("menu.resizeWidget"), children: allowedSizes.map((candidate) => {
+                  const active = candidate === item.size;
+                  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      role: "menuitemradio",
+                      "aria-checked": active,
+                      className: `dsh-lp-widget-size-chip${active ? " is-active" : ""}`,
+                      onClick: () => {
+                        setMenuPos(null);
+                        if (!active) {
+                          onResize(item.itemId, candidate);
+                        }
+                      },
+                      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: formatSizeLabel(candidate) })
+                    },
+                    candidate
+                  );
+                }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-divider", role: "separator" }),
+                canOpenOwningPlugin && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitem",
+                    className: "dsh-lp-widget-menu-item",
+                    onClick: () => {
+                      setMenuPos(null);
+                      openApp();
+                    },
+                    children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("menu.openOwningPlugin") })
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "menuitem",
+                    className: "dsh-lp-widget-menu-item is-danger",
+                    onClick: handleRemove,
+                    children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("menu.removeWidget") })
+                  }
+                )
+              ]
+            }
+          ),
+          document.body
+        )
+      ]
+    }
+  );
+}
+
+// src/client/widgets/WidgetGalleryDrawer.tsx
+var import_react19 = require("react");
+var import_jsx_runtime15 = require("react/jsx-runtime");
+function SizeGridBadge({ size }) {
+  const { cols, rows } = WIDGET_SIZE_SPANS[size];
+  const totalCols = 4;
+  const totalRows = 3;
+  const cells = [];
+  for (let r = 0; r < totalRows; r += 1) {
+    for (let c = 0; c < totalCols; c += 1) {
+      const filled = c < cols && r < rows;
+      cells.push(
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          "span",
+          {
+            className: `dsh-lp-size-grid-cell${filled ? " is-filled" : ""}`
+          },
+          `${c}-${r}`
+        )
+      );
+    }
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-size-grid-badge", "aria-hidden": "true", children: cells });
+}
+function formatSizeText(size) {
+  const span = WIDGET_SIZE_SPANS[size];
+  return `${span.cols}\xD7${span.rows}`;
+}
+function isBuiltinWidget(widget) {
+  return widget.pluginName === "@local/dsh-launchpad" || widget.id.startsWith("launchpad:");
+}
+function formatPluginGroupLabel(pluginName, fallback) {
+  if (!pluginName) return fallback;
+  const stripped = pluginName.replace(/^@[^/]+\//u, "").replace(/^dsh-/u, "");
+  return stripped || pluginName;
+}
+function WidgetGalleryDrawer({
+  open,
+  onClose,
+  registry,
+  onAddWidget,
+  colorScheme = "dark",
+  t
+}) {
+  const widgets = (0, import_react19.useSyncExternalStore)(
+    (listener) => registry.subscribe(listener),
+    () => registry.getSnapshot(),
+    () => registry.getSnapshot()
+  );
+  const [selectedSizeByWidget, setSelectedSizeByWidget] = (0, import_react19.useState)({});
+  const drawerRef = (0, import_react19.useRef)(null);
+  useFocusTrap(open, drawerRef);
+  (0, import_react19.useEffect)(() => {
+    if (!open) return void 0;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open, onClose]);
+  const groups = (0, import_react19.useMemo)(() => {
+    const builtinList = [];
+    const byPlugin = /* @__PURE__ */ new Map();
+    for (const widget of widgets) {
+      if (isBuiltinWidget(widget)) {
+        builtinList.push(widget);
+      } else {
+        const key = widget.pluginName ?? "__third_party__";
+        const bucket = byPlugin.get(key);
+        if (bucket) {
+          bucket.push(widget);
+        } else {
+          byPlugin.set(key, [widget]);
+        }
+      }
+    }
+    const result = [];
+    if (builtinList.length > 0) {
+      result.push({
+        key: "builtin",
+        label: t("widget.gallery.builtinGroup"),
+        builtin: true,
+        widgets: builtinList
+      });
+    }
+    for (const [pluginKey, items] of byPlugin.entries()) {
+      result.push({
+        key: pluginKey,
+        label: pluginKey === "__third_party__" ? t("widget.gallery.thirdPartyGroup") : formatPluginGroupLabel(pluginKey, t("widget.gallery.thirdPartyGroup")),
+        builtin: false,
+        widgets: items
+      });
+    }
+    return result;
+  }, [widgets, t]);
+  if (!open) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+    "div",
+    {
+      className: "dsh-lp-drawer-backdrop",
+      role: "presentation",
+      "data-color-scheme": colorScheme,
+      onClick: onClose,
+      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+        "aside",
+        {
+          ref: drawerRef,
+          className: "dsh-lp-drawer dsh-lp-widget-gallery",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": t("widget.gallery.title"),
+          onClick: (event) => {
+            event.stopPropagation();
+          },
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("header", { className: "dsh-lp-drawer-header", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("widget.gallery.title") }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("widget.gallery.subtitle") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-icon-close-btn",
+                  "aria-label": t("settings.close"),
+                  onClick: onClose,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                    "path",
+                    {
+                      d: "M4 4l8 8M12 4l-8 8",
+                      stroke: "currentColor",
+                      strokeWidth: "1.6",
+                      strokeLinecap: "round"
+                    }
+                  ) })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-drawer-body", children: groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-empty", children: t("widget.gallery.empty") }) : groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("section", { className: "dsh-lp-gallery-group", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("h3", { className: "dsh-lp-gallery-group-title", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: group.label }),
+                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-gallery-group-count", children: group.widgets.length })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-cards", children: group.widgets.map((widget) => {
+                const chosen = selectedSizeByWidget[widget.id];
+                const activeSize = chosen !== void 0 && widget.sizes.includes(chosen) ? chosen : widget.defaultSize;
+                return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("article", { className: "dsh-lp-gallery-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-gallery-card-head", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-gallery-card-meta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-card-title", children: widget.title }),
+                      widget.description && /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "dsh-lp-gallery-card-desc", children: widget.description })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+                        onClick: () => {
+                          onAddWidget(widget.id, activeSize, widget.title);
+                          onClose();
+                        },
+                        children: [
+                          "+ ",
+                          t("widget.gallery.add")
+                        ]
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                    "div",
+                    {
+                      className: "dsh-lp-gallery-sizes",
+                      role: "radiogroup",
+                      "aria-label": t("menu.resizeWidget"),
+                      children: widget.sizes.map((size) => {
+                        const selected = size === activeSize;
+                        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                          "button",
+                          {
+                            type: "button",
+                            role: "radio",
+                            "aria-checked": selected,
+                            className: `dsh-lp-gallery-size-chip${selected ? " is-selected" : ""}`,
+                            onClick: () => {
+                              setSelectedSizeByWidget((prev) => ({
+                                ...prev,
+                                [widget.id]: size
+                              }));
+                            },
+                            children: [
+                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SizeGridBadge, { size }),
+                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-gallery-size-text", children: formatSizeText(size) })
+                            ]
+                          },
+                          size
+                        );
+                      })
+                    }
+                  )
+                ] }, widget.id);
+              }) })
+            ] }, group.key)) })
+          ]
+        }
+      )
+    }
+  );
+}
+
+// src/client/widgets/index.ts
+var ECOSYS_CSS = ecosys_default;
+function registerBuiltinWidgets(ctx, registry, options = {}) {
+  const slotT = ctx.locale.bind(LAUNCHPAD_LOCALE_NS);
+  const liveT = (key, params) => createLaunchpadTranslator(slotT, ctx.locale.getSnapshot().active)(key, params);
+  const getUiWorkspace = () => ctx.get("uiWorkspace");
+  const getLayout = () => ctx.get("layout") ?? ctx.layout;
+  const BoundClockWidget = (props) => import_react20.default.createElement(ClockWidget, { ...props, localeService: ctx.locale });
+  const BoundRecentSessionsWidget = (props) => import_react20.default.createElement(RecentSessionsWidget, {
+    ...props,
+    localeService: ctx.locale,
+    getUiWorkspace,
+    getLayout,
+    ...options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}
+  });
+  const BoundWorkspacePulseWidget = (props) => import_react20.default.createElement(WorkspacePulseWidget, {
+    ...props,
+    localeService: ctx.locale,
+    getUiWorkspace,
+    getLayout,
+    ...options.getInstalledAppCount ? { getInstalledAppCount: options.getInstalledAppCount } : {},
+    ...options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}
+  });
+  const disposeSlotInject = ctx.slots.inject(LAUNCHPAD_WIDGET_SLOT, () => {
+    const disposeClockMeta = registry.registerMeta(createClockWidgetMeta(liveT));
+    const disposeClockSlot = ctx.slots.register(
+      {
+        name: LAUNCHPAD_WIDGET_SLOT,
+        id: CLOCK_WIDGET_ID,
+        order: 10,
+        label: () => liveT("widget.clock.title"),
+        locale: LAUNCHPAD_LOCALE_NS
+      },
+      BoundClockWidget
+    );
+    const disposeRecentMeta = registry.registerMeta(createRecentSessionsWidgetMeta(liveT));
+    const disposeRecentSlot = ctx.slots.register(
+      {
+        name: LAUNCHPAD_WIDGET_SLOT,
+        id: RECENT_SESSIONS_WIDGET_ID,
+        order: 20,
+        label: () => liveT("widget.recent.title"),
+        locale: LAUNCHPAD_LOCALE_NS
+      },
+      BoundRecentSessionsWidget
+    );
+    const disposePulseMeta = registry.registerMeta(createWorkspacePulseWidgetMeta(liveT));
+    const disposePulseSlot = ctx.slots.register(
+      {
+        name: LAUNCHPAD_WIDGET_SLOT,
+        id: WORKSPACE_PULSE_WIDGET_ID,
+        order: 30,
+        label: () => liveT("widget.pulse.title"),
+        locale: LAUNCHPAD_LOCALE_NS
+      },
+      BoundWorkspacePulseWidget
+    );
+    return () => {
+      disposePulseSlot();
+      disposePulseMeta();
+      disposeRecentSlot();
+      disposeRecentMeta();
+      disposeClockSlot();
+      disposeClockMeta();
+    };
+  });
+  return () => {
+    disposeSlotInject();
+  };
+}
+
+// src/client/composer/useEmbeddedBlankSession.ts
+var import_react21 = require("react");
+var LAUNCHPAD_SPOTLIGHT_RETAIN_SOURCE = "launchpad-spotlight";
+function isValidReference(value) {
+  return typeof value === "object" && value !== null && typeof value.release === "function" && typeof value.sessionId === "string";
+}
+function pickRecentWorkspaceId(workspaces, sessionsById) {
+  let selected;
+  let selectedTime = Number.NEGATIVE_INFINITY;
+  for (const workspace of workspaces) {
+    let latest = Number.NEGATIVE_INFINITY;
+    for (const sid of workspace.sessionIds) {
+      const summary = sessionsById[sid];
+      if (summary !== void 0 && Number.isFinite(summary.updatedAt)) {
+        latest = Math.max(latest, summary.updatedAt);
+      }
+    }
+    if (latest === Number.NEGATIVE_INFINITY) {
+      const created = Date.parse(workspace.updatedAt || workspace.createdAt);
+      latest = Number.isFinite(created) ? created : 0;
+    }
+    if (selected === void 0 || latest > selectedTime) {
+      selected = workspace.workspaceId;
+      selectedTime = latest;
+    }
+  }
+  return selected;
+}
+function safeRelease(ref) {
+  if (ref === null) return;
+  try {
+    ref.release();
+  } catch (error) {
+    console.warn("[dsh-launchpad] failed to release spotlight session reference:", error);
+  }
+}
+function useEmbeddedBlankSession({
+  getSessions,
+  getWorkspaces,
+  getUiWorkspace,
+  getLayout,
+  onSubmitted
+}) {
+  const [sessionRef, setSessionRef] = (0, import_react21.useState)(null);
+  const [status, setStatus] = (0, import_react21.useState)("idle");
+  const [errorMessage, setErrorMessage] = (0, import_react21.useState)(null);
+  const activeRef = (0, import_react21.useRef)(null);
+  const mountedRef = (0, import_react21.useRef)(true);
+  const opSeqRef = (0, import_react21.useRef)(0);
+  const handedOffIdsRef = (0, import_react21.useRef)(/* @__PURE__ */ new Set());
+  const inflightEnsureRef = (0, import_react21.useRef)(null);
+  const onSubmittedRef = (0, import_react21.useRef)(onSubmitted);
+  onSubmittedRef.current = onSubmitted;
+  const releaseSession = (0, import_react21.useCallback)(() => {
+    const prev = activeRef.current;
+    activeRef.current = null;
+    safeRelease(prev);
+    if (mountedRef.current) {
+      setSessionRef(null);
+      setStatus("idle");
+    }
+  }, []);
+  (0, import_react21.useEffect)(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      opSeqRef.current += 1;
+      const prev = activeRef.current;
+      activeRef.current = null;
+      safeRelease(prev);
+    };
+  }, []);
+  const retainFresh = (0, import_react21.useCallback)(
+    (targetSessionId) => {
+      const sessions = getSessions();
+      if (!sessions || typeof sessions.retain !== "function") {
+        throw new Error("DSH sessions service is unavailable");
+      }
+      const nextRef = sessions.retain(targetSessionId, {
+        source: LAUNCHPAD_SPOTLIGHT_RETAIN_SOURCE,
+        facets: { conversation: true }
+      });
+      if (!isValidReference(nextRef)) {
+        throw new Error(`sessions.retain("${targetSessionId}") returned an invalid reference`);
+      }
+      return nextRef;
+    },
+    [getSessions]
+  );
+  const ensureBlankSession = (0, import_react21.useCallback)(async () => {
+    if (activeRef.current !== null) {
+      const heldId = activeRef.current.sessionId;
+      const summary = getSessions()?.list.getSnapshot().byId[heldId];
+      const archived = getWorkspaces()?.list.getSnapshot().archivedSessionIds ?? [];
+      if (summary !== void 0 && summary.blank && !archived.includes(heldId)) {
+        if (mountedRef.current) setStatus("ready");
+        return;
+      }
+      releaseSession();
+    }
+    if (inflightEnsureRef.current !== null) {
+      return inflightEnsureRef.current;
+    }
+    const seq = opSeqRef.current += 1;
+    const run = async () => {
+      const workspacesService = getWorkspaces();
+      const sessionsService = getSessions();
+      const uiWorkspace = getUiWorkspace();
+      const wsSnapshot = workspacesService?.list.getSnapshot();
+      const sessionsSnapshot = sessionsService?.list.getSnapshot();
+      if (!wsSnapshot || wsSnapshot.items.length === 0) {
+        if (mountedRef.current && opSeqRef.current === seq) {
+          setErrorMessage(null);
+          setStatus("no-workspace");
+        }
+        return;
+      }
+      if (!uiWorkspace || !sessionsService) {
+        if (mountedRef.current && opSeqRef.current === seq) {
+          setErrorMessage(null);
+          setStatus("no-workspace");
+        }
+        return;
+      }
+      const targetWorkspaceId = pickRecentWorkspaceId(
+        wsSnapshot.items,
+        sessionsSnapshot?.byId ?? {}
+      );
+      if (targetWorkspaceId === void 0) {
+        if (mountedRef.current && opSeqRef.current === seq) {
+          setErrorMessage(null);
+          setStatus("no-workspace");
+        }
+        return;
+      }
+      if (mountedRef.current && opSeqRef.current === seq) {
+        setStatus("loading");
+        setErrorMessage(null);
+      }
+      try {
+        const blankSessionId = await uiWorkspace.connectWorkspace(targetWorkspaceId);
+        if (!mountedRef.current || opSeqRef.current !== seq) return;
+        const nextRef = retainFresh(blankSessionId);
+        if (!mountedRef.current || opSeqRef.current !== seq) {
+          safeRelease(nextRef);
+          return;
+        }
+        const prev = activeRef.current;
+        activeRef.current = nextRef;
+        setSessionRef(nextRef);
+        setStatus("ready");
+        setErrorMessage(null);
+        safeRelease(prev);
+      } catch (error) {
+        if (!mountedRef.current || opSeqRef.current !== seq) return;
+        setErrorMessage(error instanceof Error ? error.message : String(error));
+        setStatus("error");
+      }
+    };
+    const promise = run().finally(() => {
+      if (inflightEnsureRef.current === promise) {
+        inflightEnsureRef.current = null;
+      }
+    });
+    inflightEnsureRef.current = promise;
+    return promise;
+  }, [getSessions, getWorkspaces, getUiWorkspace, retainFresh, releaseSession]);
+  const handleWorkspaceSelected = (0, import_react21.useCallback)(
+    async (workspaceId, adopt) => {
+      const uiWorkspace = getUiWorkspace();
+      if (!uiWorkspace) {
+        throw new Error("DSH uiWorkspace service is unavailable");
+      }
+      const seq = opSeqRef.current += 1;
+      setErrorMessage(null);
+      const nextSessionId = await uiWorkspace.connectWorkspace(workspaceId);
+      if (!mountedRef.current || opSeqRef.current !== seq) return;
+      const prevRef = activeRef.current;
+      if (prevRef !== null && prevRef.sessionId === nextSessionId) {
+        setStatus("ready");
+        return;
+      }
+      const nextRef = retainFresh(nextSessionId);
+      if (!mountedRef.current || opSeqRef.current !== seq) {
+        safeRelease(nextRef);
+        return;
+      }
+      try {
+        adopt(nextSessionId);
+      } catch (error) {
+        safeRelease(nextRef);
+        throw error;
+      }
+      activeRef.current = nextRef;
+      setSessionRef(nextRef);
+      setStatus("ready");
+      setErrorMessage(null);
+      safeRelease(prevRef);
+    },
+    [getUiWorkspace, retainFresh]
+  );
+  const handleSessionSubmitted = (0, import_react21.useCallback)(
+    (submittedSessionId) => {
+      if (handedOffIdsRef.current.has(submittedSessionId)) return;
+      handedOffIdsRef.current.add(submittedSessionId);
+      opSeqRef.current += 1;
+      getUiWorkspace()?.openSession(submittedSessionId);
+      getLayout()?.selectPanel(null);
+      const prev = activeRef.current;
+      activeRef.current = null;
+      if (mountedRef.current) {
+        setSessionRef(null);
+        setStatus("idle");
+      }
+      safeRelease(prev);
+      onSubmittedRef.current?.(submittedSessionId);
+    },
+    [getUiWorkspace, getLayout]
+  );
+  return {
+    sessionRef,
+    sessionId: sessionRef?.sessionId,
+    status,
+    errorMessage,
+    ensureBlankSession,
+    handleWorkspaceSelected,
+    handleSessionSubmitted,
+    releaseSession
+  };
+}
+
+// src/client/composer/SpotlightChatPill.tsx
+var import_react22 = require("react");
+var import_jsx_runtime16 = require("react/jsx-runtime");
+function extractDraftText(input) {
+  if (input === void 0) return "";
+  const rawDraft = input.draft;
+  if (typeof rawDraft === "string") return rawDraft;
+  if (typeof rawDraft === "object" && rawDraft !== null && "text" in rawDraft) {
+    const nested = rawDraft.text;
+    if (typeof nested === "string") return nested;
+  }
+  return typeof input.text === "string" ? input.text : "";
+}
+function extractAttachmentCount(input) {
+  if (input === void 0) return 0;
+  if ("attachmentIds" in input) {
+    const ids = input.attachmentIds;
+    if (Array.isArray(ids)) return ids.length;
+  }
+  return Array.isArray(input.attachments) ? input.attachments.length : 0;
+}
+function SpotlightHeroViews({ renderSlot, useSession }) {
+  const stillBlank = useSession ? useSession(
+    (s) => s.blank && !s.promptAttempted && s.pendingSubmissions.length === 0 && !s.running
+  ) ?? true : true;
+  if (!stillBlank) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(import_jsx_runtime16.Fragment, { children: renderSlot("conversation.session", { view: "chat" }) });
+}
+var SPOTLIGHT_FACTORY_SLOTS = { views: SpotlightHeroViews };
+function LaunchpadComposerSlot({
+  sessionId,
+  useSession,
+  useInput,
+  renderFactorySlot,
+  onWorkspaceSelected,
+  onDraftChange,
+  onDraftInfoChange,
+  onSessionSubmitted,
+  expanded = true
+}) {
+  const session = useSession ? useSession((s) => s) : void 0;
+  const input = useInput ? useInput((s) => s) : void 0;
+  const draftText = extractDraftText(input);
+  const attachmentCount = extractAttachmentCount(input);
+  (0, import_react22.useEffect)(() => {
+    onDraftChange?.(draftText);
+    onDraftInfoChange?.({ text: draftText, attachmentCount });
+  }, [draftText, attachmentCount, onDraftChange, onDraftInfoChange]);
+  const submitted = sessionId !== void 0 && session !== void 0 && (!session.blank || session.promptAttempted || session.pendingSubmissions.length > 0 || session.running);
+  (0, import_react22.useEffect)(() => {
+    if (submitted && sessionId !== void 0) {
+      onSessionSubmitted?.(sessionId);
+    }
+  }, [submitted, sessionId, onSessionSubmitted]);
+  if (!expanded || !renderFactorySlot) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-composer-host", "data-spotlight-composer": "true", children: renderFactorySlot(
+    "conversation.content",
+    {
+      variant: "embedded",
+      phase: "hero",
+      hero: true,
+      onWorkspaceSelected
+    },
+    {
+      slots: SPOTLIGHT_FACTORY_SLOTS
+    }
+  ) });
+}
+function hasOpenComposerPopover(dialogEl) {
+  if (typeof document === "undefined") return false;
+  if (dialogEl?.querySelector('[aria-expanded="true"][aria-haspopup]') !== null) {
+    return true;
+  }
+  const floatingPopups = document.querySelectorAll(
+    '[role="menu"], [role="listbox"], [data-dsh-menu="true"], [data-dsh-popover="true"]'
+  );
+  for (const node of floatingPopups) {
+    if (node instanceof HTMLElement && node.offsetParent !== null) {
+      return true;
+    }
+  }
+  const extraDialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+  for (const node of extraDialogs) {
+    if (node === dialogEl) continue;
+    if (node instanceof HTMLElement && node.dataset.spotlightDialog !== "true" && node.offsetParent !== null) {
+      return true;
+    }
+  }
+  return false;
+}
+function truncatePreview(text, maxLength = 42) {
+  const singleLine = text.replace(/\s+/gu, " ").trim();
+  if (singleLine.length <= maxLength) return singleLine;
+  return `${singleLine.slice(0, maxLength - 1)}\u2026`;
+}
+function SpotlightChatPill({
+  colorScheme,
+  expanded: controlledExpanded,
+  onExpandedChange,
+  isDesktopActive = true,
+  getSessions,
+  getWorkspaces,
+  getUiWorkspace,
+  getLayout,
+  renderSlot,
+  SessionProvider,
+  shortcutHint,
+  t
+}) {
+  const [internalExpanded, setInternalExpanded] = (0, import_react22.useState)(false);
+  const expanded = controlledExpanded ?? internalExpanded;
+  const [draftInfo, setDraftInfo] = (0, import_react22.useState)({ text: "", attachmentCount: 0 });
+  const [wasEverOpened, setWasEverOpened] = (0, import_react22.useState)(false);
+  const dialogRef = (0, import_react22.useRef)(null);
+  useFocusTrap(expanded, dialogRef, { skipInitialFocus: true, skipRestoreFocus: true });
+  const pillRef = (0, import_react22.useRef)(null);
+  const composingRef = (0, import_react22.useRef)(false);
+  const lastCompositionEndRef = (0, import_react22.useRef)(0);
+  const setExpanded = (0, import_react22.useCallback)(
+    (next) => {
+      if (controlledExpanded === void 0) {
+        setInternalExpanded(next);
+      }
+      onExpandedChange?.(next);
+    },
+    [controlledExpanded, onExpandedChange]
+  );
+  const handleSubmittedCallback = (0, import_react22.useCallback)(() => {
+    setDraftInfo({ text: "", attachmentCount: 0 });
+    setExpanded(false);
+  }, [setExpanded]);
+  const {
+    sessionRef,
+    status,
+    errorMessage,
+    ensureBlankSession,
+    handleWorkspaceSelected,
+    handleSessionSubmitted
+  } = useEmbeddedBlankSession({
+    getSessions,
+    getWorkspaces,
+    getUiWorkspace,
+    getLayout,
+    onSubmitted: handleSubmittedCallback
+  });
+  (0, import_react22.useEffect)(() => {
+    if (!expanded) return;
+    setWasEverOpened(true);
+    void ensureBlankSession();
+  }, [expanded, ensureBlankSession]);
+  (0, import_react22.useEffect)(() => {
+    if (!isDesktopActive && expanded) {
+      setExpanded(false);
+    }
+  }, [isDesktopActive, expanded, setExpanded]);
+  (0, import_react22.useEffect)(() => {
+    if (!expanded || typeof document === "undefined") return void 0;
+    const onCompStart = () => {
+      composingRef.current = true;
+    };
+    const onCompEnd = () => {
+      composingRef.current = false;
+      lastCompositionEndRef.current = Date.now();
+    };
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (event.defaultPrevented) return;
+      if (event.isComposing || event.keyCode === 229 || composingRef.current) return;
+      if (Date.now() - lastCompositionEndRef.current < 40) return;
+      if (hasOpenComposerPopover(dialogRef.current)) return;
+      event.preventDefault();
+      setExpanded(false);
+      pillRef.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("compositionstart", onCompStart, true);
+    document.addEventListener("compositionend", onCompEnd, true);
+    document.addEventListener("keydown", onKeyDown, false);
+    return () => {
+      document.removeEventListener("compositionstart", onCompStart, true);
+      document.removeEventListener("compositionend", onCompEnd, true);
+      document.removeEventListener("keydown", onKeyDown, false);
+    };
+  }, [expanded, setExpanded]);
+  (0, import_react22.useEffect)(() => {
+    if (!expanded) return void 0;
+    const timer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const editable = container.querySelector(
+        '[contenteditable="true"], textarea, input[type="text"]'
+      );
+      if (editable && document.activeElement !== editable) {
+        editable.focus({ preventScroll: true });
+      }
+    }, 90);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [expanded, sessionRef]);
+  const handleOpenPill = (0, import_react22.useCallback)(() => {
+    setExpanded(true);
+  }, [setExpanded]);
+  const handleCollapse = (0, import_react22.useCallback)(() => {
+    setExpanded(false);
+    pillRef.current?.focus({ preventScroll: true });
+  }, [setExpanded]);
+  const handleDraftInfoChange = (0, import_react22.useCallback)((info) => {
+    setDraftInfo(
+      (prev) => prev.text === info.text && prev.attachmentCount === info.attachmentCount ? prev : info
+    );
+  }, []);
+  const trimmedDraft = draftInfo.text.trim();
+  const hasDraft = trimmedDraft.length > 0 || draftInfo.attachmentCount > 0;
+  const pillPreviewLabel = (0, import_react22.useMemo)(() => {
+    if (trimmedDraft.length > 0) {
+      return `${t("spotlight.draftPrefix")}${truncatePreview(trimmedDraft)}`;
+    }
+    if (draftInfo.attachmentCount > 0) {
+      return `${t("spotlight.draftPrefix")}[${draftInfo.attachmentCount}]`;
+    }
+    return t("spotlight.placeholder");
+  }, [trimmedDraft, draftInfo.attachmentCount, t]);
+  const canMountComposer = Boolean(SessionProvider && renderSlot);
+  const shouldKeepSessionTreeMounted = canMountComposer && (expanded || wasEverOpened && sessionRef !== null);
+  const composerOwnerProps = (0, import_react22.useMemo)(
+    () => ({
+      onWorkspaceSelected: handleWorkspaceSelected,
+      onDraftInfoChange: handleDraftInfoChange,
+      onSessionSubmitted: handleSessionSubmitted,
+      expanded
+    }),
+    [handleWorkspaceSelected, handleDraftInfoChange, handleSessionSubmitted, expanded]
+  );
+  const renderComposerTree = () => {
+    if (!shouldKeepSessionTreeMounted || !SessionProvider || !renderSlot) return null;
+    const slotNode = renderSlot(LAUNCHPAD_COMPOSER_SLOT, composerOwnerProps);
+    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+      SessionProvider,
+      {
+        session: sessionRef ?? void 0,
+        empty: () => renderSlot(LAUNCHPAD_COMPOSER_SLOT, composerOwnerProps),
+        children: slotNode
+      }
+    );
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(import_jsx_runtime16.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+      "div",
+      {
+        className: `dsh-lp-spotlight-dock${expanded ? " is-expanded" : ""}`,
+        "data-color-scheme": colorScheme,
+        children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+          "button",
+          {
+            ref: pillRef,
+            type: "button",
+            className: `dsh-lp-spotlight-pill${hasDraft ? " has-draft" : ""}`,
+            "aria-label": t("spotlight.openAria"),
+            "aria-expanded": expanded,
+            "aria-haspopup": "dialog",
+            onClick: handleOpenPill,
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-pill-leading", "aria-hidden": "true", children: hasDraft ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-draft-dot" }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 18 18", width: "15", height: "15", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+                "path",
+                {
+                  d: "M9 2.25L10.65 6.85L15.25 8.5L10.65 10.15L9 14.75L7.35 10.15L2.75 8.5L7.35 6.85L9 2.25Z",
+                  stroke: "currentColor",
+                  strokeWidth: "1.45",
+                  strokeLinejoin: "round"
+                }
+              ) }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-pill-text", children: pillPreviewLabel }),
+              draftInfo.attachmentCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("span", { className: "dsh-lp-spotlight-attach-badge", "aria-hidden": "true", children: [
+                "+",
+                draftInfo.attachmentCount
+              ] }),
+              shortcutHint && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("kbd", { className: "dsh-lp-spotlight-kbd", "aria-hidden": "true", children: shortcutHint })
+            ]
+          }
+        )
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+      "div",
+      {
+        className: `dsh-lp-spotlight-backdrop${expanded ? " is-open" : ""}`,
+        "data-color-scheme": colorScheme,
+        "aria-hidden": !expanded,
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) {
+            handleCollapse();
+          }
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+          "div",
+          {
+            ref: dialogRef,
+            className: `dsh-lp-spotlight-sheet${expanded ? " is-open" : ""}`,
+            role: "dialog",
+            "aria-modal": expanded,
+            "aria-label": t("spotlight.openAria"),
+            "data-spotlight-dialog": "true",
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-spotlight-sheet-bar", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-spotlight-sheet-badge", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+                    "path",
+                    {
+                      d: "M8 1.8L9.5 6L13.7 7.5L9.5 9L8 13.2L6.5 9L2.3 7.5L6.5 6L8 1.8Z",
+                      stroke: "currentColor",
+                      strokeWidth: "1.4",
+                      strokeLinejoin: "round"
+                    }
+                  ) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: t("spotlight.placeholder") })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-spotlight-sheet-controls", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-esc-hint", children: t("spotlight.escHint") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-lp-icon-close-btn",
+                      "aria-label": t("spotlight.closeAria"),
+                      onClick: handleCollapse,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+                        "path",
+                        {
+                          d: "M4 4l8 8M12 4l-8 8",
+                          stroke: "currentColor",
+                          strokeWidth: "1.6",
+                          strokeLinecap: "round"
+                        }
+                      ) })
+                    }
+                  )
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-spotlight-sheet-body", children: [
+                expanded && status === "loading" && sessionRef === null && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.loading") }),
+                expanded && status === "error" && errorMessage && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status is-error", role: "alert", children: errorMessage }),
+                canMountComposer ? renderComposerTree() : expanded && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.noWorkspaceHint") })
+              ] })
+            ]
+          }
+        )
+      }
+    )
+  ] });
+}
+
+// src/client/shortcuts/shortcut-controller.ts
+function toggleLaunchpadPanel(layout) {
+  if (!layout) return;
+  const active = layout.panelInfo.getSnapshot().activePanelId;
+  if (active === LAUNCHPAD_PANEL_ID) {
+    layout.selectPanel(null);
+  } else {
+    layout.selectPanel(LAUNCHPAD_PANEL_ID);
+  }
+}
+function formatShortcutKeys(keys, platform = "macos") {
+  if (keys.length === 0) return "";
+  if (platform === "macos") {
+    return keys.join("");
+  }
+  return keys.join(" ").replace(/\s*\+\s*/gu, "+");
+}
+function getLaunchpadShortcutHint(shortcuts) {
+  if (!shortcuts) return void 0;
+  const entry = shortcuts.catalog.getSnapshot().find((row) => row.id === LAUNCHPAD_SHORTCUT_ID);
+  if (!entry || entry.keys.length === 0) return void 0;
+  return formatShortcutKeys(entry.keys, shortcuts.platform);
+}
+function registerLaunchpadShortcut(ctx, t) {
+  const shortcuts = ctx.get("shortcuts");
+  if (!shortcuts) return () => {
+  };
+  try {
+    return shortcuts.register({
+      id: LAUNCHPAD_SHORTCUT_ID,
+      label: () => t("shortcut.commandLabel"),
+      aliases: ["launchpad", "desktop", "home", "\u684C\u9762", "\u5E94\u7528\u684C\u9762"],
+      defaults: LAUNCHPAD_DEFAULT_SHORTCUTS,
+      regions: ["page", "editable"],
+      modals: ["sidebar"],
+      resolve: ({ modal }) => {
+        if (modal !== null && modal !== "sidebar") {
+          return { status: "pass" };
+        }
+        return {
+          status: "handled",
+          run: () => {
+            toggleLaunchpadPanel(ctx.get("layout") ?? ctx.layout);
+          }
+        };
+      }
+    });
+  } catch (error) {
+    console.warn("[dsh-launchpad] failed to register launchpad.open shortcut:", error);
+    return () => {
+    };
+  }
+}
+
+// src/client/shortcuts/ShortcutRecorder.tsx
+var import_react23 = require("react");
+var import_jsx_runtime17 = require("react/jsx-runtime");
+var EMPTY_CATALOG = [];
+var FALLBACK_CONFIG = {
+  revision: "",
+  sequence: 0,
+  status: "loading",
+  error: null,
+  usingDefaults: true
+};
+var MODIFIER_CODE_RE = /^(Control|Alt|Shift|Meta)(Left|Right)$/u;
+function issueMessage(issue, t) {
+  switch (issue) {
+    case "reserved":
+      return t("shortcut.invalidReserved");
+    case "unsupported-browser":
+      return t("shortcut.invalidBrowser");
+    case "modifier-required":
+      return t("shortcut.invalidModifier");
+    case "unsupported-key":
+      return t("shortcut.invalidKey");
+  }
+}
+async function executeEditPlan(shortcuts, operations) {
+  let revision = shortcuts.config.getSnapshot().revision;
+  for (const op of operations) {
+    let result = await shortcuts.edit(op, revision);
+    if (result.status === "stale") {
+      revision = result.snapshot.revision;
+      result = await shortcuts.edit(op, revision);
+    }
+    if (result.status !== "saved") {
+      return { ok: false, failedResult: result };
+    }
+    revision = result.snapshot.revision;
+  }
+  return { ok: true };
+}
+function ShortcutRecorder({
+  shortcuts,
+  displacedShortcuts,
+  onSaveDisplacedShortcuts,
+  onNotify,
+  colorScheme = "dark",
+  t
+}) {
+  const catalog = (0, import_react23.useSyncExternalStore)(
+    (listener) => shortcuts ? shortcuts.catalog.subscribe(listener) : () => {
+    },
+    () => shortcuts ? shortcuts.catalog.getSnapshot() : EMPTY_CATALOG,
+    () => EMPTY_CATALOG
+  );
+  const config = (0, import_react23.useSyncExternalStore)(
+    (listener) => shortcuts ? shortcuts.config.subscribe(listener) : () => {
+    },
+    () => shortcuts ? shortcuts.config.getSnapshot() : FALLBACK_CONFIG,
+    () => FALLBACK_CONFIG
+  );
+  const [isRecording, setIsRecording] = (0, import_react23.useState)(false);
+  const [busy, setBusy] = (0, import_react23.useState)(false);
+  const [livePreviewKeys, setLivePreviewKeys] = (0, import_react23.useState)([]);
+  const [feedback, setFeedback] = (0, import_react23.useState)(null);
+  const [pendingConflict, setPendingConflict] = (0, import_react23.useState)(null);
+  const mountedRef = (0, import_react23.useRef)(true);
+  const recordingActiveRef = (0, import_react23.useRef)(false);
+  const busyRef = (0, import_react23.useRef)(false);
+  const toastTimerRef = (0, import_react23.useRef)(null);
+  const recorderBtnRef = (0, import_react23.useRef)(null);
+  const conflictRef = (0, import_react23.useRef)(null);
+  useFocusTrap(pendingConflict !== null, conflictRef);
+  const selfEntry = catalog.find((row) => row.id === LAUNCHPAD_SHORTCUT_ID);
+  const runtime = shortcuts?.runtime ?? "web";
+  const platform = shortcuts?.platform ?? "macos";
+  const desktopChords = runtime === "desktop" && (platform === "macos" || platform === "windows");
+  const showFeedback = (0, import_react23.useCallback)(
+    (text, tone, autoClearMs) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (mountedRef.current) {
+        setFeedback({ text, tone });
+      }
+      if (tone !== "error") {
+        onNotify?.(text, tone);
+      }
+      if (autoClearMs && autoClearMs > 0) {
+        toastTimerRef.current = window.setTimeout(() => {
+          toastTimerRef.current = null;
+          if (mountedRef.current) {
+            setFeedback((prev) => prev?.text === text ? null : prev);
+          }
+        }, autoClearMs);
+      }
+    },
+    [onNotify]
+  );
+  const stopRecording = (0, import_react23.useCallback)(async () => {
+    const wasActive = recordingActiveRef.current;
+    recordingActiveRef.current = false;
+    if (mountedRef.current) {
+      setIsRecording(false);
+      setLivePreviewKeys([]);
+    }
+    if (wasActive && shortcuts) {
+      try {
+        await shortcuts.recording(false);
+      } catch {
+      }
+    }
+  }, [shortcuts]);
+  (0, import_react23.useEffect)(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (recordingActiveRef.current && shortcuts) {
+        recordingActiveRef.current = false;
+        void shortcuts.recording(false).catch(() => {
+        });
+      }
+    };
+  }, [shortcuts]);
+  const commitBinding = (0, import_react23.useCallback)(
+    async (candidate, conflicts) => {
+      if (!shortcuts || busyRef.current) return;
+      busyRef.current = true;
+      if (mountedRef.current) setBusy(true);
+      try {
+        await stopRecording();
+        const ops = planShortcutOverwrite(candidate, conflicts, LAUNCHPAD_SHORTCUT_ID);
+        const outcome = await executeEditPlan(shortcuts, ops);
+        if (!outcome.ok) {
+          showFeedback(t("shortcut.saveFailed"), "error");
+          return;
+        }
+        if (conflicts.length > 0) {
+          const nextDisplaced = recordDisplacedShortcuts(
+            displacedShortcuts,
+            conflicts,
+            LAUNCHPAD_SHORTCUT_ID
+          );
+          onSaveDisplacedShortcuts(nextDisplaced);
+        }
+        if (mountedRef.current) setPendingConflict(null);
+        showFeedback(t("shortcut.saved"), "success", 3600);
+      } catch {
+        showFeedback(t("shortcut.saveFailed"), "error");
+      } finally {
+        busyRef.current = false;
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [shortcuts, stopRecording, displacedShortcuts, onSaveDisplacedShortcuts, showFeedback, t]
+  );
+  const handleCapturedCandidate = (0, import_react23.useCallback)(
+    (candidate) => {
+      if (!shortcuts || busyRef.current) return;
+      let described;
+      try {
+        described = shortcuts.describeBinding(candidate);
+      } catch {
+        showFeedback(t("shortcut.invalidKey"), "error");
+        void stopRecording();
+        return;
+      }
+      const classification = classifyShortcutCandidate(
+        described,
+        shortcuts.catalog.getSnapshot(),
+        shortcuts.fixedCatalog.getSnapshot(),
+        LAUNCHPAD_SHORTCUT_ID
+      );
+      switch (classification.kind) {
+        case "invalid":
+          showFeedback(issueMessage(classification.issue, t), "error");
+          void stopRecording();
+          return;
+        case "fixed": {
+          const names = classification.conflictLabels.join(" / ");
+          showFeedback(t("shortcut.fixedError", { names }), "error");
+          void stopRecording();
+          return;
+        }
+        case "editable-conflict": {
+          const keysLabel = formatShortcutKeys(described.keys, shortcuts.platform);
+          void stopRecording();
+          if (mountedRef.current) {
+            setFeedback(null);
+            setPendingConflict({
+              candidate,
+              keysLabel,
+              conflicts: classification.conflicts
+            });
+          }
+          return;
+        }
+        case "clear": {
+          if (shortcuts.config.getSnapshot().status !== "ready") {
+            showFeedback(t("shortcut.saveFailed"), "error");
+            void stopRecording();
+            return;
+          }
+          void commitBinding(candidate, []);
+          return;
+        }
+      }
+    },
+    [shortcuts, showFeedback, stopRecording, commitBinding, t]
+  );
+  const captureHandlerRef = (0, import_react23.useRef)(handleCapturedCandidate);
+  captureHandlerRef.current = handleCapturedCandidate;
+  (0, import_react23.useEffect)(() => {
+    if (!isRecording || !shortcuts || typeof document === "undefined") return void 0;
+    let composing = false;
+    let dead = false;
+    let blocked = false;
+    let pending = null;
+    const held = /* @__PURE__ */ new Set();
+    const resetCapture = () => {
+      pending = null;
+      held.clear();
+      blocked = false;
+      dead = false;
+      if (mountedRef.current) setLivePreviewKeys([]);
+    };
+    const onCompStart = () => {
+      composing = true;
+      if (desktopChords) resetCapture();
+    };
+    const onCompEnd = () => {
+      composing = false;
+    };
+    const onKeyDown = (event) => {
+      if (composing || event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) {
+        if (desktopChords) resetCapture();
+        return;
+      }
+      if (event.key === "Escape" && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat && !busyRef.current) {
+          void stopRecording();
+        }
+        return;
+      }
+      const commandDeadKey = runtime === "web" && platform === "macos" && event.code === "KeyN" && event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey;
+      if (event.key === "Dead" && !commandDeadKey) {
+        if (desktopChords) resetCapture();
+        dead = true;
+        return;
+      }
+      if (dead) {
+        dead = false;
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (busyRef.current || event.repeat) return;
+      const modifiers = [];
+      if (event.ctrlKey) modifiers.push("control");
+      if (event.altKey) modifiers.push("alt");
+      if (event.shiftKey) modifiers.push("shift");
+      if (event.metaKey) modifiers.push("meta");
+      if (MODIFIER_CODE_RE.test(event.code)) {
+        if (desktopChords && pending !== null) {
+          resetCapture();
+        }
+        return;
+      }
+      if (desktopChords) {
+        held.add(event.code);
+        if (blocked) return;
+        if (held.size > 2) {
+          blocked = true;
+          pending = null;
+          showFeedback(t("shortcut.invalidKey"), "error");
+          return;
+        }
+      }
+      try {
+        const extraCodes = desktopChords ? [...held].filter((code) => code !== event.code) : [];
+        const rawCandidate = {
+          code: event.code,
+          ...extraCodes[0] !== void 0 ? { secondCode: extraCodes[0] } : {},
+          modifiers
+        };
+        const described = shortcuts.describeBinding(rawCandidate);
+        pending = described.binding;
+        if (mountedRef.current) {
+          setLivePreviewKeys(described.keys);
+          setFeedback(null);
+        }
+      } catch {
+        blocked = desktopChords;
+        pending = null;
+        showFeedback(t("shortcut.invalidKey"), "error");
+      }
+    };
+    const onKeyUp = (event) => {
+      held.delete(event.code);
+      if (desktopChords) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      const modifierOfCode = event.code.replace(/(Left|Right)$/u, "").toLowerCase();
+      const ready = pending !== null && (pending.code === event.code || pending.secondCode === event.code || pending.modifiers.some((mod) => mod === modifierOfCode)) ? pending : null;
+      if (ready !== null) {
+        pending = null;
+        blocked = desktopChords;
+      }
+      if (desktopChords && (held.size === 0 || platform === "macos" && /^Meta(Left|Right)$/u.test(event.code))) {
+        held.clear();
+        blocked = false;
+      }
+      if (ready !== null) {
+        captureHandlerRef.current(ready);
+      }
+    };
+    const onBlur = () => {
+      resetCapture();
+    };
+    document.addEventListener("compositionstart", onCompStart, true);
+    document.addEventListener("compositionend", onCompEnd, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("compositionstart", onCompStart, true);
+      document.removeEventListener("compositionend", onCompEnd, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [isRecording, shortcuts, runtime, platform, desktopChords, stopRecording, showFeedback, t]);
+  (0, import_react23.useEffect)(() => {
+    if (pendingConflict === null || typeof document === "undefined") return void 0;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape" && !busyRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        setPendingConflict(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [pendingConflict]);
+  const handleStartRecording = async () => {
+    if (!shortcuts || busyRef.current) return;
+    setFeedback(null);
+    setPendingConflict(null);
+    try {
+      await shortcuts.recording(true);
+      if (!mountedRef.current) {
+        void shortcuts.recording(false).catch(() => {
+        });
+        return;
+      }
+      recordingActiveRef.current = true;
+      setIsRecording(true);
+      recorderBtnRef.current?.focus({ preventScroll: true });
+    } catch {
+      recordingActiveRef.current = false;
+      if (mountedRef.current) setIsRecording(false);
+      showFeedback(t("shortcut.saveFailed"), "error");
+    }
+  };
+  const handleRestoreDefaults = async () => {
+    if (!shortcuts || busyRef.current) return;
+    busyRef.current = true;
+    if (mountedRef.current) {
+      setBusy(true);
+      setPendingConflict(null);
+    }
+    try {
+      await stopRecording();
+      const currentCatalog = shortcuts.catalog.getSnapshot();
+      const plan = planRestoreDefaults(displacedShortcuts, currentCatalog, LAUNCHPAD_SHORTCUT_ID);
+      const outcome = await executeEditPlan(shortcuts, plan.operations);
+      if (!outcome.ok) {
+        showFeedback(t("shortcut.saveFailed"), "error");
+        return;
+      }
+      onSaveDisplacedShortcuts([]);
+      if (plan.restoredCommandIds.length > 0) {
+        const labelById = new Map(currentCatalog.map((row) => [row.id, row.label]));
+        const restoredLabels = plan.restoredCommandIds.map((id) => labelById.get(id) ?? id);
+        showFeedback(
+          t("shortcut.restoredWithDisplaced", { names: restoredLabels.join(" / ") }),
+          "success",
+          4800
+        );
+      } else {
+        showFeedback(t("shortcut.restored"), "success", 3600);
+      }
+    } catch {
+      showFeedback(t("shortcut.saveFailed"), "error");
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) setBusy(false);
+    }
+  };
+  const currentKeys = selfEntry?.keys ?? [];
+  const canRestore = Boolean(selfEntry?.modified || displacedShortcuts.length > 0);
+  const serviceReady = Boolean(shortcuts) && config.status === "ready";
+  const conflictLabelSummary = pendingConflict ? pendingConflict.conflicts.map((item) => item.label).join(" / ") : "";
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+    "div",
+    {
+      className: "dsh-lp-shortcut-card",
+      "data-color-scheme": colorScheme,
+      "data-shortcut-modal": isRecording ? "shortcut-edit" : void 0,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-info", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-label", children: t("shortcut.sectionTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-desc", children: t("shortcut.sectionDesc") })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-keycaps", "aria-label": t("shortcut.current"), children: isRecording ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-shortcut-recording-pill", children: livePreviewKeys.length > 0 ? formatShortcutKeys(livePreviewKeys, platform) : t("shortcut.recording") }) : currentKeys.length > 0 ? currentKeys.map((token, index) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "kbd",
+            {
+              className: token === "+" ? "dsh-lp-kbd-sep" : "dsh-lp-kbd",
+              children: token
+            },
+            `${token}-${index}`
+          )) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-shortcut-unassigned", children: t("shortcut.unassigned") }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-actions", children: [
+          !isRecording ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              ref: recorderBtnRef,
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+              disabled: !serviceReady || busy,
+              onClick: () => {
+                void handleStartRecording();
+              },
+              children: t("shortcut.change")
+            }
+          ) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              ref: recorderBtnRef,
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle is-recording",
+              onClick: () => {
+                void stopRecording();
+              },
+              children: t("shortcut.cancelRecording")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+              disabled: !serviceReady || busy || !canRestore,
+              onClick: () => {
+                void handleRestoreDefaults();
+              },
+              children: t("shortcut.restoreDefaults")
+            }
+          )
+        ] }),
+        displacedShortcuts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-displaced-note", children: t("shortcut.displacedNote", { count: displacedShortcuts.length }) }),
+        feedback !== null && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          "div",
+          {
+            className: `dsh-lp-inline-notice is-${feedback.tone}`,
+            role: feedback.tone === "error" ? "alert" : "status",
+            children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: feedback.text })
+          }
+        ),
+        pendingConflict !== null && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          "div",
+          {
+            className: "dsh-lp-modal-backdrop",
+            role: "presentation",
+            onClick: () => {
+              if (!busy) setPendingConflict(null);
+            },
+            children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+              "div",
+              {
+                ref: conflictRef,
+                className: "dsh-lp-modal dsh-lp-conflict-modal",
+                role: "alertdialog",
+                "aria-modal": "true",
+                "aria-label": t("shortcut.conflictTitle"),
+                onClick: (event) => {
+                  event.stopPropagation();
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("h3", { className: "dsh-lp-conflict-title", children: t("shortcut.conflictTitle") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { className: "dsh-lp-conflict-body", children: t("shortcut.conflictBody", {
+                    keys: pendingConflict.keysLabel,
+                    label: conflictLabelSummary
+                  }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-conflict-actions", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+                        disabled: busy,
+                        onClick: () => {
+                          setPendingConflict(null);
+                        },
+                        children: t("shortcut.conflictCancel")
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+                        disabled: busy,
+                        onClick: () => {
+                          void commitBinding(pendingConflict.candidate, pendingConflict.conflicts);
+                        },
+                        children: t("shortcut.conflictConfirm")
+                      }
+                    )
+                  ] })
+                ]
+              }
+            )
+          }
+        )
+      ]
+    }
+  );
+}
+
+// src/client/settings/WallpaperControls.tsx
+var import_react24 = require("react");
+var import_jsx_runtime18 = require("react/jsx-runtime");
+var ALLOWED_MIME_SET = new Set(WALLPAPER_ALLOWED_MIMES);
+var EXT_TO_MIME = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif"
+};
+var EDGE_COLOR_SWATCHES = [
+  "#10141c",
+  "#090b10",
+  "#1c202a",
+  "#252b3b",
+  "#f4f5f7",
+  "#e6ebf2"
+];
+function resolveUploadMime(file) {
+  const normalized = file.type.toLowerCase().trim();
+  if (ALLOWED_MIME_SET.has(normalized)) {
+    return normalized;
+  }
+  const lowerName = file.name.toLowerCase();
+  for (const [ext, mime] of Object.entries(EXT_TO_MIME)) {
+    if (lowerName.endsWith(ext)) return mime;
+  }
+  return null;
+}
+function presetLabelKey(preset) {
+  switch (preset) {
+    case "minimal":
+      return "settings.preset.minimal";
+    case "glow":
+      return "settings.preset.glow";
+    case "dotgrid":
+      return "settings.preset.dotgrid";
+  }
+}
+function fitModeLabelKey(mode) {
+  switch (mode) {
+    case "fill":
+      return "settings.wallpaper.fit.fill";
+    case "fit":
+      return "settings.wallpaper.fit.fit";
+    case "stretch":
+      return "settings.wallpaper.fit.stretch";
+    case "tile":
+      return "settings.wallpaper.fit.tile";
+    case "center":
+      return "settings.wallpaper.fit.center";
+  }
+}
+function FitModeGlyph({ mode }) {
+  switch (mode) {
+    case "fill":
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "3", y: "3", width: "18", height: "12", rx: "1.5", fill: "currentColor", fillOpacity: "0.28" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("path", { d: "M5 13l4.2-4.6 3 3.2 2.4-2.5L19 13H5Z", fill: "currentColor" })
+      ] });
+    case "fit":
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "5", y: "3.2", width: "14", height: "11.6", rx: "1.4", fill: "currentColor", fillOpacity: "0.3", stroke: "currentColor", strokeWidth: "1" })
+      ] });
+    case "stretch":
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("path", { d: "M5 9h14M5 9l2.5-2.2M5 9l2.5 2.2M19 9l-2.5-2.2M19 9l-2.5 2.2", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round", strokeLinejoin: "round" })
+      ] });
+    case "tile":
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "4", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "13", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "4", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "13", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" })
+      ] });
+    case "center":
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "7.5", y: "5", width: "9", height: "8", rx: "1.5", fill: "currentColor", fillOpacity: "0.45", stroke: "currentColor", strokeWidth: "1" })
+      ] });
+  }
+}
+function PresetPreview({
+  preset,
+  colorScheme
+}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-preset-thumb dsh-lp-preset-thumb--${preset}`,
+      "data-color-scheme": colorScheme,
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-preset-thumb-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {})
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-preset-thumb-pill" })
+      ]
+    }
+  );
+}
+function parseErrorPayload(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed === "object" && parsed !== null && parsed.ok === false) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function WallpaperControls({
+  background,
+  wallpaperMissing = false,
+  onUpdateBackground,
+  onWallpaperMissingChange,
+  colorScheme = "dark",
+  t
+}) {
+  const fileInputRef = (0, import_react24.useRef)(null);
+  const [dragOver, setDragOver] = (0, import_react24.useState)(false);
+  const [uploading, setUploading] = (0, import_react24.useState)(false);
+  const [removing, setRemoving] = (0, import_react24.useState)(false);
+  const [confirmRemove, setConfirmRemove] = (0, import_react24.useState)(false);
+  const [errorMessage, setErrorMessage] = (0, import_react24.useState)(null);
+  const [localMissing, setLocalMissing] = (0, import_react24.useState)(false);
+  const scrimId = (0, import_react24.useId)();
+  const blurId = (0, import_react24.useId)();
+  const colorId = (0, import_react24.useId)();
+  const onMissingChangeRef = (0, import_react24.useRef)(onWallpaperMissingChange);
+  onMissingChangeRef.current = onWallpaperMissingChange;
+  const backgroundRef = (0, import_react24.useRef)(background);
+  backgroundRef.current = background;
+  const uploadingRef = (0, import_react24.useRef)(false);
+  (0, import_react24.useEffect)(() => {
+    if (background.mode !== "image" || background.imageVersion <= 0) {
+      setLocalMissing(false);
+      return void 0;
+    }
+    let cancelled = false;
+    const url = buildWallpaperUrl(background.imageVersion);
+    void fetch(url, { method: "HEAD" }).then(async (res) => {
+      await res.text().catch(() => "");
+      if (cancelled) return;
+      const missing = res.status === 404;
+      setLocalMissing(missing);
+      onMissingChangeRef.current?.(missing);
+    }).catch(() => {
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [background.mode, background.imageVersion]);
+  const effectiveMissing = (wallpaperMissing || localMissing) && background.mode === "image";
+  const hasWallpaperImage = background.mode === "image" && background.imageVersion > 0 && !effectiveMissing;
+  (0, import_react24.useEffect)(() => {
+    if (background.mode !== "image" || background.imageVersion <= 0) {
+      setConfirmRemove(false);
+    }
+  }, [background.mode, background.imageVersion]);
+  const uploadFile = (0, import_react24.useCallback)(
+    async (file) => {
+      if (uploadingRef.current) return;
+      setErrorMessage(null);
+      const mime = resolveUploadMime(file);
+      if (mime === null) {
+        setErrorMessage(t("settings.wallpaper.invalidType"));
+        return;
+      }
+      if (file.size > WALLPAPER_MAX_BYTES) {
+        setErrorMessage(t("settings.wallpaper.tooLarge"));
+        return;
+      }
+      if (file.size === 0) {
+        setErrorMessage(t("settings.wallpaper.invalidType"));
+        return;
+      }
+      uploadingRef.current = true;
+      setUploading(true);
+      try {
+        const res = await fetch(WALLPAPER_API_PATH, {
+          method: "POST",
+          headers: { "Content-Type": mime },
+          body: file
+        });
+        if (!res.ok) {
+          const rawText = await res.text().catch(() => "");
+          const payload = parseErrorPayload(rawText);
+          if (res.status === 413 || payload?.error === "file_too_large") {
+            setErrorMessage(t("settings.wallpaper.tooLarge"));
+          } else if (res.status === 415 || payload?.error === "unsupported_media_type" || payload?.error === "invalid_image") {
+            setErrorMessage(t("settings.wallpaper.invalidType"));
+          } else {
+            setErrorMessage(
+              t("settings.wallpaper.uploadFailed", {
+                reason: payload?.message ?? `HTTP ${res.status}`
+              })
+            );
+          }
+          return;
+        }
+        await res.text().catch(() => "");
+        setLocalMissing(false);
+        onWallpaperMissingChange?.(false);
+        onUpdateBackground({
+          mode: "image",
+          // Use a monotonic cache-busting value derived from the latest known
+          // version and the wall clock so concurrent tabs cannot collide on an
+          // immutable `?v=` URL.
+          imageVersion: Math.max(backgroundRef.current.imageVersion + 1, Date.now())
+        });
+      } catch (error) {
+        setErrorMessage(
+          t("settings.wallpaper.uploadFailed", {
+            reason: error instanceof Error ? error.message : String(error)
+          })
+        );
+      } finally {
+        uploadingRef.current = false;
+        setUploading(false);
+      }
+    },
+    [background.imageVersion, onUpdateBackground, onWallpaperMissingChange, t]
+  );
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (uploadingRef.current) return;
+    if (file) {
+      void uploadFile(file);
+    }
+  };
+  const handleDrop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragOver(false);
+    if (uploadingRef.current) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void uploadFile(file);
+    }
+  };
+  const handleRemoveWallpaper = async () => {
+    if (uploadingRef.current || removing) return;
+    setRemoving(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(WALLPAPER_API_PATH, { method: "DELETE" });
+      const rawText = await res.text().catch(() => "");
+      if (!res.ok) {
+        const payload = parseErrorPayload(rawText);
+        setErrorMessage(
+          t("settings.wallpaper.removeFailed", {
+            reason: payload?.message ?? `HTTP ${res.status}`
+          })
+        );
+        return;
+      }
+      setLocalMissing(false);
+      onWallpaperMissingChange?.(false);
+      setConfirmRemove(false);
+      onUpdateBackground({ mode: "preset" });
+    } catch (error) {
+      setErrorMessage(
+        t("settings.wallpaper.removeFailed", {
+          reason: error instanceof Error ? error.message : String(error)
+        })
+      );
+    } finally {
+      setRemoving(false);
+    }
+  };
+  const scrimPercent = Math.round(Math.min(0.6, Math.max(0, background.scrimOpacity)) * 100);
+  const blurPx = Math.round(Math.min(16, Math.max(0, background.blurPx)));
+  const showEdgeColor = background.imageFit === "fit" || background.imageFit === "center";
+  const showRemoveWallpaper = background.mode === "image" && background.imageVersion > 0;
+  const wallpaperPreviewUrl = buildWallpaperUrl(background.imageVersion);
+  const previewLayerStyle = buildWallpaperLayerStyle(
+    { ...background, blurPx: 0 },
+    wallpaperPreviewUrl
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-controls", "data-color-scheme": colorScheme, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", "aria-label": t("settings.backgroundTitle"), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          "aria-selected": background.mode === "preset",
+          className: `dsh-lp-segmented-btn${background.mode === "preset" ? " is-active" : ""}`,
+          onClick: () => {
+            onUpdateBackground({ mode: "preset" });
+          },
+          children: t("settings.modePreset")
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          "aria-selected": background.mode === "image",
+          className: `dsh-lp-segmented-btn${background.mode === "image" ? " is-active" : ""}`,
+          onClick: () => {
+            onUpdateBackground({ mode: "image" });
+          },
+          children: t("settings.modeImage")
+        }
+      )
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-preset-grid", role: "radiogroup", "aria-label": t("settings.modePreset"), children: BACKGROUND_PRESETS.map((preset) => {
+      const active = background.mode === "preset" && background.preset === preset;
+      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+        "button",
+        {
+          type: "button",
+          role: "radio",
+          "aria-checked": active,
+          className: `dsh-lp-preset-card${active ? " is-active" : ""}`,
+          onClick: () => {
+            onUpdateBackground({ mode: "preset", preset });
+          },
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(PresetPreview, { preset, colorScheme }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-preset-name", children: t(presetLabelKey(preset)) })
+          ]
+        },
+        preset
+      );
+    }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-upload-block", children: [
+      effectiveMissing && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-inline-notice is-warn", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.wallpaper.missingNotice") }) }),
+      errorMessage && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-inline-notice is-error", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: errorMessage }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+        "div",
+        {
+          className: `dsh-lp-wp-dropzone${dragOver ? " is-drag-over" : ""}${hasWallpaperImage ? " has-image" : ""}`,
+          onDragOver: (event) => {
+            event.preventDefault();
+            setDragOver(true);
+          },
+          onDragLeave: () => {
+            setDragOver(false);
+          },
+          onDrop: handleDrop,
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+              "input",
+              {
+                ref: fileInputRef,
+                type: "file",
+                accept: WALLPAPER_ALLOWED_MIMES.join(","),
+                hidden: true,
+                onChange: handleFileChange
+              }
+            ),
+            hasWallpaperImage && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-wp-thumb", style: previewLayerStyle, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+              "img",
+              {
+                src: wallpaperPreviewUrl,
+                alt: "",
+                className: "dsh-lp-sr-only",
+                onError: () => {
+                  setLocalMissing(true);
+                  onWallpaperMissingChange?.(true);
+                }
+              }
+            ) }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-dropzone-body", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-wp-dropzone-hint", children: uploading ? t("settings.wallpaper.uploading") : t("settings.wallpaper.dropHint") }),
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-dropzone-actions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+                    disabled: uploading || removing,
+                    onClick: () => {
+                      fileInputRef.current?.click();
+                    },
+                    children: hasWallpaperImage ? t("settings.wallpaper.replace") : t("settings.wallpaper.upload")
+                  }
+                ),
+                showRemoveWallpaper && !confirmRemove && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger",
+                    disabled: uploading || removing,
+                    onClick: () => {
+                      setConfirmRemove(true);
+                    },
+                    children: t("settings.wallpaper.remove")
+                  }
+                )
+              ] })
+            ] })
+          ]
+        }
+      ),
+      showRemoveWallpaper && confirmRemove && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-remove-confirm", role: "group", "aria-label": t("settings.wallpaper.remove"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-inline-notice is-warn", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.wallpaper.removeConfirmHint") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-dropzone-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger",
+              disabled: uploading || removing,
+              onClick: () => {
+                void handleRemoveWallpaper();
+              },
+              children: t("settings.wallpaper.removeConfirm")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+              disabled: removing,
+              onClick: () => {
+                setConfirmRemove(false);
+              },
+              children: t("settings.wallpaper.removeCancel")
+            }
+          )
+        ] })
+      ] })
+    ] }),
+    background.mode === "image" && background.imageVersion > 0 && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tuning", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-field-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.fitLabel") }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+          "div",
+          {
+            className: "dsh-lp-fit-modes",
+            role: "radiogroup",
+            "aria-label": t("settings.wallpaper.fitLabel"),
+            children: WALLPAPER_FIT_MODES.map((fit) => {
+              const active = background.imageFit === fit;
+              return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  role: "radio",
+                  "aria-checked": active,
+                  className: `dsh-lp-fit-btn${active ? " is-active" : ""}`,
+                  onClick: () => {
+                    onUpdateBackground({ imageFit: fit });
+                  },
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(FitModeGlyph, { mode: fit }),
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t(fitModeLabelKey(fit)) })
+                  ]
+                },
+                fit
+              );
+            })
+          }
+        )
+      ] }),
+      showEdgeColor && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-field-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: colorId, children: t("settings.wallpaper.edgeColor") }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-edge-colors", children: [
+          EDGE_COLOR_SWATCHES.map((hex) => {
+            const active = background.imageBgColor.toLowerCase() === hex;
+            return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+              "button",
+              {
+                type: "button",
+                className: `dsh-lp-color-swatch${active ? " is-active" : ""}`,
+                style: { backgroundColor: hex },
+                "aria-label": hex,
+                "aria-pressed": active,
+                onClick: () => {
+                  onUpdateBackground({ imageBgColor: hex });
+                }
+              },
+              hex
+            );
+          }),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("label", { className: "dsh-lp-color-picker-wrap", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+              "input",
+              {
+                id: colorId,
+                type: "color",
+                className: "dsh-lp-color-input",
+                value: background.imageBgColor,
+                onChange: (event) => {
+                  onUpdateBackground({ imageBgColor: event.target.value });
+                }
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-color-hex", children: background.imageBgColor })
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: scrimId, children: t("settings.wallpaper.scrimOpacity") }),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+            scrimPercent,
+            "%"
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+          "input",
+          {
+            id: scrimId,
+            type: "range",
+            className: "dsh-lp-range",
+            min: 0,
+            max: 60,
+            step: 1,
+            value: scrimPercent,
+            onChange: (event) => {
+              const nextPct = Number(event.target.value);
+              if (Number.isFinite(nextPct)) {
+                onUpdateBackground({ scrimOpacity: Math.round(nextPct) / 100 });
+              }
+            }
+          }
+        )
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: blurId, children: t("settings.wallpaper.blurPx") }),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+            blurPx,
+            "px"
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+          "input",
+          {
+            id: blurId,
+            type: "range",
+            className: "dsh-lp-range",
+            min: 0,
+            max: 16,
+            step: 1,
+            value: blurPx,
+            onChange: (event) => {
+              const nextPx = Number(event.target.value);
+              if (Number.isFinite(nextPx)) {
+                onUpdateBackground({ blurPx: Math.round(nextPx) });
+              }
+            }
+          }
+        )
+      ] })
+    ] })
+  ] });
+}
+
+// src/client/settings/DesktopManagerModal.tsx
+var import_react25 = require("react");
+var import_jsx_runtime19 = require("react/jsx-runtime");
+function categoryLabelKey(category) {
+  switch (category) {
+    case "A":
+      return "manager.categoryA";
+    case "B":
+      return "manager.categoryB";
+    case "C":
+      return "manager.categoryC";
+  }
+}
+function monogramOf(title) {
+  const clean = title.trim();
+  if (clean.length === 0) return "?";
+  return Array.from(clean)[0]?.toUpperCase() ?? "?";
+}
+function AppMiniAvatar({ app }) {
+  const [imgFailed, setImgFailed] = (0, import_react25.useState)(false);
+  if (app.iconUrl && !imgFailed) {
+    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-manager-avatar", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+      "img",
+      {
+        src: app.iconUrl,
+        alt: "",
+        onError: () => {
+          setImgFailed(true);
+        }
+      }
+    ) });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-manager-avatar is-monogram", "aria-hidden": "true", children: monogramOf(app.title) });
+}
+function DesktopManagerModal({
+  open,
+  onClose,
+  apps,
+  visibility,
+  onRestoreApp,
+  onToggleBackgroundApp,
+  onResetLayout,
+  colorScheme = "dark",
+  t
+}) {
+  const [activeTab, setActiveTab] = (0, import_react25.useState)("hidden");
+  const [confirmingReset, setConfirmingReset] = (0, import_react25.useState)(false);
+  const modalRef = (0, import_react25.useRef)(null);
+  useFocusTrap(open, modalRef);
+  (0, import_react25.useEffect)(() => {
+    if (!open) {
+      setConfirmingReset(false);
+      return void 0;
+    }
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (confirmingReset) {
+          setConfirmingReset(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open, confirmingReset, onClose]);
+  const hiddenApps = (0, import_react25.useMemo)(() => {
+    const hiddenSet = new Set(visibility.hiddenIds);
+    return apps.filter((app) => app.category !== "C" && hiddenSet.has(app.itemId));
+  }, [apps, visibility.hiddenIds]);
+  const backgroundApps = (0, import_react25.useMemo)(
+    () => apps.filter((app) => app.category === "C"),
+    [apps]
+  );
+  const shownBgSet = (0, import_react25.useMemo)(
+    () => new Set(visibility.shownBackgroundIds),
+    [visibility.shownBackgroundIds]
+  );
+  if (!open) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    "div",
+    {
+      className: "dsh-lp-modal-backdrop",
+      role: "presentation",
+      "data-color-scheme": colorScheme,
+      onClick: onClose,
+      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+        "div",
+        {
+          ref: modalRef,
+          className: "dsh-lp-modal dsh-lp-manager-modal",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": t("manager.title"),
+          onClick: (event) => {
+            event.stopPropagation();
+          },
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("header", { className: "dsh-lp-modal-header", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("manager.title") }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("manager.subtitle") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-icon-close-btn",
+                  "aria-label": t("settings.close"),
+                  onClick: onClose,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    "path",
+                    {
+                      d: "M4 4l8 8M12 4l-8 8",
+                      stroke: "currentColor",
+                      strokeWidth: "1.6",
+                      strokeLinecap: "round"
+                    }
+                  ) })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-body", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": activeTab === "hidden",
+                    className: `dsh-lp-segmented-btn${activeTab === "hidden" ? " is-active" : ""}`,
+                    onClick: () => {
+                      setActiveTab("hidden");
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("manager.hiddenTab") }),
+                      hiddenApps.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-tab-count", children: hiddenApps.length })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": activeTab === "background",
+                    className: `dsh-lp-segmented-btn${activeTab === "background" ? " is-active" : ""}`,
+                    onClick: () => {
+                      setActiveTab("background");
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("manager.backgroundTab") }),
+                      backgroundApps.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-tab-count", children: backgroundApps.length })
+                    ]
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-list", role: "tabpanel", children: activeTab === "hidden" ? hiddenApps.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-empty", children: t("manager.hiddenEmpty") }) : hiddenApps.map((app) => /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(AppMiniAvatar, { app }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-info", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-row-title", children: app.title }),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-cat-badge", children: t(categoryLabelKey(app.category)) }),
+                    app.packageName && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: app.packageName })
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-pill-btn dsh-lp-pill-btn--primary",
+                    onClick: () => {
+                      onRestoreApp(app.itemId);
+                    },
+                    children: t("manager.restoreApp")
+                  }
+                )
+              ] }, app.itemId)) : backgroundApps.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-empty", children: t("manager.backgroundEmpty") }) : backgroundApps.map((app) => {
+                const shown = shownBgSet.has(app.itemId);
+                return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(AppMiniAvatar, { app }),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-info", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-row-title", children: app.title }),
+                    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-meta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-cat-badge", children: t(categoryLabelKey(app.category)) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: app.description ?? app.packageName ?? app.itemId })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      role: "switch",
+                      "aria-checked": shown,
+                      "aria-label": `${t("manager.showOnDesktop")}: ${app.title}`,
+                      className: `dsh-lp-switch${shown ? " is-on" : ""}`,
+                      onClick: () => {
+                        onToggleBackgroundApp(app.itemId, !shown);
+                      },
+                      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    }
+                  )
+                ] }, app.itemId);
+              }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("section", { className: "dsh-lp-manager-reset", children: !confirmingReset ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetSectionTitle") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetSectionDesc") })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger",
+                    onClick: () => {
+                      setConfirmingReset(true);
+                    },
+                    children: t("manager.resetButton")
+                  }
+                )
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-confirm", role: "alert", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetConfirmTitle") }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetConfirmBody") }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-confirm-actions", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+                      onClick: () => {
+                        setConfirmingReset(false);
+                      },
+                      children: t("manager.cancel")
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-lp-pill-btn dsh-lp-pill-btn--danger-solid",
+                      onClick: () => {
+                        setConfirmingReset(false);
+                        onResetLayout();
+                        onClose();
+                      },
+                      children: t("manager.resetConfirmAction")
+                    }
+                  )
+                ] })
+              ] }) })
+            ] })
+          ]
+        }
+      )
+    }
+  );
+}
+
+// src/client/settings/SettingsSection.tsx
+var import_react26 = require("react");
+var import_jsx_runtime20 = require("react/jsx-runtime");
+function SettingsSection({
+  mode = "page",
+  openOnStartup,
+  onSetOpenOnStartup,
+  background,
+  wallpaperMissing = false,
+  onUpdateBackground,
+  onWallpaperMissingChange,
+  shortcuts,
+  displacedShortcuts,
+  onSaveDisplacedShortcuts,
+  onNotify,
+  getLayout,
+  onClose,
+  colorScheme = "dark",
+  t
+}) {
+  const isDrawer = mode === "drawer";
+  const handleOpenLaunchpad = () => {
+    getLayout?.()?.selectPanel(LAUNCHPAD_PANEL_ID);
+    onClose?.();
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-settings${isDrawer ? " is-drawer" : " is-page"}`,
+      "data-color-scheme": colorScheme,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("header", { className: "dsh-lp-settings-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h2", { className: "dsh-lp-settings-title", children: isDrawer ? t("settings.drawerTitle") : t("settings.title") }),
+            !isDrawer && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { className: "dsh-lp-settings-subtitle", children: t("settings.subtitle") })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-header-actions", children: [
+            !isDrawer && getLayout && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+                onClick: handleOpenLaunchpad,
+                children: t("shortcut.commandLabel")
+              }
+            ),
+            isDrawer && onClose && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "dsh-lp-icon-close-btn",
+                "aria-label": t("settings.close"),
+                onClick: onClose,
+                children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                  "path",
+                  {
+                    d: "M4 4l8 8M12 4l-8 8",
+                    stroke: "currentColor",
+                    strokeWidth: "1.6",
+                    strokeLinecap: "round"
+                  }
+                ) })
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-body", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.startupTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.openOnStartup") }),
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.openOnStartupDesc") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                "button",
+                {
+                  type: "button",
+                  role: "switch",
+                  "aria-checked": openOnStartup,
+                  "aria-label": t("settings.openOnStartup"),
+                  className: `dsh-lp-switch${openOnStartup ? " is-on" : ""}`,
+                  onClick: () => {
+                    onSetOpenOnStartup(!openOnStartup);
+                  },
+                  children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.backgroundTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              WallpaperControls,
+              {
+                background,
+                wallpaperMissing,
+                onUpdateBackground,
+                onWallpaperMissingChange,
+                colorScheme,
+                t
+              }
+            ) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("shortcut.sectionTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              ShortcutRecorder,
+              {
+                shortcuts,
+                displacedShortcuts,
+                onSaveDisplacedShortcuts,
+                onNotify,
+                colorScheme,
+                t
+              }
+            ) })
+          ] })
+        ] })
+      ]
+    }
+  );
+}
+function SettingsDrawer({
+  open,
+  onClose,
+  colorScheme = "dark",
+  t,
+  ...rest
+}) {
+  const drawerRef = (0, import_react26.useRef)(null);
+  useFocusTrap(open, drawerRef);
+  (0, import_react26.useEffect)(() => {
+    if (!open) return void 0;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector('[data-shortcut-modal="shortcut-edit"], .dsh-lp-conflict-modal')) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown, false);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, false);
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+    "div",
+    {
+      className: "dsh-lp-drawer-backdrop",
+      role: "presentation",
+      "data-color-scheme": colorScheme,
+      onClick: onClose,
+      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+        "aside",
+        {
+          ref: drawerRef,
+          className: "dsh-lp-drawer dsh-lp-settings-drawer",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": t("settings.drawerTitle"),
+          onClick: (event) => {
+            event.stopPropagation();
+          },
+          children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+            SettingsSection,
+            {
+              ...rest,
+              mode: "drawer",
+              colorScheme,
+              onClose,
+              t
+            }
+          )
+        }
+      )
+    }
+  );
+}
+
+// src/client/index.tsx
+var import_jsx_runtime21 = require("react/jsx-runtime");
+var STARTUP_GUARD_SESSION_KEY = "dsh.launchpad.startup.triggered.v1";
+var inject = ["slots", "locale", "configForms", "layout", "theme"];
+var NOOP_SUBSCRIBE2 = () => () => {
+};
+function createReactiveShortcutsHandle(initial) {
+  let current = initial;
+  const listeners = /* @__PURE__ */ new Set();
+  return {
+    getSnapshot: () => current,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set: (next) => {
+      if (current === next) return;
+      current = next;
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    }
+  };
+}
+function useReactiveShortcuts(handle) {
+  return (0, import_react27.useSyncExternalStore)(
+    (listener) => handle.subscribe(listener),
+    () => handle.getSnapshot(),
+    () => handle.getSnapshot()
+  );
+}
+function useShortcutHint(shortcuts) {
+  const subscribe = (0, import_react27.useCallback)(
+    (listener) => shortcuts ? shortcuts.catalog.subscribe(listener) : NOOP_SUBSCRIBE2(),
+    [shortcuts]
+  );
+  const getSnapshot = (0, import_react27.useCallback)(
+    () => getLaunchpadShortcutHint(shortcuts),
+    [shortcuts]
+  );
+  return (0, import_react27.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+}
+function LaunchpadSettingsNavIcon({
+  size = 16,
+  active = false
+}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 20 20",
+      fill: "none",
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          "rect",
+          {
+            x: "2.25",
+            y: "2.25",
+            width: "6.5",
+            height: "6.5",
+            rx: "2",
+            fill: active ? "currentColor" : "none",
+            stroke: "currentColor",
+            strokeWidth: "1.5"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          "rect",
+          {
+            x: "11.25",
+            y: "2.25",
+            width: "6.5",
+            height: "6.5",
+            rx: "2",
+            fill: active ? "currentColor" : "none",
+            stroke: "currentColor",
+            strokeWidth: "1.5"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          "rect",
+          {
+            x: "2.25",
+            y: "11.25",
+            width: "6.5",
+            height: "6.5",
+            rx: "2",
+            fill: active ? "currentColor" : "none",
+            stroke: "currentColor",
+            strokeWidth: "1.5"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          "rect",
+          {
+            x: "11.25",
+            y: "11.25",
+            width: "6.5",
+            height: "6.5",
+            rx: "2",
+            fill: active ? "currentColor" : "none",
+            stroke: "currentColor",
+            strokeWidth: "1.5"
+          }
+        )
+      ]
+    }
+  );
+}
+function LaunchpadMainBridge({
+  ctx,
+  store,
+  widgetRegistry,
+  pluginManagerBridge,
+  shortcutsHandle,
+  onRegisterSpotlightOpener,
+  ...slotProps
+}) {
+  const state = useLaunchpadStore(store);
+  const { t } = useLaunchpadLocale(ctx.locale, slotProps.t);
+  const shortcuts = useReactiveShortcuts(shortcutsHandle);
+  const shortcutHint = useShortcutHint(shortcuts);
+  const getSessions = (0, import_react27.useCallback)(() => ctx.get("sessions"), [ctx]);
+  const getWorkspaces = (0, import_react27.useCallback)(() => ctx.get("workspaces"), [ctx]);
+  const getUiWorkspace = (0, import_react27.useCallback)(() => ctx.get("uiWorkspace"), [ctx]);
+  const getLayout = (0, import_react27.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
+  const getPluginNavigation = (0, import_react27.useCallback)(() => ctx.get("pluginNavigation"), [ctx]);
+  const expandSpotlightRef = (0, import_react27.useRef)(null);
+  (0, import_react27.useEffect)(() => {
+    onRegisterSpotlightOpener(() => {
+      expandSpotlightRef.current?.(true);
+    });
+    return () => {
+      onRegisterSpotlightOpener(null);
+    };
+  }, [onRegisterSpotlightOpener]);
+  const standardProps = (0, import_react27.useMemo)(
+    () => ({
+      ...slotProps.useTheme ? { useTheme: slotProps.useTheme } : {},
+      ...slotProps.useSessions ? { useSessions: slotProps.useSessions } : {},
+      ...slotProps.useWorkspaces ? { useWorkspaces: slotProps.useWorkspaces } : {},
+      ...slotProps.usePanelInfo ? { usePanelInfo: slotProps.usePanelInfo } : {},
+      ...slotProps.renderFactorySlot ? { renderFactorySlot: slotProps.renderFactorySlot } : {}
+    }),
+    [
+      slotProps.useTheme,
+      slotProps.useSessions,
+      slotProps.useWorkspaces,
+      slotProps.usePanelInfo,
+      slotProps.renderFactorySlot
+    ]
+  );
+  const handleSettingsNotify = (0, import_react27.useCallback)(
+    (message, tone = "info") => {
+      store.showToast({
+        text: message,
+        tone: tone === "error" ? "danger" : tone === "success" ? "success" : "neutral"
+      });
+    },
+    [store]
+  );
+  const renderWidgetItem = (0, import_react27.useCallback)(
+    ({
+      item,
+      colSpan,
+      rowSpan,
+      colorScheme,
+      isDragging,
+      onResizeWidget,
+      onRemoveWidget
+    }) => {
+      const displayName = widgetRegistry.getMeta(item.widgetId)?.title ?? item.widgetId;
+      return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        WidgetCard,
+        {
+          item,
+          cols: colSpan,
+          rows: rowSpan,
+          colorScheme,
+          registry: widgetRegistry,
+          renderSlot: slotProps.renderSlot,
+          standardProps,
+          getLayout,
+          getPluginNavigation,
+          onResize: onResizeWidget,
+          onRemove: (itemId) => {
+            onRemoveWidget(itemId, displayName);
+          },
+          isDragging,
+          t
+        }
+      );
+    },
+    [
+      widgetRegistry,
+      slotProps.renderSlot,
+      standardProps,
+      getLayout,
+      getPluginNavigation,
+      t
+    ]
+  );
+  const renderSpotlight = (0, import_react27.useCallback)(
+    ({
+      colorScheme,
+      expanded,
+      onExpandedChange,
+      isDesktopActive
+    }) => {
+      expandSpotlightRef.current = onExpandedChange;
+      return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        SpotlightChatPill,
+        {
+          colorScheme,
+          expanded,
+          onExpandedChange,
+          isDesktopActive,
+          getSessions,
+          getWorkspaces,
+          getUiWorkspace,
+          getLayout,
+          renderSlot: slotProps.renderSlot,
+          SessionProvider: slotProps.SessionProvider,
+          shortcutHint,
+          t
+        }
+      );
+    },
+    [
+      getSessions,
+      getWorkspaces,
+      getUiWorkspace,
+      getLayout,
+      slotProps.renderSlot,
+      slotProps.SessionProvider,
+      shortcutHint,
+      t
+    ]
+  );
+  const renderWidgetGallery = (0, import_react27.useCallback)(
+    ({
+      open,
+      onClose,
+      currentPageIndex,
+      colorScheme
+    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      WidgetGalleryDrawer,
+      {
+        open,
+        onClose,
+        registry: widgetRegistry,
+        colorScheme,
+        onAddWidget: (widgetId, size, title) => {
+          store.addWidget(widgetId, size, currentPageIndex);
+          store.showToast({
+            text: t("toast.widgetAdded", { name: title }),
+            tone: "success"
+          });
+          onClose();
+        },
+        t
+      }
+    ),
+    [widgetRegistry, store, t]
+  );
+  const renderSettingsDrawer = (0, import_react27.useCallback)(
+    ({
+      open,
+      onClose,
+      colorScheme
+    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      SettingsDrawer,
+      {
+        open,
+        onClose,
+        colorScheme,
+        openOnStartup: state.openOnStartup,
+        onSetOpenOnStartup: (value) => {
+          store.setOpenOnStartup(value);
+        },
+        background: state.background,
+        wallpaperMissing: state.wallpaperMissing,
+        onUpdateBackground: (patch) => {
+          store.updateBackground(patch);
+        },
+        onWallpaperMissingChange: (missing) => {
+          store.setWallpaperMissing(missing);
+        },
+        shortcuts,
+        displacedShortcuts: state.displacedShortcuts,
+        onSaveDisplacedShortcuts: (records) => {
+          store.setDisplacedShortcuts(records);
+        },
+        onNotify: handleSettingsNotify,
+        getLayout,
+        t
+      }
+    ),
+    [state, store, shortcuts, handleSettingsNotify, getLayout, t]
+  );
+  const renderDesktopManager = (0, import_react27.useCallback)(
+    ({
+      open,
+      onClose,
+      discoveredApps,
+      colorScheme
+    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      DesktopManagerModal,
+      {
+        open,
+        onClose,
+        apps: discoveredApps,
+        visibility: state.visibility,
+        onRestoreApp: (itemId) => {
+          store.restoreApp(itemId);
+        },
+        onToggleBackgroundApp: (itemId, shown) => {
+          store.setBackgroundPluginShown(itemId, shown);
+        },
+        onResetLayout: () => {
+          store.resetLayout(discoveredApps);
+          store.showToast({
+            text: t("toast.layoutReset"),
+            tone: "success"
+          });
+          onClose();
+        },
+        colorScheme,
+        t
+      }
+    ),
+    [state.visibility, store, t]
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+    LaunchpadDesktop,
+    {
+      ...slotProps,
+      ctx,
+      store,
+      pluginManagerBridge,
+      renderWidgetItem,
+      renderSpotlight,
+      renderWidgetGallery,
+      renderSettingsDrawer,
+      renderDesktopManager
+    }
+  );
+}
+function LaunchpadSettingsBridge({
+  ctx,
+  store,
+  shortcutsHandle,
+  t: slotT,
+  useTheme,
+  close
+}) {
+  const state = useLaunchpadStore(store);
+  const { t } = useLaunchpadLocale(ctx.locale, slotT);
+  const shortcuts = useReactiveShortcuts(shortcutsHandle);
+  const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme);
+  const colorScheme = themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? "light";
+  const [notice, setNotice] = (0, import_react27.useState)(null);
+  const timerRef = (0, import_react27.useRef)(null);
+  (0, import_react27.useEffect)(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
+  const handleNotify = (0, import_react27.useCallback)(
+    (message, tone = "info") => {
+      setNotice({ text: message, tone });
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        setNotice(null);
+      }, 4500);
+      store.showToast({
+        text: message,
+        tone: tone === "error" ? "danger" : tone === "success" ? "success" : "neutral"
+      });
+    },
+    [store]
+  );
+  const getLayout = (0, import_react27.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-slot-host", "data-color-scheme": colorScheme, children: [
+    notice !== null && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+      "div",
+      {
+        className: `dsh-lp-toast is-${notice.tone === "error" ? "danger" : notice.tone === "success" ? "success" : "neutral"}`,
+        role: "status",
+        "aria-live": "polite",
+        style: { position: "static", transform: "none", marginBottom: 14, maxWidth: "100%" },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-toast-text", children: notice.text }),
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-toast-dismiss",
+              "aria-label": t("toast.dismiss"),
+              onClick: () => {
+                setNotice(null);
+              },
+              children: "\xD7"
+            }
+          )
+        ]
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      SettingsSection,
+      {
+        mode: "page",
+        openOnStartup: state.openOnStartup,
+        onSetOpenOnStartup: (value) => {
+          store.setOpenOnStartup(value);
+        },
+        background: state.background,
+        wallpaperMissing: state.wallpaperMissing,
+        onUpdateBackground: (patch) => {
+          store.updateBackground(patch);
+        },
+        onWallpaperMissingChange: (missing) => {
+          store.setWallpaperMissing(missing);
+        },
+        shortcuts,
+        displacedShortcuts: state.displacedShortcuts,
+        onSaveDisplacedShortcuts: (records) => {
+          store.setDisplacedShortcuts(records);
+        },
+        onNotify: handleNotify,
+        getLayout,
+        onClose: close,
+        colorScheme,
+        t
+      }
+    )
+  ] });
+}
+function hasStartupTriggeredInSession() {
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      return window.sessionStorage.getItem(STARTUP_GUARD_SESSION_KEY) === "1";
+    }
+  } catch {
+  }
+  return false;
+}
+function markStartupTriggeredInSession() {
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.setItem(STARTUP_GUARD_SESSION_KEY, "1");
+    }
+  } catch {
+  }
+}
+function apply(ctx) {
+  ctx.effect(
+    () => ctx.locale.register(LAUNCHPAD_LOCALE_NS, LAUNCHPAD_DICTIONARIES),
+    "launchpad: locale dictionaries"
+  );
+  const boundT = ctx.locale.bind(LAUNCHPAD_LOCALE_NS);
+  const liveT = (key, params) => createLaunchpadTranslator(boundT, ctx.locale.getSnapshot().active)(key, params);
+  ctx.effect(
+    () => typeof document === "undefined" ? void 0 : installSidebarSimplificationStyle(),
+    "launchpad: sidebar simplification style"
+  );
+  ctx.effect(
+    () => typeof document === "undefined" ? void 0 : installLaunchpadDesktopStyle([ECOSYS_CSS]),
+    "launchpad: desktop & ecosystem styles"
+  );
+  const store = createLaunchpadStore(ctx);
+  ctx.effect(() => () => {
+    store.dispose();
+  }, "launchpad: store");
+  const widgetRegistry = createLaunchpadWidgetRegistry(ctx);
+  ctx.effect(() => {
+    const disposeProvide = ctx.reflect.provide("launchpadWidgets", widgetRegistry);
+    return () => {
+      widgetRegistry.dispose();
+      void disposeProvide();
+    };
+  }, "launchpad: launchpadWidgets service");
+  const pluginManagerBridge = createPluginManagerBridge(ctx);
+  ctx.effect(() => () => {
+    pluginManagerBridge.dispose();
+  }, "launchpad: plugin-manager bridge");
+  let openSpotlightHandler = null;
+  const onRegisterSpotlightOpener = (opener) => {
+    openSpotlightHandler = opener;
+  };
+  const getInstalledAppCount = () => {
+    const sidebarPanels = ctx.slots.entriesOfSlot("sidebar.panellist").filter((entry) => entry.options.id !== void 0 && entry.options.id !== LAUNCHPAD_PANEL_ID);
+    let layoutApps = 0;
+    for (const page of store.getSnapshot().layout.pages) {
+      for (const item of page.items) {
+        if (item.kind === "app") layoutApps += 1;
+        else if (item.kind === "folder") layoutApps += item.children.length;
+      }
+    }
+    return Math.max(sidebarPanels.length, layoutApps);
+  };
+  const onStartNewChat = () => {
+    if (openSpotlightHandler) {
+      openSpotlightHandler();
+      return;
+    }
+    ctx.get("uiWorkspace")?.startSession();
+  };
+  const shortcutsHandle = createReactiveShortcutsHandle(ctx.get("shortcuts"));
+  ctx.slots.inject(
+    "sidebar.panellist",
+    () => ctx.slots.register(
+      {
+        name: "sidebar.panellist",
+        id: LAUNCHPAD_PANEL_ID,
+        order: -100,
+        label: () => liveT("nav.label"),
+        locale: LAUNCHPAD_LOCALE_NS
+      },
+      LaunchpadSidebarIcon
+    )
+  );
+  ctx.slots.inject(
+    "main",
+    () => ctx.slots.register(
+      {
+        name: "main",
+        key: LAUNCHPAD_PANEL_ID,
+        locale: LAUNCHPAD_LOCALE_NS,
+        children: {
+          [LAUNCHPAD_WIDGET_SLOT]: { kind: "list", scope: "root" },
+          [LAUNCHPAD_COMPOSER_SLOT]: { kind: "single", scope: "session-maybe" }
+        }
+      },
+      (props) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        LaunchpadMainBridge,
+        {
+          ...props,
+          ctx,
+          store,
+          widgetRegistry,
+          pluginManagerBridge,
+          shortcutsHandle,
+          onRegisterSpotlightOpener
+        }
+      )
+    )
+  );
+  ctx.slots.inject(
+    LAUNCHPAD_COMPOSER_SLOT,
+    () => ctx.slots.register(
+      {
+        name: LAUNCHPAD_COMPOSER_SLOT
+      },
+      LaunchpadComposerSlot
+    )
+  );
+  ctx.effect(
+    () => registerBuiltinWidgets(ctx, widgetRegistry, {
+      getInstalledAppCount,
+      onStartNewChat
+    }),
+    "launchpad: built-in widgets"
+  );
+  ctx.slots.inject(
+    "settings.section",
+    () => ctx.slots.register(
+      {
+        name: "settings.section",
+        id: LAUNCHPAD_PANEL_ID,
+        order: 45,
+        label: () => liveT("settings.nav"),
+        locale: LAUNCHPAD_LOCALE_NS
+      },
+      (props) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        LaunchpadSettingsBridge,
+        {
+          ...props,
+          ctx,
+          store,
+          shortcutsHandle
+        }
+      )
+    )
+  );
+  ctx.slots.inject(
+    "settings.section.icon",
+    () => ctx.slots.register(
+      {
+        name: "settings.section.icon",
+        id: LAUNCHPAD_PANEL_ID
+      },
+      LaunchpadSettingsNavIcon
+    )
+  );
+  ctx.inject(["shortcuts"], (shortcutCtx) => {
+    shortcutCtx.effect(() => {
+      const liveShortcuts = shortcutCtx.get("shortcuts");
+      shortcutsHandle.set(liveShortcuts);
+      const disposeShortcut = registerLaunchpadShortcut(shortcutCtx, liveT);
+      return () => {
+        disposeShortcut();
+        shortcutsHandle.set(void 0);
+      };
+    }, "launchpad: global shortcut");
+  });
+  ctx.effect(() => {
+    let settled = hasStartupTriggeredInSession();
+    if (settled) return void 0;
+    let unsubStore = () => {
+    };
+    let unsubMain = () => {
+    };
+    const cleanup = () => {
+      unsubStore();
+      unsubMain();
+      unsubStore = () => {
+      };
+      unsubMain = () => {
+      };
+    };
+    const tryOpenOnStartup = () => {
+      if (settled) return;
+      const snap = store.getSnapshot();
+      if (!snap.hydrated) return;
+      if (!snap.openOnStartup) {
+        settled = true;
+        cleanup();
+        return;
+      }
+      const mainReady = ctx.slots.entries("main").some((entry) => entry.options.key === LAUNCHPAD_PANEL_ID);
+      if (!mainReady) return;
+      settled = true;
+      markStartupTriggeredInSession();
+      cleanup();
+      const layout = ctx.get("layout") ?? ctx.layout;
+      if (layout.panelInfo.getSnapshot().activePanelId === null) {
+        try {
+          layout.selectPanel(LAUNCHPAD_PANEL_ID);
+        } catch {
+        }
+      }
+    };
+    unsubStore = store.subscribe(tryOpenOnStartup);
+    unsubMain = ctx.slots.subscribe("main", tryOpenOnStartup);
+    tryOpenOnStartup();
+    return cleanup;
+  }, "launchpad: openOnStartup observer");
+}
+return module.exports; } });
+//# sourceMappingURL=client.js.map

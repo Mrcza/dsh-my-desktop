@@ -1,0 +1,240 @@
+/**
+ * Built-in boutique Recent Sessions widget (`launchpad:recent-sessions`).
+ *
+ * Reads DSH's `useSessions` and `useWorkspaces` hooks, filters out archived,
+ * blank, and subagent rows, shows 2–6 recent conversations adaptively across
+ * `2x1`, `2x2`, `3x2`, and `4x2`, and jumps straight into the selected chat.
+ */
+import React, { useMemo } from 'react'
+import type { LaunchpadWidgetMeta, LaunchpadWidgetOwnerProps } from '../../shared/types.ts'
+import type {
+  DshGlobalStandardProps,
+  DshLayoutService,
+  DshLocaleService,
+  DshSessionListState,
+  DshSessionSummary,
+  DshUiWorkspaceService,
+  DshWorkspaceSnapshot,
+  TranslateFn,
+} from '../dsh-types.ts'
+import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+
+export const RECENT_SESSIONS_WIDGET_ID = 'launchpad:recent-sessions' as const
+
+export interface BuiltinRecentSessionsWidgetProps
+  extends LaunchpadWidgetOwnerProps,
+    DshGlobalStandardProps {
+  readonly t?: TranslateFn
+  readonly localeService?: DshLocaleService
+  readonly getUiWorkspace?: () => DshUiWorkspaceService | undefined
+  readonly getLayout?: () => DshLayoutService | undefined
+  readonly onStartNewChat?: () => void
+}
+
+interface RecentSessionRow {
+  readonly id: string
+  readonly title: string
+  readonly workspaceLabel: string | undefined
+  readonly updatedAt: number
+  readonly running: boolean
+}
+
+const EMPTY_SESSIONS: DshSessionListState = { ids: [], byId: {}, phase: 'pending' }
+const EMPTY_WORKSPACES: DshWorkspaceSnapshot = {
+  items: [],
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: 'idle',
+  phase: 'pending',
+}
+
+function basenameOfPath(path: string | undefined): string | undefined {
+  if (!path) return undefined
+  const trimmed = path.replace(/[/\\]+$/u, '')
+  if (trimmed.length === 0) return path
+  const parts = trimmed.split(/[/\\]/u)
+  const last = parts[parts.length - 1]
+  return last && last.length > 0 ? last : trimmed
+}
+
+function formatRelativeTime(updatedAt: number, t: LaunchpadTranslateFn): string {
+  if (!Number.isFinite(updatedAt) || updatedAt <= 0) return ''
+  const diffSec = Math.max(0, Math.floor((Date.now() - updatedAt) / 1000))
+  if (diffSec < 60) return t('widget.recent.justNow')
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return t('widget.recent.minutesAgo', { n: diffMin })
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return t('widget.recent.hoursAgo', { n: diffHr })
+  const diffDay = Math.floor(diffHr / 24)
+  return t('widget.recent.daysAgo', { n: diffDay })
+}
+
+function maxItemsForSpan(cols: number, rows: number): number {
+  if (rows <= 1) return 2
+  if (cols >= 4) return 6
+  if (cols >= 3) return 5
+  return 4
+}
+
+/**
+ * Create the metadata registration object for `launchpad:recent-sessions`.
+ */
+export function createRecentSessionsWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetMeta {
+  return {
+    id: RECENT_SESSIONS_WIDGET_ID,
+    pluginName: '@local/dsh-launchpad',
+    title: () => t('widget.recent.title'),
+    description: () => t('widget.recent.description'),
+    sizes: ['2x1', '2x2', '3x2', '4x2'],
+    defaultSize: '2x2',
+  }
+}
+
+/**
+ * Adaptive Recent Sessions launcher widget backed by DSH's live Session & Workspace stores.
+ */
+export function RecentSessionsWidget({
+  cols,
+  rows,
+  colorScheme,
+  useSessions,
+  useWorkspaces,
+  t: slotT,
+  localeService,
+  getUiWorkspace,
+  getLayout,
+  onStartNewChat,
+}: BuiltinRecentSessionsWidgetProps): React.ReactElement {
+  const { t } = useLaunchpadLocale(localeService, slotT)
+  const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS
+  const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES
+
+  const limit = maxItemsForSpan(cols, rows)
+  const isCompact = rows <= 1
+  const isTwoColumn = cols >= 4 && rows >= 2
+
+  const recentRows = useMemo<readonly RecentSessionRow[]>(() => {
+    const archivedSet = new Set(workspacesState.archivedSessionIds)
+    const workspaceBySessionId = new Map<string, string>()
+    for (const ws of workspacesState.items) {
+      const label = ws.title || basenameOfPath(ws.path) || ws.path
+      for (const sid of ws.sessionIds) {
+        workspaceBySessionId.set(sid, label)
+      }
+    }
+
+    const candidates: DshSessionSummary[] = []
+    for (const id of sessionsState.ids) {
+      if (archivedSet.has(id)) continue
+      const summary = sessionsState.byId[id]
+      if (summary === undefined) continue
+      if (summary.blank) continue
+      if (summary.parentId !== undefined) continue
+      candidates.push(summary)
+    }
+
+    candidates.sort((a, b) => b.updatedAt - a.updatedAt)
+
+    return candidates.slice(0, limit).map((summary) => ({
+      id: summary.id,
+      title: summary.title?.trim() || summary.displayTitle?.trim() || t('widget.recent.untitled'),
+      workspaceLabel: workspaceBySessionId.get(summary.id) ?? basenameOfPath(summary.cwd),
+      updatedAt: summary.updatedAt,
+      running: summary.running,
+    }))
+  }, [sessionsState, workspacesState, limit, t])
+
+  const handleOpenSession = (sessionId: string): void => {
+    const uiWorkspace = getUiWorkspace?.()
+    uiWorkspace?.openSession(sessionId)
+    getLayout?.()?.selectPanel(null)
+  }
+
+  const handleStartChat = (): void => {
+    if (onStartNewChat) {
+      onStartNewChat()
+      return
+    }
+    const uiWorkspace = getUiWorkspace?.()
+    if (uiWorkspace) {
+      uiWorkspace.startSession()
+      getLayout?.()?.selectPanel(null)
+    }
+  }
+
+  const loading = sessionsState.phase === 'pending' && recentRows.length === 0
+
+  return (
+    <div
+      className={`dsh-lp-recent${isCompact ? ' is-compact' : ''}${isTwoColumn ? ' is-wide' : ''}`}
+      data-color-scheme={colorScheme}
+    >
+      <div className="dsh-lp-widget-head">
+        <div className="dsh-lp-widget-head-left">
+          <span className="dsh-lp-widget-head-dot dsh-lp-widget-head-dot--indigo" aria-hidden="true" />
+          <span className="dsh-lp-widget-head-title">{t('widget.recent.title')}</span>
+        </div>
+        {!isCompact && recentRows.length > 0 && (
+          <button
+            type="button"
+            className="dsh-lp-widget-mini-action"
+            data-no-drag="true"
+            onClick={handleStartChat}
+          >
+            {t('widget.pulse.newChat')}
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="dsh-lp-recent-skeleton" aria-hidden="true">
+          <div className="dsh-lp-skeleton-bar" />
+          <div className="dsh-lp-skeleton-bar" />
+          {!isCompact && <div className="dsh-lp-skeleton-bar" />}
+        </div>
+      ) : recentRows.length === 0 ? (
+        <div className="dsh-lp-recent-empty">
+          <div className="dsh-lp-recent-empty-text">{t('widget.recent.empty')}</div>
+          <button
+            type="button"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+            data-no-drag="true"
+            onClick={handleStartChat}
+          >
+            {t('widget.recent.startChat')}
+          </button>
+        </div>
+      ) : (
+        <div className={`dsh-lp-recent-list${isTwoColumn ? ' is-two-col' : ''}`} role="list">
+          {recentRows.map((row) => {
+            const rel = formatRelativeTime(row.updatedAt, t)
+            return (
+              <button
+                key={row.id}
+                type="button"
+                role="listitem"
+                className="dsh-lp-recent-row"
+                data-no-drag="true"
+                onClick={() => {
+                  handleOpenSession(row.id)
+                }}
+              >
+                <span
+                  className={`dsh-lp-recent-status${row.running ? ' is-running' : ''}`}
+                  aria-label={row.running ? t('widget.recent.running') : undefined}
+                />
+                <span className="dsh-lp-recent-main">
+                  <span className="dsh-lp-recent-title">{row.title}</span>
+                  {!isCompact && row.workspaceLabel && (
+                    <span className="dsh-lp-recent-ws">{row.workspaceLabel}</span>
+                  )}
+                </span>
+                {rel && <span className="dsh-lp-recent-time">{rel}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

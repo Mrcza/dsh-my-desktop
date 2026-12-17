@@ -1,0 +1,532 @@
+/**
+ * Safe versioned JSON parsing and serialization for all Launchpad Host Config
+ * fields (`layoutJson`, `backgroundJson`, `iconOverridesJson`, `visibilityJson`,
+ * `displacedShortcutsJson`) and browser warm-start cache (`dsh.launchpad.cache.v1`).
+ *
+ * Corrupted, truncated, or schema-mismatched JSON ALWAYS recovers gracefully
+ * without throwing.
+ */
+
+import {
+  CANONICAL_GRID_COLS,
+  CANONICAL_GRID_ROWS,
+} from './types.ts'
+import type {
+  AppDesktopItem,
+  BackgroundConfig,
+  DesktopItem,
+  DesktopLayoutV1,
+  DesktopPage,
+  DisplacedShortcutRecord,
+  FolderDesktopItem,
+  IconOverride,
+  IconOverridesMap,
+  LaunchpadConfigSnapshot,
+  LaunchpadHostConfig,
+  LaunchpadWarmCacheV1,
+  NormalizedBinding,
+  PhysicalModifier,
+  VisibilityConfig,
+  WidgetDesktopItem,
+} from './types.ts'
+import {
+  createEmptyLayout,
+  createPageId,
+  getItemSpan,
+  hasPageCollisions,
+  normalizeWidgetSize,
+  placeItemWithReflow,
+  pruneEmptyTrailingPages,
+} from './grid-layout.ts'
+import { dissolveSingleChildFolders } from './folder-ops.ts'
+import { DEFAULT_VISIBILITY_CONFIG } from './plugin-merge.ts'
+import { DEFAULT_BACKGROUND_CONFIG, sanitizeBackgroundConfig } from './background.ts'
+
+const PHYSICAL_MODIFIER_ORDER: readonly PhysicalModifier[] = ['control', 'alt', 'shift', 'meta']
+const PHYSICAL_MODIFIER_SET: ReadonlySet<string> = new Set(PHYSICAL_MODIFIER_ORDER)
+const MAX_CUSTOM_TITLE_LENGTH = 80
+const MAX_FOLDER_TITLE_LENGTH = 80
+
+/** Default volatile Host Config field values matching `src/host/config-schema.ts`. */
+export const DEFAULT_HOST_CONFIG: LaunchpadHostConfig = {
+  openOnStartup: false,
+  layoutJson: '',
+  backgroundJson: '',
+  iconOverridesJson: '{}',
+  visibilityJson: '{}',
+  displacedShortcutsJson: '[]',
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function safeJsonParse(raw: unknown): unknown {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return undefined
+  try {
+    return JSON.parse(trimmed)
+  } catch (_error) {
+    // Corrupted or truncated persisted JSON recovers cleanly to safe defaults.
+    return undefined
+  }
+}
+
+function clampCoord(value: unknown, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  const floored = Math.floor(value)
+  if (floored < 0) return 0
+  if (floored > max) return max
+  return floored
+}
+
+function dedupeNonEmptyStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue
+    const trimmed = entry.trim()
+    if (trimmed.length === 0 || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    result.push(trimmed)
+  }
+  return result
+}
+
+function sanitizeDesktopItem(
+  raw: unknown,
+  seenItemIds: Set<string>,
+  seenAppIds: Set<string>,
+): DesktopItem | null {
+  if (!isPlainRecord(raw)) return null
+  const kind = raw.kind
+  const itemId = typeof raw.itemId === 'string' ? raw.itemId.trim() : ''
+  if (itemId.length === 0 || seenItemIds.has(itemId)) return null
+
+  if (kind === 'app') {
+    if (seenAppIds.has(itemId)) return null
+    seenItemIds.add(itemId)
+    seenAppIds.add(itemId)
+    const app: AppDesktopItem = {
+      kind: 'app',
+      itemId,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
+    }
+    return app
+  }
+
+  if (kind === 'folder') {
+    const rawChildren = dedupeNonEmptyStrings(raw.children).filter(
+      (childId) =>
+        childId !== itemId &&
+        !childId.startsWith('folder:') &&
+        !childId.startsWith('widget:') &&
+        !seenAppIds.has(childId) &&
+        !seenItemIds.has(childId),
+    )
+    if (rawChildren.length === 0) return null
+    for (const childId of rawChildren) {
+      seenAppIds.add(childId)
+    }
+    seenItemIds.add(itemId)
+    const rawTitle = typeof raw.title === 'string' ? raw.title.trim() : ''
+    const title = (rawTitle.length > 0 ? rawTitle : 'New Folder').slice(0, MAX_FOLDER_TITLE_LENGTH)
+    const folder: FolderDesktopItem = {
+      kind: 'folder',
+      itemId,
+      title,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
+      children: rawChildren,
+    }
+    return folder
+  }
+
+  if (kind === 'widget') {
+    const widgetId = typeof raw.widgetId === 'string' ? raw.widgetId.trim() : ''
+    if (widgetId.length === 0) return null
+    const size = normalizeWidgetSize(raw.size)
+    const span = getItemSpan({ kind: 'widget', size }, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)
+    seenItemIds.add(itemId)
+    const widget: WidgetDesktopItem = {
+      kind: 'widget',
+      itemId,
+      widgetId,
+      size,
+      col: clampCoord(raw.col, CANONICAL_GRID_COLS - span.cols),
+      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - span.rows),
+    }
+    return widget
+  }
+
+  return null
+}
+
+function sanitizeLayoutValue(value: unknown): DesktopLayoutV1 {
+  if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
+    return createEmptyLayout('page-1')
+  }
+
+  const seenItemIds = new Set<string>()
+  const seenAppIds = new Set<string>()
+  const pages: DesktopPage[] = []
+  const seenPageIds = new Set<string>()
+
+  for (const rawPage of value.pages) {
+    if (!isPlainRecord(rawPage) || !Array.isArray(rawPage.items)) continue
+    const rawId = typeof rawPage.id === 'string' ? rawPage.id.trim() : ''
+    const pageId = rawId.length > 0 && !seenPageIds.has(rawId) ? rawId : createPageId(pages)
+    seenPageIds.add(pageId)
+
+    const items: DesktopItem[] = []
+    for (const rawItem of rawPage.items) {
+      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds)
+      if (sanitized !== null) {
+        items.push(sanitized)
+      }
+    }
+    pages.push({ id: pageId, items })
+  }
+
+  if (pages.length === 0) {
+    return createEmptyLayout('page-1')
+  }
+
+  let layout = dissolveSingleChildFolders({ version: 1, pages })
+
+  // Heal any persisted collisions without touching valid collision-free pages.
+  for (let i = 0; i < layout.pages.length; i += 1) {
+    const page = layout.pages[i]
+    if (!page || !hasPageCollisions(page.items, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)) {
+      continue
+    }
+    const itemsToPlace = [...page.items]
+    const clearedPages = layout.pages.map((p, idx) => (idx === i ? { id: p.id, items: [] } : p))
+    layout = { version: 1, pages: clearedPages }
+    for (const item of itemsToPlace) {
+      layout = placeItemWithReflow(
+        layout,
+        i,
+        item,
+        item.col,
+        item.row,
+        CANONICAL_GRID_COLS,
+        CANONICAL_GRID_ROWS,
+      )
+    }
+  }
+
+  return pruneEmptyTrailingPages(layout)
+}
+
+function sanitizeNormalizedBinding(value: unknown): NormalizedBinding | null {
+  if (value === null || value === undefined) return null
+  if (!isPlainRecord(value)) return null
+  if (typeof value.code !== 'string' || value.code.trim().length === 0) return null
+  if (!Array.isArray(value.modifiers)) return null
+
+  const seenMods = new Set<PhysicalModifier>()
+  for (const mod of value.modifiers) {
+    if (typeof mod !== 'string' || !PHYSICAL_MODIFIER_SET.has(mod)) {
+      return null
+    }
+    seenMods.add(mod as PhysicalModifier)
+  }
+
+  const orderedModifiers = PHYSICAL_MODIFIER_ORDER.filter((mod) => seenMods.has(mod))
+  const secondCode =
+    typeof value.secondCode === 'string' && value.secondCode.trim().length > 0
+      ? value.secondCode.trim()
+      : undefined
+
+  return {
+    code: value.code.trim(),
+    ...(secondCode !== undefined ? { secondCode } : {}),
+    modifiers: orderedModifiers,
+  }
+}
+
+function sanitizeIconOverridesValue(value: unknown): IconOverridesMap {
+  if (!isPlainRecord(value)) return {}
+  const result: Record<string, IconOverride> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    const itemId = key.trim()
+    if (itemId.length === 0 || !isPlainRecord(entry)) continue
+    const rawCustomTitle =
+      typeof entry.customTitle === 'string'
+        ? entry.customTitle.trim().slice(0, MAX_CUSTOM_TITLE_LENGTH)
+        : ''
+    const rawPaletteId = typeof entry.paletteId === 'string' ? entry.paletteId.trim() : ''
+    const override: IconOverride = {
+      ...(rawCustomTitle.length > 0 ? { customTitle: rawCustomTitle } : {}),
+      ...(rawPaletteId.length > 0 ? { paletteId: rawPaletteId } : {}),
+    }
+    if (override.customTitle !== undefined || override.paletteId !== undefined) {
+      result[itemId] = override
+    }
+  }
+  return result
+}
+
+function sanitizeVisibilityValue(value: unknown): VisibilityConfig {
+  if (!isPlainRecord(value)) {
+    return {
+      hiddenIds: [...DEFAULT_VISIBILITY_CONFIG.hiddenIds],
+      shownBackgroundIds: [...DEFAULT_VISIBILITY_CONFIG.shownBackgroundIds],
+    }
+  }
+  return {
+    hiddenIds: dedupeNonEmptyStrings(value.hiddenIds),
+    shownBackgroundIds: dedupeNonEmptyStrings(value.shownBackgroundIds),
+  }
+}
+
+function sanitizeDisplacedShortcutsValue(value: unknown): DisplacedShortcutRecord[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const records: DisplacedShortcutRecord[] = []
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue
+    const commandId = typeof entry.commandId === 'string' ? entry.commandId.trim() : ''
+    if (commandId.length === 0 || seen.has(commandId)) continue
+    if (typeof entry.wasModified !== 'boolean') continue
+    const previousBinding = sanitizeNormalizedBinding(entry.previousBinding)
+    // Reject entries that claimed a non-null previousBinding with malformed fields.
+    if (entry.previousBinding !== null && entry.previousBinding !== undefined && previousBinding === null) {
+      continue
+    }
+    seen.add(commandId)
+    records.push({
+      commandId,
+      wasModified: entry.wasModified,
+      previousBinding,
+    })
+  }
+  return records
+}
+
+/**
+ * Create a clean default in-memory `LaunchpadConfigSnapshot`.
+ *
+ * @returns Fresh default snapshot with empty layout, default glow background, and empty overrides/lists.
+ */
+export function createDefaultSnapshot(): LaunchpadConfigSnapshot {
+  return {
+    openOnStartup: false,
+    layout: createEmptyLayout('page-1'),
+    background: { ...DEFAULT_BACKGROUND_CONFIG },
+    iconOverrides: {},
+    visibility: { hiddenIds: [], shownBackgroundIds: [] },
+    displacedShortcuts: [],
+  }
+}
+
+/**
+ * Parse and validate `layoutJson` into a collision-free `DesktopLayoutV1`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Validated `DesktopLayoutV1` (falls back to a single empty page on error).
+ */
+export function parseLayoutJson(raw: unknown): DesktopLayoutV1 {
+  return sanitizeLayoutValue(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a `DesktopLayoutV1` cleanly to JSON.
+ *
+ * @param layout - Desktop layout to serialize.
+ * @returns Canonical JSON string.
+ */
+export function serializeLayoutJson(layout: DesktopLayoutV1): string {
+  return JSON.stringify(sanitizeLayoutValue(layout))
+}
+
+/**
+ * Parse and sanitize `backgroundJson` into a clamped `BackgroundConfig`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Validated `BackgroundConfig`.
+ */
+export function parseBackgroundJson(raw: unknown): BackgroundConfig {
+  return sanitizeBackgroundConfig(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a sanitized `BackgroundConfig` to JSON.
+ *
+ * @param config - Background config to serialize.
+ * @returns JSON string.
+ */
+export function serializeBackgroundJson(config: BackgroundConfig): string {
+  return JSON.stringify(sanitizeBackgroundConfig(config))
+}
+
+/**
+ * Parse and sanitize `iconOverridesJson`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Sanitized `IconOverridesMap` (defaults to `{}`).
+ */
+export function parseIconOverridesJson(raw: unknown): IconOverridesMap {
+  return sanitizeIconOverridesValue(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a sanitized `IconOverridesMap` to JSON.
+ *
+ * @param overrides - Override map to serialize.
+ * @returns JSON string.
+ */
+export function serializeIconOverridesJson(overrides: IconOverridesMap): string {
+  return JSON.stringify(sanitizeIconOverridesValue(overrides))
+}
+
+/**
+ * Parse and sanitize `visibilityJson`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Sanitized `VisibilityConfig`.
+ */
+export function parseVisibilityJson(raw: unknown): VisibilityConfig {
+  return sanitizeVisibilityValue(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a sanitized `VisibilityConfig` to JSON.
+ *
+ * @param visibility - Visibility configuration to serialize.
+ * @returns JSON string.
+ */
+export function serializeVisibilityJson(visibility: VisibilityConfig): string {
+  return JSON.stringify(sanitizeVisibilityValue(visibility))
+}
+
+/**
+ * Parse and sanitize `displacedShortcutsJson`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Sanitized `DisplacedShortcutRecord[]` (defaults to `[]`).
+ */
+export function parseDisplacedShortcutsJson(raw: unknown): DisplacedShortcutRecord[] {
+  return sanitizeDisplacedShortcutsValue(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a sanitized `DisplacedShortcutRecord[]` to JSON.
+ *
+ * @param records - Displaced shortcut records to serialize.
+ * @returns JSON string.
+ */
+export function serializeDisplacedShortcutsJson(
+  records: readonly DisplacedShortcutRecord[],
+): string {
+  return JSON.stringify(sanitizeDisplacedShortcutsValue(records))
+}
+
+/**
+ * Parse a complete or partial Host Config object (`dsh-launchpad`) into a fully
+ * validated `LaunchpadConfigSnapshot`.
+ *
+ * @param raw - Raw Host Config values from `ctx.configForms.get('dsh-launchpad')`.
+ * @returns Validated `LaunchpadConfigSnapshot`.
+ */
+export function parseHostConfig(
+  raw: Partial<Record<keyof LaunchpadHostConfig, unknown>> | null | undefined,
+): LaunchpadConfigSnapshot {
+  if (!isPlainRecord(raw)) {
+    return createDefaultSnapshot()
+  }
+  return {
+    openOnStartup: typeof raw.openOnStartup === 'boolean' ? raw.openOnStartup : false,
+    layout: parseLayoutJson(raw.layoutJson),
+    background: parseBackgroundJson(raw.backgroundJson),
+    iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
+    visibility: parseVisibilityJson(raw.visibilityJson),
+    displacedShortcuts: parseDisplacedShortcutsJson(raw.displacedShortcutsJson),
+  }
+}
+
+/**
+ * Serialize an in-memory `LaunchpadConfigSnapshot` back into exact volatile
+ * Host Config fields ready for `form.set(...)`.
+ *
+ * @param snapshot - Current in-memory Launchpad snapshot.
+ * @returns Serialized `LaunchpadHostConfig`.
+ */
+export function serializeSnapshotToHostConfig(
+  snapshot: LaunchpadConfigSnapshot,
+): LaunchpadHostConfig {
+  return {
+    openOnStartup: Boolean(snapshot.openOnStartup),
+    layoutJson: serializeLayoutJson(snapshot.layout),
+    backgroundJson: serializeBackgroundJson(snapshot.background),
+    iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
+    visibilityJson: serializeVisibilityJson(snapshot.visibility),
+    displacedShortcutsJson: serializeDisplacedShortcutsJson(snapshot.displacedShortcuts),
+  }
+}
+
+/**
+ * Parse and validate a browser warm-start cache payload stored under
+ * `localStorage[LAUNCHPAD_CACHE_KEY]` (`dsh.launchpad.cache.v1`).
+ *
+ * @param raw - Raw string read from `localStorage`.
+ * @returns Validated `LaunchpadWarmCacheV1`, or `null` when missing/corrupt/unsupported.
+ */
+export function parseWarmCacheJson(raw: unknown): LaunchpadWarmCacheV1 | null {
+  const parsed = safeJsonParse(raw)
+  if (!isPlainRecord(parsed) || parsed.version !== 1) return null
+  if (!isPlainRecord(parsed.snapshot)) return null
+
+  const savedAt =
+    typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt) && parsed.savedAt >= 0
+      ? Math.floor(parsed.savedAt)
+      : 0
+
+  const rawSnap = parsed.snapshot
+  const snapshot: LaunchpadConfigSnapshot = {
+    openOnStartup: typeof rawSnap.openOnStartup === 'boolean' ? rawSnap.openOnStartup : false,
+    layout: sanitizeLayoutValue(rawSnap.layout),
+    background: sanitizeBackgroundConfig(rawSnap.background),
+    iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
+    visibility: sanitizeVisibilityValue(rawSnap.visibility),
+    displacedShortcuts: sanitizeDisplacedShortcutsValue(rawSnap.displacedShortcuts),
+  }
+
+  return {
+    version: 1,
+    savedAt,
+    snapshot,
+  }
+}
+
+/**
+ * Serialize a `LaunchpadConfigSnapshot` into the version-1 warm-cache string
+ * for `localStorage[LAUNCHPAD_CACHE_KEY]`.
+ *
+ * @param snapshot - Snapshot to cache.
+ * @param savedAt - Timestamp in epoch milliseconds (defaults to `Date.now()`).
+ * @returns Serialized `LaunchpadWarmCacheV1` JSON string.
+ */
+export function serializeWarmCache(
+  snapshot: LaunchpadConfigSnapshot,
+  savedAt: number = Date.now(),
+): string {
+  const safeSavedAt = Number.isFinite(savedAt) && savedAt >= 0 ? Math.floor(savedAt) : 0
+  const payload: LaunchpadWarmCacheV1 = {
+    version: 1,
+    savedAt: safeSavedAt,
+    snapshot: {
+      openOnStartup: Boolean(snapshot.openOnStartup),
+      layout: sanitizeLayoutValue(snapshot.layout),
+      background: sanitizeBackgroundConfig(snapshot.background),
+      iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
+      visibility: sanitizeVisibilityValue(snapshot.visibility),
+      displacedShortcuts: sanitizeDisplacedShortcutsValue(snapshot.displacedShortcuts),
+    },
+  }
+  return JSON.stringify(payload)
+}

@@ -1,0 +1,252 @@
+/**
+ * Built-in boutique iOS/iPadOS Clock & Date widget (`launchpad:clock`).
+ *
+ * Supports `1x2`, `2x1`, and `2x2` adaptive layouts with crisp tabular numerals,
+ * localized weekday/date, and time-of-day greeting. Automatically pauses its
+ * timer whenever Launchpad is not the active panel or `document.hidden === true`.
+ */
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  LAUNCHPAD_PANEL_ID,
+  type LaunchpadWidgetMeta,
+  type LaunchpadWidgetOwnerProps,
+} from '../../shared/types.ts'
+import type { DshGlobalStandardProps, DshLocaleService, TranslateFn } from '../dsh-types.ts'
+import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+
+export const CLOCK_WIDGET_ID = 'launchpad:clock' as const
+
+export interface BuiltinClockWidgetProps extends LaunchpadWidgetOwnerProps, DshGlobalStandardProps {
+  readonly t?: TranslateFn
+  readonly localeService?: DshLocaleService
+}
+
+type GreetingPeriod = 'morning' | 'afternoon' | 'evening' | 'night'
+
+function resolveGreetingPeriod(hour: number): GreetingPeriod {
+  if (hour >= 5 && hour < 12) return 'morning'
+  if (hour >= 12 && hour < 18) return 'afternoon'
+  if (hour >= 18 && hour < 23) return 'evening'
+  return 'night'
+}
+
+function greetingLabel(period: GreetingPeriod, t: LaunchpadTranslateFn): string {
+  switch (period) {
+    case 'morning':
+      return t('widget.clock.greetingMorning')
+    case 'afternoon':
+      return t('widget.clock.greetingAfternoon')
+    case 'evening':
+      return t('widget.clock.greetingEvening')
+    case 'night':
+      return t('widget.clock.greetingNight')
+  }
+}
+
+function PeriodGlyph({ period }: { readonly period: GreetingPeriod }): React.ReactElement {
+  if (period === 'night') {
+    return (
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+        <path
+          d="M12.6 9.8A5.2 5.2 0 0 1 6.2 3.4a5.4 5.4 0 1 0 6.4 6.4Z"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  if (period === 'evening') {
+    return (
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+        <path
+          d="M3 11.5h10M4.5 9a3.5 3.5 0 0 1 7 0M8 3.2v1.6M4.2 5.2l1.1 1.1M11.8 5.2l-1.1 1.1"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="2.8" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/**
+ * Create the metadata registration object for `launchpad:clock`.
+ */
+export function createClockWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetMeta {
+  return {
+    id: CLOCK_WIDGET_ID,
+    pluginName: '@local/dsh-launchpad',
+    title: () => t('widget.clock.title'),
+    description: () => t('widget.clock.description'),
+    sizes: ['1x2', '2x1', '2x2'],
+    defaultSize: '2x2',
+  }
+}
+
+/**
+ * Adaptive iPadOS live clock widget with visibility-aware interval pausing.
+ */
+export function ClockWidget({
+  size,
+  cols,
+  rows,
+  colorScheme,
+  usePanelInfo,
+  t: slotT,
+  localeService,
+}: BuiltinClockWidgetProps): React.ReactElement {
+  const { localeId, isZh, t } = useLaunchpadLocale(localeService, slotT)
+  const isDesktopActive = usePanelInfo
+    ? usePanelInfo((info) => info.activePanelId === LAUNCHPAD_PANEL_ID)
+    : true
+
+  const [now, setNow] = useState<Date>(() => new Date())
+  const [docVisible, setDocVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden,
+  )
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onVisibility = (): void => {
+      const visible = !document.hidden
+      setDocVisible(visible)
+      if (visible) {
+        setNow(new Date())
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  const timerActive = isDesktopActive && docVisible
+
+  useEffect(() => {
+    if (!timerActive) return undefined
+    setNow(new Date())
+    const timer = window.setInterval(() => {
+      setNow(new Date())
+    }, 1000)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [timerActive])
+
+  const hours = pad2(now.getHours())
+  const minutes = pad2(now.getMinutes())
+  const seconds = pad2(now.getSeconds())
+  const period = resolveGreetingPeriod(now.getHours())
+  const greeting = greetingLabel(period, t)
+  const dayProgress = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
+
+  const { weekdayText, dateText, compactDateText } = useMemo(() => {
+    const tag = isZh ? 'zh-CN' : localeId || 'en-US'
+    try {
+      return {
+        weekdayText: new Intl.DateTimeFormat(tag, { weekday: 'long' }).format(now),
+        dateText: new Intl.DateTimeFormat(tag, { month: 'long', day: 'numeric' }).format(now),
+        compactDateText: new Intl.DateTimeFormat(tag, { month: 'short', day: 'numeric', weekday: 'short' }).format(now),
+      }
+    } catch {
+      return {
+        weekdayText: now.toDateString().slice(0, 3),
+        dateText: `${now.getMonth() + 1}/${now.getDate()}`,
+        compactDateText: `${now.getMonth() + 1}/${now.getDate()}`,
+      }
+    }
+  }, [now.getFullYear(), now.getMonth(), now.getDate(), isZh, localeId])
+
+  const layoutVariant = cols === 1 && rows >= 2 ? '1x2' : rows === 1 ? '2x1' : size === '1x2' ? '1x2' : size === '2x1' ? '2x1' : '2x2'
+
+  if (layoutVariant === '1x2') {
+    return (
+      <div
+        className={`dsh-lp-clock dsh-lp-clock--1x2 is-${period}`}
+        data-color-scheme={colorScheme}
+      >
+        <div className="dsh-lp-clock-badge" title={greeting}>
+          <PeriodGlyph period={period} />
+        </div>
+        <div className="dsh-lp-clock-stack-time" aria-label={`${hours}:${minutes}`}>
+          <span className="dsh-lp-clock-hour">{hours}</span>
+          <span className="dsh-lp-clock-minute">{minutes}</span>
+        </div>
+        <div className="dsh-lp-clock-stack-date">
+          <div className="dsh-lp-clock-weekday">{weekdayText}</div>
+          <div className="dsh-lp-clock-date">{dateText}</div>
+        </div>
+      </div>
+    )
+  }
+
+  if (layoutVariant === '2x1') {
+    return (
+      <div
+        className={`dsh-lp-clock dsh-lp-clock--2x1 is-${period}`}
+        data-color-scheme={colorScheme}
+      >
+        <div className="dsh-lp-clock-left">
+          <div className="dsh-lp-clock-time-row" aria-label={`${hours}:${minutes}`}>
+            <span>{hours}</span>
+            <span className="dsh-lp-clock-colon" aria-hidden="true">:</span>
+            <span>{minutes}</span>
+          </div>
+        </div>
+        <div className="dsh-lp-clock-right">
+          <div className="dsh-lp-clock-greeting-row">
+            <PeriodGlyph period={period} />
+            <span>{greeting}</span>
+          </div>
+          <div className="dsh-lp-clock-date">{compactDateText}</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={`dsh-lp-clock dsh-lp-clock--2x2 is-${period}`}
+      data-color-scheme={colorScheme}
+    >
+      <div className="dsh-lp-clock-header">
+        <span className="dsh-lp-clock-greeting-pill">
+          <PeriodGlyph period={period} />
+          <span>{greeting}</span>
+        </span>
+        <span className="dsh-lp-clock-seconds" aria-hidden="true">:{seconds}</span>
+      </div>
+      <div className="dsh-lp-clock-hero" aria-label={`${hours}:${minutes}`}>
+        <span>{hours}</span>
+        <span className="dsh-lp-clock-colon" aria-hidden="true">:</span>
+        <span>{minutes}</span>
+      </div>
+      <div className="dsh-lp-clock-footer">
+        <div className="dsh-lp-clock-date-line">
+          <span className="dsh-lp-clock-date">{dateText}</span>
+          <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+          <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+        </div>
+        <div className="dsh-lp-clock-progress" aria-hidden="true">
+          <div className="dsh-lp-clock-progress-fill" style={{ width: `${Math.min(100, Math.max(2, dayProgress))}%` }} />
+        </div>
+      </div>
+    </div>
+  )
+}

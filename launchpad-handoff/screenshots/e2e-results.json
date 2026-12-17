@@ -1,0 +1,623 @@
+{
+  "startedAt": "2026-12-17T13:44:03.115Z",
+  "port": 3299,
+  "checks": [
+    {
+      "id": "a1-sidebar-only-launchpad",
+      "pass": true,
+      "detail": "{\"navFound\":true,\"totalChildren\":4,\"visibleChildren\":1,\"visibleTexts\":[\"桌面\"],\"onlyLaunchpadVisible\":true,\"moreHidden\":true}"
+    },
+    {
+      "id": "a2-launchpad-root-mounted-full-pane",
+      "pass": true,
+      "detail": "{\"cols\":\"5\",\"scheme\":\"light\",\"rect\":{\"x\":280,\"y\":0,\"w\":1160,\"h\":900},\"opacity\":\"1\",\"visibility\":\"visible\",\"display\":\"flex\"}"
+    },
+    {
+      "id": "a3-apps-discovered-and-rendered",
+      "pass": true,
+      "detail": "{\"tiles\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}],\"discoveryMs\":1}"
+    },
+    {
+      "id": "a4-grid-no-overlap-no-overflow",
+      "pass": true,
+      "detail": "{\"count\":3,\"overlaps\":0,\"outside\":0}"
+    },
+    {
+      "id": "a5-collapsed-rail-keeps-only-launchpad",
+      "pass": true,
+      "detail": "{\"width\":55,\"visibleCount\":1,\"lpVisible\":true,\"brandVisible\":true}"
+    },
+    {
+      "id": "a6-sidebar-expands-back",
+      "pass": true,
+      "detail": "{\"expandedWidth\":280}"
+    },
+    {
+      "id": "b1-class-a-opens-panel",
+      "pass": true,
+      "detail": "{\"lpVisibleAfterOpen\":false,\"mainSample\":\"DSH 本地构建 0.3.0-rc.4-0b7b58b 新会话 ⌥ ⌘ N 桌面 工作区 默认工作区 新会话 更多 插件 刷新 添加插件 已安装 应用桌面 内置 子智能体 网页搜索与获取 Agent 循环 终端 自动电脑操作 实验性 语音输入 语音朗读 自定义插件索引 自动授权审查 变更请求与工作树 连接器 展开其余 \"}"
+    },
+    {
+      "id": "b2-class-b-opens-plugin-destination",
+      "pass": false,
+      "detail": "{\"lpGone\":true,\"sample\":\"DSH 本地构建 0.3.0-rc.4-0b7b58b 新会话 ⌥ ⌘ N 桌面 工作区 默认工作区 新会话 更多 插件 刷新 添加插件 已安装 应用桌面 内置 子智能体 网页搜索与获取 Agent 循环 终端 自动电脑操作 实验性 语音输入 语音朗读 自定义插件索引 自动授权审查 变更请求与工作树 连接器 展开其余 \"}"
+    },
+    {
+      "id": "b3-context-menu-items",
+      "pass": true,
+      "detail": "[\"打开功能页\",\"打开设置 / 详情\",\"向后移动\",\"自定义外观\",\"从桌面隐藏\"]"
+    },
+    {
+      "id": "b4-context-menu-in-viewport",
+      "pass": true,
+      "detail": "{\"x\":468,\"y\":231,\"width\":195.52001953125,\"height\":183.29998779296875}"
+    },
+    {
+      "id": "b5-context-menu-keyboard-focus",
+      "pass": true,
+      "detail": "{\"focused\":\"menuitem\"}"
+    },
+    {
+      "id": "b6-context-menu-escape-dismiss",
+      "pass": true,
+      "detail": "closed"
+    },
+    {
+      "id": "b7-keyboard-opens-context-menu-with-focus",
+      "pass": true,
+      "detail": "{\"focusedInside\":true,\"activeRole\":\"menuitem\"}"
+    },
+    {
+      "id": "c0-long-drag-does-not-activate-source-tile",
+      "pass": true,
+      "detail": "{\"rootVisible\":true,\"sourceId\":\"panel:plugins\",\"after\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}],\"overlaps\":0,\"outside\":0}"
+    },
+    {
+      "id": "c1-drag-reorder-reflows-live",
+      "pass": true,
+      "detail": "{\"before\":[\"panel:plugins\",\"panel:schedules\",\"bundle:@deepseek-ai/dsh-base\"],\"after\":[\"panel:schedules\",\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\"],\"positions\":[{\"id\":\"panel:schedules\",\"gridColumn\":\"2 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"panel:plugins\",\"gridColumn\":\"3 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"gridColumn\":\"4 / span 1\",\"gridRow\":\"1 / span 1\"}],\"overlaps\":0}"
+    },
+    {
+      "id": "c2-folder-merge-arms-after-350ms",
+      "pass": true,
+      "detail": "{\"armed\":true,\"ghostSeen\":true}"
+    },
+    {
+      "id": "c3-folder-merge-commits",
+      "pass": true,
+      "detail": "[{\"id\":\"folder:bc5a4df1-ebec-401c-8f21-5a0cebe7b36b\",\"kind\":\"folder\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}]"
+    },
+    {
+      "id": "c4-folder-modal-opens-with-children",
+      "pass": true,
+      "detail": "[\"panel:plugins\",\"panel:schedules\"]"
+    },
+    {
+      "id": "c4b-folder-modal-within-viewport",
+      "pass": true,
+      "detail": "{\"x\":543.7000122070312,\"y\":349.3800048828125,\"width\":352.60003662109375,\"height\":215}"
+    },
+    {
+      "id": "c4c-folder-modal-focus-enters",
+      "pass": true,
+      "detail": "{\"folderFocusIn\":true}"
+    },
+    {
+      "id": "c5-folder-rename",
+      "pass": true,
+      "detail": "效率工具"
+    },
+    {
+      "id": "c6-folder-internal-reorder",
+      "pass": true,
+      "detail": "{\"before\":[\"panel:plugins\",\"panel:schedules\"],\"after\":[\"panel:schedules\",\"panel:plugins\"]}"
+    },
+    {
+      "id": "c7-folder-dragout-handoff-and-auto-dissolve",
+      "pass": true,
+      "detail": "{\"modalAfterHandoff\":false,\"ghostDuringHandoff\":true,\"draggedLanded\":true,\"folderStillThere\":false,\"after\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"overlaps\":0}"
+    },
+    {
+      "id": "e1-widget-gallery-opens",
+      "pass": true,
+      "detail": "{\"titles\":[\"时钟与日期\",\"最近会话\",\"工作区概览\"]}"
+    },
+    {
+      "id": "e2-widget-gallery-within-viewport",
+      "pass": true,
+      "detail": "{\"x\":999,\"y\":0,\"width\":441,\"height\":900}"
+    },
+    {
+      "id": "e3-clock-widget-added-at-chosen-size",
+      "pass": true,
+      "detail": "{\"clockSize\":\"2x1\",\"chips\":[\"1×2\",\"2×1\",\"2×2\"],\"clockText\":\"21 : 45 晚上好 12月17日周四\"}"
+    },
+    {
+      "id": "e4-all-three-builtin-widgets-render",
+      "pass": true,
+      "detail": "[\"launchpad:clock\",\"launchpad:recent-sessions\",\"launchpad:workspace-pulse\"]"
+    },
+    {
+      "id": "e5-widgets-have-real-content-and-size",
+      "pass": true,
+      "detail": "[{\"id\":\"launchpad:clock\",\"text\":\"21 : 45 晚上好 12月17日周四\",\"rect\":{\"w\":365,\"h\":116}},{\"id\":\"launchpad:recent-sessions\",\"text\":\"最近会话 暂无近期会话 开始新对话\",\"rect\":{\"w\":365,\"h\":256}},{\"id\":\"launchpad:workspace-pulse\",\"text\":\"工作区概览 新建对话 1 工作区 0 运行中 0 会话 3 应用 快速进入工作区 default-workspace 0\",\"rect\":{\"w\":756,\"h\":256}}]"
+    },
+    {
+      "id": "e6-widget-grid-no-overlap",
+      "pass": true,
+      "detail": "{\"overlaps\":0,\"outside\":0}"
+    },
+    {
+      "id": "e7a-widget-menu-real-pointer-hit-test",
+      "pass": true,
+      "detail": "{\"sizeChipHit\":{\"insideMenu\":true,\"tag\":\"SPAN\",\"text\":\"2×2\"},\"sizeChipBox\":{\"x\":553.59375,\"y\":226,\"width\":42.796875,\"height\":23}}"
+    },
+    {
+      "id": "e7-widget-resize-changes-span",
+      "pass": true,
+      "detail": "{\"sizes\":[\"1×2\",\"2×1\",\"2×2\"],\"beforeSpan\":\"1 / span 2 / 1 / span 1\",\"afterSpan\":\"1 / span 2 / 1 / span 2\",\"afterSize\":\"2x2\"}"
+    },
+    {
+      "id": "e8-widget-remove-and-undo",
+      "pass": true,
+      "detail": "{\"countAfterRemove\":0,\"toastVisible\":true,\"toastText\":\"已移除小组件「时钟与日期」 撤销\",\"countAfterUndo\":1}"
+    },
+    {
+      "id": "d1-edge-drag-moves-widget-to-next-page",
+      "pass": true,
+      "detail": "{\"edgeHintSeen\":true,\"dotsAfterFlip\":2,\"dots\":2,\"pagesAfterDrop\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"page0AfterDrop\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"selectedDot\":\"第 2 页\",\"grid1\":true}"
+    },
+    {
+      "id": "d2-page-dots-navigate",
+      "pass": true,
+      "detail": "{\"sel0\":\"true\",\"sel1\":\"true\"}"
+    },
+    {
+      "id": "d3-keyboard-arrows-navigate",
+      "pass": true,
+      "detail": "{\"afterLeft\":\"true\",\"afterRight\":\"true\"}"
+    },
+    {
+      "id": "d4-edge-drag-back-moves-widget-to-previous-page",
+      "pass": true,
+      "detail": "{\"page0AfterBack\":[{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"page1AfterBack\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"}],\"dotsAfterBack\":2,\"overlaps\":0,\"outside\":0}"
+    },
+    {
+      "id": "d5-temp-trailing-page-created-and-pruned",
+      "pass": true,
+      "detail": "{\"tempCreated\":true,\"dotsAfterTemp\":3,\"selectedTempDot\":\"第 3 页\",\"dotsAfterTempDrop\":3,\"page2AfterDrop\":[{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"dotsAfterPrune\":2,\"page1AfterPrune\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"page2AfterPrune\":[]}"
+    },
+    {
+      "id": "f1-spotlight-morphs-to-native-composer",
+      "pass": true,
+      "detail": "{\"sheetBox\":{\"x\":356.8153991699219,\"y\":547.0737915039062,\"width\":726.3691711425781,\"height\":293.59808349609375},\"pillTextBefore\":\"输入任务或开始新对话… ⌥⌘H\"}"
+    },
+    {
+      "id": "f2-draft-enters-native-composer",
+      "pass": true,
+      "detail": "{\"typed\":\"帮我整理一下本周的发布计划\"}"
+    },
+    {
+      "id": "f3-escape-collapses-and-pill-shows-draft-preview",
+      "pass": true,
+      "detail": "{\"collapsed\":true,\"pillTextAfter\":\"草稿：帮我整理一下本周的发布计划 ⌥⌘H\"}"
+    },
+    {
+      "id": "f4-draft-persists-across-collapse",
+      "pass": true,
+      "detail": "{\"persisted\":\"帮我整理一下本周的发布计划\"}"
+    },
+    {
+      "id": "f5-cleared-draft-restores-placeholder",
+      "pass": true,
+      "detail": "输入任务或开始新对话… ⌥⌘H"
+    },
+    {
+      "id": "g1-settings-drawer-shows-current-shortcut",
+      "pass": true,
+      "detail": "{\"initialKeys\":\"⌥⌘H\"}"
+    },
+    {
+      "id": "g2-reserved-fixed-key-blocked",
+      "pass": true,
+      "detail": "{\"recording\":1,\"recordingAfterReserved\":0,\"alertText\":\"此键位为系统保留固定快捷键，无法覆盖\",\"keysAfterReserved\":\"⌥⌘H\"}"
+    },
+    {
+      "id": "g3a-conflict-modal-within-viewport",
+      "pass": true,
+      "detail": "{\"x\":1030,\"y\":370.67498779296875,\"width\":380,\"height\":173.8499755859375}"
+    },
+    {
+      "id": "g3a2-conflict-modal-focus-enters",
+      "pass": true,
+      "detail": "{\"conflictFocusIn\":true}"
+    },
+    {
+      "id": "g3-editable-conflict-confirmed-and-saved",
+      "pass": true,
+      "detail": "{\"conflictText\":\"快捷键冲突确认 快捷键 ⌥⌘K 当前被「搜索会话」占用。确认更改后将清空「搜索会话」的快捷键绑定；之后点击恢复默认可一并还原。是否继续？ 取消 确认更改\",\"keysAfterConflict\":\"⌥⌘K\",\"displacedNote\":\"已记录 1 个被顶替的原快捷键，恢复默认时将同步还原\"}"
+    },
+    {
+      "id": "g4-rebound-shortcut-actually-toggles",
+      "pass": true,
+      "detail": "{\"lpVisibleAfterToggle\":false,\"lpVisibleAfterToggleBack\":true}"
+    },
+    {
+      "id": "g5-restore-defaults-bidirectional",
+      "pass": true,
+      "detail": "{\"keysAfterRestore\":\"⌥⌘H\",\"noteAfterRestore\":0,\"feedback\":\"已恢复默认快捷键，并同步还原：搜索会话\"}"
+    },
+    {
+      "id": "h1-wallpaper-uploaded-via-ui",
+      "pass": true,
+      "detail": "{\"mode\":\"image\",\"fit\":\"fill\",\"hasScrim\":true}"
+    },
+    {
+      "id": "h2-five-fit-modes",
+      "pass": true,
+      "detail": "[\"fill\",\"fit\",\"stretch\",\"tile\",\"center\"]"
+    },
+    {
+      "id": "h3-edge-color-swatches",
+      "pass": true,
+      "detail": "{\"swatchCount\":6,\"edgeColor\":\"#090b10\"}"
+    },
+    {
+      "id": "h4-scrim-and-blur-live",
+      "pass": true,
+      "detail": "{\"scrimOpacity\":\"0.3\",\"blur\":\"blur(8px)\"}"
+    },
+    {
+      "id": "h5-wallpaper-and-tuning-persist-after-reload",
+      "pass": true,
+      "detail": "{\"bg\":{\"mode\":\"image\",\"fit\":\"fit\",\"scrimOpacity\":\"0.3\",\"blur\":\"blur(8px)\"},\"apiStatus\":200}"
+    },
+    {
+      "id": "h6-wallpaper-remove-requires-confirm-and-falls-back",
+      "pass": true,
+      "detail": "{\"removeConfirmVisible\":true,\"bgBeforeConfirm\":\"image\",\"bgMode\":\"preset\",\"drawerHasImage\":0}"
+    },
+    {
+      "id": "i1-responsive-columns",
+      "pass": true,
+      "detail": "[{\"w\":1440,\"cols\":\"5\",\"expected\":\"5\"},{\"w\":1100,\"cols\":\"4\",\"expected\":\"4\"},{\"w\":900,\"cols\":\"4\",\"expected\":\"4\"},{\"w\":700,\"cols\":\"3\",\"expected\":\"3\"},{\"w\":640,\"cols\":\"3\",\"expected\":\"3\"}]"
+    },
+    {
+      "id": "i1b-responsive-projections-no-overlap",
+      "pass": true,
+      "detail": "{\"640\":[{\"found\":true,\"count\":4,\"overlaps\":0,\"outsideCount\":0},{\"found\":true,\"count\":2,\"overlaps\":0,\"outsideCount\":0}],\"900\":[{\"found\":true,\"count\":4,\"overlaps\":0,\"outsideCount\":0},{\"found\":true,\"count\":2,\"overlaps\":0,\"outsideCount\":0}]}"
+    },
+    {
+      "id": "i2-back-to-5col-no-overlap",
+      "pass": true,
+      "detail": "{\"overlaps\":0,\"outside\":0}"
+    },
+    {
+      "id": "i3-dark-theme-propagates",
+      "pass": true,
+      "detail": "{\"scheme\":\"dark\",\"bodyDark\":true,\"bgColor\":\"rgb(21, 21, 23)\"}"
+    },
+    {
+      "id": "i4-light-theme-restored",
+      "pass": true,
+      "detail": "{\"light\":\"light\"}"
+    },
+    {
+      "id": "v1-widget-cards-no-content-overflow",
+      "pass": true,
+      "detail": "[{\"id\":\"launchpad:recent-sessions\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"launchpad:workspace-pulse\",\"size\":\"4x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"launchpad:clock\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true}]"
+    },
+    {
+      "id": "v2-settings-drawer-within-viewport",
+      "pass": true,
+      "detail": "{\"x\":999,\"y\":0,\"width\":441,\"height\":900}"
+    },
+    {
+      "id": "v2b-settings-drawer-focus-enters",
+      "pass": true,
+      "detail": "{\"insideDrawer\":true,\"tag\":\"BUTTON\"}"
+    },
+    {
+      "id": "v2c-settings-drawer-restores-trigger-focus",
+      "pass": true,
+      "detail": "{\"tag\":\"BUTTON\",\"label\":\"桌面设置\"}"
+    },
+    {
+      "id": "v3-desktop-manager-modal-within-viewport",
+      "pass": true,
+      "detail": "{\"x\":459,\"y\":272,\"width\":522,\"height\":356}"
+    },
+    {
+      "id": "v4-clock-adaptive-sizes-fit",
+      "pass": true,
+      "detail": "[{\"expected\":\"1x2\",\"size\":\"1x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--1x2 is-evening\",\"textLength\":16,\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x1\",\"size\":\"2x1\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x1 is-evening\",\"textLength\":20,\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x2\",\"size\":\"2x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x2 is-evening\",\"textLength\":28,\"overflowX\":0,\"overflowY\":0}]"
+    },
+    {
+      "id": "v5-light-theme-text-contrast-aa",
+      "pass": true,
+      "detail": "[{\"selector\":\".dsh-lp-tile-label\",\"found\":true,\"color\":\"rgb(15, 17, 21)\",\"background\":\"rgb(255, 255, 255)\",\"ratio\":18.9},{\"selector\":\".dsh-lp-widget-head-title\",\"found\":true,\"color\":\"rgb(15, 17, 21)\",\"background\":\"rgb(255, 255, 255)\",\"ratio\":18.9},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"found\":true,\"color\":\"rgb(97, 102, 107)\",\"background\":\"rgb(245, 245, 246)\",\"ratio\":5.32},{\"selector\":\".dsh-lp-recent-empty-text\",\"found\":true,\"color\":\"rgb(97, 102, 107)\",\"background\":\"rgb(255, 255, 255)\",\"ratio\":5.8},{\"selector\":\".dsh-lp-toolbar-btn\",\"found\":true,\"color\":\"rgb(97, 102, 107)\",\"background\":\"rgb(255, 255, 255)\",\"ratio\":5.8}]"
+    },
+    {
+      "id": "v6-dark-theme-text-contrast-aa",
+      "pass": true,
+      "detail": "[{\"selector\":\".dsh-lp-tile-label\",\"found\":true,\"color\":\"rgb(249, 250, 251)\",\"background\":\"rgb(21, 21, 23)\",\"ratio\":17.45},{\"selector\":\".dsh-lp-widget-head-title\",\"found\":true,\"color\":\"rgb(249, 250, 251)\",\"background\":\"rgb(26, 28, 34)\",\"ratio\":16.27},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"found\":true,\"color\":\"rgb(173, 178, 184)\",\"background\":\"rgb(40, 42, 47)\",\"ratio\":6.74},{\"selector\":\".dsh-lp-recent-empty-text\",\"found\":true,\"color\":\"rgb(173, 178, 184)\",\"background\":\"rgb(26, 28, 34)\",\"ratio\":7.97},{\"selector\":\".dsh-lp-toolbar-btn\",\"found\":true,\"color\":\"rgb(207, 211, 214)\",\"background\":\"rgb(30, 32, 37)\",\"ratio\":10.83}]"
+    },
+    {
+      "id": "k1-layout-persists-across-reload",
+      "pass": true,
+      "detail": "{\"before\":[\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\",\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"panel:schedules\"],\"after\":[\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\",\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"panel:schedules\"]}"
+    },
+    {
+      "id": "j1-cli-remove-succeeds",
+      "pass": true,
+      "detail": "dsh plugin remove @local/dsh-launchpad exit 0"
+    },
+    {
+      "id": "j2-sidebar-restored-and-zero-residue",
+      "pass": true,
+      "detail": "{\"navFound\":true,\"totalChildren\":3,\"visibleChildren\":3,\"visibleTexts\":[\"插件\",\"自动化任务\",\"更多\"],\"launchpadStyles\":0,\"launchpadEntries\":0,\"launchpadRoots\":0,\"moreVisible\":true}"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "screenshots": [
+    "/tmp/lp-verify/screenshots/01-launchpad-light-5col.png",
+    "/tmp/lp-verify/screenshots/01b-sidebar-collapsed.png",
+    "/tmp/lp-verify/screenshots/08-context-menu.png",
+    "/tmp/lp-verify/screenshots/09-folder-merge-armed.png",
+    "/tmp/lp-verify/screenshots/10-folder-modal.png",
+    "/tmp/lp-verify/screenshots/11-desktop-after-folder-dissolve.png",
+    "/tmp/lp-verify/screenshots/06-widget-gallery-drawer.png",
+    "/tmp/lp-verify/screenshots/12b-desktop-with-widgets-page1.png",
+    "/tmp/lp-verify/screenshots/12-desktop-with-widgets.png",
+    "/tmp/lp-verify/screenshots/13-widget-menu-open.png",
+    "/tmp/lp-verify/screenshots/13-widget-menu-resize.png",
+    "/tmp/lp-verify/screenshots/14-page-2.png",
+    "/tmp/lp-verify/screenshots/05-spotlight-expanded.png",
+    "/tmp/lp-verify/screenshots/07-settings-drawer.png",
+    "/tmp/lp-verify/screenshots/15-shortcut-conflict-confirm.png",
+    "/tmp/lp-verify/screenshots/16-shortcut-restored.png",
+    "/tmp/lp-verify/screenshots/17-settings-wallpaper.png",
+    "/tmp/lp-verify/screenshots/18-settings-wallpaper-tuning.png",
+    "/tmp/lp-verify/screenshots/19-launchpad-with-wallpaper.png",
+    "/tmp/lp-verify/screenshots/20-launchpad-wallpaper-after-reload.png",
+    "/tmp/lp-verify/screenshots/03-launchpad-responsive-4col.png",
+    "/tmp/lp-verify/screenshots/04-launchpad-responsive-3col.png",
+    "/tmp/lp-verify/screenshots/02-launchpad-dark-5col.png",
+    "/tmp/lp-verify/screenshots/21-launchpad-final-light.png",
+    "/tmp/lp-verify/screenshots/22-restored-sidebar-after-uninstall.png"
+  ],
+  "metrics": {
+    "initialLayout": {
+      "found": true,
+      "grid": {
+        "x": 380,
+        "y": 169,
+        "w": 960,
+        "h": 544
+      },
+      "count": 3,
+      "overlaps": 0,
+      "outsideCount": 0,
+      "items": [
+        {
+          "id": "panel:plugins",
+          "kind": "app",
+          "x": 413,
+          "y": 180,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "panel:schedules",
+          "kind": "app",
+          "x": 608,
+          "y": 180,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "bundle:@deepseek-ai/dsh-base",
+          "kind": "app",
+          "x": 804,
+          "y": 172,
+          "w": 112,
+          "h": 118
+        }
+      ]
+    },
+    "afterReorder": {
+      "found": true,
+      "grid": {
+        "x": 380,
+        "y": 169,
+        "w": 960,
+        "h": 544
+      },
+      "count": 3,
+      "overlaps": 0,
+      "outsideCount": 0,
+      "items": [
+        {
+          "id": "panel:schedules",
+          "kind": "app",
+          "x": 608,
+          "y": 180,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "panel:plugins",
+          "kind": "app",
+          "x": 804,
+          "y": 180,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "bundle:@deepseek-ai/dsh-base",
+          "kind": "app",
+          "x": 1000,
+          "y": 172,
+          "w": 112,
+          "h": 118
+        }
+      ]
+    },
+    "folderId": "folder:bc5a4df1-ebec-401c-8f21-5a0cebe7b36b",
+    "afterFolderDissolve": {
+      "found": true,
+      "grid": {
+        "x": 380,
+        "y": 169,
+        "w": 960,
+        "h": 544
+      },
+      "count": 3,
+      "overlaps": 0,
+      "outsideCount": 0,
+      "items": [
+        {
+          "id": "panel:plugins",
+          "kind": "app",
+          "x": 804,
+          "y": 180,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "bundle:@deepseek-ai/dsh-base",
+          "kind": "app",
+          "x": 1000,
+          "y": 172,
+          "w": 112,
+          "h": 118
+        },
+        {
+          "id": "panel:schedules",
+          "kind": "app",
+          "x": 1000,
+          "y": 320,
+          "w": 112,
+          "h": 102
+        }
+      ]
+    },
+    "afterWidgets": {
+      "found": true,
+      "grid": {
+        "x": 380,
+        "y": 146,
+        "w": 960,
+        "h": 544
+      },
+      "count": 5,
+      "overlaps": 0,
+      "outsideCount": 0,
+      "items": [
+        {
+          "id": "widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08",
+          "kind": "widget",
+          "x": 380,
+          "y": 146,
+          "w": 373,
+          "h": 124
+        },
+        {
+          "id": "panel:plugins",
+          "kind": "app",
+          "x": 804,
+          "y": 157,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "bundle:@deepseek-ai/dsh-base",
+          "kind": "app",
+          "x": 1000,
+          "y": 149,
+          "w": 112,
+          "h": 118
+        },
+        {
+          "id": "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+          "kind": "widget",
+          "x": 380,
+          "y": 286,
+          "w": 373,
+          "h": 264
+        },
+        {
+          "id": "panel:schedules",
+          "kind": "app",
+          "x": 1000,
+          "y": 297,
+          "w": 112,
+          "h": 102
+        }
+      ]
+    },
+    "afterMultipage": {
+      "found": true,
+      "grid": {
+        "x": 380,
+        "y": 146,
+        "w": 960,
+        "h": 544
+      },
+      "count": 5,
+      "overlaps": 0,
+      "outsideCount": 0,
+      "items": [
+        {
+          "id": "widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08",
+          "kind": "widget",
+          "x": 380,
+          "y": 146,
+          "w": 373,
+          "h": 264
+        },
+        {
+          "id": "panel:plugins",
+          "kind": "app",
+          "x": 804,
+          "y": 157,
+          "w": 112,
+          "h": 102
+        },
+        {
+          "id": "bundle:@deepseek-ai/dsh-base",
+          "kind": "app",
+          "x": 1000,
+          "y": 149,
+          "w": 112,
+          "h": 118
+        },
+        {
+          "id": "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+          "kind": "widget",
+          "x": 771,
+          "y": 286,
+          "w": 373,
+          "h": 264
+        },
+        {
+          "id": "panel:schedules",
+          "kind": "app",
+          "x": 1195,
+          "y": 297,
+          "w": 112,
+          "h": 102
+        }
+      ]
+    },
+    "persistedLayout": [
+      "panel:plugins",
+      "bundle:@deepseek-ai/dsh-base",
+      "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+      "panel:schedules"
+    ]
+  },
+  "finishedAt": "2026-12-17T13:46:14.661Z"
+}

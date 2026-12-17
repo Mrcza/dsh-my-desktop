@@ -1,0 +1,224 @@
+/**
+ * Frosted glass context menu for desktop app icons, folders, and widgets.
+ * Portaled to `document.body` with automatic viewport edge clamping and full
+ * keyboard / Escape / outside-pointer dismissal.
+ */
+import type React from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { WidgetSize } from '../../shared/types.ts'
+import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+
+export type ContextMenuActionItem =
+  | {
+      readonly kind: 'action'
+      readonly id: string
+      readonly label: string
+      readonly danger?: boolean
+      readonly disabled?: boolean
+      readonly icon?: React.ReactNode
+      readonly onSelect: () => void
+    }
+  | {
+      readonly kind: 'separator'
+      readonly id: string
+    }
+  | {
+      readonly kind: 'sizes'
+      readonly id: string
+      readonly label: string
+      readonly sizes: readonly WidgetSize[]
+      readonly currentSize: WidgetSize
+      readonly onSelectSize: (size: WidgetSize) => void
+    }
+
+export interface ContextMenuState {
+  readonly x: number
+  readonly y: number
+  readonly items: readonly ContextMenuActionItem[]
+  readonly ariaLabel?: string
+}
+
+export interface ContextMenuProps {
+  readonly menu: ContextMenuState | null
+  readonly colorScheme: 'light' | 'dark'
+  readonly onClose: () => void
+  readonly t?: LaunchpadTranslateFn
+}
+
+const VIEWPORT_MARGIN = 12
+
+/**
+ * Portaled context menu clamped safely inside viewport bounds.
+ */
+export function ContextMenu({
+  menu,
+  colorScheme,
+  onClose,
+}: ContextMenuProps): React.ReactElement | null {
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    if (!menu) {
+      setPosition(null)
+      return
+    }
+    const el = menuRef.current
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+    const width = el?.offsetWidth ?? 224
+    const height = el?.offsetHeight ?? 200
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(menu.x, vw - width - VIEWPORT_MARGIN),
+    )
+    const top = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(menu.y, vh - height - VIEWPORT_MARGIN),
+    )
+    setPosition({ left, top })
+  }, [menu])
+
+  useEffect(() => {
+    if (!menu) return
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      restoreFocusRef.current = document.activeElement
+    }
+    const focusFrame = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')
+        ?.focus({ preventScroll: true })
+    })
+
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target
+      if (target instanceof Node && menuRef.current?.contains(target)) return
+      onClose()
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+        return
+      }
+      if (
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'Home' ||
+        event.key === 'End'
+      ) {
+        const buttons = menuRef.current?.querySelectorAll<HTMLButtonElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        )
+        if (!buttons || buttons.length === 0) return
+        event.preventDefault()
+        const list = Array.from(buttons)
+        const currentIndex = list.indexOf(document.activeElement as HTMLButtonElement)
+        let nextIndex = 0
+        if (event.key === 'ArrowDown') {
+          nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % list.length
+        } else if (event.key === 'ArrowUp') {
+          nextIndex = currentIndex <= 0 ? list.length - 1 : currentIndex - 1
+        } else if (event.key === 'End') {
+          nextIndex = list.length - 1
+        }
+        list[nextIndex]?.focus()
+      }
+    }
+    const onWindowDismiss = (): void => {
+      onClose()
+    }
+
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('resize', onWindowDismiss)
+    window.addEventListener('blur', onWindowDismiss)
+    return () => {
+      window.cancelAnimationFrame(focusFrame)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('resize', onWindowDismiss)
+      window.removeEventListener('blur', onWindowDismiss)
+      const target = restoreFocusRef.current
+      restoreFocusRef.current = null
+      if (target && target.isConnected) {
+        const activeEl = document.activeElement
+        if (!activeEl || activeEl === document.body || menuRef.current?.contains(activeEl)) {
+          target.focus({ preventScroll: true })
+        }
+      }
+    }
+  }, [menu, onClose])
+
+  if (!menu || typeof document === 'undefined') return null
+
+  const left = position?.left ?? menu.x
+  const top = position?.top ?? menu.y
+
+  const content = (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={menu.ariaLabel}
+      className="dsh-lp-context-menu"
+      data-color-scheme={colorScheme}
+      style={{ left, top }}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+    >
+      {menu.items.map((entry) => {
+        if (entry.kind === 'separator') {
+          return <div key={entry.id} role="separator" className="dsh-lp-menu-sep" />
+        }
+        if (entry.kind === 'sizes') {
+          return (
+            <div key={entry.id}>
+              <div className="dsh-lp-menu-section-label">{entry.label}</div>
+              <div className="dsh-lp-menu-size-row">
+                {entry.sizes.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="menuitem"
+                    className="dsh-lp-menu-size-chip"
+                    data-active={size === entry.currentSize ? 'true' : undefined}
+                    onClick={() => {
+                      entry.onSelectSize(size)
+                      onClose()
+                    }}
+                  >
+                    {size.replace('x', '×')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        }
+        return (
+          <button
+            key={entry.id}
+            type="button"
+            role="menuitem"
+            className="dsh-lp-menu-item"
+            data-danger={entry.danger ? 'true' : undefined}
+            disabled={entry.disabled}
+            onClick={() => {
+              entry.onSelect()
+              onClose()
+            }}
+          >
+            {entry.icon && <span aria-hidden="true">{entry.icon}</span>}
+            <span>{entry.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  return createPortal(content, document.body)
+}
