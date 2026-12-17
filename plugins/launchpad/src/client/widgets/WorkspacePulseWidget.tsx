@@ -17,6 +17,7 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
 
 export const WORKSPACE_PULSE_WIDGET_ID = 'launchpad:workspace-pulse' as const
 
@@ -85,10 +86,22 @@ export function WorkspacePulseWidget({
   getInstalledAppCount,
   onStartNewChat,
 }: BuiltinWorkspacePulseWidgetProps): React.ReactElement {
-  const { t } = useLaunchpadLocale(localeService, slotT)
+  const { t, localeId } = useLaunchpadLocale(localeService, slotT)
   const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS
   const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES
   const installedAppCount = getInstalledAppCount ? getInstalledAppCount() : 0
+  // DSH's common locale namespace owns `workspace.defaultName`; slotT falls
+  // back to it automatically. Keep the widget's own locale table as fallback
+  // for hosts/tests that do not provide the common namespace.
+  const localizedDefaultWorkspaceName = useMemo((): string | undefined => {
+    if (!slotT) return undefined
+    try {
+      const value = slotT('workspace.defaultName')
+      return value && value !== 'workspace.defaultName' ? value : undefined
+    } catch (_err: unknown) {
+      return undefined
+    }
+  }, [slotT, localeId])
 
   const metrics = useMemo(() => {
     const archivedSet = new Set(workspacesState.archivedSessionIds)
@@ -134,7 +147,12 @@ export function WorkspacePulseWidget({
       }
       return {
         workspaceId: ws.workspaceId,
-        title: ws.title?.trim() || basenameOfPath(ws.path),
+        title: resolveWorkspaceDisplayTitle(
+          ws.title,
+          basenameOfPath(ws.path),
+          localeId,
+          localizedDefaultWorkspaceName,
+        ),
         sessionCount: count,
         runningCount: running,
         latestUpdatedAt: latest,
@@ -150,7 +168,7 @@ export function WorkspacePulseWidget({
       workspaceItems,
       liveActivity: liveActivity.slice(0, 4),
     }
-  }, [sessionsState, workspacesState, t])
+  }, [sessionsState, workspacesState, t, localeId, localizedDefaultWorkspaceName])
 
   const handleOpenWorkspace = (workspaceId: string): void => {
     const uiWorkspace = getUiWorkspace?.()

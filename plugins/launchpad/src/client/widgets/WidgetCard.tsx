@@ -329,6 +329,7 @@ export function WidgetCard({
         className="dsh-lp-widget-more-btn"
         data-no-drag="true"
         aria-label={t('widget.menuAria', { title: widgetTitle })}
+        title={t('widget.menuAria', { title: widgetTitle })}
         aria-haspopup="menu"
         aria-expanded={menuPos !== null}
         onClick={handleMoreButtonClick}

@@ -156,19 +156,17 @@ export function ClockWidget({
   const greeting = greetingLabel(period, t)
   const dayProgress = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
 
-  const { weekdayText, dateText, compactDateText } = useMemo(() => {
+  const { weekdayText, dateText } = useMemo(() => {
     const tag = isZh ? 'zh-CN' : localeId || 'en-US'
     try {
       return {
         weekdayText: new Intl.DateTimeFormat(tag, { weekday: 'long' }).format(now),
         dateText: new Intl.DateTimeFormat(tag, { month: 'long', day: 'numeric' }).format(now),
-        compactDateText: new Intl.DateTimeFormat(tag, { month: 'short', day: 'numeric', weekday: 'short' }).format(now),
       }
     } catch {
       return {
         weekdayText: now.toDateString().slice(0, 3),
         dateText: `${now.getMonth() + 1}/${now.getDate()}`,
-        compactDateText: `${now.getMonth() + 1}/${now.getDate()}`,
       }
     }
   }, [now.getFullYear(), now.getMonth(), now.getDate(), isZh, localeId])
@@ -214,7 +212,11 @@ export function ClockWidget({
             <PeriodGlyph period={period} />
             <span>{greeting}</span>
           </div>
-          <div className="dsh-lp-clock-date">{compactDateText}</div>
+          <div className="dsh-lp-clock-date-line">
+            <span className="dsh-lp-clock-date">{dateText}</span>
+            <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+            <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+          </div>
         </div>
       </div>
     )

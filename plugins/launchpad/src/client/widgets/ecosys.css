@@ -95,6 +95,19 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   border: 0;
 }
 
+/* On local image wallpapers the photo shows through the glass. Densify only
+   the widget card surface (same blur/rim treatment) so secondary copy keeps
+   WCAG AA contrast over bright/saturated photos without changing presets. */
+.dsh-lp-on-wallpaper .dsh-lp-widget-card {
+  --lp-glass-bg: rgba(255, 255, 255, 0.9);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.96);
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-widget-card[data-color-scheme='dark'] {
+  --lp-glass-bg: rgba(28, 31, 38, 0.9);
+  --lp-glass-bg-strong: rgba(24, 27, 34, 0.96);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Shared Apple-style buttons, switches, close controls, and notices          */
 /* -------------------------------------------------------------------------- */
@@ -349,6 +362,9 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   color: var(--lp-ink-primary);
   overflow: hidden;
+  /* Widget drag starts from the cell's pointerdown handler; opt the card out
+     of browser touch panning so touch drags are not cancelled mid-gesture. */
+  touch-action: none;
   transition: transform 200ms var(--lp-spring), box-shadow 200ms ease, border-color 180ms ease;
 }
 
@@ -359,6 +375,19 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 .dsh-lp-widget-card.is-dragging {
   opacity: 0.36;
   transform: scale(0.98);
+}
+
+/* Controls and explicitly scrollable widget content remain tappable/scrollable
+   inside the touch-drag surface. Widgets with their own pan area can mark it
+   with data-lp-widget-scroll="true". */
+.dsh-lp-widget-card button,
+.dsh-lp-widget-card a,
+.dsh-lp-widget-card input,
+.dsh-lp-widget-card textarea,
+.dsh-lp-widget-card select,
+.dsh-lp-widget-card [data-no-drag='true'],
+.dsh-lp-widget-card [data-lp-widget-scroll='true'] {
+  touch-action: manipulation;
 }
 
 .dsh-lp-widget-inner {
@@ -373,38 +402,61 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 
 .dsh-lp-widget-more-btn {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 0;
+  right: 0;
   z-index: 4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-ink-secondary);
+  opacity: 0.62;
+  cursor: pointer;
+  transition: opacity 150ms ease, color 140ms ease;
+}
+
+/* 24px visual face sits at the same 10px corner inset; the 44x44 button is the
+   hit target, keeping the affordance visible without crowding the header. */
+.dsh-lp-widget-more-btn::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
   width: 24px;
   height: 24px;
-  padding: 0;
+  box-sizing: border-box;
   border-radius: 999px;
   corner-shape: round;
+  z-index: 0;
   border: 1px solid var(--lp-glass-border);
   background: var(--lp-glass-bg-strong);
-  color: var(--lp-ink-secondary);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 150ms ease, background 140ms ease, color 140ms ease;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.dsh-lp-widget-more-btn > svg {
+  position: relative;
+  z-index: 1;
 }
 
 .dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,
 .dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,
-.dsh-lp-widget-more-btn[aria-expanded='true'] {
+ .dsh-lp-widget-more-btn[aria-expanded='true'],
+ .dsh-lp-widget-more-btn:hover,
+ .dsh-lp-widget-more-btn:focus-visible {
   opacity: 1;
 }
 
 @media (hover: none) {
   .dsh-lp-widget-more-btn {
-    opacity: 1;
+    opacity: 0.78;
   }
 }
 
-.dsh-lp-widget-more-btn:focus-visible,
 .dsh-lp-segmented-btn:focus-visible,
 .dsh-lp-preset-card:focus-visible,
 .dsh-lp-fit-btn:focus-visible,
@@ -418,7 +470,20 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 
 .dsh-lp-widget-more-btn:hover {
   color: var(--lp-ink-primary);
+}
+
+.dsh-lp-widget-more-btn:hover::before {
+  border-color: var(--lp-glass-border-strong);
   background: var(--lp-glass-bg-strong);
+}
+
+.dsh-lp-widget-more-btn:focus-visible {
+  outline: none;
+}
+
+.dsh-lp-widget-more-btn:focus-visible::before {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
 }
 
 .dsh-lp-widget-fallback {
@@ -633,12 +698,17 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* Reserve the top-right 44px menu hit target so seconds never collide. */
+  padding-right: 30px;
+  flex-wrap: nowrap;
 }
 
 .dsh-lp-clock-greeting-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  overflow: hidden;
   padding: 3px 9px;
   border-radius: 999px;
   corner-shape: round;
@@ -647,13 +717,15 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   font-size: 11.5px;
   font-weight: 500;
   color: var(--lp-ink-secondary);
+  white-space: nowrap;
 }
 
 .dsh-lp-clock-seconds {
+  flex: none;
   font-size: 12px;
   font-weight: 500;
   color: var(--lp-ink-muted);
-  margin-right: 22px;
+  white-space: nowrap;
 }
 
 .dsh-lp-clock-hero {
@@ -764,7 +836,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
+  /* Keep the right-hand date/greeting clear of the 44px corner menu target. */
+  padding: 12px 48px 12px 18px;
 }
 
 .dsh-lp-clock-time-row {
@@ -782,7 +855,15 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   align-items: flex-end;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   text-align: right;
+}
+
+.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dsh-lp-clock-greeting-row {
@@ -792,6 +873,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   font-size: 12px;
   font-weight: 600;
   color: var(--lp-ink-primary);
+  white-space: nowrap;
 }
 
 .dsh-lp-clock-date,
@@ -809,7 +891,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-right: 26px;
+  /* Clear the 44px widget menu hit target (card padding + 30px > 44px). */
+  padding-right: 30px;
   flex: none;
 }
 

@@ -68,6 +68,40 @@ function extractPackageSlug(packageName: string): string {
     .toLowerCase()
 }
 
+/** Short package-name tokens that stay uppercase in fallback titles. */
+const ACRONYM_WORDS: ReadonlySet<string> = new Set(['ai', 'api', 'cli', 'http', 'https', 'id', 'llm', 'mcp', 'sdk', 'sql', 'ui', 'url'])
+
+/**
+ * Turn a bare npm package name into a short, human-readable fallback title.
+ * Only used when neither a sidebar label nor bundle metadata provides a title,
+ * so stable `itemId` values and persisted layout keys remain unchanged.
+ */
+export function readableBundleTitle(packageName: string): string {
+  const trimmed = packageName.trim()
+  if (trimmed.length === 0) return trimmed
+  const slug = trimmed.slice(trimmed.lastIndexOf('/') + 1)
+  const withoutUiPrefix = slug.replace(/^dsh-client-ui-/iu, '')
+  const hasBrandPrefix = /^dsh-/iu.test(withoutUiPrefix)
+  const bare = hasBrandPrefix ? withoutUiPrefix.slice(4) : withoutUiPrefix
+  const words = bare.split(/[-_.\s]+/u).filter((word) => word.length > 0)
+  const cased = words.map((word) =>
+    ACRONYM_WORDS.has(word.toLowerCase())
+      ? word.toUpperCase()
+      : `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
+  )
+  const label = [hasBrandPrefix ? 'DSH' : '', ...cased]
+    .filter((part) => part.length > 0)
+    .join(' ')
+  return label.length > 0 ? label : slug
+}
+
+/** Prefer real metadata titles; replace empty or raw package-name titles with the readable fallback. */
+function resolveBundleTitle(title: string, packageName: string): string {
+  const trimmed = title.trim()
+  if (trimmed.length === 0 || trimmed === packageName) return readableBundleTitle(packageName)
+  return trimmed
+}
+
 function compareCategory(a: AppCategory, b: AppCategory): number {
   const rank = (cat: AppCategory): number => (cat === 'A' ? 0 : cat === 'B' ? 1 : 2)
   return rank(a) - rank(b)
@@ -225,7 +259,7 @@ export function mergePluginSources(
     discovered.push({
       itemId: toBundleItemId(bundle.name),
       category: 'B',
-      title: bundle.title.trim() || bundle.name,
+      title: resolveBundleTitle(bundle.title, bundle.name),
       ...(bundle.description !== undefined ? { description: bundle.description } : {}),
       packageName: bundle.name,
       ...(bundle.settingsSectionId !== undefined
@@ -241,7 +275,7 @@ export function mergePluginSources(
     discovered.push({
       itemId: toBundleItemId(bundle.name),
       category: 'C',
-      title: bundle.title.trim() || bundle.name,
+      title: resolveBundleTitle(bundle.title, bundle.name),
       ...(bundle.description !== undefined ? { description: bundle.description } : {}),
       packageName: bundle.name,
       ...(bundle.settingsSectionId !== undefined
@@ -253,7 +287,32 @@ export function mergePluginSources(
     })
   })
 
-  return discovered.sort((a, b) => {
+  // A metadata icon shared by several apps is a generic fallback (for example a
+  // bundle row's artwork copied onto every panel); drop it so each app falls
+  // back to its own renderFactorySlot icon or deterministic monogram+palette.
+  const iconUrlCounts = new Map<string, number>()
+  for (const app of discovered) {
+    if (app.iconUrl !== undefined) {
+      iconUrlCounts.set(app.iconUrl, (iconUrlCounts.get(app.iconUrl) ?? 0) + 1)
+    }
+  }
+  const deduped = discovered.map((app): DiscoveredApp => {
+    const iconUrl = app.iconUrl
+    if (iconUrl === undefined || (iconUrlCounts.get(iconUrl) ?? 0) < 2) return app
+    return {
+      itemId: app.itemId,
+      category: app.category,
+      title: app.title,
+      ...(app.description !== undefined ? { description: app.description } : {}),
+      ...(app.panelId !== undefined ? { panelId: app.panelId } : {}),
+      ...(app.packageName !== undefined ? { packageName: app.packageName } : {}),
+      ...(app.settingsSectionId !== undefined ? { settingsSectionId: app.settingsSectionId } : {}),
+      defaultVisible: app.defaultVisible,
+      order: app.order,
+    }
+  })
+
+  return deduped.sort((a, b) => {
     const catCmp = compareCategory(a.category, b.category)
     if (catCmp !== 0) return catCmp
     if (a.order !== b.order) return a.order - b.order

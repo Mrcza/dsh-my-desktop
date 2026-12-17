@@ -14,7 +14,7 @@
  * silently to Class A apps with zero error toasts.
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { mergePluginSources } from '../../shared/plugin-merge.ts'
+import { mergePluginSources, readableBundleTitle } from '../../shared/plugin-merge.ts'
 import type {
   BundleSource,
   DiscoveredApp,
@@ -135,17 +135,15 @@ function toBundleSources(
   return bundles.map((bundle) => {
     const rowModules = bundle.rows.map((row) => row.moduleName).filter(Boolean)
     const resolvedTitle =
-      bundle.meta?.title !== undefined
-        ? ctx.locale.resolveText(bundle.meta.title)
-        : bundle.name
+      bundle.meta?.title !== undefined ? ctx.locale.resolveText(bundle.meta.title).trim() : ''
     const resolvedDescription =
       bundle.meta?.description !== undefined
         ? ctx.locale.resolveText(bundle.meta.description) || undefined
         : bundle.description
-    const iconUrl =
-      bundle.meta?.icon ??
-      bundle.rows.find((row) => typeof row.meta?.icon === 'string' && row.meta.icon.length > 0)?.meta
-        ?.icon
+    // Only the bundle's own declared icon identifies it. A row's icon belongs
+    // to that row's plugin, and copying the first row icon onto every matched
+    // sidebar panel made unrelated apps share one generic blue tile.
+    const iconUrl = bundle.meta?.icon
 
     let settingsSectionId = settingsSectionByModule.get(bundle.name)
     if (settingsSectionId === undefined) {
@@ -169,9 +167,9 @@ function toBundleSources(
 
     return {
       name: bundle.name,
-      title: resolvedTitle || bundle.name,
+      title: resolvedTitle || readableBundleTitle(bundle.name),
       ...(resolvedDescription !== undefined ? { description: resolvedDescription } : {}),
-      ...(iconUrl !== undefined ? { iconUrl } : {}),
+      ...(typeof iconUrl === 'string' && iconUrl.length > 0 ? { iconUrl } : {}),
       enabled: bundle.enabled,
       hasClientModule,
       hasConfigUi,
