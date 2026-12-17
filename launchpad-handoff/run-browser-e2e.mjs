@@ -28,6 +28,7 @@ const PORT = Number(process.env.DSH_QA_PORT || 3299)
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(path.join(DSH_REPO, 'apps/web/node_modules/playwright'))
+const sharp = require(path.join(DSH_REPO, 'apps/web/node_modules/sharp'))
 
 // ---------------------------------------------------------------------------
 // Small utilities
@@ -126,6 +127,7 @@ const results = {
   port: PORT,
   checks: [],
   consoleErrors: [],
+  expectedConsoleErrors: [],
   pageErrors: [],
   failedRequests: [],
   screenshots: [],
@@ -140,14 +142,48 @@ function check(id, pass, detail) {
 
 async function scenario(id, fn) {
   console.log(`\n▶ ${id}`)
+  const startedAt = Date.now()
   try {
     await fn()
   } catch (err) {
     check(`${id}:exception`, false, String(err && err.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : err))
+  } finally {
+    results.metrics.scenarioTiming = [
+      ...(results.metrics.scenarioTiming ?? []),
+      { id, startedAt: new Date(startedAt).toISOString(), endedAt: new Date().toISOString(), ms: Date.now() - startedAt },
+    ]
   }
 }
 
+/** Let in-flight app requests finish before a deliberate navigation reload. */
+async function prepareReload(page) {
+  await sleep(700)
+  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {})
+  await sleep(250)
+}
+
 async function shot(page, name) {
+  // Visual stability gate: waitFor(visible) only means the element exists, while
+  // drawers/modals/spotlight morphs still animate opacity for 220–260ms. Wait for
+  // running document animations to settle (bounded) and give one paint frame +
+  // a 450ms calm window before capturing evidence.
+  await page
+    .evaluate(async () => {
+      if (document.fonts && document.fonts.ready) {
+        await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 300))])
+      }
+      const animations = typeof document.getAnimations === 'function' ? document.getAnimations() : []
+      await Promise.race([
+        Promise.all(
+          animations
+            .filter((animation) => animation.playState === 'running')
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ])
+    })
+    .catch(() => {})
+  await sleep(450)
   const file = path.join(SHOTS_DIR, name)
   await page.screenshot({ path: file, fullPage: false })
   results.screenshots.push(file)
@@ -210,6 +246,26 @@ async function cellPoint(page, pageIndex, col, row, cols = 5, rows = 4) {
     x: box.x + ((col + 0.5) / cols) * box.width,
     y: box.y + ((row + 0.5) / rows) * box.height,
   }
+}
+
+/** Find a cell center on the page that is not covered by any desktop item. */
+async function findEmptyCellPoint(page, pageIndex = 0) {
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 5; col += 1) {
+      const point = await cellPoint(page, pageIndex, col, row)
+      const free = await page.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y)
+        if (!el) return false
+        return (
+          !el.closest('[data-lp-item-id]') &&
+          !el.closest('.dsh-lp-page-dots') &&
+          !el.closest('.dsh-lp-spotlight-dock')
+        )
+      }, point)
+      if (free) return { ...point, col, row }
+    }
+  }
+  return null
 }
 
 /** Drag from a source tile's squircle center to a target point, optionally holding before release. */
@@ -321,6 +377,99 @@ async function contrastAudit(page, selectors) {
   }, selectors)
 }
 
+/**
+ * Screenshot-pixel WCAG contrast audit over translucent wallpaper glass.
+ * For each visible text element: capture its padded pixel box, derive a
+ * conservative background from the pixel-luminance quantile (25% for dark text,
+ * 75% for light text), composite the computed text color over it, and report
+ * the WCAG ratio. This accounts for real wallpaper bleed-through that the
+ * computed-style audit above cannot see.
+ */
+async function wallpaperContrastAudit(page, selectors) {
+  const samples = await page.evaluate((sels) => {
+    const parse = (value) => {
+      const match = String(value).match(/rgba?\(([^)]+)\)/)
+      if (!match) return null
+      const parts = match[1].split(/[,\s/]+/).filter(Boolean).map(Number)
+      if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) return null
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 }
+    }
+    const out = []
+    for (const selector of sels) {
+      const nodes = [...document.querySelectorAll(selector)].filter((n) => n instanceof HTMLElement)
+      for (const el of nodes.slice(0, 3)) {
+        const r = el.getBoundingClientRect()
+        if (r.width < 2 || r.height < 2) continue
+        if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue
+        const cs = getComputedStyle(el)
+        const fg = parse(cs.color)
+        if (!fg || fg.a === 0) continue
+        out.push({
+          selector,
+          text: (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32),
+          fg,
+          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+          fontSize: parseFloat(cs.fontSize),
+          fontWeight: Number(cs.fontWeight) || 400,
+        })
+      }
+    }
+    return out
+  }, selectors)
+  const viewport = page.viewportSize()
+  const channel = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
+  const luminance = (c) => 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+  const results = []
+  for (const s of samples) {
+    const pad = 4
+    const x = Math.max(0, Math.floor(s.rect.x - pad))
+    const y = Math.max(0, Math.floor(s.rect.y - pad))
+    const width = Math.min(viewport.width - x, Math.ceil(s.rect.width + pad * 2))
+    const height = Math.min(viewport.height - y, Math.ceil(s.rect.height + pad * 2))
+    if (width < 3 || height < 3) continue
+    let raw
+    try {
+      const buf = await page.screenshot({ clip: { x, y, width, height } })
+      raw = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    } catch (err) {
+      results.push({ selector: s.selector, text: s.text, error: String(err) })
+      continue
+    }
+    const { data, info } = raw
+    const pixels = []
+    for (let i = 0; i < info.width * info.height; i += 1) {
+      const px = { r: data[i * 3], g: data[i * 3 + 1], b: data[i * 3 + 2] }
+      px.l = luminance(px)
+      pixels.push(px)
+    }
+    pixels.sort((a, b) => a.l - b.l)
+    const fgLum = luminance({ r: s.fg.r * s.fg.a, g: s.fg.g * s.fg.a, b: s.fg.b * s.fg.a })
+    const medianLum = pixels[Math.floor(pixels.length * 0.5)].l
+    const darkText = fgLum < medianLum
+    const bg = pixels[Math.floor(pixels.length * (darkText ? 0.25 : 0.75))]
+    const over = {
+      r: s.fg.r * s.fg.a + bg.r * (1 - s.fg.a),
+      g: s.fg.g * s.fg.a + bg.g * (1 - s.fg.a),
+      b: s.fg.b * s.fg.a + bg.b * (1 - s.fg.a),
+    }
+    const l1 = luminance(over)
+    const l2 = bg.l
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+    const large = s.fontSize >= 24 || (s.fontSize >= 18.66 && s.fontWeight >= 700)
+    results.push({
+      selector: s.selector,
+      text: s.text,
+      fontSize: s.fontSize,
+      ratio: Math.round(ratio * 100) / 100,
+      required: large ? 3 : 4.5,
+      bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
+      fg: `rgba(${Math.round(s.fg.r)}, ${Math.round(s.fg.g)}, ${Math.round(s.fg.b)}, ${s.fg.a})`,
+    })
+  }
+  return results
+}
+
+
 // ---------------------------------------------------------------------------
 // Server lifecycle
 // ---------------------------------------------------------------------------
@@ -381,9 +530,14 @@ async function main() {
       if (msg.type() === 'error') results.consoleErrors.push(msg.text())
     })
     target.on('pageerror', (err) => results.pageErrors.push(String(err)))
+    target.on('request', (req) => {
+      if (req.url().includes('/api/credentials/describe')) {
+        console.log('[e2e] request credentials/describe at', new Date().toISOString())
+      }
+    })
     target.on('requestfailed', (req) => {
       const url = req.url()
-      if (url.startsWith('http://127.0.0.1')) results.failedRequests.push(`${req.method()} ${url} — ${req.failure()?.errorText}`)
+      if (url.startsWith('http://127.0.0.1')) results.failedRequests.push(`${new Date().toISOString()} ${req.method()} ${url} — ${req.failure()?.errorText}`)
     })
   }
 
@@ -468,6 +622,36 @@ async function main() {
       const discoveryMs = Date.now() - discoveryStart
       const tiles = await tileIds(page, 0)
       check('a3-apps-discovered-and-rendered', tiles.length >= 3 && tiles.some((t) => t.id === 'panel:plugins') && tiles.some((t) => t.id.startsWith('bundle:')), { tiles, discoveryMs })
+      const bundleLabel = await page
+        .locator('.dsh-lp-tile[data-lp-item-id="bundle:@deepseek-ai/dsh-base"] .dsh-lp-tile-label')
+        .first()
+        .innerText()
+      const bundleIcon = await page
+        .locator('.dsh-lp-tile[data-lp-item-id="bundle:@deepseek-ai/dsh-base"] .dsh-lp-squircle')
+        .first()
+        .evaluate((el) => ({
+          hasImg: Boolean(el.querySelector('img')),
+          hasMonogram: Boolean(el.querySelector('.dsh-lp-squircle-monogram')),
+        }))
+      check(
+        'a3b-bundle-fallback-title-and-icon',
+        bundleLabel.trim().length > 0 &&
+          !bundleLabel.trim().startsWith('@') &&
+          !bundleLabel.includes('\n') &&
+          !bundleIcon.hasImg &&
+          (bundleIcon.hasMonogram || bundleIcon.hasImg === false),
+        { bundleLabel, bundleIcon },
+      )
+      const iconFingerprints = await page.evaluate(() =>
+        [...document.querySelectorAll('.dsh-lp-grid[data-lp-page-index="0"] .dsh-lp-tile .dsh-lp-squircle')].map(
+          (el) => `${getComputedStyle(el).backgroundImage}|${el.innerHTML.slice(0, 220)}`,
+        ),
+      )
+      check(
+        'a3c-app-icons-distinct',
+        iconFingerprints.length >= 3 && new Set(iconFingerprints).size === iconFingerprints.length,
+        { count: iconFingerprints.length, distinct: new Set(iconFingerprints).size },
+      )
       const audit = await layoutAudit(page, 0)
       check('a4-grid-no-overlap-no-overflow', audit.found && audit.overlaps === 0 && audit.outsideCount === 0 && audit.count === tiles.length, { count: audit.count, overlaps: audit.overlaps, outside: audit.outsideCount })
       results.metrics.initialLayout = audit
@@ -520,11 +704,48 @@ async function main() {
       const baseTile = page.locator('.dsh-lp-tile[data-lp-item-id="bundle:@deepseek-ai/dsh-base"]').first()
       if (await baseTile.count()) {
         await baseTile.click()
-        await sleep(700)
-        const openedText = await page.evaluate(() => document.body.innerText)
-        const lpGone = !(await page.locator('.dsh-lp-root').isVisible().catch(() => false))
-        const onPluginsPanel = lpGone && openedText.includes('安装、启用和配置插件')
-        check('b2-class-b-opens-plugin-destination', onPluginsPanel, { lpGone, sample: openedText.replace(/\s+/g, ' ').slice(0, 160) })
+        // rc.4 changed the plugin-manager copy and no longer resolves this
+        // built-in bundle into a package detail view. openBundle() does open
+        // the real Plugins panel (verified via stable data attributes + the
+        // panel header title), so assert that actual destination instead of the
+        // retired rc.2 sentence or an absent detail marker.
+        await waitFor(
+          async () =>
+            await page.evaluate(
+              () =>
+                document.querySelector('[data-plugin-panel]') !== null &&
+                document.querySelector('[data-plugin-header-part="title"]') !== null,
+            ),
+          { timeout: 5000, label: 'rc.4 plugin-manager panel' },
+        ).catch(() => {})
+        await sleep(250)
+        const opened = await page.evaluate(() => {
+          const detail = document.querySelector('[data-plugin-detail]')
+          const title = document.querySelector('[data-plugin-header-part="title"]')
+          return {
+            lpGone: document.querySelector('.dsh-lp-root') === null,
+            panel: document.querySelector('[data-plugin-panel]') !== null,
+            headerBar: document.querySelector('[data-plugin-bar]') !== null,
+            title: (title?.textContent ?? '').trim(),
+            detailName: detail?.getAttribute('data-plugin-detail') ?? null,
+            text: document.body.innerText,
+          }
+        })
+        const pluginTitleOk = opened.title === '插件' || /^plugins?$/i.test(opened.title)
+        const detailOrList =
+          opened.detailName === '@deepseek-ai/dsh-base' ||
+          opened.text.includes('已安装') ||
+          /installed/i.test(opened.text)
+        const onPluginsPanel =
+          opened.lpGone && opened.panel && opened.headerBar && pluginTitleOk && detailOrList
+        check('b2-class-b-opens-plugin-destination', onPluginsPanel, {
+          lpGone: opened.lpGone,
+          panel: opened.panel,
+          headerBar: opened.headerBar,
+          title: opened.title,
+          detailName: opened.detailName,
+          sample: opened.text.replace(/\s+/g, ' ').slice(0, 160),
+        })
         await page.keyboard.press('Escape')
         await sleep(400)
         await openLaunchpad(page)
@@ -569,6 +790,61 @@ async function main() {
       await sleep(200)
     })
 
+    await scenario('b8-icon-customize-dialog-focus', async () => {
+      const tile = page.locator('.dsh-lp-tile[data-lp-item-id="panel:schedules"]').first()
+      await tile.click({ button: 'right' })
+      const menu = page.locator('.dsh-lp-context-menu').first()
+      await menu.waitFor({ state: 'visible', timeout: 4000 })
+      await menu.locator('[role="menuitem"]', { hasText: '自定义外观' }).click()
+      const dialog = page.locator('.dsh-lp-modal-card[role="dialog"]').first()
+      await dialog.waitFor({ state: 'visible', timeout: 3000 })
+      await sleep(150)
+      const initialFocus = await page.evaluate(() => {
+        const a = document.activeElement
+        return {
+          inside: Boolean(a?.closest('.dsh-lp-modal-card[role="dialog"]')),
+          tag: a?.tagName ?? null,
+          className: a?.className ?? null,
+        }
+      })
+      // Tab through far more controls than the dialog owns; focus must never escape.
+      let escaped = false
+      for (let i = 0; i < 25; i += 1) {
+        await page.keyboard.press('Tab')
+        const inside = await page.evaluate(() =>
+          Boolean(document.activeElement?.closest('.dsh-lp-modal-card[role="dialog"]')),
+        )
+        if (!inside) {
+          escaped = true
+          break
+        }
+      }
+      check(
+        'b8a-icon-customize-dialog-focus-trap',
+        initialFocus.inside && initialFocus.tag !== null && !escaped,
+        { initialFocus, escaped },
+      )
+      await page.keyboard.press('Escape')
+      await sleep(350)
+      const closed = !(await dialog.isVisible().catch(() => false))
+      const focusedAfter = await page.evaluate(() => {
+        const a = document.activeElement
+        return {
+          tag: a?.tagName ?? null,
+          itemId:
+            a?.getAttribute('data-lp-item-id') ??
+            a?.closest('[data-lp-item-id]')?.getAttribute('data-lp-item-id') ??
+            null,
+          className: a?.className ?? null,
+        }
+      })
+      check(
+        'b8b-icon-customize-dialog-restores-tile-focus',
+        closed && focusedAfter.itemId === 'panel:schedules',
+        { closed, focusedAfter },
+      )
+    })
+
     // -----------------------------------------------------------------------
     // (c0) Long drag (>1.5s) released on the source tile must NOT activate it
     // -----------------------------------------------------------------------
@@ -610,7 +886,12 @@ async function main() {
       const tiles = page.locator('.dsh-lp-grid[data-lp-page-index="0"] .dsh-lp-tile')
       const src = tiles.nth(0)
       const srcId = await src.getAttribute('data-lp-item-id')
-      const target = await cellPoint(page, 0, 2, 0)
+      // Drop onto an EMPTY cell: dropping onto another app's centre is a merge
+      // intent and intentionally commits nothing before the 350ms dwell.
+      const empty = await findEmptyCellPoint(page, 0)
+      const target = empty ?? (await cellPoint(page, 0, 2, 0))
+      const expectedCol = empty ? empty.col + 1 : 3
+      const expectedRow = empty ? empty.row + 1 : 1
       await dragFromTileTo(page, src, target)
       await sleep(350)
       const after = await tileIds(page, 0)
@@ -627,10 +908,54 @@ async function main() {
       const moved = positions.find((p) => p.id === srcId)
       check(
         'c1-drag-reorder-reflows-live',
-        before[0].id === srcId && moved && moved.gridColumn.startsWith('3 /') && moved.gridRow.startsWith('1 /') && audit.overlaps === 0,
-        { before: before.map((t) => t.id), after: after.map((t) => t.id), positions, overlaps: audit.overlaps },
+        before[0].id === srcId && moved && moved.gridColumn.startsWith(`${expectedCol} /`) && moved.gridRow.startsWith(`${expectedRow} /`) && audit.overlaps === 0,
+        { before: before.map((t) => t.id), after: after.map((t) => t.id), positions, overlaps: audit.overlaps, expectedCol, expectedRow, target },
       )
       results.metrics.afterReorder = audit
+    })
+
+    // Drag a tile to empty canvas, then IMMEDIATELY click a different app tile
+    // (no 1.5s wait): the stale click-suppression must not swallow this real click.
+    await scenario('c1b-drag-to-blank-immediate-click', async () => {
+      const before = await tileIds(page, 0)
+      const clickTargetId =
+        before.find((t) => t.id === 'panel:plugins')?.id ??
+        before.find((t) => t.kind === 'app')?.id
+      const sourceEntry = before.find((t) => t.kind === 'app' && t.id !== clickTargetId)
+      const empty = await findEmptyCellPoint(page, 0)
+      if (!clickTargetId || !sourceEntry || !empty) {
+        check('c1b-drag-to-blank-immediate-click', false, { before, clickTargetId, sourceEntry, empty })
+        return
+      }
+      const source = page.locator(`.dsh-lp-tile[data-lp-item-id="${sourceEntry.id}"]`).first()
+      const from = await centerOf(source.locator('[data-lp-squircle="true"]').first())
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + 14, from.y + 12, { steps: 4 })
+      await page.mouse.move(empty.x, empty.y, { steps: 12 })
+      await page.mouse.up()
+      // Deliberately no sleep: the very next interaction is a fresh click on another app.
+      const target = page.locator(`.dsh-lp-tile[data-lp-item-id="${clickTargetId}"]`).first()
+      const clickAt = await centerOf(target.locator('[data-lp-squircle="true"]').first())
+      const clickStart = Date.now()
+      await page.mouse.click(clickAt.x, clickAt.y)
+      await sleep(700)
+      const openedAfterMs = Date.now() - clickStart
+      const lpGone = !(await page.locator('.dsh-lp-root').isVisible().catch(() => false))
+      const bodyText = await page.evaluate(() => document.body.innerText.slice(0, 3000))
+      check(
+        'c1b-drag-to-blank-immediate-click-opens-app',
+        lpGone && (bodyText.includes('插件') || bodyText.toLowerCase().includes('plugin')),
+        { lpGone, openedAfterMs, sample: bodyText.replace(/\s+/g, ' ').slice(0, 120), sourceId: sourceEntry.id, clickTargetId, empty },
+      )
+      if (lpGone) await openLaunchpad(page)
+      const after = await tileIds(page, 0)
+      const audit = await layoutAudit(page, 0)
+      check(
+        'c1c-drag-to-blank-still-moved',
+        after.some((t) => t.id === sourceEntry.id) && audit.overlaps === 0 && audit.outsideCount === 0,
+        { after, overlaps: audit.overlaps, outside: audit.outsideCount },
+      )
     })
 
     await scenario('c-folder-merge', async () => {
@@ -641,11 +966,24 @@ async function main() {
       const target = await centerOf(targetSquircle)
       let armed = false
       let ghostSeen = false
+      let ghostLabelState = null
       await dragFromTileTo(page, first, target, {
         beforeRelease: async () => {
           await sleep(520)
           armed = (await second.getAttribute('data-merge-target')) === 'true'
           ghostSeen = (await page.locator('.dsh-lp-drag-ghost').count()) > 0
+          ghostLabelState = await page.evaluate(() => {
+            const g = document.querySelector('.dsh-lp-drag-ghost')
+            const label = g?.querySelector('.dsh-lp-tile-label')
+            const targetLabel = document.querySelector(
+              '.dsh-lp-tile[data-merge-target="true"] .dsh-lp-tile-label',
+            )
+            return {
+              ghostArmed: g?.getAttribute('data-merge-armed') ?? null,
+              ghostOpacity: label ? getComputedStyle(label).opacity : null,
+              targetOpacity: targetLabel ? getComputedStyle(targetLabel).opacity : null,
+            }
+          })
           if (armed) await shot(page, '09-folder-merge-armed.png')
         },
       })
@@ -653,6 +991,14 @@ async function main() {
       const after = await tileIds(page, 0)
       const folder = after.find((t) => t.kind === 'folder')
       check('c2-folder-merge-arms-after-350ms', armed && ghostSeen, { armed, ghostSeen })
+      check(
+        'c2b-folder-merge-ghost-label-not-duplicated',
+        armed &&
+          ghostLabelState?.ghostArmed === 'true' &&
+          ghostLabelState?.ghostOpacity === '0' &&
+          ghostLabelState?.targetOpacity === '1',
+        ghostLabelState,
+      )
       check('c3-folder-merge-commits', Boolean(folder), after)
       results.metrics.folderId = folder?.id
     })
@@ -681,6 +1027,24 @@ async function main() {
         Boolean(document.activeElement?.closest('.dsh-lp-folder-modal')),
       )
       check('c4c-folder-modal-focus-enters', folderFocusIn, { folderFocusIn })
+
+      const closeButton = modal.locator('.dsh-lp-folder-close').first()
+      const closeVisible = await closeButton.isVisible().catch(() => false)
+      const closeBox = closeVisible ? await closeButton.boundingBox() : null
+      let closeWorked = false
+      if (closeVisible) {
+        await closeButton.click()
+        await sleep(350)
+        closeWorked = !(await modal.isVisible().catch(() => false))
+        await folderTile.click()
+        await modal.waitFor({ state: 'visible', timeout: 4000 })
+        await sleep(350)
+      }
+      check(
+        'c4d-folder-modal-has-visible-close-button',
+        closeVisible && Boolean(closeBox && closeBox.width >= 24 && closeBox.height >= 24) && closeWorked,
+        { closeVisible, closeBox, closeWorked },
+      )
       await shot(page, '10-folder-modal.png')
 
       // Rename
@@ -1034,6 +1398,32 @@ async function main() {
       check('f1-spotlight-morphs-to-native-composer', Boolean(sheetInView), { sheetBox, pillTextBefore })
       await shot(page, '05-spotlight-expanded.png')
 
+      // Spotlight menu + Escape: the first Escape closes the composer's popup and
+      // must NOT collapse Spotlight; only the next Escape collapses the sheet.
+      const menuTrigger = composerHost.locator('button[aria-haspopup="listbox"]').first()
+      if (await menuTrigger.count()) {
+        await menuTrigger.click()
+        const composerList = page.locator('[role="listbox"]').first()
+        await composerList.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {})
+        const menuOpen = await composerList.isVisible().catch(() => false)
+        await page.keyboard.press('Escape')
+        await sleep(400)
+        const stillOpen = await backdrop.isVisible().catch(() => false)
+        const menuClosed = !(await composerList.isVisible().catch(() => false))
+        check(
+          'f1b-spotlight-menu-esc-closes-menu-not-spotlight',
+          menuOpen && stillOpen && menuClosed,
+          { menuOpen, stillOpen, menuClosed },
+        )
+        if (!stillOpen) {
+          await pill.click()
+          await page.locator('.dsh-lp-spotlight-backdrop.is-open').first().waitFor({ state: 'visible', timeout: 5000 })
+          await sleep(400)
+        }
+      } else {
+        check('f1b-spotlight-menu-esc-closes-menu-not-spotlight', false, 'composer menu trigger not found')
+      }
+
       const draft = '帮我整理一下本周的发布计划'
       await editor.click()
       await page.keyboard.insertText(draft)
@@ -1219,9 +1609,42 @@ async function main() {
       await page.keyboard.press('Escape')
       await sleep(400)
       await shot(page, '19-launchpad-with-wallpaper.png')
+
+      // Real screenshot-pixel WCAG audit over the translucent glass + wallpaper.
+      const wallpaperContrastSelectors = [
+        '.dsh-lp-widget-head-title',
+        '.dsh-lp-pulse-kpi-lbl',
+        '.dsh-lp-pulse-kpi-val',
+        '.dsh-lp-pulse-section-label',
+        '.dsh-lp-pulse-ws-name',
+        '.dsh-lp-pulse-ws-count',
+        '.dsh-lp-clock-date',
+        '.dsh-lp-clock-greeting-pill',
+        '.dsh-lp-toolbar-btn',
+      ]
+      const wpLight = await wallpaperContrastAudit(page, wallpaperContrastSelectors)
+      check(
+        'h7-wallpaper-light-text-contrast-aa',
+        wpLight.length >= 4 && wpLight.every((c) => !c.error && c.ratio >= c.required),
+        wpLight,
+      )
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await waitFor(async () => await page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme')), { timeout: 5000, label: 'dark theme attribute over wallpaper' })
+      await sleep(500)
+      const wpDark = await wallpaperContrastAudit(page, wallpaperContrastSelectors)
+      check(
+        'h8-wallpaper-dark-text-contrast-aa',
+        wpDark.length >= 4 && wpDark.every((c) => !c.error && c.ratio >= c.required),
+        wpDark,
+      )
+      await shot(page, '19b-launchpad-wallpaper-dark.png')
+      await page.emulateMedia({ colorScheme: 'light' })
+      await waitFor(async () => await page.evaluate(() => !document.body.hasAttribute('data-ds-dark-theme')), { timeout: 5000, label: 'light theme restored after wallpaper audit' })
+      await sleep(450)
     })
 
     await scenario('h-wallpaper-persists-after-reload', async () => {
+      await prepareReload(page)
       await page.reload({ waitUntil: 'networkidle' })
       await sleep(800)
       await dismissOnboarding(page)
@@ -1433,6 +1856,7 @@ async function main() {
           managerBox.y + managerBox.height <= vp.height,
         managerBox,
       )
+      await shot(page, '24-desktop-manager-modal.png')
       await page.keyboard.press('Escape')
       await sleep(400)
 
@@ -1459,6 +1883,8 @@ async function main() {
             size: card?.getAttribute('data-widget-size') ?? null,
             variant: root?.className ?? '',
             textLength: (card?.innerText ?? '').trim().length,
+            date: (card?.querySelector('.dsh-lp-clock-date')?.textContent ?? '').trim(),
+            weekday: (card?.querySelector('.dsh-lp-clock-weekday')?.textContent ?? '').trim(),
             overflowX: inner ? inner.scrollWidth - inner.clientWidth : null,
             overflowY: inner ? inner.scrollHeight - inner.clientHeight : null,
           }
@@ -1478,6 +1904,68 @@ async function main() {
             v.overflowY <= 1,
         ),
         clockVariantAudit,
+      )
+      check(
+        'v4a-clock-date-format-unified-across-sizes',
+        clockVariantAudit.length === 3 &&
+          clockVariantAudit.every(
+            (v) =>
+              v.weekday.length > 0 &&
+              v.date.length > 0 &&
+              v.date === clockVariantAudit[0].date &&
+              v.weekday === clockVariantAudit[0].weekday &&
+              !/周[一二三四五六日天]$/.test(v.date),
+          ),
+        clockVariantAudit.map((v) => ({ size: v.size, date: v.date, weekday: v.weekday })),
+      )
+
+      const clockMenuGeometry = await page.evaluate(() => {
+        const card = document.querySelector('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]')
+        if (!card) return null
+        const seconds = card.querySelector('.dsh-lp-clock-seconds')
+        const btn = card.querySelector('.dsh-lp-widget-more-btn')
+        if (!seconds || !btn) return null
+        const sr = seconds.getBoundingClientRect()
+        const br = btn.getBoundingClientRect()
+        const face = getComputedStyle(btn, '::before')
+        const faceRight = br.right - parseFloat(face.right || '0')
+        const faceTop = br.top + parseFloat(face.top || '0')
+        const faceW = parseFloat(face.width || '0')
+        const faceH = parseFloat(face.height || '0')
+        const faceLeft = faceRight - faceW
+        const faceBottom = faceTop + faceH
+        const overlap = !(
+          sr.right <= faceLeft ||
+          sr.left >= faceRight ||
+          sr.bottom <= faceTop ||
+          sr.top >= faceBottom
+        )
+        return {
+          overlap,
+          seconds: { left: Math.round(sr.left), right: Math.round(sr.right), top: Math.round(sr.top), bottom: Math.round(sr.bottom) },
+          face: { left: Math.round(faceLeft), top: Math.round(faceTop), w: faceW, h: faceH, right: Math.round(faceRight), bottom: Math.round(faceBottom) },
+          btn: { w: Math.round(br.width), h: Math.round(br.height) },
+          opacity: Number(getComputedStyle(btn).opacity),
+          touchActionCard: getComputedStyle(card).touchAction,
+          touchActionBtn: getComputedStyle(btn).touchAction,
+        }
+      })
+      check('v4b-clock-seconds-clear-of-widget-menu', Boolean(clockMenuGeometry) && !clockMenuGeometry.overlap, clockMenuGeometry)
+      check(
+        'v4c-widget-more-discoverable-and-44px',
+        Boolean(clockMenuGeometry) && clockMenuGeometry.btn.w >= 44 && clockMenuGeometry.btn.h >= 44 && clockMenuGeometry.opacity >= 0.5,
+        clockMenuGeometry,
+      )
+      check(
+        'v4d-widget-touch-action-none',
+        clockMenuGeometry?.touchActionCard === 'none' && clockMenuGeometry?.touchActionBtn === 'manipulation',
+        clockMenuGeometry,
+      )
+      const workspaceNames = await page.locator('.dsh-lp-pulse-ws-name').allInnerTexts()
+      check(
+        'v4e-workspace-name-localized',
+        workspaceNames.length > 0 && workspaceNames.every((n) => n.trim().length > 0 && !/default-workspace/i.test(n)),
+        workspaceNames,
       )
 
       const contrastSelectors = [
@@ -1511,11 +1999,98 @@ async function main() {
     // -----------------------------------------------------------------------
     // Persistence of layout across reload (folders/widgets/order survived)
     // -----------------------------------------------------------------------
+    // Deliberate widget crash isolation: inject a real render-time throw into the
+    // clock, verify the fallback card, Retry recovery, second crash → Remove, then
+    // reload to re-register the abdicated slot entry. Throws and their console
+    // traces are expected for this scenario only (matched explicitly below).
+    await scenario('w-widget-crash-retry-remove', async () => {
+      let clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible').first()
+      const dotCount = await page.locator('.dsh-lp-page-dot').count()
+      if (!(await clockCard.count()) && dotCount > 1) {
+        for (let i = 0; i < dotCount; i += 1) {
+          await page.locator('.dsh-lp-page-dot').nth(i).click()
+          await sleep(450)
+          clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible').first()
+          if (await clockCard.count()) break
+        }
+      }
+      if (!(await clockCard.count())) {
+        check('w1-widget-crash-fallback-visible', false, 'clock widget not visible on any page')
+        return
+      }
+
+      const crashOnce = () =>
+        page.evaluate(() => {
+          const w = window
+          if (!w.__e2eOrigGetHours) w.__e2eOrigGetHours = Date.prototype.getHours
+          Date.prototype.getHours = function () {
+            throw new Error('E2E_INJECTED_CLOCK_CRASH')
+          }
+        })
+      const restoreGetHours = () =>
+        page.evaluate(() => {
+          if (window.__e2eOrigGetHours) Date.prototype.getHours = window.__e2eOrigGetHours
+        })
+
+      await crashOnce()
+      const fallback = page.locator('.dsh-lp-widget-fallback[data-launchpad-widget-error="true"]').first()
+      await fallback.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
+      const crashShown = await fallback.isVisible().catch(() => false)
+      const fallbackText = crashShown ? (await fallback.innerText()).replace(/\s+/g, ' ').slice(0, 120) : ''
+      check('w1-widget-crash-fallback-visible', crashShown, { crashShown, fallbackText })
+      if (!crashShown) {
+        await restoreGetHours()
+        return
+      }
+      await shot(page, '23-widget-crash-fallback.png')
+
+      await restoreGetHours()
+      await fallback.locator('button', { hasText: '重试' }).click()
+      await sleep(900)
+      const recovered =
+        (await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible .dsh-lp-clock').count()) > 0 &&
+        (await page.locator('.dsh-lp-widget-fallback[data-launchpad-widget-error="true"]:visible').count()) === 0
+      check('w2-widget-retry-recovers', recovered, { recovered })
+      if (!recovered) return
+
+      await crashOnce()
+      await fallback.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
+      const crash2 = await fallback.isVisible().catch(() => false)
+      await restoreGetHours()
+      check('w3-widget-second-crash-shows-fallback', crash2, { crash2 })
+      if (!crash2) return
+
+      await fallback.locator('button', { hasText: '移除' }).click()
+      await sleep(500)
+      const removed = (await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()) === 0
+      const toast = page.locator('.dsh-lp-toast').first()
+      const toastVisible = await toast.isVisible().catch(() => false)
+      if (toastVisible) await toast.locator('.dsh-lp-toast-undo').click()
+      await sleep(500)
+      const restoredCount = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      check('w4-widget-remove-from-fallback-and-undo', removed && toastVisible && restoredCount === 1, { removed, toastVisible, restoredCount })
+
+      // DSH permanently abdicates a crashed slot entry for its registration
+      // lifetime; a reload re-registers the built-in widget and confirms recovery.
+      await prepareReload(page)
+      await page.reload({ waitUntil: 'networkidle' })
+      await sleep(900)
+      await dismissOnboarding(page)
+      await openLaunchpad(page)
+      await sleep(800)
+      const clocksAfterReload = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      check('w5-clock-recovers-after-reload', clocksAfterReload > 0, { clocksAfterReload })
+    })
+
     await scenario('k-layout-persists-after-reload', async () => {
+      // Let post-reload credentials/session probes settle before reloading
+      // again, so an in-flight same-origin POST is not aborted by navigation.
+      await sleep(1200)
       const before = await page.evaluate(() => {
         const g = document.querySelector('.dsh-lp-grid[data-lp-page-index="0"]')
         return g ? [...g.querySelectorAll('[data-lp-item-id]')].map((e) => e.getAttribute('data-lp-item-id')) : []
       })
+      await prepareReload(page)
       await page.reload({ waitUntil: 'networkidle' })
       await sleep(900)
       await dismissOnboarding(page)
@@ -1585,15 +2160,23 @@ async function main() {
   fs.writeFileSync(reportPath, JSON.stringify(results, null, 2))
 
   const failed = results.checks.filter((c) => !c.pass)
+  const expectedErrorPattern = /E2E_INJECTED_CLOCK_CRASH|\[dsh-launchpad\] widget "launchpad:clock" crashed/
+  const expectedConsoleErrors = results.consoleErrors.filter((text) => expectedErrorPattern.test(String(text)))
+  const unexpectedConsoleErrors = results.consoleErrors.filter((text) => !expectedErrorPattern.test(String(text)))
+  results.expectedConsoleErrors = expectedConsoleErrors
+  delete results.consoleErrors
+  results.unexpectedConsoleErrors = unexpectedConsoleErrors
+  fs.writeFileSync(reportPath, JSON.stringify(results, null, 2))
   console.log('\n════════════════ E2E SUMMARY ════════════════')
   console.log(`checks: ${results.checks.length - failed.length}/${results.checks.length} passed`)
-  console.log(`console errors: ${results.consoleErrors.length}, page errors: ${results.pageErrors.length}, failed requests: ${results.failedRequests.length}`)
-  if (results.consoleErrors.length) console.log('consoleErrors:', results.consoleErrors.slice(0, 5))
+  console.log(`console errors: ${unexpectedConsoleErrors.length} unexpected (+${expectedConsoleErrors.length} expected from deliberate crash test), page errors: ${results.pageErrors.length}, failed requests: ${results.failedRequests.length}`)
+  if (unexpectedConsoleErrors.length) console.log('unexpectedConsoleErrors:', unexpectedConsoleErrors.slice(0, 8))
+  if (expectedConsoleErrors.length) console.log('expected crash-test errors:', expectedConsoleErrors.length)
   if (results.pageErrors.length) console.log('pageErrors:', results.pageErrors.slice(0, 5))
   if (results.failedRequests.length) console.log('failedRequests:', results.failedRequests.slice(0, 5))
   if (failed.length) console.log('FAILED:', failed.map((f) => f.id))
   console.log('report:', reportPath)
-  if (failed.length > 0 || results.consoleErrors.length > 0 || results.pageErrors.length > 0) process.exitCode = 1
+  if (failed.length > 0 || unexpectedConsoleErrors.length > 0 || results.pageErrors.length > 0 || results.failedRequests.length > 0) process.exitCode = 1
 }
 
 main().catch((err) => {

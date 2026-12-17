@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T13:44:03.115Z",
+  "startedAt": "2026-12-17T14:20:59.801Z",
   "port": 3299,
   "checks": [
     {
@@ -16,6 +16,16 @@
       "id": "a3-apps-discovered-and-rendered",
       "pass": true,
       "detail": "{\"tiles\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}],\"discoveryMs\":1}"
+    },
+    {
+      "id": "a3b-bundle-fallback-title-and-icon",
+      "pass": true,
+      "detail": "{\"bundleLabel\":\"DSH Base\",\"bundleIcon\":{\"hasImg\":false,\"hasMonogram\":true}}"
+    },
+    {
+      "id": "a3c-app-icons-distinct",
+      "pass": true,
+      "detail": "{\"count\":3,\"distinct\":3}"
     },
     {
       "id": "a4-grid-no-overlap-no-overflow",
@@ -39,8 +49,8 @@
     },
     {
       "id": "b2-class-b-opens-plugin-destination",
-      "pass": false,
-      "detail": "{\"lpGone\":true,\"sample\":\"DSH 本地构建 0.3.0-rc.4-0b7b58b 新会话 ⌥ ⌘ N 桌面 工作区 默认工作区 新会话 更多 插件 刷新 添加插件 已安装 应用桌面 内置 子智能体 网页搜索与获取 Agent 循环 终端 自动电脑操作 实验性 语音输入 语音朗读 自定义插件索引 自动授权审查 变更请求与工作树 连接器 展开其余 \"}"
+      "pass": true,
+      "detail": "{\"lpGone\":true,\"panel\":true,\"headerBar\":true,\"title\":\"插件\",\"detailName\":null,\"sample\":\"DSH 本地构建 0.3.0-rc.4-0b7b58b 新会话 ⌥ ⌘ N 桌面 工作区 默认工作区 新会话 更多 插件 刷新 添加插件 已安装 应用桌面 内置 子智能体 网页搜索与获取 Agent 循环 终端 自动电脑操作 实验性 语音输入 语音朗读 自定义插件索引 自动授权审查 变更请求与工作树 连接器 展开其余 \"}"
     },
     {
       "id": "b3-context-menu-items",
@@ -50,7 +60,7 @@
     {
       "id": "b4-context-menu-in-viewport",
       "pass": true,
-      "detail": "{\"x\":468,\"y\":231,\"width\":195.52001953125,\"height\":183.29998779296875}"
+      "detail": "{\"x\":468,\"y\":231,\"width\":201.00689697265625,\"height\":188.4439697265625}"
     },
     {
       "id": "b5-context-menu-keyboard-focus",
@@ -68,6 +78,16 @@
       "detail": "{\"focusedInside\":true,\"activeRole\":\"menuitem\"}"
     },
     {
+      "id": "b8a-icon-customize-dialog-focus-trap",
+      "pass": true,
+      "detail": "{\"initialFocus\":{\"inside\":true,\"tag\":\"INPUT\",\"className\":\"dsh-lp-input\"},\"escaped\":false}"
+    },
+    {
+      "id": "b8b-icon-customize-dialog-restores-tile-focus",
+      "pass": true,
+      "detail": "{\"closed\":true,\"focusedAfter\":{\"tag\":\"BUTTON\",\"itemId\":\"panel:schedules\",\"className\":\"dsh-lp-tile\"}}"
+    },
+    {
       "id": "c0-long-drag-does-not-activate-source-tile",
       "pass": true,
       "detail": "{\"rootVisible\":true,\"sourceId\":\"panel:plugins\",\"after\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}],\"overlaps\":0,\"outside\":0}"
@@ -75,7 +95,17 @@
     {
       "id": "c1-drag-reorder-reflows-live",
       "pass": true,
-      "detail": "{\"before\":[\"panel:plugins\",\"panel:schedules\",\"bundle:@deepseek-ai/dsh-base\"],\"after\":[\"panel:schedules\",\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\"],\"positions\":[{\"id\":\"panel:schedules\",\"gridColumn\":\"2 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"panel:plugins\",\"gridColumn\":\"3 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"gridColumn\":\"4 / span 1\",\"gridRow\":\"1 / span 1\"}],\"overlaps\":0}"
+      "detail": "{\"before\":[\"panel:plugins\",\"panel:schedules\",\"bundle:@deepseek-ai/dsh-base\"],\"after\":[\"panel:schedules\",\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\"],\"positions\":[{\"id\":\"panel:schedules\",\"gridColumn\":\"2 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"gridColumn\":\"3 / span 1\",\"gridRow\":\"1 / span 1\"},{\"id\":\"panel:plugins\",\"gridColumn\":\"4 / span 1\",\"gridRow\":\"1 / span 1\"}],\"overlaps\":0,\"expectedCol\":4,\"expectedRow\":1,\"target\":{\"x\":1052,\"y\":237,\"col\":3,\"row\":0}}"
+    },
+    {
+      "id": "c1b-drag-to-blank-immediate-click-opens-app",
+      "pass": true,
+      "detail": "{\"lpGone\":true,\"openedAfterMs\":715,\"sample\":\"DSH 本地构建 0.3.0-rc.4-0b7b58b 新会话 ⌥ ⌘ N 桌面 工作区 默认工作区 新会话 更多 插件 刷新 添加插件 已安装 应用桌面 内置 子智能体 网页搜索与获取 Agent 循环 终端 自动电脑操作 实验性 语音输\",\"sourceId\":\"panel:schedules\",\"clickTargetId\":\"panel:plugins\",\"empty\":{\"x\":476,\"y\":237,\"col\":0,\"row\":0}}"
+    },
+    {
+      "id": "c1c-drag-to-blank-still-moved",
+      "pass": true,
+      "detail": "{\"after\":[{\"id\":\"panel:schedules\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"}],\"overlaps\":0,\"outside\":0}"
     },
     {
       "id": "c2-folder-merge-arms-after-350ms",
@@ -83,14 +113,19 @@
       "detail": "{\"armed\":true,\"ghostSeen\":true}"
     },
     {
+      "id": "c2b-folder-merge-ghost-label-not-duplicated",
+      "pass": true,
+      "detail": "{\"ghostArmed\":\"true\",\"ghostOpacity\":\"0\",\"targetOpacity\":\"1\"}"
+    },
+    {
       "id": "c3-folder-merge-commits",
       "pass": true,
-      "detail": "[{\"id\":\"folder:bc5a4df1-ebec-401c-8f21-5a0cebe7b36b\",\"kind\":\"folder\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"}]"
+      "detail": "[{\"id\":\"folder:040886a4-3595-4a66-9e79-37533f657f31\",\"kind\":\"folder\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"}]"
     },
     {
       "id": "c4-folder-modal-opens-with-children",
       "pass": true,
-      "detail": "[\"panel:plugins\",\"panel:schedules\"]"
+      "detail": "[\"bundle:@deepseek-ai/dsh-base\",\"panel:schedules\"]"
     },
     {
       "id": "c4b-folder-modal-within-viewport",
@@ -103,6 +138,11 @@
       "detail": "{\"folderFocusIn\":true}"
     },
     {
+      "id": "c4d-folder-modal-has-visible-close-button",
+      "pass": true,
+      "detail": "{\"closeVisible\":true,\"closeBox\":{\"x\":847.280029296875,\"y\":373.4599914550781,\"width\":27.52001953125,\"height\":27.52001953125},\"closeWorked\":true}"
+    },
+    {
       "id": "c5-folder-rename",
       "pass": true,
       "detail": "效率工具"
@@ -110,12 +150,12 @@
     {
       "id": "c6-folder-internal-reorder",
       "pass": true,
-      "detail": "{\"before\":[\"panel:plugins\",\"panel:schedules\"],\"after\":[\"panel:schedules\",\"panel:plugins\"]}"
+      "detail": "{\"before\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:schedules\"],\"after\":[\"panel:schedules\",\"bundle:@deepseek-ai/dsh-base\"]}"
     },
     {
       "id": "c7-folder-dragout-handoff-and-auto-dissolve",
       "pass": true,
-      "detail": "{\"modalAfterHandoff\":false,\"ghostDuringHandoff\":true,\"draggedLanded\":true,\"folderStillThere\":false,\"after\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"overlaps\":0}"
+      "detail": "{\"modalAfterHandoff\":false,\"ghostDuringHandoff\":true,\"draggedLanded\":true,\"folderStillThere\":false,\"after\":[{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"overlaps\":0}"
     },
     {
       "id": "e1-widget-gallery-opens",
@@ -130,7 +170,7 @@
     {
       "id": "e3-clock-widget-added-at-chosen-size",
       "pass": true,
-      "detail": "{\"clockSize\":\"2x1\",\"chips\":[\"1×2\",\"2×1\",\"2×2\"],\"clockText\":\"21 : 45 晚上好 12月17日周四\"}"
+      "detail": "{\"clockSize\":\"2x1\",\"chips\":[\"1×2\",\"2×1\",\"2×2\"],\"clockText\":\"22 : 21 晚上好 12月17日 · 星期四\"}"
     },
     {
       "id": "e4-all-three-builtin-widgets-render",
@@ -140,7 +180,7 @@
     {
       "id": "e5-widgets-have-real-content-and-size",
       "pass": true,
-      "detail": "[{\"id\":\"launchpad:clock\",\"text\":\"21 : 45 晚上好 12月17日周四\",\"rect\":{\"w\":365,\"h\":116}},{\"id\":\"launchpad:recent-sessions\",\"text\":\"最近会话 暂无近期会话 开始新对话\",\"rect\":{\"w\":365,\"h\":256}},{\"id\":\"launchpad:workspace-pulse\",\"text\":\"工作区概览 新建对话 1 工作区 0 运行中 0 会话 3 应用 快速进入工作区 default-workspace 0\",\"rect\":{\"w\":756,\"h\":256}}]"
+      "detail": "[{\"id\":\"launchpad:clock\",\"text\":\"22 : 21 晚上好 12月17日 · 星期四\",\"rect\":{\"w\":365,\"h\":116}},{\"id\":\"launchpad:recent-sessions\",\"text\":\"最近会话 暂无近期会话 开始新对话\",\"rect\":{\"w\":365,\"h\":256}},{\"id\":\"launchpad:workspace-pulse\",\"text\":\"工作区概览 新建对话 1 工作区 0 运行中 0 会话 3 应用 快速进入工作区 默认工作区 0\",\"rect\":{\"w\":756,\"h\":256}}]"
     },
     {
       "id": "e6-widget-grid-no-overlap",
@@ -165,7 +205,7 @@
     {
       "id": "d1-edge-drag-moves-widget-to-next-page",
       "pass": true,
-      "detail": "{\"edgeHintSeen\":true,\"dotsAfterFlip\":2,\"dots\":2,\"pagesAfterDrop\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"page0AfterDrop\":[{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"selectedDot\":\"第 2 页\",\"grid1\":true}"
+      "detail": "{\"edgeHintSeen\":true,\"dotsAfterFlip\":2,\"dots\":2,\"pagesAfterDrop\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page0AfterDrop\":[{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"selectedDot\":\"第 2 页\",\"grid1\":true}"
     },
     {
       "id": "d2-page-dots-navigate",
@@ -180,17 +220,22 @@
     {
       "id": "d4-edge-drag-back-moves-widget-to-previous-page",
       "pass": true,
-      "detail": "{\"page0AfterBack\":[{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"page1AfterBack\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"}],\"dotsAfterBack\":2,\"overlaps\":0,\"outside\":0}"
+      "detail": "{\"page0AfterBack\":[{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"page1AfterBack\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"}],\"dotsAfterBack\":2,\"overlaps\":0,\"outside\":0}"
     },
     {
       "id": "d5-temp-trailing-page-created-and-pruned",
       "pass": true,
-      "detail": "{\"tempCreated\":true,\"dotsAfterTemp\":3,\"selectedTempDot\":\"第 3 页\",\"dotsAfterTempDrop\":3,\"page2AfterDrop\":[{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"dotsAfterPrune\":2,\"page1AfterPrune\":[{\"id\":\"widget:launchpad:workspace-pulse:1a7257b4-6654-42f9-8ee5-e9c3303ffec5\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08\",\"kind\":\"widget\"}],\"page2AfterPrune\":[]}"
+      "detail": "{\"tempCreated\":true,\"dotsAfterTemp\":3,\"selectedTempDot\":\"第 3 页\",\"dotsAfterTempDrop\":3,\"page2AfterDrop\":[{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"dotsAfterPrune\":2,\"page1AfterPrune\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page2AfterPrune\":[]}"
     },
     {
       "id": "f1-spotlight-morphs-to-native-composer",
       "pass": true,
-      "detail": "{\"sheetBox\":{\"x\":356.8153991699219,\"y\":547.0737915039062,\"width\":726.3691711425781,\"height\":293.59808349609375},\"pillTextBefore\":\"输入任务或开始新对话… ⌥⌘H\"}"
+      "detail": "{\"sheetBox\":{\"x\":362.6483154296875,\"y\":555.93798828125,\"width\":714.703369140625,\"height\":288.8826904296875},\"pillTextBefore\":\"输入任务或开始新对话… ⌥⌘H\"}"
+    },
+    {
+      "id": "f1b-spotlight-menu-esc-closes-menu-not-spotlight",
+      "pass": true,
+      "detail": "{\"menuOpen\":true,\"stillOpen\":true,\"menuClosed\":true}"
     },
     {
       "id": "f2-draft-enters-native-composer",
@@ -268,6 +313,16 @@
       "detail": "{\"scrimOpacity\":\"0.3\",\"blur\":\"blur(8px)\"}"
     },
     {
+      "id": "h7-wallpaper-light-text-contrast-aa",
+      "pass": true,
+      "detail": "[{\"selector\":\".dsh-lp-widget-head-title\",\"text\":\"工作区概览\",\"fontSize\":12.5,\"ratio\":13.36,\"required\":4.5,\"bg\":\"rgb(221, 216, 212)\",\"fg\":\"rgba(15, 17, 21, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"工作区\",\"fontSize\":11,\"ratio\":4.9,\"required\":4.5,\"bg\":\"rgb(240, 235, 231)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"运行中\",\"fontSize\":11,\"ratio\":4.8,\"required\":4.5,\"bg\":\"rgb(235, 233, 233)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"会话\",\"fontSize\":11,\"ratio\":4.72,\"required\":4.5,\"bg\":\"rgb(232, 231, 237)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"1\",\"fontSize\":20,\"ratio\":15.97,\"required\":3,\"bg\":\"rgb(240, 235, 231)\",\"fg\":\"rgba(15, 17, 21, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"0\",\"fontSize\":20,\"ratio\":15.63,\"required\":3,\"bg\":\"rgb(235, 233, 233)\",\"fg\":\"rgba(15, 17, 21, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"0\",\"fontSize\":20,\"ratio\":15.37,\"required\":3,\"bg\":\"rgb(232, 231, 237)\",\"fg\":\"rgba(15, 17, 21, 1)\"},{\"selector\":\".dsh-lp-pulse-section-label\",\"text\":\"快速进入工作区\",\"fontSize\":11,\"ratio\":5.15,\"required\":4.5,\"bg\":\"rgb(241, 241, 245)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-pulse-ws-name\",\"text\":\"默认工作区\",\"fontSize\":12,\"ratio\":14.8,\"required\":4.5,\"bg\":\"rgb(231, 227, 223)\",\"fg\":\"rgba(15, 17, 21, 1)\"},{\"selector\":\".dsh-lp-pulse-ws-count\",\"text\":\"0\",\"fontSize\":10.5,\"ratio\":4.9,\"required\":4.5,\"bg\":\"rgb(240, 235, 231)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-clock-date\",\"text\":\"12月17日\",\"fontSize\":11.5,\"ratio\":5.12,\"required\":4.5,\"bg\":\"rgb(239, 241, 243)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-clock-greeting-pill\",\"text\":\"晚上好\",\"fontSize\":11.5,\"ratio\":4.8,\"required\":4.5,\"bg\":\"rgb(236, 233, 232)\",\"fg\":\"rgba(97, 102, 107, 1)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":14.84,\"required\":4.5,\"bg\":\"rgb(19, 21, 27)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":14.75,\"required\":4.5,\"bg\":\"rgb(19, 22, 27)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":9.91,\"required\":4.5,\"bg\":\"rgb(35, 54, 98)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"}]"
+    },
+    {
+      "id": "h8-wallpaper-dark-text-contrast-aa",
+      "pass": true,
+      "detail": "[{\"selector\":\".dsh-lp-widget-head-title\",\"text\":\"工作区概览\",\"fontSize\":12.5,\"ratio\":9.65,\"required\":4.5,\"bg\":\"rgb(69, 65, 64)\",\"fg\":\"rgba(249, 250, 251, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"工作区\",\"fontSize\":11,\"ratio\":5.73,\"required\":4.5,\"bg\":\"rgb(58, 52, 50)\",\"fg\":\"rgba(173, 178, 184, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"运行中\",\"fontSize\":11,\"ratio\":6,\"required\":4.5,\"bg\":\"rgb(53, 49, 51)\",\"fg\":\"rgba(173, 178, 184, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"text\":\"会话\",\"fontSize\":11,\"ratio\":6.28,\"required\":4.5,\"bg\":\"rgb(46, 46, 57)\",\"fg\":\"rgba(173, 178, 184, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"1\",\"fontSize\":20,\"ratio\":11.7,\"required\":3,\"bg\":\"rgb(58, 52, 50)\",\"fg\":\"rgba(249, 250, 251, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"0\",\"fontSize\":20,\"ratio\":12.26,\"required\":3,\"bg\":\"rgb(53, 49, 51)\",\"fg\":\"rgba(249, 250, 251, 1)\"},{\"selector\":\".dsh-lp-pulse-kpi-val\",\"text\":\"0\",\"fontSize\":20,\"ratio\":12.83,\"required\":3,\"bg\":\"rgb(46, 46, 57)\",\"fg\":\"rgba(249, 250, 251, 1)\"},{\"selector\":\".dsh-lp-pulse-section-label\",\"text\":\"快速进入工作区\",\"fontSize\":11,\"ratio\":7.03,\"required\":4.5,\"bg\":\"rgb(41, 38, 38)\",\"fg\":\"rgba(173, 178, 184, 1)\"},{\"selector\":\".dsh-lp-pulse-ws-name\",\"text\":\"默认工作区\",\"fontSize\":12,\"ratio\":10.7,\"required\":4.5,\"bg\":\"rgb(63, 58, 58)\",\"fg\":\"rgba(249, 250, 251, 1)\"},{\"selector\":\".dsh-lp-pulse-ws-count\",\"text\":\"0\",\"fontSize\":10.5,\"ratio\":5.83,\"required\":4.5,\"bg\":\"rgb(56, 51, 50)\",\"fg\":\"rgba(173, 178, 184, 1)\"},{\"selector\":\".dsh-lp-clock-date\",\"text\":\"12月17日\",\"fontSize\":11.5,\"ratio\":10.4,\"required\":4.5,\"bg\":\"rgb(29, 36, 44)\",\"fg\":\"rgba(207, 211, 214, 1)\"},{\"selector\":\".dsh-lp-clock-greeting-pill\",\"text\":\"晚上好\",\"fontSize\":11.5,\"ratio\":8.66,\"required\":4.5,\"bg\":\"rgb(50, 48, 53)\",\"fg\":\"rgba(207, 211, 214, 1)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":14.84,\"required\":4.5,\"bg\":\"rgb(19, 21, 27)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":14.75,\"required\":4.5,\"bg\":\"rgb(19, 22, 27)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"},{\"selector\":\".dsh-lp-toolbar-btn\",\"text\":\"\",\"fontSize\":13.3333,\"ratio\":9.17,\"required\":4.5,\"bg\":\"rgb(59, 61, 66)\",\"fg\":\"rgba(255, 255, 255, 0.9)\"}]"
+    },
+    {
       "id": "h5-wallpaper-and-tuning-persist-after-reload",
       "pass": true,
       "detail": "{\"bg\":{\"mode\":\"image\",\"fit\":\"fit\",\"scrimOpacity\":\"0.3\",\"blur\":\"blur(8px)\"},\"apiStatus\":200}"
@@ -330,7 +385,32 @@
     {
       "id": "v4-clock-adaptive-sizes-fit",
       "pass": true,
-      "detail": "[{\"expected\":\"1x2\",\"size\":\"1x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--1x2 is-evening\",\"textLength\":16,\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x1\",\"size\":\"2x1\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x1 is-evening\",\"textLength\":20,\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x2\",\"size\":\"2x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x2 is-evening\",\"textLength\":28,\"overflowX\":0,\"overflowY\":0}]"
+      "detail": "[{\"expected\":\"1x2\",\"size\":\"1x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--1x2 is-evening\",\"textLength\":16,\"date\":\"12月17日\",\"weekday\":\"星期四\",\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x1\",\"size\":\"2x1\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x1 is-evening\",\"textLength\":24,\"date\":\"12月17日\",\"weekday\":\"星期四\",\"overflowX\":0,\"overflowY\":0},{\"expected\":\"2x2\",\"size\":\"2x2\",\"variant\":\"dsh-lp-clock dsh-lp-clock--2x2 is-evening\",\"textLength\":28,\"date\":\"12月17日\",\"weekday\":\"星期四\",\"overflowX\":0,\"overflowY\":0}]"
+    },
+    {
+      "id": "v4a-clock-date-format-unified-across-sizes",
+      "pass": true,
+      "detail": "[{\"size\":\"1x2\",\"date\":\"12月17日\",\"weekday\":\"星期四\"},{\"size\":\"2x1\",\"date\":\"12月17日\",\"weekday\":\"星期四\"},{\"size\":\"2x2\",\"date\":\"12月17日\",\"weekday\":\"星期四\"}]"
+    },
+    {
+      "id": "v4b-clock-seconds-clear-of-widget-menu",
+      "pass": true,
+      "detail": "{\"overlap\":false,\"seconds\":{\"left\":683,\"right\":702,\"top\":452,\"bottom\":467},\"face\":{\"left\":714,\"top\":441,\"w\":24,\"h\":24,\"right\":738,\"bottom\":465},\"btn\":{\"w\":44,\"h\":44},\"opacity\":1,\"touchActionCard\":\"none\",\"touchActionBtn\":\"manipulation\"}"
+    },
+    {
+      "id": "v4c-widget-more-discoverable-and-44px",
+      "pass": true,
+      "detail": "{\"overlap\":false,\"seconds\":{\"left\":683,\"right\":702,\"top\":452,\"bottom\":467},\"face\":{\"left\":714,\"top\":441,\"w\":24,\"h\":24,\"right\":738,\"bottom\":465},\"btn\":{\"w\":44,\"h\":44},\"opacity\":1,\"touchActionCard\":\"none\",\"touchActionBtn\":\"manipulation\"}"
+    },
+    {
+      "id": "v4d-widget-touch-action-none",
+      "pass": true,
+      "detail": "{\"overlap\":false,\"seconds\":{\"left\":683,\"right\":702,\"top\":452,\"bottom\":467},\"face\":{\"left\":714,\"top\":441,\"w\":24,\"h\":24,\"right\":738,\"bottom\":465},\"btn\":{\"w\":44,\"h\":44},\"opacity\":1,\"touchActionCard\":\"none\",\"touchActionBtn\":\"manipulation\"}"
+    },
+    {
+      "id": "v4e-workspace-name-localized",
+      "pass": true,
+      "detail": "[\"默认工作区\"]"
     },
     {
       "id": "v5-light-theme-text-contrast-aa",
@@ -343,9 +423,34 @@
       "detail": "[{\"selector\":\".dsh-lp-tile-label\",\"found\":true,\"color\":\"rgb(249, 250, 251)\",\"background\":\"rgb(21, 21, 23)\",\"ratio\":17.45},{\"selector\":\".dsh-lp-widget-head-title\",\"found\":true,\"color\":\"rgb(249, 250, 251)\",\"background\":\"rgb(26, 28, 34)\",\"ratio\":16.27},{\"selector\":\".dsh-lp-pulse-kpi-lbl\",\"found\":true,\"color\":\"rgb(173, 178, 184)\",\"background\":\"rgb(40, 42, 47)\",\"ratio\":6.74},{\"selector\":\".dsh-lp-recent-empty-text\",\"found\":true,\"color\":\"rgb(173, 178, 184)\",\"background\":\"rgb(26, 28, 34)\",\"ratio\":7.97},{\"selector\":\".dsh-lp-toolbar-btn\",\"found\":true,\"color\":\"rgb(207, 211, 214)\",\"background\":\"rgb(30, 32, 37)\",\"ratio\":10.83}]"
     },
     {
+      "id": "w1-widget-crash-fallback-visible",
+      "pass": true,
+      "detail": "{\"crashShown\":true,\"fallbackText\":\"小组件加载异常 时钟与日期 重试 移除\"}"
+    },
+    {
+      "id": "w2-widget-retry-recovers",
+      "pass": true,
+      "detail": "{\"recovered\":true}"
+    },
+    {
+      "id": "w3-widget-second-crash-shows-fallback",
+      "pass": true,
+      "detail": "{\"crash2\":true}"
+    },
+    {
+      "id": "w4-widget-remove-from-fallback-and-undo",
+      "pass": true,
+      "detail": "{\"removed\":true,\"toastVisible\":true,\"restoredCount\":1}"
+    },
+    {
+      "id": "w5-clock-recovers-after-reload",
+      "pass": true,
+      "detail": "{\"clocksAfterReload\":1}"
+    },
+    {
       "id": "k1-layout-persists-across-reload",
       "pass": true,
-      "detail": "{\"before\":[\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\",\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"panel:schedules\"],\"after\":[\"panel:plugins\",\"bundle:@deepseek-ai/dsh-base\",\"widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63\",\"panel:schedules\"]}"
+      "detail": "{\"before\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"],\"after\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"]}"
     },
     {
       "id": "j1-cli-remove-succeeds",
@@ -358,35 +463,43 @@
       "detail": "{\"navFound\":true,\"totalChildren\":3,\"visibleChildren\":3,\"visibleTexts\":[\"插件\",\"自动化任务\",\"更多\"],\"launchpadStyles\":0,\"launchpadEntries\":0,\"launchpadRoots\":0,\"moreVisible\":true}"
     }
   ],
-  "consoleErrors": [],
+  "expectedConsoleErrors": [
+    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "slot entry crashed in 'launchpad.widget': Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "[dsh-launchpad] widget \"launchpad:clock\" crashed: Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)"
+  ],
   "pageErrors": [],
   "failedRequests": [],
   "screenshots": [
-    "/tmp/lp-verify/screenshots/01-launchpad-light-5col.png",
-    "/tmp/lp-verify/screenshots/01b-sidebar-collapsed.png",
-    "/tmp/lp-verify/screenshots/08-context-menu.png",
-    "/tmp/lp-verify/screenshots/09-folder-merge-armed.png",
-    "/tmp/lp-verify/screenshots/10-folder-modal.png",
-    "/tmp/lp-verify/screenshots/11-desktop-after-folder-dissolve.png",
-    "/tmp/lp-verify/screenshots/06-widget-gallery-drawer.png",
-    "/tmp/lp-verify/screenshots/12b-desktop-with-widgets-page1.png",
-    "/tmp/lp-verify/screenshots/12-desktop-with-widgets.png",
-    "/tmp/lp-verify/screenshots/13-widget-menu-open.png",
-    "/tmp/lp-verify/screenshots/13-widget-menu-resize.png",
-    "/tmp/lp-verify/screenshots/14-page-2.png",
-    "/tmp/lp-verify/screenshots/05-spotlight-expanded.png",
-    "/tmp/lp-verify/screenshots/07-settings-drawer.png",
-    "/tmp/lp-verify/screenshots/15-shortcut-conflict-confirm.png",
-    "/tmp/lp-verify/screenshots/16-shortcut-restored.png",
-    "/tmp/lp-verify/screenshots/17-settings-wallpaper.png",
-    "/tmp/lp-verify/screenshots/18-settings-wallpaper-tuning.png",
-    "/tmp/lp-verify/screenshots/19-launchpad-with-wallpaper.png",
-    "/tmp/lp-verify/screenshots/20-launchpad-wallpaper-after-reload.png",
-    "/tmp/lp-verify/screenshots/03-launchpad-responsive-4col.png",
-    "/tmp/lp-verify/screenshots/04-launchpad-responsive-3col.png",
-    "/tmp/lp-verify/screenshots/02-launchpad-dark-5col.png",
-    "/tmp/lp-verify/screenshots/21-launchpad-final-light.png",
-    "/tmp/lp-verify/screenshots/22-restored-sidebar-after-uninstall.png"
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/01-launchpad-light-5col.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/01b-sidebar-collapsed.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/08-context-menu.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/09-folder-merge-armed.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/10-folder-modal.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/11-desktop-after-folder-dissolve.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/06-widget-gallery-drawer.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/12b-desktop-with-widgets-page1.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/12-desktop-with-widgets.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/13-widget-menu-open.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/13-widget-menu-resize.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/14-page-2.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/05-spotlight-expanded.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/07-settings-drawer.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/15-shortcut-conflict-confirm.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/16-shortcut-restored.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/17-settings-wallpaper.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/18-settings-wallpaper-tuning.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/19-launchpad-with-wallpaper.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/19b-launchpad-wallpaper-dark.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/20-launchpad-wallpaper-after-reload.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/03-launchpad-responsive-4col.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/04-launchpad-responsive-3col.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/02-launchpad-dark-5col.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/21-launchpad-final-light.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/24-desktop-manager-modal.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/23-widget-crash-fallback.png",
+    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/22-restored-sidebar-after-uninstall.png"
   ],
   "metrics": {
     "initialLayout": {
@@ -421,12 +534,152 @@
           "id": "bundle:@deepseek-ai/dsh-base",
           "kind": "app",
           "x": 804,
-          "y": 172,
+          "y": 180,
           "w": 112,
-          "h": 118
+          "h": 102
         }
       ]
     },
+    "scenarioTiming": [
+      {
+        "id": "a-sidebar-and-mount",
+        "startedAt": "2026-12-17T14:21:11.945Z",
+        "endedAt": "2026-12-17T14:21:12.938Z",
+        "ms": 993
+      },
+      {
+        "id": "a-sidebar-collapsed-rail",
+        "startedAt": "2026-12-17T14:21:12.938Z",
+        "endedAt": "2026-12-17T14:21:14.488Z",
+        "ms": 1550
+      },
+      {
+        "id": "b-app-activation",
+        "startedAt": "2026-12-17T14:21:14.488Z",
+        "endedAt": "2026-12-17T14:21:16.670Z",
+        "ms": 2182
+      },
+      {
+        "id": "b-context-menu",
+        "startedAt": "2026-12-17T14:21:16.671Z",
+        "endedAt": "2026-12-17T14:21:18.194Z",
+        "ms": 1523
+      },
+      {
+        "id": "b8-icon-customize-dialog-focus",
+        "startedAt": "2026-12-17T14:21:18.194Z",
+        "endedAt": "2026-12-17T14:21:19.060Z",
+        "ms": 866
+      },
+      {
+        "id": "c0-long-drag-click-suppression",
+        "startedAt": "2026-12-17T14:21:19.060Z",
+        "endedAt": "2026-12-17T14:21:21.857Z",
+        "ms": 2797
+      },
+      {
+        "id": "c-drag-reorder",
+        "startedAt": "2026-12-17T14:21:21.857Z",
+        "endedAt": "2026-12-17T14:21:22.516Z",
+        "ms": 659
+      },
+      {
+        "id": "c1b-drag-to-blank-immediate-click",
+        "startedAt": "2026-12-17T14:21:22.516Z",
+        "endedAt": "2026-12-17T14:21:23.921Z",
+        "ms": 1405
+      },
+      {
+        "id": "c-folder-merge",
+        "startedAt": "2026-12-17T14:21:23.921Z",
+        "endedAt": "2026-12-17T14:21:25.820Z",
+        "ms": 1899
+      },
+      {
+        "id": "c-folder-modal-rename-reorder-dragout",
+        "startedAt": "2026-12-17T14:21:25.820Z",
+        "endedAt": "2026-12-17T14:21:30.549Z",
+        "ms": 4729
+      },
+      {
+        "id": "e-widget-gallery",
+        "startedAt": "2026-12-17T14:21:30.549Z",
+        "endedAt": "2026-12-17T14:21:36.168Z",
+        "ms": 5619
+      },
+      {
+        "id": "e-widget-resize-remove-undo",
+        "startedAt": "2026-12-17T14:21:36.168Z",
+        "endedAt": "2026-12-17T14:21:38.831Z",
+        "ms": 2663
+      },
+      {
+        "id": "d-multipage-navigation",
+        "startedAt": "2026-12-17T14:21:38.831Z",
+        "endedAt": "2026-12-17T14:21:51.224Z",
+        "ms": 12393
+      },
+      {
+        "id": "f-spotlight",
+        "startedAt": "2026-12-17T14:21:51.224Z",
+        "endedAt": "2026-12-17T14:21:55.593Z",
+        "ms": 4369
+      },
+      {
+        "id": "g-shortcut-recorder",
+        "startedAt": "2026-12-17T14:21:55.593Z",
+        "endedAt": "2026-12-17T14:22:03.720Z",
+        "ms": 8127
+      },
+      {
+        "id": "h-wallpaper",
+        "startedAt": "2026-12-17T14:22:03.720Z",
+        "endedAt": "2026-12-17T14:22:11.933Z",
+        "ms": 8213
+      },
+      {
+        "id": "h-wallpaper-persists-after-reload",
+        "startedAt": "2026-12-17T14:22:11.933Z",
+        "endedAt": "2026-12-17T14:22:17.271Z",
+        "ms": 5338
+      },
+      {
+        "id": "h-wallpaper-remove",
+        "startedAt": "2026-12-17T14:22:17.271Z",
+        "endedAt": "2026-12-17T14:22:19.091Z",
+        "ms": 1820
+      },
+      {
+        "id": "i-responsive-and-themes",
+        "startedAt": "2026-12-17T14:22:19.091Z",
+        "endedAt": "2026-12-17T14:22:25.129Z",
+        "ms": 6038
+      },
+      {
+        "id": "v-visual-layout-audit",
+        "startedAt": "2026-12-17T14:22:25.129Z",
+        "endedAt": "2026-12-17T14:22:31.532Z",
+        "ms": 6403
+      },
+      {
+        "id": "w-widget-crash-retry-remove",
+        "startedAt": "2026-12-17T14:22:31.532Z",
+        "endedAt": "2026-12-17T14:22:39.138Z",
+        "ms": 7606
+      },
+      {
+        "id": "k-layout-persists-after-reload",
+        "startedAt": "2026-12-17T14:22:39.138Z",
+        "endedAt": "2026-12-17T14:22:44.927Z",
+        "ms": 5789
+      },
+      {
+        "id": "j-clean-uninstall-restores-dsh",
+        "startedAt": "2026-12-17T14:22:45.031Z",
+        "endedAt": "2026-12-17T14:23:12.884Z",
+        "ms": 27853
+      }
+    ],
     "afterReorder": {
       "found": true,
       "grid": {
@@ -448,7 +701,7 @@
           "h": 102
         },
         {
-          "id": "panel:plugins",
+          "id": "bundle:@deepseek-ai/dsh-base",
           "kind": "app",
           "x": 804,
           "y": 180,
@@ -456,16 +709,16 @@
           "h": 102
         },
         {
-          "id": "bundle:@deepseek-ai/dsh-base",
+          "id": "panel:plugins",
           "kind": "app",
           "x": 1000,
-          "y": 172,
+          "y": 180,
           "w": 112,
-          "h": 118
+          "h": 102
         }
       ]
     },
-    "folderId": "folder:bc5a4df1-ebec-401c-8f21-5a0cebe7b36b",
+    "folderId": "folder:040886a4-3595-4a66-9e79-37533f657f31",
     "afterFolderDissolve": {
       "found": true,
       "grid": {
@@ -479,7 +732,7 @@
       "outsideCount": 0,
       "items": [
         {
-          "id": "panel:plugins",
+          "id": "bundle:@deepseek-ai/dsh-base",
           "kind": "app",
           "x": 804,
           "y": 180,
@@ -487,12 +740,12 @@
           "h": 102
         },
         {
-          "id": "bundle:@deepseek-ai/dsh-base",
+          "id": "panel:plugins",
           "kind": "app",
           "x": 1000,
-          "y": 172,
+          "y": 180,
           "w": 112,
-          "h": 118
+          "h": 102
         },
         {
           "id": "panel:schedules",
@@ -517,7 +770,7 @@
       "outsideCount": 0,
       "items": [
         {
-          "id": "widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08",
+          "id": "widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4",
           "kind": "widget",
           "x": 380,
           "y": 146,
@@ -525,7 +778,7 @@
           "h": 124
         },
         {
-          "id": "panel:plugins",
+          "id": "bundle:@deepseek-ai/dsh-base",
           "kind": "app",
           "x": 804,
           "y": 157,
@@ -533,15 +786,15 @@
           "h": 102
         },
         {
-          "id": "bundle:@deepseek-ai/dsh-base",
+          "id": "panel:plugins",
           "kind": "app",
           "x": 1000,
-          "y": 149,
+          "y": 157,
           "w": 112,
-          "h": 118
+          "h": 102
         },
         {
-          "id": "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+          "id": "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
           "kind": "widget",
           "x": 380,
           "y": 286,
@@ -571,7 +824,7 @@
       "outsideCount": 0,
       "items": [
         {
-          "id": "widget:launchpad:clock:df3caffb-76a6-4b99-b99e-79e5f5bc6c08",
+          "id": "widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4",
           "kind": "widget",
           "x": 380,
           "y": 146,
@@ -579,7 +832,7 @@
           "h": 264
         },
         {
-          "id": "panel:plugins",
+          "id": "bundle:@deepseek-ai/dsh-base",
           "kind": "app",
           "x": 804,
           "y": 157,
@@ -587,15 +840,15 @@
           "h": 102
         },
         {
-          "id": "bundle:@deepseek-ai/dsh-base",
+          "id": "panel:plugins",
           "kind": "app",
           "x": 1000,
-          "y": 149,
+          "y": 157,
           "w": 112,
-          "h": 118
+          "h": 102
         },
         {
-          "id": "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+          "id": "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
           "kind": "widget",
           "x": 771,
           "y": 286,
@@ -613,11 +866,12 @@
       ]
     },
     "persistedLayout": [
-      "panel:plugins",
       "bundle:@deepseek-ai/dsh-base",
-      "widget:launchpad:recent-sessions:def29ef6-96b6-4e32-aa8e-2bbefd6e8f63",
+      "panel:plugins",
+      "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
       "panel:schedules"
     ]
   },
-  "finishedAt": "2026-12-17T13:46:14.661Z"
+  "finishedAt": "2026-12-17T14:23:13.032Z",
+  "unexpectedConsoleErrors": []
 }
