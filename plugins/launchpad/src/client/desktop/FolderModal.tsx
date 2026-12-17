@@ -21,12 +21,16 @@ import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { LaunchpadTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconTile, AppIconVisual } from './AppIconTile.tsx'
+import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
+import {
+  parseFolderChildIndex,
+  resolveFolderChildren,
+  resolveReorderTargetIndex,
+} from './folder-child-index.ts'
 import type { StartExtractedAppDragArgs } from './useDesktopDrag.ts'
 
 const DRAG_THRESHOLD_PX = 6
 const DRAG_OUTSIDE_HANDOFF_MS = 300
-/** Upper bound for consuming the trailing click after an internal folder drag. */
-const CLICK_SUPPRESS_MAX_MS = 1500
 
 export interface FolderModalProps {
   readonly folder: FolderDesktopItem | null
@@ -101,8 +105,9 @@ export function FolderModal({
   } | null>(null)
   const outsideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
-  const suppressClickRef = useRef(false)
-  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clickSuppressionRef = useRef<ClickSuppression | null>(null)
+  const clickSuppression =
+    clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression())
   const windowCleanupRef = useRef<(() => void) | null>(null)
   const rafRef = useRef<number | null>(null)
   useFocusTrap(folder !== null, modalCardRef)
@@ -145,21 +150,6 @@ export function FolderModal({
     }
   }, [])
 
-  const clearSuppressClickTimer = useCallback((): void => {
-    if (suppressClickTimerRef.current !== null) {
-      clearTimeout(suppressClickTimerRef.current)
-      suppressClickTimerRef.current = null
-    }
-  }, [])
-
-  const scheduleSuppressClickExpiry = useCallback((): void => {
-    clearSuppressClickTimer()
-    suppressClickTimerRef.current = setTimeout(() => {
-      suppressClickRef.current = false
-      suppressClickTimerRef.current = null
-    }, CLICK_SUPPRESS_MAX_MS)
-  }, [clearSuppressClickTimer])
-
   const stopInternalDrag = useCallback((): void => {
     clearDragTimers()
     windowCleanupRef.current?.()
@@ -172,10 +162,9 @@ export function FolderModal({
   useEffect(() => {
     return () => {
       stopInternalDrag()
-      clearSuppressClickTimer()
-      suppressClickRef.current = false
+      clickSuppression.reset()
     }
-  }, [stopInternalDrag, clearSuppressClickTimer])
+  }, [stopInternalDrag, clickSuppression])
 
   useEffect(() => {
     if (!folder) return
@@ -241,8 +230,8 @@ export function FolderModal({
         clientY >= rect.top &&
         clientY <= rect.bottom
       ) {
-        const raw = Number.parseInt(cell.getAttribute('data-lp-folder-child-index') ?? '', 10)
-        if (Number.isInteger(raw) && raw >= 0) return raw
+        const parsed = parseFolderChildIndex(cell.getAttribute('data-lp-folder-child-index'))
+        if (parsed !== null) return parsed
       }
     }
     return null
@@ -251,7 +240,7 @@ export function FolderModal({
   const handleChildPointerDown = (
     event: React.PointerEvent<HTMLElement>,
     appId: string,
-    index: number,
+    rawIndex: number,
   ): void => {
     if (event.button !== 0 || editingTitle || !folder) return
     if (dragRef.current || pendingRef.current) return
@@ -259,15 +248,14 @@ export function FolderModal({
     pendingRef.current = {
       pointerId: event.pointerId,
       appId,
-      index,
+      index: rawIndex,
       startX: event.clientX,
       startY: event.clientY,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
     }
     // Fresh press starts a new interaction; never inherit a stale suppression.
-    suppressClickRef.current = false
-    clearSuppressClickTimer()
+    clickSuppression.reset()
 
     const onMove = (moveEvent: PointerEvent): void => {
       const pending = pendingRef.current
@@ -289,8 +277,7 @@ export function FolderModal({
         pendingRef.current = null
         dragRef.current = started
         setInternalDrag(started)
-        suppressClickRef.current = true
-        clearSuppressClickTimer()
+        clickSuppression.arm()
         updateGhostPosition(moveEvent.clientX, moveEvent.clientY)
         return
       }
@@ -323,6 +310,7 @@ export function FolderModal({
             if (!liveDrag || !liveFolder) return
             const pointer = lastPointerRef.current
             stopInternalDrag()
+            clickSuppression.reset()
             onClose()
             onHandoffToDesktopDrag({
               pointerId: liveDrag.pointerId,
@@ -351,14 +339,15 @@ export function FolderModal({
       // Live internal reorder across 3×3 folder cells.
       const hoveredIndex = findHoveredChildIndex(moveEvent.clientX, moveEvent.clientY)
       const liveFolder = folderRef.current
-      if (
-        liveFolder &&
-        hoveredIndex !== null &&
-        hoveredIndex !== active.currentIndex &&
-        hoveredIndex < liveFolder.children.length
-      ) {
-        onReorderChildren(liveFolder.itemId, active.currentIndex, hoveredIndex)
-        const moved: InternalDragState = { ...active, currentIndex: hoveredIndex }
+      if (!liveFolder) return
+      const targetIndex = resolveReorderTargetIndex(
+        hoveredIndex,
+        active.currentIndex,
+        liveFolder.children.length,
+      )
+      if (targetIndex !== null) {
+        onReorderChildren(liveFolder.itemId, active.currentIndex, targetIndex)
+        const moved: InternalDragState = { ...active, currentIndex: targetIndex }
         dragRef.current = moved
         setInternalDrag(moved)
       }
@@ -373,10 +362,9 @@ export function FolderModal({
       const wasDragging = active !== null
       stopInternalDrag()
       if (wasDragging && event.type === 'pointerup') {
-        scheduleSuppressClickExpiry()
+        clickSuppression.expireAfterPointerUp()
       } else if (event.type !== 'pointerup') {
-        suppressClickRef.current = false
-        clearSuppressClickTimer()
+        clickSuppression.reset()
       }
     }
 
@@ -396,9 +384,9 @@ export function FolderModal({
 
   if (!folder || typeof document === 'undefined') return null
 
-  const childApps = folder.children
-    .map((childId) => appsById.get(childId))
-    .filter((app): app is DiscoveredApp => app !== undefined)
+  // Resolved children keep their original `folder.children` index; unresolved
+  // ids are hidden from the grid but still occupy their raw slot.
+  const childApps = resolveFolderChildren(folder.children, appsById)
 
   const draggedApp = internalDrag ? appsById.get(internalDrag.appId) : undefined
 
@@ -457,15 +445,31 @@ export function FolderModal({
               {folder.title}
             </button>
           )}
+          <button
+            type="button"
+            className="dsh-lp-folder-close"
+            aria-label={t('folder.close')}
+            title={t('folder.close')}
+            onClick={onClose}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
 
         <div ref={gridRef} className="dsh-lp-folder-grid">
-          {childApps.map((app, index) => {
+          {childApps.map(({ app, rawIndex }) => {
             const isBeingDragged = internalDrag?.appId === app.itemId
             return (
               <div
                 key={app.itemId}
-                data-lp-folder-child-index={index}
+                data-lp-folder-child-index={rawIndex}
                 style={{
                   opacity: isBeingDragged ? 0.25 : 1,
                   transform: isBeingDragged ? 'scale(0.94)' : undefined,
@@ -477,15 +481,8 @@ export function FolderModal({
                   overrides={overrides}
                   renderFactorySlot={renderFactorySlot}
                   onActivate={(clicked) => {
-                    if (suppressClickRef.current) {
-                      // Consume the single trailing click of the drag just ended.
-                      suppressClickRef.current = false
-                      if (suppressClickTimerRef.current !== null) {
-                        clearTimeout(suppressClickTimerRef.current)
-                        suppressClickTimerRef.current = null
-                      }
-                      return
-                    }
+                    // Consume the single trailing click of the drag just ended.
+                    if (clickSuppression.consume()) return
                     onClose()
                     onActivateApp(clicked)
                   }}
@@ -493,7 +490,7 @@ export function FolderModal({
                     onAppContextMenu(event, target, folder.itemId)
                   }}
                   onPointerDown={(event) => {
-                    handleChildPointerDown(event, app.itemId, index)
+                    handleChildPointerDown(event, app.itemId, rawIndex)
                   }}
                 />
               </div>

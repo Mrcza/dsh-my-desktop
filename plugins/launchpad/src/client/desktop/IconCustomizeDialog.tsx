@@ -14,6 +14,7 @@ import type {
 import { ICON_PALETTE } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
 
 export interface IconCustomizeDialogProps {
@@ -23,6 +24,8 @@ export interface IconCustomizeDialogProps {
   readonly isZh: boolean
   readonly t: LaunchpadTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
+  /** Opener to return focus to on close when the context-menu item is gone. */
+  readonly returnFocusRef?: React.RefObject<HTMLElement | null>
   readonly onSave: (itemId: string, override: IconOverride | null) => void
   readonly onClose: () => void
 }
@@ -37,22 +40,33 @@ export function IconCustomizeDialog({
   isZh,
   t,
   renderFactorySlot,
+  returnFocusRef,
   onSave,
   onClose,
 }: IconCustomizeDialogProps): React.ReactElement | null {
   const titleId = useId()
   const inputId = useId()
+  const formRef = useRef<HTMLFormElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [nameDraft, setNameDraft] = useState('')
   const [paletteDraft, setPaletteDraft] = useState<string | undefined>(undefined)
+  // Trap Tab inside the dialog, focus the name field first and restore focus
+  // to the invoking app tile on close (with the hook's activeElement fallback).
+  useFocusTrap(app !== null, formRef, { initialFocusRef: inputRef, restoreFocusRef: returnFocusRef })
 
   useEffect(() => {
     if (!app) return
     setNameDraft(currentOverride?.customTitle ?? '')
     setPaletteDraft(currentOverride?.paletteId)
     const timer = setTimeout(() => {
-      inputRef.current?.focus()
-      inputRef.current?.select()
+      const input = inputRef.current
+      if (!input) return
+      const active = document.activeElement
+      // The focus trap already focuses the name field. If focus has since
+      // moved to another control inside the dialog (Tab), never steal it back.
+      if (active !== input && formRef.current?.contains(active)) return
+      input.focus()
+      input.select()
     }, 30)
     return () => {
       clearTimeout(timer)
@@ -118,6 +132,7 @@ export function IconCustomizeDialog({
       }}
     >
       <form
+        ref={formRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

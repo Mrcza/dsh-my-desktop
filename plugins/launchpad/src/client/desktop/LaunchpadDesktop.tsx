@@ -105,6 +105,27 @@ function isEditableElement(el: Element | null): boolean {
   return el.isContentEditable
 }
 
+/**
+ * The app tile behind a context menu is the element that opened the customize
+ * dialog. Context-menu items unmount before the dialog closes, so remember the
+ * tile itself to restore focus to it (mouse/pointer or keyboard invocation).
+ */
+function findIconTileOpener(
+  itemId: string,
+  point: { readonly clientX: number; readonly clientY: number },
+): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  const hit = document.elementFromPoint(point.clientX, point.clientY)
+  const hitTile = hit instanceof Element ? hit.closest<HTMLElement>('[data-lp-item-id]') : null
+  if (hitTile?.dataset.lpItemId === itemId) return hitTile
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.dataset.lpItemId === itemId) return active
+  for (const tile of document.querySelectorAll<HTMLElement>('[data-lp-item-id]')) {
+    if (tile.dataset.lpItemId === itemId && tile.getClientRects().length > 0) return tile
+  }
+  return null
+}
+
 function ToolbarPlusIcon(): React.ReactElement {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -224,6 +245,7 @@ export function LaunchpadDesktop({
     setContextMenu(null)
   }, [])
   const [customizingAppId, setCustomizingAppId] = useState<string | null>(null)
+  const customizeReturnFocusRef = useRef<HTMLElement | null>(null)
   const [wallpaperLoadState, setWallpaperLoadState] = useState<WallpaperLoadState>('idle')
 
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -442,6 +464,7 @@ export function LaunchpadDesktop({
       folderId?: string,
     ): void => {
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
+      const returnFocusTarget = findIconTileOpener(app.itemId, point)
       const items: ContextMenuActionItem[] = []
 
       if (app.category === 'A' && app.panelId) {
@@ -571,6 +594,7 @@ export function LaunchpadDesktop({
         id: 'customize',
         label: t('menu.customizeIcon'),
         onSelect: () => {
+          customizeReturnFocusRef.current = returnFocusTarget
           setCustomizingAppId(app.itemId)
         },
       })
@@ -838,6 +862,7 @@ export function LaunchpadDesktop({
         ref={drag.ghostRef}
         className="dsh-lp-drag-ghost"
         data-color-scheme={colorScheme}
+        data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
         style={{
           transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
         }}
@@ -1106,6 +1131,7 @@ export function LaunchpadDesktop({
       <IconCustomizeDialog
         app={customizingApp}
         currentOverride={customizingApp ? state.iconOverrides[customizingApp.itemId] : undefined}
+        returnFocusRef={customizeReturnFocusRef}
         colorScheme={colorScheme}
         isZh={isZh}
         t={t}

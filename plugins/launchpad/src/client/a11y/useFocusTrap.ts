@@ -35,6 +35,12 @@ export interface FocusTrapOptions {
   readonly skipInitialFocus?: boolean
   /** Skip restoring focus on close (caller already manages it). */
   readonly skipRestoreFocus?: boolean
+  /**
+   * Explicit opener to restore focus to when the element focused at open time
+   * has been unmounted meanwhile (e.g. a transient context-menu item that
+   * launched the dialog). Falls back to the element focused at open time.
+   */
+  readonly restoreFocusRef?: React.RefObject<HTMLElement | null>
 }
 
 function visibleFocusables(container: HTMLElement): HTMLElement[] {
@@ -122,10 +128,13 @@ export function useFocusTrap(
       const idx = trapStack.indexOf(entry)
       if (idx >= 0) trapStack.splice(idx, 1)
       if (optionsRef.current?.skipRestoreFocus) return
-      if (entry.restore && entry.restore.isConnected) {
+      const explicit = optionsRef.current?.restoreFocusRef?.current ?? null
+      const restoreTarget =
+        explicit !== null && explicit.isConnected ? explicit : entry.restore
+      if (restoreTarget && restoreTarget.isConnected) {
         const activeEl = document.activeElement
         if (!activeEl || activeEl === document.body || container.contains(activeEl)) {
-          entry.restore.focus({ preventScroll: true })
+          restoreTarget.focus({ preventScroll: true })
         }
       }
     }

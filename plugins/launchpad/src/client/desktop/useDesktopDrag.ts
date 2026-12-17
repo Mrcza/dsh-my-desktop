@@ -30,20 +30,13 @@ import {
   pruneEmptyTrailingPages,
   projectPageForColumns,
 } from '../../shared/grid-layout.ts'
+import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
 
 const DRAG_THRESHOLD_PX = 6
 const MERGE_HOVER_MS = 350
 const EDGE_FLIP_MS = 400
 const EDGE_ZONE_WIDTH_PX = 48
 const MERGE_CORE_INSET_RATIO = 0.2 // middle 60% horizontally and vertically
-/**
- * Safety valve for click suppression. A drag can hover for arbitrarily long
- * (folder merge 350ms, edge page flip 400ms+); suppression must survive until
- * the browser dispatches the trailing `click` after `pointerup`, not expire on
- * a short wall-clock timer. If no click follows (drop on empty canvas), this
- * upper bound disarms suppression so the next genuine click is never eaten.
- */
-const CLICK_SUPPRESS_MAX_MS = 1500
 
 export interface ArmedMergeTarget {
   readonly targetId: string
@@ -249,8 +242,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   const activeRef = useRef<ActiveDesktopDrag | null>(null)
   const previewRef = useRef<DesktopLayoutV1 | null>(null)
   const baseLayoutRef = useRef<DesktopLayoutV1>(options.layout)
-  const suppressClickRef = useRef(false)
-  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clickSuppressionRef = useRef<ClickSuppression | null>(null)
+  const clickSuppression =
+    clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression())
 
   const mergeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mergeCandidateIdRef = useRef<string | null>(null)
@@ -289,27 +283,19 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     })
   }, [])
 
-  const clearSuppressClickTimer = useCallback((): void => {
-    if (suppressClickTimerRef.current !== null) {
-      clearTimeout(suppressClickTimerRef.current)
-      suppressClickTimerRef.current = null
-    }
-  }, [])
-
   /** Arm click suppression for the trailing click that follows this drag's pointerup. */
   const markSuppressClick = useCallback((): void => {
-    suppressClickRef.current = true
-    clearSuppressClickTimer()
-  }, [clearSuppressClickTimer])
+    clickSuppression.arm()
+  }, [clickSuppression])
 
-  /** Start the safety-valve timer only when the drag ends, not when it begins. */
+  /**
+   * Only after pointerup: the trailing click arrives in the same input turn,
+   * then the next macrotask disarms suppression if no click was dispatched
+   * (e.g. drop on empty canvas) so a genuine following click is never eaten.
+   */
   const scheduleSuppressClickExpiry = useCallback((): void => {
-    clearSuppressClickTimer()
-    suppressClickTimerRef.current = setTimeout(() => {
-      suppressClickRef.current = false
-      suppressClickTimerRef.current = null
-    }, CLICK_SUPPRESS_MAX_MS)
-  }, [clearSuppressClickTimer])
+    clickSuppression.expireAfterPointerUp()
+  }, [clickSuppression])
 
   /**
    * Consume suppression for the single trailing click after a drag. Consuming
@@ -317,17 +303,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
    * tile under the pointer while still allowing the very next real click.
    */
   const shouldSuppressClick = useCallback((): boolean => {
-    if (!suppressClickRef.current) return false
-    suppressClickRef.current = false
-    clearSuppressClickTimer()
-    return true
-  }, [clearSuppressClickTimer])
+    return clickSuppression.consume()
+  }, [clickSuppression])
 
   /** A fresh pointer press always begins a new interaction; drop any stale suppression. */
   const resetClickSuppression = useCallback((): void => {
-    suppressClickRef.current = false
-    clearSuppressClickTimer()
-  }, [clearSuppressClickTimer])
+    clickSuppression.reset()
+  }, [clickSuppression])
 
   const resetAllDragState = useCallback(
     (restorePage: boolean): void => {
@@ -338,8 +320,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       previewRef.current = null
       setActiveDrag(null)
       setPreviewLayout(null)
-      suppressClickRef.current = false
-      clearSuppressClickTimer()
+      clickSuppression.reset()
       if (restorePage && current && current.hasTempTrailingPage) {
         const safeIdx = Math.min(
           current.originPageIndex,
@@ -348,7 +329,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         optionsRef.current.onPageChange(safeIdx)
       }
     },
-    [clearTimers, clearSuppressClickTimer],
+    [clearTimers, clickSuppression],
   )
 
   const cancelDrag = useCallback((): void => {
@@ -792,9 +773,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     setActiveDrag(null)
     setPreviewLayout(null)
     optionsRef.current.onCommitLayout(pruned, clampedPage)
-    if (suppressClickRef.current) {
-      scheduleSuppressClickExpiry()
-    }
+    // No-op when the drag never armed suppression; otherwise disarms in the
+    // next macrotask unless the trailing click consumes it first.
+    scheduleSuppressClickExpiry()
     return true
   }, [clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry])
 
@@ -850,9 +831,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     return () => {
       activeCleanupRef.current?.()
       clearTimers()
-      clearSuppressClickTimer()
+      clickSuppression.reset()
     }
-  }, [clearTimers, clearSuppressClickTimer])
+  }, [clearTimers, clickSuppression])
 
   const onItemPointerDown = useCallback(
     (

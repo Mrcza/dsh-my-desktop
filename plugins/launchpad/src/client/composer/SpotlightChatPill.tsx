@@ -25,6 +25,7 @@ import type {
 } from '../dsh-types.ts'
 import type { LaunchpadTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
+import { hasOpenComposerPopover } from './composer-popover.ts'
 import { useEmbeddedBlankSession } from './useEmbeddedBlankSession.ts'
 
 export interface SpotlightDraftInfo {
@@ -164,33 +165,6 @@ export interface SpotlightChatPillProps {
   /** Optional keycap hint displayed at the right edge of the collapsed pill. */
   readonly shortcutHint?: string
   readonly t: LaunchpadTranslateFn
-}
-
-/**
- * Check whether any DSH popover, menu, listbox, or secondary modal is open
- * so `Esc` closes that popover first instead of collapsing Spotlight.
- */
-function hasOpenComposerPopover(dialogEl: HTMLElement | null): boolean {
-  if (typeof document === 'undefined') return false
-  if (dialogEl?.querySelector('[aria-expanded="true"][aria-haspopup]') !== null) {
-    return true
-  }
-  const floatingPopups = document.querySelectorAll(
-    '[role="menu"], [role="listbox"], [data-dsh-menu="true"], [data-dsh-popover="true"]',
-  )
-  for (const node of floatingPopups) {
-    if (node instanceof HTMLElement && node.offsetParent !== null) {
-      return true
-    }
-  }
-  const extraDialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
-  for (const node of extraDialogs) {
-    if (node === dialogEl) continue
-    if (node instanceof HTMLElement && node.dataset.spotlightDialog !== 'true' && node.offsetParent !== null) {
-      return true
-    }
-  }
-  return false
 }
 
 function truncatePreview(text: string, maxLength = 42): string {
