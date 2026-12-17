@@ -15,6 +15,7 @@ import {
   LAUNCHPAD_CACHE_KEY,
   LAUNCHPAD_NAMESPACE,
   type BackgroundConfig,
+  type DesktopItem,
   type DesktopLayoutV1,
   type DiscoveredApp,
   type DisplacedShortcutRecord,
@@ -28,6 +29,7 @@ import {
 } from '../../shared/types.ts'
 import {
   createDefaultSnapshot,
+  findAppInFolders,
   findItemLocation,
   parseHostConfig,
   parseWarmCacheJson,
@@ -203,6 +205,70 @@ function removeAppEverywhere(layout: DesktopLayoutV1, itemId: string): DesktopLa
   })
 }
 
+function dedupeAppIds(values: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const value of values) {
+    if (!seen.has(value)) {
+      seen.add(value)
+      result.push(value)
+    }
+  }
+  return result
+}
+
+function isAppPresentAnywhere(layout: DesktopLayoutV1, itemId: string): boolean {
+  return findItemLocation(layout, itemId) !== null || findAppInFolders(layout, itemId) !== null
+}
+
+/**
+ * Strip every occurrence of the given app IDs from top-level slots and folder
+ * children while keeping unrelated items/pages and the surviving child order
+ * intact. A folder reduced to one child dissolves in place; an emptied folder
+ * is removed. Children of `keepInFolderId` are never removed (only
+ * de-duplicated) so a still-present original folder can be restored in place.
+ */
+function stripAppOccurrences(
+  layout: DesktopLayoutV1,
+  appIds: ReadonlySet<string>,
+  keepInFolderId?: string,
+): DesktopLayoutV1 {
+  const pages = layout.pages.map((page) => {
+    const items: DesktopItem[] = []
+    for (const item of page.items) {
+      if (item.kind === 'app') {
+        if (!appIds.has(item.itemId)) items.push(item)
+        continue
+      }
+      if (item.kind === 'folder') {
+        if (item.itemId === keepInFolderId) {
+          items.push({ ...item, children: dedupeAppIds(item.children) })
+          continue
+        }
+        const children = dedupeAppIds(item.children.filter((childId) => !appIds.has(childId)))
+        if (children.length === 0) continue
+        if (children.length === 1) {
+          const soleChildId = children[0]
+          if (soleChildId !== undefined) {
+            items.push({
+              kind: 'app',
+              itemId: soleChildId,
+              col: item.col,
+              row: item.row,
+            })
+          }
+          continue
+        }
+        items.push({ ...item, children })
+        continue
+      }
+      items.push(item)
+    }
+    return { id: page.id, items }
+  })
+  return pruneEmptyTrailingPages({ version: 1, pages })
+}
+
 function findContainingTopLevelItem(
   layout: DesktopLayoutV1,
   itemId: string,
@@ -232,7 +298,7 @@ function restoreHiddenAppLayout(
   if (!containing) return current
 
   if (containing.item.kind === 'app') {
-    if (findItemLocation(current, containing.item.itemId)) return current
+    if (isAppPresentAnywhere(current, containing.item.itemId)) return current
     return placeItemWithReflow(
       current,
       containing.pageIndex,
@@ -244,23 +310,31 @@ function restoreHiddenAppLayout(
   if (containing.item.kind !== 'folder') return current
 
   const prevFolder = containing.item
+  const affectedIds = new Set(prevFolder.children)
+  affectedIds.add(itemId)
   const currentFolderLoc = findItemLocation(current, prevFolder.itemId)
   if (currentFolderLoc && currentFolderLoc.item.kind === 'folder') {
-    if (currentFolderLoc.item.children.includes(itemId)) return current
+    // The original folder still exists: keep its surviving children in order,
+    // remove only stale copies of the affected apps elsewhere, then insert the
+    // hidden app back at its previous index.
+    const cleaned = stripAppOccurrences(current, affectedIds, prevFolder.itemId)
+    const cleanedFolderLoc = findItemLocation(cleaned, prevFolder.itemId)
+    if (!cleanedFolderLoc || cleanedFolderLoc.item.kind !== 'folder') return cleaned
+    if (cleanedFolderLoc.item.children.includes(itemId)) return cleaned
     const prevIndex = prevFolder.children.indexOf(itemId)
-    const children = [...currentFolderLoc.item.children]
+    const children = [...cleanedFolderLoc.item.children]
     const insertAt =
       prevIndex >= 0 ? Math.min(prevIndex, children.length) : children.length
     children.splice(insertAt, 0, itemId)
     return {
       version: 1,
-      pages: current.pages.map((page, pageIndex) =>
-        pageIndex === currentFolderLoc.pageIndex
+      pages: cleaned.pages.map((page, pageIndex) =>
+        pageIndex === cleanedFolderLoc.pageIndex
           ? {
               ...page,
               items: page.items.map((item, itemIndex) =>
-                itemIndex === currentFolderLoc.itemIndex
-                  ? { ...currentFolderLoc.item, children }
+                itemIndex === cleanedFolderLoc.itemIndex
+                  ? { ...cleanedFolderLoc.item, children }
                   : item,
               ),
             }
@@ -270,23 +344,18 @@ function restoreHiddenAppLayout(
   }
 
   // The folder dissolved when its remaining child became a top-level app.
-  // Remove that dissolved child's current copy and restore the folder.
-  const childSet = new Set(prevFolder.children)
-  const cleaned = pruneEmptyTrailingPages({
-    version: 1,
-    pages: current.pages.map((page) => ({
-      ...page,
-      items: page.items.filter(
-        (item) => !(item.kind === 'app' && childSet.has(item.itemId)),
-      ),
-    })),
-  })
-  return placeItemWithReflow(
-    cleaned,
-    containing.pageIndex,
-    prevFolder,
-    prevFolder.col,
-    prevFolder.row,
+  // Remove every current occurrence of the original children (top-level or
+  // inside any folder, e.g. a sibling the user dragged elsewhere) before
+  // restoring the folder so no app can exist in two places at once.
+  const cleaned = stripAppOccurrences(current, affectedIds)
+  return pruneEmptyTrailingPages(
+    placeItemWithReflow(
+      cleaned,
+      containing.pageIndex,
+      { ...prevFolder, children: dedupeAppIds(prevFolder.children) },
+      prevFolder.col,
+      prevFolder.row,
+    ),
   )
 }
 
@@ -409,6 +478,16 @@ export function createLaunchpadStore(
     }, debounceMs)
   }
 
+  const flushNow = (): void => {
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+    if (dirtyFields.size > 0) {
+      void flushDirtyFields()
+    }
+  }
+
   const commitLocalChange = (
     patch: Partial<LaunchpadStoreState>,
     changedFields: readonly (keyof LaunchpadHostConfig)[],
@@ -483,6 +562,34 @@ export function createLaunchpadStore(
   const unsubscribeForm = form ? form.subscribe(adoptFromHost) : () => {}
   adoptFromHost()
 
+  // Browser lifecycle safety net: the 250ms debounce must not lose the final
+  // edit when the page is hidden, reloaded, or navigated away.
+  const lifecycleWindow =
+    typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null
+  const lifecycleDocument =
+    typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+      ? document
+      : null
+  const handlePageHide = (): void => {
+    flushNow()
+  }
+  const handleBeforeUnload = (): void => {
+    flushNow()
+  }
+  const handleVisibilityChange = (): void => {
+    if (lifecycleDocument?.visibilityState === 'hidden') {
+      flushNow()
+    }
+  }
+  lifecycleWindow?.addEventListener('pagehide', handlePageHide)
+  lifecycleWindow?.addEventListener('beforeunload', handleBeforeUnload)
+  lifecycleDocument?.addEventListener('visibilitychange', handleVisibilityChange)
+  const removeLifecycleListeners = (): void => {
+    lifecycleWindow?.removeEventListener('pagehide', handlePageHide)
+    lifecycleWindow?.removeEventListener('beforeunload', handleBeforeUnload)
+    lifecycleDocument?.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+
   const showToast = (
     toast: Omit<LaunchpadToastMessage, 'id'>,
     durationMs: number = DEFAULT_TOAST_MS,
@@ -524,7 +631,12 @@ export function createLaunchpadStore(
     },
 
     dispose() {
+      // Best-effort flush before marking disposed so a plugin unload / hot
+      // reload does not drop the last debounced edit. flushDirtyFields issues
+      // the Host write synchronously before its first await.
+      flushNow()
       disposed = true
+      removeLifecycleListeners()
       unsubscribeForm()
       if (debounceTimer !== null) {
         clearTimeout(debounceTimer)
@@ -681,12 +793,14 @@ export function createLaunchpadStore(
         ...state.visibility,
         hiddenIds: nextHidden,
       }
-      const nextLayout = placeItemInFirstFreeSlot(state.layout, {
-        kind: 'app',
-        itemId,
-        col: 0,
-        row: 0,
-      })
+      const nextLayout = isAppPresentAnywhere(state.layout, itemId)
+        ? state.layout
+        : placeItemInFirstFreeSlot(state.layout, {
+            kind: 'app',
+            itemId,
+            col: 0,
+            row: 0,
+          })
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ['layoutJson', 'visibilityJson'],
@@ -705,12 +819,14 @@ export function createLaunchpadStore(
           : state.visibility.shownBackgroundIds.filter((id) => id !== itemId),
       }
       const nextLayout = shown
-        ? placeItemInFirstFreeSlot(state.layout, {
-            kind: 'app',
-            itemId,
-            col: 0,
-            row: 0,
-          })
+        ? isAppPresentAnywhere(state.layout, itemId)
+          ? state.layout
+          : placeItemInFirstFreeSlot(state.layout, {
+              kind: 'app',
+              itemId,
+              col: 0,
+              row: 0,
+            })
         : removeAppEverywhere(state.layout, itemId)
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },

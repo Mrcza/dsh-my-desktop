@@ -9,30 +9,27 @@
  * and applies sequential `edit(op, revision)` transactions with fresh revisions.
  */
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  classifyShortcutCandidate,
-  planRestoreDefaults,
-  planShortcutOverwrite,
-  recordDisplacedShortcuts,
-} from '../../shared/shortcut-restore.ts'
+import { classifyShortcutCandidate } from '../../shared/shortcut-restore.ts'
 import {
   LAUNCHPAD_SHORTCUT_ID,
   type BindingIssue,
   type DisplacedShortcutRecord,
   type ShortcutBinding,
   type ShortcutConflictCandidate,
-  type ShortcutEditOp,
   type ShortcutModifier,
 } from '../../shared/types.ts'
 import type {
   DshShortcutCatalogEntry,
   DshShortcutConfigSnapshot,
-  DshShortcutSaveResult,
   DshShortcutsService,
 } from '../dsh-types.ts'
 import type { LaunchpadTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { formatShortcutKeys } from './shortcut-controller.ts'
+import {
+  commitShortcutBindingTransaction,
+  restoreShortcutDefaultsTransaction,
+} from './shortcut-transaction.ts'
 
 export interface ShortcutRecorderProps {
   readonly shortcuts: DshShortcutsService | undefined
@@ -77,29 +74,6 @@ function issueMessage(issue: BindingIssue, t: LaunchpadTranslateFn): string {
     case 'unsupported-key':
       return t('shortcut.invalidKey')
   }
-}
-
-/**
- * Execute an ordered sequence of `ShortcutEditOp` mutations against `ctx.shortcuts`,
- * threading the fresh revision returned by each save result (and retrying once on stale).
- */
-async function executeEditPlan(
-  shortcuts: DshShortcutsService,
-  operations: readonly ShortcutEditOp[],
-): Promise<{ readonly ok: boolean; readonly failedResult?: DshShortcutSaveResult }> {
-  let revision = shortcuts.config.getSnapshot().revision
-  for (const op of operations) {
-    let result = await shortcuts.edit(op, revision)
-    if (result.status === 'stale') {
-      revision = result.snapshot.revision
-      result = await shortcuts.edit(op, revision)
-    }
-    if (result.status !== 'saved') {
-      return { ok: false, failedResult: result }
-    }
-    revision = result.snapshot.revision
-  }
-  return { ok: true }
 }
 
 /**
@@ -212,19 +186,20 @@ export function ShortcutRecorder({
       if (mountedRef.current) setBusy(true)
       try {
         await stopRecording()
-        const ops = planShortcutOverwrite(candidate, conflicts, LAUNCHPAD_SHORTCUT_ID)
-        const outcome = await executeEditPlan(shortcuts, ops)
+        const outcome = await commitShortcutBindingTransaction({
+          shortcuts,
+          candidate,
+          conflicts,
+          displaced: displacedShortcuts,
+          onSaveDisplacedShortcuts,
+          selfCommandId: LAUNCHPAD_SHORTCUT_ID,
+        })
         if (!outcome.ok) {
+          if (outcome.rollbackFailures.length > 0) {
+            console.warn('[dsh-launchpad] shortcut rollback was incomplete:', outcome.rollbackFailures)
+          }
           showFeedback(t('shortcut.saveFailed'), 'error')
           return
-        }
-        if (conflicts.length > 0) {
-          const nextDisplaced = recordDisplacedShortcuts(
-            displacedShortcuts,
-            conflicts,
-            LAUNCHPAD_SHORTCUT_ID,
-          )
-          onSaveDisplacedShortcuts(nextDisplaced)
         }
         if (mountedRef.current) setPendingConflict(null)
         showFeedback(t('shortcut.saved'), 'success', 3600)
@@ -508,17 +483,23 @@ export function ShortcutRecorder({
     try {
       await stopRecording()
       const currentCatalog = shortcuts.catalog.getSnapshot()
-      const plan = planRestoreDefaults(displacedShortcuts, currentCatalog, LAUNCHPAD_SHORTCUT_ID)
-      const outcome = await executeEditPlan(shortcuts, plan.operations)
-      if (!outcome.ok) {
+      const outcome = await restoreShortcutDefaultsTransaction({
+        shortcuts,
+        displaced: displacedShortcuts,
+        onSaveDisplacedShortcuts,
+        selfCommandId: LAUNCHPAD_SHORTCUT_ID,
+      })
+      if (!outcome.ok || outcome.ledgerStatus === 'failed') {
+        if (outcome.rollbackFailures.length > 0) {
+          console.warn('[dsh-launchpad] shortcut rollback was incomplete:', outcome.rollbackFailures)
+        }
         showFeedback(t('shortcut.saveFailed'), 'error')
         return
       }
-      onSaveDisplacedShortcuts([])
 
-      if (plan.restoredCommandIds.length > 0) {
+      if (outcome.restoredCommandIds.length > 0) {
         const labelById = new Map(currentCatalog.map((row) => [row.id, row.label]))
-        const restoredLabels = plan.restoredCommandIds.map((id) => labelById.get(id) ?? id)
+        const restoredLabels = outcome.restoredCommandIds.map((id) => labelById.get(id) ?? id)
         showFeedback(
           t('shortcut.restoredWithDisplaced', { names: restoredLabels.join(' / ') }),
           'success',

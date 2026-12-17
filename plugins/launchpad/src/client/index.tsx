@@ -67,6 +67,7 @@ import {
   getLaunchpadShortcutHint,
   registerLaunchpadShortcut,
 } from './shortcuts/index.ts'
+import { restoreDisplacedShortcutsOnDispose } from './shortcuts/shortcut-transaction.ts'
 import {
   DesktopManagerModal,
   SettingsDrawer,
@@ -784,6 +785,17 @@ export function apply(ctx: DshClientContext): void {
       return () => {
         disposeShortcut()
         shortcutsHandle.set(undefined)
+        // Best-effort, non-blocking hand-back of displaced commands when the
+        // plugin is disabled or uninstalled. Never overwrites a command the
+        // user rebound later; failures keep that record in the ledger.
+        const displaced = store.getSnapshot().displacedShortcuts
+        if (liveShortcuts !== undefined && displaced.length > 0) {
+          void restoreDisplacedShortcutsOnDispose(liveShortcuts, displaced, (remaining) => {
+            store.setDisplacedShortcuts(remaining)
+          }).catch((error: unknown) => {
+            console.warn('[dsh-launchpad] shortcut cleanup failed:', error)
+          })
+        }
       }
     }, 'launchpad: global shortcut')
   })
