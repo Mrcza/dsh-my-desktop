@@ -99,8 +99,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
    the widget card surface (same blur/rim treatment) so secondary copy keeps
    WCAG AA contrast over bright/saturated photos without changing presets. */
 .dsh-lp-on-wallpaper .dsh-lp-widget-card {
-  --lp-glass-bg: rgba(255, 255, 255, 0.9);
-  --lp-glass-bg-strong: rgba(255, 255, 255, 0.96);
+  --lp-glass-bg: rgba(255, 255, 255, 0.93);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.98);
 }
 
 .dsh-lp-on-wallpaper .dsh-lp-widget-card[data-color-scheme='dark'] {

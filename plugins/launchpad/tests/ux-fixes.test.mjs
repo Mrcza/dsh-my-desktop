@@ -124,7 +124,7 @@ test('widget card is a touch-drag surface while controls keep manipulation gestu
 })
 
 test('widget glass on wallpapers is denser without changing the default glass', () => {
-  assert.match(css, /\.dsh-lp-on-wallpaper \.dsh-lp-widget-card \{\s*--lp-glass-bg: rgba\(255, 255, 255, 0\.9\);/u)
+  assert.match(css, /\.dsh-lp-on-wallpaper \.dsh-lp-widget-card \{\s*--lp-glass-bg: rgba\(255, 255, 255, 0\.93\);/u)
   assert.match(
     css,
     /\.dsh-lp-on-wallpaper \.dsh-lp-widget-card\[data-color-scheme='dark'\] \{\s*--lp-glass-bg: rgba\(28, 31, 38, 0\.9\);/u,
@@ -153,7 +153,7 @@ function contrast(a, b) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-test('static worst-case WCAG check: 0.90 glass keeps secondary widget copy >= 4.5:1', () => {
+test('static worst-case WCAG check: 0.93 light / 0.90 dark glass keeps secondary widget copy >= 4.5:1', () => {
   // Worst-case photos cover both luminance extremes plus saturated hues; a linear
   // alpha composite of an sRGB backdrop bounds every real pixel between these.
   const backdrops = [
@@ -169,7 +169,7 @@ test('static worst-case WCAG check: 0.90 glass keeps secondary widget copy >= 4.
   const lightSecondary = { r: 75, g: 85, b: 99 } // --lp-ink-muted light fallback #4b5563
   const darkSecondary = { r: 148, g: 163, b: 184 } // --lp-ink-muted dark fallback #94a3b8
   for (const backdrop of backdrops) {
-    const lightSurface = over(lightGlass, backdrop, 0.9)
+    const lightSurface = over(lightGlass, backdrop, 0.93)
     const darkSurface = over(darkGlass, backdrop, 0.9)
     assert.ok(
       contrast(lightSecondary, lightSurface) >= 4.5,
