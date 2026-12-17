@@ -1,11 +1,13 @@
-# `@local/dsh-launchpad` — Agent Handoff Start-Here Guide
+# dsh-my-desktop (`@local/dsh-launchpad`) — Agent Handoff Start-Here Guide
+
+> **Repository:** [Mrcza/dsh-my-desktop](https://github.com/Mrcza/dsh-my-desktop) — standalone repo extracted from `Mrcza/dsh-plugins`; plugin source is at the repository root and handoff docs live in `docs/handoff/`. The package name stays `@local/dsh-launchpad` for existing profile/config compatibility.
 
 > **Status:** `PASS — DELIVERABLE` — final closing round (2026-12-17 late night, DSH `0.3.0-rc.4` / `0b7b58b`). Typecheck 0 errors · **117/117** unit tests · real DSH Web + Chromium E2E **92/92** checks · 0 unexpected console errors (4 expected from the deliberate widget-crash test) · 0 page errors · 0 failed requests · 28 stable-state screenshots · independent review findings fixed with regressions.
-> **Git baseline:** `510635f` (initial baseline, 117 files — only `plugins/launchpad` + `launchpad-handoff`); fixes `da94d32` → `21aa75c` → `b6fbb5b` → `7d89d26` → `bc37bc3` → `0cfc74d` (E2E evidence). Working tree clean for the project scope.
-> **Plugin Package:** `@local/dsh-launchpad` (`/Users/brucechen/dsh-plugins/plugins/launchpad/`)
+> **Git history:** 迁移前的 launchpad 提交历史已保留（拆分到独立仓库后提交哈希已重写）；原始收口证据基线为 `510635f` → `0cfc74d`，后续以本仓库 `git log` 为准。
+> **Plugin Package:** `@local/dsh-launchpad` (`/Users/brucechen/dsh-my-desktop/`)
 > **Target Host:** DeepSeek Harness (`^0.3.0-rc.1`, `dsh.manifestVersion: 1`) — verified on `0.3.0-rc.4` (`0b7b58b`)
 > **Host Repo Constraint:** `/Users/brucechen/Desktop/deepseek-harness/` is **strictly read-only** — zero host modifications.
-> **Current web profile:** installed (link) — see `VERIFICATION_REPORT.md` §7; refresh `http://127.0.0.1:3090` (restart DSH Web only if the entry does not appear).
+> **Current web profile:** installed (link from `/Users/brucechen/dsh-my-desktop`) — see `VERIFICATION_REPORT.md` §7; refresh `http://127.0.0.1:3090` (restart DSH Web only if the entry does not appear).
 
 ---
 
@@ -36,42 +38,33 @@ Read in this order if you are a new agent picking up the project:
 | [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) | Ground-truth ledger of executed static checks, 117 unit tests, rc.4 real-browser E2E (92 checks), DOM/contrast audits, 28 screenshots, limitations, and web-profile install/rollback. |
 | [`INDEPENDENT_REVIEW.md`](./INDEPENDENT_REVIEW.md) | Independent read-only review from 2026-12-17 evening. Findings and their resolution are tracked in `VERIFICATION_REPORT.md` §2 and `WORKLOG.md` Session 3. |
 | [`NEXT_STEPS.md`](./NEXT_STEPS.md) | How to add widgets, extend gestures/settings, DSH version upgrade watchlist, and publishing checklist. |
-| [`../plugins/launchpad/IMPLEMENTATION_PLAN.md`](../plugins/launchpad/IMPLEMENTATION_PLAN.md) | Original baseline specification. |
-| [`../plugins/launchpad/README.md`](../plugins/launchpad/README.md) | Bilingual (ZH/EN) end-user & third-party widget SDK documentation (populated once implementation freezes). |
+| [`../../IMPLEMENTATION_PLAN.md`](../../IMPLEMENTATION_PLAN.md) | Original baseline specification. |
+| [`../../README.md`](../../README.md) | Bilingual (ZH/EN) end-user & third-party widget SDK documentation (populated once implementation freezes). |
 
 ---
 
 ## 3. Directory Map (Verified)
 
 ```text
-/Users/brucechen/dsh-plugins/
-├── launchpad-handoff/                # This handoff & engineering trace folder
-│   ├── README.md
-│   ├── ARCHITECTURE.md
-│   ├── WORKLOG.md
-│   ├── DECISIONS.md
-│   ├── VERIFICATION_REPORT.md
-│   ├── INDEPENDENT_REVIEW.md
-│   ├── NEXT_SESSION_PROMPT.md       # historical task sheet for this closing session
-│   ├── run-browser-e2e.mjs          # isolated 92-check Playwright E2E (port 3299)
-│   ├── screenshots/                 # 28 fresh PNG + e2e-results.json
-│   └── NEXT_STEPS.md
-└── plugins/launchpad/                # @local/dsh-launchpad package
-    ├── IMPLEMENTATION_PLAN.md        # Original spec
-    ├── README.md                     # Bilingual user + third-party widget guide
-    ├── package.json                  # DSH manifestVersion: 1, exports, scripts
-    ├── cordis.patch.yml              # Bundle mount patch (id: dsh-launchpad)
-    ├── tsconfig.json                 # Strict TypeScript config
-    ├── icon.svg                      # Plugin squircle vector icon
-    ├── locale/{zh,en}.json           # Plugin manager localized metadata
-    ├── scripts/build.mjs             # esbuild host (ESM) + client (ModuleLoader CJS)
-    ├── src/
-    │   ├── shared/                   # Pure zero-DOM/zero-fs engines + frozen types
-    │   ├── host/                     # Config schema + /api/launchpad/wallpaper service
-    │   └── client/                   # Sidebar, discovery, store, desktop, widgets, composer, shortcuts, settings
-    ├── dist/                         # Built output (host.js, client.js)
-    ├── runtime/                      # Git-ignored runtime wallpaper storage
-    └── tests/                        # node --test automated suites
+/Users/brucechen/dsh-my-desktop/
+├── README.md / IMPLEMENTATION_PLAN.md   # user docs + original spec
+├── package.json / cordis.patch.yml      # DSH bundle manifest and mount patch
+├── scripts/build.mjs                    # esbuild host (ESM) + client (ModuleLoader CJS)
+├── src/                                 # shared/, host/, client/
+├── dist/                                # built host.js, client.js
+├── tests/                               # node --test automated suites
+├── runtime/                             # git-ignored runtime wallpaper storage
+└── docs/handoff/                        # this handoff & engineering trace folder
+    ├── README.md
+    ├── ARCHITECTURE.md
+    ├── WORKLOG.md
+    ├── DECISIONS.md
+    ├── VERIFICATION_REPORT.md
+    ├── INDEPENDENT_REVIEW.md
+    ├── NEXT_SESSION_PROMPT.md           # historical task sheet for this closing session
+    ├── run-browser-e2e.mjs              # isolated 92-check Playwright E2E (port 3299)
+    ├── screenshots/                     # 28 fresh PNG + e2e-results.json
+    └── NEXT_STEPS.md
 ```
 
 **Verified inventory:** `src/` ~21.5k lines (TS/TSX/CSS), `tests/` 14 `node --test` files (117 tests), `dist/` rebuilt (host.js 24,651 B · client.js 535,307 B), `runtime/` git-ignored and empty after E2E. Additional final-round modules: `shared/workspace-name.ts`, `client/shortcuts/shortcut-transaction.ts`, `client/composer/composer-popover.ts`, `client/desktop/click-suppression.ts`, `client/desktop/folder-child-index.ts`.
@@ -80,7 +73,7 @@ Read in this order if you are a new agent picking up the project:
 
 ## 4. Exact Verified Commands
 
-Run inside `/Users/brucechen/dsh-plugins/plugins/launchpad/`:
+Run inside `/Users/brucechen/dsh-my-desktop/`:
 
 ```bash
 # Build dist/host.js + dist/client.js, typecheck (strict), and run all 117 unit tests
@@ -91,7 +84,7 @@ Install / uninstall against a live DSH Web profile (run from `/Users/brucechen/D
 
 ```bash
 # Install local plugin
-node --import tsx/esm apps/cli/src/bin.ts plugin --profile web add /Users/brucechen/dsh-plugins/plugins/launchpad
+node --import tsx/esm apps/cli/src/bin.ts plugin --profile web add /Users/brucechen/dsh-my-desktop
 
 # Launch DSH Web server
 node --import tsx/esm apps/cli/src/bin.ts --profile web --patch apps/web/tests/pin-browse-picker.overlay.yml --port 3199 --no-open
@@ -103,7 +96,7 @@ node --import tsx/esm apps/cli/src/bin.ts plugin --profile web remove @local/dsh
 Run automated real-browser Playwright E2E + screenshot capture against an isolated DSH Web instance on port 3299 (currently 92 checks; 0 unexpected console/page errors, 4 expected crash-test console errors, 0 failed requests; `shot()` waits document animations + 450 ms before capture):
 
 ```bash
-node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
+node /Users/brucechen/dsh-my-desktop/docs/handoff/run-browser-e2e.mjs
 ```
 
 ---
@@ -113,6 +106,6 @@ node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
 1. Check [`VERIFICATION_REPORT.md`](./VERIFICATION_REPORT.md) to confirm the last verified build/test baseline.
 2. Check [`ARCHITECTURE.md`](./ARCHITECTURE.md) before modifying any DSH API binding, Cordis slot, or sidebar CSS rule.
 3. Never edit `/Users/brucechen/Desktop/deepseek-harness/` — inspect it read-only to verify host APIs.
-4. Run `pnpm run typecheck && pnpm run build && pnpm run test` inside `/Users/brucechen/dsh-plugins/plugins/launchpad/` before and after any code change.
+4. Run `pnpm run typecheck && pnpm run build && pnpm run test` inside `/Users/brucechen/dsh-my-desktop/` before and after any code change.
 5. Check [`NEXT_STEPS.md`](./NEXT_STEPS.md) for DSH upgrade watchlist items and widget extension patterns.
-6. The live web profile is link-installed; the 3090 process was not restarted by the closing session (refresh the page; restart DSH Web only if the desktop entry does not appear).
+6. The live web profile is link-installed from this checkout; refresh `http://127.0.0.1:3090` if the desktop entry does not appear.

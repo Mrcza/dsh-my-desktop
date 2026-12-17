@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "iPadOS-style desktop launcher with folders, open widgets, local wallpaper, and Spotlight-style chat pill for DeepSeek Harness",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mrcza/dsh-my-desktop.git"
+  },
   "exports": {
     ".": "./dist/host.js",
     "./client": "./dist/client.js",

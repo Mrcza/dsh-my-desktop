@@ -6,10 +6,10 @@
 
 ## Phase 0 — Project Initialization & Swarm Setup
 
-- **Baseline Spec Reviewed:** [`/Users/brucechen/dsh-plugins/plugins/launchpad/IMPLEMENTATION_PLAN.md`](../plugins/launchpad/IMPLEMENTATION_PLAN.md)
+- **Baseline Spec Reviewed:** [`/Users/brucechen/dsh-my-desktop/IMPLEMENTATION_PLAN.md`](../../IMPLEMENTATION_PLAN.md)
 - **Repository Baseline:**
-  - Plugin workspace: `/Users/brucechen/dsh-plugins/plugins/launchpad/`
-  - Handoff workspace: `/Users/brucechen/dsh-plugins/launchpad-handoff/` (initialized cleanly with structured docs)
+  - Plugin workspace: `/Users/brucechen/dsh-my-desktop/`
+  - Handoff workspace: `/Users/brucechen/dsh-my-desktop/docs/handoff/` (initialized cleanly with structured docs)
   - Read-only DSH reference: `/Users/brucechen/Desktop/deepseek-harness/`
 - **Engineering Architecture Upgrade Agreed at Kickoff:**
   - Elevated implementation from single-file JS to modular strict TypeScript + `esbuild` (matching proven `@local/dsh-ai-reader` pattern) with strict write-domain isolation across parallel specialists (`architect`, `core-logic`, `host-api`, `ui-desktop`, `ui-ecosys`, `qa-verifier`, `handoff-scribe`).
@@ -191,7 +191,7 @@ Fix: new `src/client/discovery/plugin-manager-bridge.ts` runs `ctx.inject(['remo
 - Limitations refreshed in `VERIFICATION_REPORT.md` §5 (headless Chromium only, injected crash expectation, rollback/dispose edge cases, contrast method, rc.4 destination semantics).
 
 ### 3.6 Current web profile install / rollback
-- Installed via `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad`: profile `package.json` dependencies and `dsh.profile.bundles` now include `@local/dsh-launchpad`. The running 3090 listener stayed PID 92412 — never killed or restarted.
+- Installed via `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-my-desktop`: profile `package.json` dependencies and `dsh.profile.bundles` now include `@local/dsh-launchpad`. The running 3090 listener stayed PID 92412 — never killed or restarted.
 - Rollback test: `pnpm dsh plugin --profile web remove @local/dsh-launchpad` → profile `package.json` byte-identical to the pre-install snapshot, 0 occurrences in package/lock/patch/config; isolated E2E `j1/j2` confirms the stock sidebar is restored with zero styles/entries/roots. pnpm leaves a harmless stale `node_modules/@local/dsh-launchpad` symlink (not referenced by package.json/lock). Re-added for the final state.
 - **User action:** refresh `http://127.0.0.1:3090`; if the 桌面 / Launchpad entry does not appear, restart the DSH Web process that owns port 3090 and reload.
 - Unrelated pre-existing warning during install: `@deepseek-ai/dsh-feishu@0.3.0-rc.2` is incompatible with rc.4 and stays denied until an exemption is granted; not caused by Launchpad.

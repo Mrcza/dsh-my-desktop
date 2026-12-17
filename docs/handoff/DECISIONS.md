@@ -44,7 +44,7 @@
 ## ADR-005: Echo-Guarded Dual-Write Persistence Store
 
 - **Context:** Launchpad uses `localStorage['dsh.launchpad.cache.v1']` for zero-flash first paint and 250ms debounced writes to Host Config (`ctx.configForms.get('dsh-launchpad')`) as the durable authority. Without an echo guard, a delayed Host Config subscription callback from an earlier write can overwrite in-progress local edits or snap a freshly dragged icon back; likewise, reconciling apps before bundle discovery completes could mistakenly prune Class B apps.
-- **Decision:** Track `pendingWrites` + `dirtyFields` in [`src/client/store/launchpad-store.ts`](../plugins/launchpad/src/client/store/launchpad-store.ts), batch dirty fields atomically via `form.mutate(ops)` (with `form.set` fallback), and gate destructive app pruning/persistence behind `allowPruneAndPersist` until Host Config and bundle discovery settle.
+- **Decision:** Track `pendingWrites` + `dirtyFields` in [`src/client/store/launchpad-store.ts`](../../src/client/store/launchpad-store.ts), batch dirty fields atomically via `form.mutate(ops)` (with `form.set` fallback), and gate destructive app pruning/persistence behind `allowPruneAndPersist` until Host Config and bundle discovery settle.
 - **Bonus Design Detail:** All `--lp-*` CSS variables in `src/client/styles/launchpad.css` are mirrored onto portaled roots (`.dsh-lp-modal-backdrop`, `.dsh-lp-drawer-backdrop`, `.dsh-lp-context-menu`, `.dsh-lp-drag-ghost`, `.dsh-lp-portal-scope`) so modals, drawers, context menus, and drag ghosts inherit identical Light/Dark tokens even when portaled to `document.body`.
 
 ---

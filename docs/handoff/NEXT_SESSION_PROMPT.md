@@ -9,14 +9,14 @@
 
 ## 工作现场
 
-- 工作目录：`/Users/brucechen/dsh-plugins/plugins/launchpad`
+- 工作目录：`/Users/brucechen/dsh-my-desktop`
 - Git 根：`/Users/brucechen/dsh-plugins`
 - DSH 宿主仓库：`/Users/brucechen/Desktop/deepseek-harness`（只读参考，不要改任何文件）
-- 交接文档目录：`/Users/brucechen/dsh-plugins/launchpad-handoff/`；先读 `README.md`、`ARCHITECTURE.md`、`VERIFICATION_REPORT.md`、`NEXT_STEPS.md`，再读本次新增的 `INDEPENDENT_REVIEW.md`（它是 2026-12-17 晚的独立复核，包含已验证问题、文件行号和明早的完成定义）。
+- 交接文档目录：`/Users/brucechen/dsh-my-desktop/docs/handoff/`；先读 `README.md`、`ARCHITECTURE.md`、`VERIFICATION_REPORT.md`、`NEXT_STEPS.md`，再读本次新增的 `INDEPENDENT_REVIEW.md`（它是 2026-12-17 晚的独立复核，包含已验证问题、文件行号和明早的完成定义）。
 - 当前 web 实例：`http://127.0.0.1:3090`；profile：`~/.dsh/profiles/web`。当前 web profile 的 `package.json` **尚未安装** `@local/dsh-launchpad`。
 - DSH 仓库刚在 21:17 从 0.3.0-rc.2 更新到 0.3.0-rc.4：旧报告里的 71/71、rc.2 是历史证据，不能再当当前基线。
 - Git 根下的 `plugins/ai-reader/` 有 77 个未提交改动，属于别的项目。**绝对不要修改、stash、reset、checkout，也不要 `git add -A`。**
-- `plugins/launchpad/` 和 `launchpad-handoff/` 目前全部是未跟踪文件，没有任何 Git checkpoint。
+- `plugins/launchpad/` 和 `docs/handoff/` 目前全部是未跟踪文件，没有任何 Git checkpoint。
 - 运行中的 3090 DSH 进程是用户当前界面：**不要 kill/restart 它**（可能直接终止你自己的会话）。真浏览器测试请用隔离的临时 `DSH_HOME` 和 3299 端口。
 
 ## 当前基线
@@ -33,7 +33,7 @@
 2. **对齐 rc.4 验证基线。** 复跑 typecheck、build、58 个单测与隔离 E2E；修正 `b2` 的旧文案断言，使它验证 rc.4 插件管理目的地的真实行为；把 `run-browser-e2e.mjs` 的 `shot()` 改为等待入场动画稳定（≥350–450ms 或等文档动画结束）后再截图。不要用旧的 71/71 或 rc.2 结论交差。
 3. **先修高价值真实问题，再做克制的 UX 收口。** 以 `INDEPENDENT_REVIEW.md` 为准，至少处理：隐藏应用撤销产生重复子项、拖到空白后首次点击被吞、快捷键冲突写入/卸载回滚、文件夹重排索引、小组件触摸 `touch-action`、IconCustomizeDialog 焦点与 Spotlight 菜单 Esc、防抖卸载冲刷；以及 2×2 时钟秒数、合并重影、文件夹关闭按钮、小组件 `⋯` 可发现性/点击热区、壁纸对比度测试、工作区名称、无标题/重复图标的兜底。每项修复都补单测或真实浏览器回归；待验证风险先复现再改，别把猜测当 bug。
 4. **重新实证。** 跑完整的 `pnpm run typecheck && pnpm run build && pnpm run test` 与隔离 E2E，要求全绿（≥71 检查）、0 console/page/failed request。重拍稳定态截图后，**你自己用 `read_image` 真正查看** 浅色/深色、Spotlight、文件夹弹窗、快捷键冲突、壁纸、管理桌面与卸载还原等关键图；不要只看 DOM 几何或 OCR。补充 E2E：小组件抛错→重试/移除、拖空后马上点另一图标、Spotlight 中打开菜单后按 Esc、以及你修复项的回归。
-5. **同步文档与最终交付。** 更新 README、VERIFICATION_REPORT、WORKLOG、NEXT_STEPS，把 rc.4/最新检查数/截图时机/仍未验证的限制写真实；删掉过时的‘71/71、rc.2、待锁定’表述。最后再考虑是否安装到当前 web profile：`cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-plugins/plugins/launchpad`。不要杀掉当前 3090 进程；如果必须重启或刷新才生效，在最终回复里给用户精确的一步操作。
+5. **同步文档与最终交付。** 更新 README、VERIFICATION_REPORT、WORKLOG、NEXT_STEPS，把 rc.4/最新检查数/截图时机/仍未验证的限制写真实；删掉过时的‘71/71、rc.2、待锁定’表述。最后再考虑是否安装到当前 web profile：`cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-my-desktop`。不要杀掉当前 3090 进程；如果必须重启或刷新才生效，在最终回复里给用户精确的一步操作。
 
 ## 时间、范围与交付规则
 
@@ -54,7 +54,7 @@
 | Agent 预设 | **标准模式** | 截图中的默认选择；不要选聊天/极简/创造模式。PTC 可选，但标准模式更少意外。 |
 | 会话权限 | **完全权限**（确认风险） | 夜间无人值守，需要构建、隔离 DSH_HOME、headless E2E、最终 link 安装。 |
 | 计划模式 | 关闭 | Plan Mode 会等待审批；不要整夜卡在批准步骤。 |
-| 工作目录/Worktree | 当前 `/Users/brucechen/dsh-plugins/plugins/launchpad`，**不要新建 worktree** | 项目全部未跟踪，从 HEAD 切 worktree 会看不到这些文件。 |
+| 工作目录/Worktree | 当前 `/Users/brucechen/dsh-my-desktop`，**不要新建 worktree** | 项目全部未跟踪，从 HEAD 切 worktree 会看不到这些文件。 |
 | 子智能体 | 可开启；子代理模型保持继承/关闭单独模型选择 | 适合独立只读审计；写入交给主代理，避免冲突。 |
 | 图像输入 | 确保当前模型/工具能读图 | 上一轮视觉审查没看图；此次要求主代理用 `read_image` 亲自看稳定态截图。 |
 | 机器 | 接电源、防止睡眠、保持 DSH 服务与网络 | 夜间长任务需要持续推进；当前 3090 不要杀掉重启。 |

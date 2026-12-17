@@ -1,7 +1,7 @@
 # DeepSeek Harness 应用桌面插件（`dsh-launchpad`）实施方案
 
 > **文档用途**：自包含的工程实施与交接规格书，供执行 AI 零歧义直接开发、联调与验收。
-> **目标目录**：`/Users/brucechen/dsh-plugins/plugins/launchpad/`
+> **目标目录**：`/Users/brucechen/dsh-my-desktop/`
 > **包名**：`@local/dsh-launchpad`（通用开源插件，中英双语，不硬编码任何个人路径或特定插件名）
 > **适配版本**：DeepSeek Harness `^0.3.0-rc.1`（`dsh.manifestVersion: 1`）
 
@@ -25,7 +25,7 @@
 ### 2.1 目录结构
 
 ```text
-/Users/brucechen/dsh-plugins/plugins/launchpad/
+/Users/brucechen/dsh-my-desktop/
 ├── IMPLEMENTATION_PLAN.md      # 本实施方案
 ├── README.md                   # 中英双语使用说明与第三方小组件接入示例
 ├── package.json                # DSH 插件清单（manifestVersion: 1）
@@ -44,7 +44,7 @@
     └── shortcut-restore.test.mjs # 快捷键冲突检测与双向恢复状态机测试
 ```
 
-> **构建约定**：沿用 `dsh-plugins/plugins/seasonal-touches` 与 `disk-monitor` 的零构建直接加载模式（ES Module `index.js` + `window.__ModuleLoader__.load` 格式 `client.js`），无需额外打包工具即可通过 `pnpm dsh plugin --profile web add /Users/brucechen/dsh-plugins/plugins/launchpad` 安装。若代码量较大需模块化，可在 `src/` 下拆分并通过 `esbuild`/`tsdown` 输出单文件 `client.js`，同时保留纯逻辑模块供 `node --test` 直接导入测试。
+> **构建约定**：沿用 `dsh-plugins/plugins/seasonal-touches` 与 `disk-monitor` 的零构建直接加载模式（ES Module `index.js` + `window.__ModuleLoader__.load` 格式 `client.js`），无需额外打包工具即可通过 `pnpm dsh plugin --profile web add /Users/brucechen/dsh-my-desktop` 安装。若代码量较大需模块化，可在 `src/` 下拆分并通过 `esbuild`/`tsdown` 输出单文件 `client.js`，同时保留纯逻辑模块供 `node --test` 直接导入测试。
 
 ### 2.2 `package.json` 规范
 
@@ -539,7 +539,7 @@ ctx.slots.inject('launchpad.widget', () => {
 - [ ] **快捷键双向恢复测试**：验证命中固定键拒绝保存；命中可编辑键记录 `displacedShortcuts`；连续多次改绑覆盖不同命令时，恢复默认能全部还原。
 
 ### 7.2 实机联调与手工验收
-- [ ] **安装与还原**：通过 `pnpm dsh plugin --profile web add /Users/brucechen/dsh-plugins/plugins/launchpad` 安装启用，左侧栏只显示「桌面」+ 工作区 + 设置；在插件管理页关闭本插件，左侧栏瞬间 100% 恢复原生列表。
+- [ ] **安装与还原**：通过 `pnpm dsh plugin --profile web add /Users/brucechen/dsh-my-desktop` 安装启用，左侧栏只显示「桌面」+ 工作区 + 设置；在插件管理页关闭本插件，左侧栏瞬间 100% 恢复原生列表。
 - [ ] **桌面交互**：直接鼠标拖动图标换位、悬停 350ms 合成文件夹、展开毛玻璃浮层改名并拖出解散、触控板横滑与边缘悬停 400ms 跨页拖拽均流畅无卡顿。
 - [ ] **小组件生态**：在「+ 添加小组件」添加「时钟与日期」与「最近会话」，右键切换 6 种允许尺寸中的不同规格，点击最近会话成功跳转续聊。
 - [ ] **底部胶囊对话**：折叠态呈圆角胶囊；单击丝滑展开完整 DSH 对话框（含工作区/模型/权限/预设/附件）；输入文字按 `Esc` 收起后胶囊显示草稿提示，再点开草稿完整保留；点击发送后平滑切入对话视图并正常流式回复。

@@ -21,7 +21,7 @@
 
 ## 2. Verified DSH Host & Client API Bindings
 
-Every API below was verified directly against `/Users/brucechen/Desktop/deepseek-harness/packages/` and frozen in [`src/client/dsh-types.ts`](../plugins/launchpad/src/client/dsh-types.ts) and [`src/shared/types.ts`](../plugins/launchpad/src/shared/types.ts).
+Every API below was verified directly against `/Users/brucechen/Desktop/deepseek-harness/packages/` and frozen in [`src/client/dsh-types.ts`](../../src/client/dsh-types.ts) and [`src/shared/types.ts`](../../src/shared/types.ts).
 
 | Capability | DSH API / Slot / Service | Verified DSH Source Path | Notes / Verified Quirks |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Every API below was verified directly against `/Users/brucechen/Desktop/deepseek
 
 ## 3. Data Schemas & Storage Locations
 
-### 3.1 Storage Map & Host Wallpaper HTTP API ([`src/host/wallpaper-service.ts`](../plugins/launchpad/src/host/wallpaper-service.ts))
+### 3.1 Storage Map & Host Wallpaper HTTP API ([`src/host/wallpaper-service.ts`](../../src/host/wallpaper-service.ts))
 
 | Store | Path / Key | Authority | Contents |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Every API below was verified directly against `/Users/brucechen/Desktop/deepseek
 - `POST`: Accepts raw `image/*` binary or `multipart/form-data` (`file` field or first `Blob` fallback); enforces streaming 25 MiB cap (`413 { ok: false, error: 'file_too_large', maxBytes }`); validates binary magic bytes for PNG, JPEG, WebP (`RIFF....WEBP`), GIF (`GIF87a`/`GIF89a`), and AVIF (ISO BMFF `ftyp` `avif`/`avis`/`mif1`/`msf1`/`miaf`); serializes writes via an internal mutex; writes temp files + atomic `rename`; cleans up stale `wallpaper.<oldExt>` files; returns `200 { ok: true, filename, mime, size, updatedAt, sha256 }`.
 - `DELETE`: Drains small body for HTTP keep-alive hygiene, removes all `wallpaper.*` + `wallpaper.meta.json` + temp artifacts idempotently, returns `200 { ok: true }`.
 
-### 3.2 Frozen Domain Constants & Schemas ([`src/shared/types.ts`](../plugins/launchpad/src/shared/types.ts))
+### 3.2 Frozen Domain Constants & Schemas ([`src/shared/types.ts`](../../src/shared/types.ts))
 
 - **Identifiers:** `LAUNCHPAD_NAMESPACE = 'dsh-launchpad'`, `LAUNCHPAD_PANEL_ID = 'launchpad'`, `LAUNCHPAD_LOCALE_NS = 'launchpad'`, `LAUNCHPAD_WIDGET_SLOT = 'launchpad.widget'`, `LAUNCHPAD_COMPOSER_SLOT = 'launchpad.composer'`, `LAUNCHPAD_SHORTCUT_ID = 'launchpad.open'`, `LAUNCHPAD_CACHE_KEY = 'dsh.launchpad.cache.v1'`, `WALLPAPER_API_PATH = '/api/launchpad/wallpaper'`.
 - **Grid Constants:** `CANONICAL_GRID_COLS = 5`, `CANONICAL_GRID_ROWS = 4`, `GRID_BREAKPOINTS = { wideMinWidth: 1040, mediumMinWidth: 760 }`, `WIDGET_SIZES = ['1x2', '2x1', '2x2', '3x2', '4x2', '4x3']`.
@@ -73,47 +73,47 @@ Every API below was verified directly against `/Users/brucechen/Desktop/deepseek
 
 ---
 
-## 4. Core State Machines ([`src/shared/`](../plugins/launchpad/src/shared/index.ts))
+## 4. Core State Machines ([`src/shared/`](../../src/shared/index.ts))
 
 All 7 domain modules are 100% pure (zero DOM, zero Node `fs`), strictly typed (`zero any`, `zero as unknown`), and re-exported from `src/shared/index.ts`.
 
-### 4.1 2D Grid Layout, Live Reflow & Responsive Projection ([`src/shared/grid-layout.ts`](../plugins/launchpad/src/shared/grid-layout.ts))
+### 4.1 2D Grid Layout, Live Reflow & Responsive Projection ([`src/shared/grid-layout.ts`](../../src/shared/grid-layout.ts))
 - Key exports: `getGridDimensions`, `getGridColumns`, `getItemSpan`, `buildOccupancyMatrix`, `canPlaceAt`, `itemsOverlap`, `hasPageCollisions`, `findFirstFreeSlot`, `findItemLocation`, `placeItemWithReflow`, `computeDragPreview`, `projectPageForColumns`, `moveItemAcrossPages`, `resizeWidget`, `pruneEmptyTrailingPages`, `validateLayoutInvariants`.
 - Canonical coordinates: **5 columns × 4 rows** (20 cells/page).
 - Responsive breakpoints via `ResizeObserver`: `>= 1040px` → 5 cols; `760..1039px` → 4 cols; `< 760px` → 3 cols (always 4 rows).
 - Narrow viewports use lossless projection (`projectPageForColumns`) clamping widget width to `Math.min(rawW, cols)` without mutating persisted canonical 5-col coordinates.
 - Collision resolution shifts displaced items forward in reading order and overflows onto subsequent pages (creating a new page if required) with an invariant-verified zero-overlap guarantee (`validateLayoutInvariants`).
 
-### 4.2 Pointer Drag & Folder State Machine ([`src/shared/folder-ops.ts`](../plugins/launchpad/src/shared/folder-ops.ts), `src/client/desktop/useDesktopDrag.ts`)
+### 4.2 Pointer Drag & Folder State Machine ([`src/shared/folder-ops.ts`](../../src/shared/folder-ops.ts), `src/client/desktop/useDesktopDrag.ts`)
 - Key exports: `findAppInFolders`, `canMergeIntoTarget`, `dissolveSingleChildFolders`, `mergeAppsIntoFolder`, `addAppToFolder`, `renameFolder`, `reorderFolderChildren`, `extractAppFromFolder`.
 - Pointer Events with 6px drag threshold (no jiggle mode required), GPU `translate3d` fixed ghost (`scale(1.06)`), live reflow preview (`computeDragPreview`).
 - **60% center-zone + 350ms hover timer** on `app → app` (creates folder at target coords with `[target, dragged]`) or `app → folder` (appends child). `canMergeIntoTarget` strictly rejects folders and widgets entering folders.
 - Edge-drag **48px** left/right hotzones with **400ms** dwell flip pages (creating temporary blank page past last page, auto-pruned if empty on drop).
 - Folder modal drag-out (>300ms outside modal bounds) seamlessly hands off to live desktop drag; folders reduced to `<= 1` child auto-dissolve in place (`dissolveSingleChildFolders`).
 
-### 4.3 Dual-Source App Discovery & Layout Reconciliation ([`src/shared/plugin-merge.ts`](../plugins/launchpad/src/shared/plugin-merge.ts))
+### 4.3 Dual-Source App Discovery & Layout Reconciliation ([`src/shared/plugin-merge.ts`](../../src/shared/plugin-merge.ts))
 - Key exports: `DEFAULT_VISIBILITY_CONFIG`, `toPanelItemId`, `toBundleItemId`, `mergePluginSources`, `isAppVisible`, `getVisibleApps`, `reconcileLayout`, `resetLayoutToDefault`.
 - **Class A**: `sidebar.panellist` entries (excluding `launchpad`), ID `panel:<panelId>`, default visible, left-click `selectPanel(panelId)`.
 - **Class B**: Enabled bundles with settings/config UI or client entry not already represented in Class A, ID `bundle:<packageName>`, default visible, left-click `openBundle(packageName)`.
 - **Class C**: Pure backend/tool bundles, default hidden, opt-in via Desktop Manager (`visibility.shownBackgroundIds`).
 - `reconcileLayout` removes uninstalled/disabled/hidden items (dissolving single-child folders), preserves all existing positions/folders verbatim, and appends new visible apps to the first free `1x1` slot on the last page.
 
-### 4.4 Bidirectional Shortcut Conflict & Restore ([`src/shared/shortcut-restore.ts`](../plugins/launchpad/src/shared/shortcut-restore.ts))
+### 4.4 Bidirectional Shortcut Conflict & Restore ([`src/shared/shortcut-restore.ts`](../../src/shared/shortcut-restore.ts))
 - Key exports: `LAUNCHPAD_DEFAULT_SHORTCUTS`, `areBindingsEqual`, `classifyShortcutCandidate`, `recordDisplacedShortcuts`, `planShortcutOverwrite`, `planRestoreDefaults`.
 - `classifyShortcutCandidate` classifies candidates into `invalid` / `fixed` / `editable-conflict` / `clear`.
 - `recordDisplacedShortcuts` records earliest original binding per displaced command into `displacedShortcutsJson` (`{ commandId, wasModified, previousBinding }`), preserving the original across multiple consecutive rebinds.
 - `planShortcutOverwrite` and `planRestoreDefaults` emit exact `ShortcutEditOp` sequences (`type: 'set'` with `binding: null` to clear, `type: 'reset'` for default-bound displaced commands, `type: 'set'` for user-customized displaced commands, skipping commands the user manually rebound in the meantime).
 
 ### 4.5 Background CSS, Icon Palette & Resilient Persistence
-- [`src/shared/background.ts`](../plugins/launchpad/src/shared/background.ts): `DEFAULT_BACKGROUND_CONFIG`, `sanitizeBackgroundConfig` (clamps scrim `0..0.6`, blur `0..16`), `buildWallpaperUrl`, `buildWallpaperLayerStyle` (all 5 Windows fit modes + `WALLPAPER_BLUR_SCALE` compensation), `buildScrimLayerStyle`, `shouldUseLightForegroundOverImage`.
-- [`src/shared/icon-palette.ts`](../plugins/launchpad/src/shared/icon-palette.ts): `ICON_PALETTE` (10 multi-stop gradients: `indigo`, `amber`, `emerald`, `coral`, `ocean-teal`, `violet`, `rose`, `graphite`, `warm-gold`, `turquoise`), `fnv1aHash`, `resolveIconPalette`, `resolveIconDisplayTitle`.
-- [`src/shared/persistence.ts`](../plugins/launchpad/src/shared/persistence.ts): resilient JSON parse/serialize helpers for every config field and `LaunchpadWarmCacheV1` (`parseHostConfig`, `serializeSnapshotToHostConfig`, `parseWarmCacheJson`, `serializeWarmCache`); corrupt or partial JSON degrades gracefully without throwing.
+- [`src/shared/background.ts`](../../src/shared/background.ts): `DEFAULT_BACKGROUND_CONFIG`, `sanitizeBackgroundConfig` (clamps scrim `0..0.6`, blur `0..16`), `buildWallpaperUrl`, `buildWallpaperLayerStyle` (all 5 Windows fit modes + `WALLPAPER_BLUR_SCALE` compensation), `buildScrimLayerStyle`, `shouldUseLightForegroundOverImage`.
+- [`src/shared/icon-palette.ts`](../../src/shared/icon-palette.ts): `ICON_PALETTE` (10 multi-stop gradients: `indigo`, `amber`, `emerald`, `coral`, `ocean-teal`, `violet`, `rose`, `graphite`, `warm-gold`, `turquoise`), `fnv1aHash`, `resolveIconPalette`, `resolveIconDisplayTitle`.
+- [`src/shared/persistence.ts`](../../src/shared/persistence.ts): resilient JSON parse/serialize helpers for every config field and `LaunchpadWarmCacheV1` (`parseHostConfig`, `serializeSnapshotToHostConfig`, `parseWarmCacheJson`, `serializeWarmCache`); corrupt or partial JSON degrades gracefully without throwing.
 
 ---
 
 ## 5. Open Widget Protocol (`launchpad.widget` & `launchpadWidgets`)
 
-Implemented in [`src/client/widgets/`](../plugins/launchpad/src/client/widgets/index.ts):
+Implemented in [`src/client/widgets/`](../../src/client/widgets/index.ts):
 
 - **Zero-coupling dual layer:**
   - `main` (`key: 'launchpad'`) declares `'launchpad.widget': { kind: 'list', scope: 'root' }`.
@@ -130,7 +130,7 @@ Implemented in [`src/client/widgets/`](../plugins/launchpad/src/client/widgets/i
 
 ---
 
-## 6. Embedded Composer Lifecycle ([`src/client/composer/`](../plugins/launchpad/src/client/composer/index.ts))
+## 6. Embedded Composer Lifecycle ([`src/client/composer/`](../../src/client/composer/index.ts))
 
 1. **Non-root child slot requirement:** `main` (`key: 'launchpad'`) declares `'launchpad.composer': { kind: 'single', scope: 'session-maybe' }` so DSH's `ui-renderer` injects `SessionProvider` into Launchpad.
 2. **Lazy blank-session retention (`useEmbeddedBlankSession`):**
@@ -148,7 +148,7 @@ Implemented in [`src/client/widgets/`](../plugins/launchpad/src/client/widgets/i
 
 ---
 
-## 6.5 Dual-Write Reactive Store ([`src/client/store/launchpad-store.ts`](../plugins/launchpad/src/client/store/launchpad-store.ts))
+## 6.5 Dual-Write Reactive Store ([`src/client/store/launchpad-store.ts`](../../src/client/store/launchpad-store.ts))
 
 - **Zero-flash warm start:** Synchronously hydrates from `localStorage['dsh.launchpad.cache.v1']` (`parseWarmCacheJson`) on construction.
 - **Echo-guarded authoritative sync:** Subscribes to `ctx.configForms.get<LaunchpadHostConfig>('dsh-launchpad')` while tracking `pendingWrites` and `dirtyFields` so delayed Host echoes from in-flight 250ms debounced writes never snap freshly dragged icons back.
@@ -157,7 +157,7 @@ Implemented in [`src/client/widgets/`](../plugins/launchpad/src/client/widgets/i
 
 ---
 
-## 7. Non-Destructive Sidebar CSS Isolation ([`src/client/sidebar/sidebar-style.ts`](../plugins/launchpad/src/client/sidebar/sidebar-style.ts))
+## 7. Non-Destructive Sidebar CSS Isolation ([`src/client/sidebar/sidebar-style.ts`](../../src/client/sidebar/sidebar-style.ts))
 
 **Invariant:** Launchpad NEVER replaces the `sidebar` slot (which would break `ui-sidebar`'s owned `sidebar.workspaces` and `sidebar.settings` child slots).
 

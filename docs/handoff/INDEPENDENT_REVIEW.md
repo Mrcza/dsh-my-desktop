@@ -17,7 +17,7 @@
 - 旧 `VERIFICATION_REPORT.md`、README 的“71/71、rc.2”是旧环境结果；现在必须按 rc.4 重新验收和更新文档。
 - 本次在 rc.4 上复跑 E2E：70/71 通过，唯一失败 `b2-class-b-opens-plugin-destination`。详情：`lpGone=true`，点击 `bundle:@deepseek-ai/dsh-base` 后确实打开了插件管理页（正文出现 `插件 刷新 添加插件 已安装 应用桌面 内置 …`），但旧测试仍断言 rc.2 的文案“安装、启用并配置插件”，故 fail。**先确认目标页面是否正确，再更新断言；不要为了变绿直接跳过产品问题。**
 - 其余 70 个检查在 rc.4 仍通过：布局、拖拽/文件夹、Spotlight、快捷键、壁纸、响应式、卸载清理等核心路径没有出现依赖断裂。
-- 复核时复跑了完整 E2E（隔离 DSH_HOME，端口 3299，macOS Chromium）。`launchpad-handoff/screenshots/` 的 25 张 PNG 和 `e2e-results.json` 现为此次 rc.4 运行的结果；`screenshots/e2e-results.json` 是 70/71。上一轮文档仍写 71/71/rc.2，待后续同步。
+- 复核时复跑了完整 E2E（隔离 DSH_HOME，端口 3299，macOS Chromium）。`docs/handoff/screenshots/` 的 25 张 PNG 和 `e2e-results.json` 现为此次 rc.4 运行的结果；`screenshots/e2e-results.json` 是 70/71。上一轮文档仍写 71/71/rc.2，待后续同步。
 
 ## 3. 已排除的假警报：弹窗截图“透明”是截图时机，不是稳态缺陷
 
@@ -59,11 +59,11 @@
 
 ## 6. 交付与工程缺口
 
-- **整个 `plugins/launchpad/` 与 `launchpad-handoff/` 都没有被 Git 跟踪（0 个已跟踪文件）**：没有任何 checkpoint，改动无法 diff/revert。
+- **整个 `plugins/launchpad/` 与 `docs/handoff/` 都没有被 Git 跟踪（0 个已跟踪文件）**：没有任何 checkpoint，改动无法 diff/revert。
 - Git 根 `/Users/brucechen/dsh-plugins` 里 `plugins/ai-reader/` 有 77 个未提交改动（非本项目）。**不要 `git add -A`、不要 reset/stash/checkout 它们的改动。** 用路径限定的 `git add -- plugins/launchpad launchpad-handoff`。
 - 当前 `~/.dsh/profiles/web/package.json` **没有** `@local/dsh-launchpad`，用户现在刷新/重开当前 web 实例看不到桌面。需要用 link 安装到 web profile；当前 3090 实例不要从正在执行任务的窗口里杀掉重启（会中断会话），安装后告知用户重启/按热重载提示操作。
 - README / VERIFICATION_REPORT / WORKLOG 里仍有旧环境（rc.2、71/71）和“待锁定/后续”残留；需要按 rc.4 实跑结果更新，不能只改数字。
-- E2E runner 目前是 `launchpad-handoff/run-browser-e2e.mjs`（1600 行），不在插件包里；建议保留可复跑路径，并在 README/交接文档写清楚。其截图助手需先等动画结束再截。
+- E2E runner 目前是 `docs/handoff/run-browser-e2e.mjs`（1600 行），不在插件包里；建议保留可复跑路径，并在 README/交接文档写清楚。其截图助手需先等动画结束再截。
 - README 顶部只讲功能和本地验证；发布前可补 3–5 张最终截图/动图，但这不是今天核心。
 
 ## 7. 已扎实、明确不要推倒重来的部分

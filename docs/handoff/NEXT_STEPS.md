@@ -1,7 +1,7 @@
 # `@local/dsh-launchpad` — Continuation Guide & Future Roadmap
 
 > Actionable playbook for any future engineer or agent extending `@local/dsh-launchpad`, integrating third-party widgets, or upgrading for future DeepSeek Harness releases.
-> **Re-verify after any change:** `cd /Users/brucechen/dsh-plugins/plugins/launchpad && pnpm run typecheck && pnpm run test && pnpm run build`, then `node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs` (real isolated DSH Web + Chromium on port 3299, **92 checks**, waits document animations + 450 ms before each screenshot, writes fresh screenshots and `screenshots/e2e-results.json`; requires 0 unexpected console / page / failed requests — the 4 deliberate widget-crash console errors are expected and matched explicitly). Current baseline: DSH `0.3.0-rc.4` (`0b7b58b`), 117 unit tests.
+> **Re-verify after any change:** `cd /Users/brucechen/dsh-my-desktop && pnpm run typecheck && pnpm run test && pnpm run build`, then `node /Users/brucechen/dsh-my-desktop/docs/handoff/run-browser-e2e.mjs` (real isolated DSH Web + Chromium on port 3299, **92 checks**, waits document animations + 450 ms before each screenshot, writes fresh screenshots and `screenshots/e2e-results.json`; requires 0 unexpected console / page / failed requests — the 4 deliberate widget-crash console errors are expected and matched explicitly). Current baseline: DSH `0.3.0-rc.4` (`0b7b58b`), 117 unit tests.
 
 ---
 
@@ -14,7 +14,7 @@ Any external DSH plugin can expose Launchpad widgets without depending on `@loca
 3. Register the widget component on `'launchpad.widget'` accepting `LaunchpadWidgetOwnerProps` (`{ size, cols, rows, colorScheme, openApp }`).
 4. Return a combined disposer tearing down both the slot registration and metadata registration.
 
-*(Copy-pasteable, verified code examples live in [`../plugins/launchpad/README.md`](../plugins/launchpad/README.md).)*
+*(Copy-pasteable, verified code examples live in [`../../README.md`](../../README.md).)*
 
 ### Adding a New Built-in Widget Inside Launchpad
 1. Create a widget component under `src/client/widgets/<Name>Widget.tsx` adapting gracefully across its declared `sizes` and honoring `colorScheme` + `document.hidden`/panel-active pause for timers.

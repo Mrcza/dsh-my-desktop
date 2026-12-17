@@ -4,7 +4,7 @@
  * against a live, isolated DeepSeek Harness (DSH) Web instance.
  *
  * Usage (normal macOS Terminal):
- *   node /Users/brucechen/dsh-plugins/launchpad-handoff/run-browser-e2e.mjs
+ *   node /Users/brucechen/dsh-my-desktop/docs/handoff/run-browser-e2e.mjs
  *
  * Guarantees:
  * - Never touches ~/.dsh (uses a throwaway temp DSH_HOME, removed afterwards)
@@ -21,8 +21,8 @@ import os from 'node:os'
 import path from 'node:path'
 
 const DSH_REPO = '/Users/brucechen/Desktop/deepseek-harness'
-const PLUGIN_DIR = '/Users/brucechen/dsh-plugins/plugins/launchpad'
-const HANDOFF_DIR = '/Users/brucechen/dsh-plugins/launchpad-handoff'
+const PLUGIN_DIR = '/Users/brucechen/dsh-my-desktop'
+const HANDOFF_DIR = '/Users/brucechen/dsh-my-desktop/docs/handoff'
 const SHOTS_DIR = path.join(HANDOFF_DIR, 'screenshots')
 const PORT = Number(process.env.DSH_QA_PORT || 3299)
 
