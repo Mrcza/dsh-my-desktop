@@ -36,11 +36,10 @@ export function BackgroundLayer({
   onWallpaperStateChange,
 }: BackgroundLayerProps): React.ReactElement {
   const safe = sanitizeBackgroundConfig(config)
-  // `mode: 'image'` with `imageVersion: 0` means the user selected the local
-  // wallpaper tab but has not uploaded a file yet. Do not probe the API in
-  // that state (it would 404 and log a console error); keep the preset shown.
-  const hasUploadedWallpaper = safe.mode === 'image' && safe.imageVersion > 0
-  const imageUrl = hasUploadedWallpaper ? buildWallpaperUrl(safe.imageVersion) : null
+  // In `image` mode, `imageVersion: 0` loads the bundled default wallpaper
+  // (`assets/liang-FiatCar.jpeg`) from `/api/launchpad/wallpaper`, while
+  // `imageVersion > 0` loads the user's uploaded custom wallpaper.
+  const imageUrl = safe.mode === 'image' ? buildWallpaperUrl(safe.imageVersion) : null
   const [status, setStatus] = useState<WallpaperLoadState>('idle')
 
   useEffect(() => {

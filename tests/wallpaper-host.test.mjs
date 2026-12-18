@@ -14,8 +14,10 @@ import { Readable } from 'node:stream'
 import { afterEach, describe, it } from 'node:test'
 import {
   createWallpaperService,
+  DEFAULT_WALLPAPER_FILENAME,
   detectImageMime,
   resolveDefaultRuntimeDir,
+  resolveDefaultWallpaperPath,
   resolvePluginRootFromModuleUrl,
 } from '../src/host/wallpaper-service.ts'
 import { WALLPAPER_API_PATH, WALLPAPER_MAX_BYTES } from '../src/shared/types.ts'
@@ -141,6 +143,10 @@ describe('Host module path resolution', () => {
     assert.equal(
       resolveDefaultRuntimeDir('file:///opt/plugins/launchpad/dist/host.js'),
       '/opt/plugins/launchpad/runtime',
+    )
+    assert.equal(
+      resolveDefaultWallpaperPath('file:///opt/plugins/launchpad/dist/host.js'),
+      `/opt/plugins/launchpad/assets/${DEFAULT_WALLPAPER_FILENAME}`,
     )
   })
 })
@@ -615,6 +621,59 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal(fetched.status, 200)
     assert.equal(fetched.headers.get('content-type'), meta.mime)
     assert.equal(sha256Hex(new Uint8Array(await fetched.arrayBuffer())), meta.sha256)
+  })
+
+  it('serves bundled default wallpaper when no custom wallpaper is uploaded, overrides on POST, and restores on DELETE', async () => {
+    const runtimeDir = await makeTempRuntimeDir()
+    const defaultPath = resolveDefaultWallpaperPath()
+    const defaultBytes = new Uint8Array(await readFile(defaultPath))
+    const defaultSha = sha256Hex(defaultBytes)
+    assert.equal(detectImageMime(defaultBytes), 'image/jpeg')
+
+    const service = createWallpaperService({ runtimeDir, defaultWallpaperPath: defaultPath })
+
+    // 1. No custom wallpaper yet -> serves bundled default JPEG with ETag + 304 support
+    const defaultGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
+    assert.equal(defaultGet.status, 200)
+    assert.equal(defaultGet.headers.get('content-type'), 'image/jpeg')
+    assert.equal(defaultGet.headers.get('content-length'), String(defaultBytes.byteLength))
+    assert.equal(defaultGet.headers.get('etag'), `"${defaultSha}"`)
+    assert.equal(defaultGet.headers.get('cache-control'), 'no-cache')
+    assert.equal(defaultGet.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.deepEqual(new Uint8Array(await defaultGet.arrayBuffer()), defaultBytes)
+
+    const defaultHead = await service.handleRequest(new Request(BASE_URL, { method: 'HEAD' }))
+    assert.equal(defaultHead.status, 200)
+    assert.equal(defaultHead.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.equal(await defaultHead.text(), '')
+
+    const default304 = await service.handleRequest(
+      new Request(BASE_URL, { method: 'GET', headers: { 'If-None-Match': `"${defaultSha}"` } }),
+    )
+    assert.equal(default304.status, 304)
+
+    // 2. Upload custom PNG -> overrides default
+    const customPng = makePng(64)
+    const uploadRes = await service.handleRequest(
+      new Request(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: customPng }),
+    )
+    assert.equal(uploadRes.status, 200)
+
+    const customGet = await service.handleRequest(new Request(`${BASE_URL}?v=1`, { method: 'GET' }))
+    assert.equal(customGet.status, 200)
+    assert.equal(customGet.headers.get('content-type'), 'image/png')
+    assert.equal(customGet.headers.get('x-launchpad-wallpaper-source'), 'custom')
+    assert.deepEqual(new Uint8Array(await customGet.arrayBuffer()), customPng)
+
+    // 3. DELETE custom wallpaper -> falls back to bundled default without touching assets/
+    const delRes = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    assert.equal(delRes.status, 200)
+
+    const restoredGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
+    assert.equal(restoredGet.status, 200)
+    assert.equal(restoredGet.headers.get('content-type'), 'image/jpeg')
+    assert.equal(restoredGet.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.deepEqual(new Uint8Array(await restoredGet.arrayBuffer()), defaultBytes)
   })
 })
 

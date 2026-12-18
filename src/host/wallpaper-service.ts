@@ -54,10 +54,15 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
 const AVIF_DIRECT_BRANDS: ReadonlySet<string> = new Set(['avif', 'avis'])
 const AVIF_CONTAINER_BRANDS: ReadonlySet<string> = new Set(['mif1', 'msf1', 'miaf'])
 
+/** Built-in default wallpaper filename shipped under `<pluginRoot>/assets/`. */
+export const DEFAULT_WALLPAPER_FILENAME = 'liang-FiatCar.jpeg'
+
 /** Options for constructing a `WallpaperService` instance. */
 export interface WallpaperServiceOptions {
   /** Override storage directory (defaults to `<pluginRoot>/runtime`). */
   readonly runtimeDir?: string
+  /** Optional built-in default wallpaper image served when no custom wallpaper is uploaded. */
+  readonly defaultWallpaperPath?: string | null
   /** Override maximum accepted image byte size (defaults to `WALLPAPER_MAX_BYTES`, 25 MiB). */
   readonly maxBytes?: number
   /** Injectable clock for deterministic `updatedAt` timestamps in tests. */
@@ -108,6 +113,16 @@ export function resolvePluginRootFromModuleUrl(moduleUrl: string): string {
  */
 export function resolveDefaultRuntimeDir(moduleUrl: string = import.meta.url): string {
   return join(resolvePluginRootFromModuleUrl(moduleUrl), 'runtime')
+}
+
+/**
+ * Resolve the bundled default wallpaper image path (`<pluginRoot>/assets/liang-FiatCar.jpeg`).
+ *
+ * @param moduleUrl - `import.meta.url` of the calling host module.
+ * @returns Absolute path to the built-in default wallpaper file.
+ */
+export function resolveDefaultWallpaperPath(moduleUrl: string = import.meta.url): string {
+  return join(resolvePluginRootFromModuleUrl(moduleUrl), 'assets', DEFAULT_WALLPAPER_FILENAME)
 }
 
 function isAllowedMime(value: string): value is WallpaperMime {
@@ -448,6 +463,7 @@ async function writeFileAtomic(targetPath: string, data: Uint8Array | string): P
  */
 export function createWallpaperService(options: WallpaperServiceOptions = {}): WallpaperService {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url))
+  const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES
   const now = options.now ?? (() => new Date())
 
@@ -463,24 +479,90 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     return next
   }
 
-  async function readMeta(): Promise<WallpaperMeta | null> {
+  async function readMetaStatus(): Promise<
+    | { readonly status: 'none' }
+    | { readonly status: 'invalid' }
+    | { readonly status: 'ok'; readonly meta: WallpaperMeta }
+  > {
     const metaPath = join(runtimeDir, META_FILENAME)
     let raw: string
     try {
       raw = await readFile(metaPath, 'utf8')
     } catch (readError: unknown) {
-      if (isErrnoCode(readError, 'ENOENT')) return null
+      if (isErrnoCode(readError, 'ENOENT')) return { status: 'none' }
       throw readError
     }
-    return parseWallpaperMeta(raw)
+    const parsed = parseWallpaperMeta(raw)
+    if (parsed === null) return { status: 'invalid' }
+    return { status: 'ok', meta: parsed }
+  }
+
+  async function serveDefaultWallpaper(request: Request, targetPath: string, isHead: boolean): Promise<Response> {
+    try {
+      const info = await lstat(targetPath)
+      if (!info.isFile()) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      if (info.size > maxBytes) {
+        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+      }
+      const buf = await readFile(targetPath)
+      if (buf.byteLength > maxBytes) {
+        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+      }
+      const bytes = new Uint8Array(buf.byteLength)
+      bytes.set(buf)
+      const detectedMime = detectImageMime(bytes)
+      if (detectedMime === null) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+      const cacheControl = 'no-cache'
+      if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            'Cache-Control': cacheControl,
+            'X-Content-Type-Options': 'nosniff',
+            'X-Launchpad-Wallpaper-Source': 'default',
+          },
+        })
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': detectedMime,
+        'Content-Length': String(bytes.byteLength),
+        ETag: etag,
+        'Cache-Control': cacheControl,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'X-Launchpad-Wallpaper-Source': 'default',
+      }
+      if (isHead) {
+        return new Response(null, { status: 200, headers })
+      }
+      return new Response(bytes, { status: 200, headers })
+    } catch (fsError: unknown) {
+      if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      throw fsError
+    }
   }
 
   async function handleGetOrHead(request: Request): Promise<Response> {
     const isHead = request.method === 'HEAD'
-    const meta = await readMeta()
-    if (meta === null) {
+    const metaStatus = await readMetaStatus()
+    if (metaStatus.status === 'none') {
+      if (defaultWallpaperPath !== null) {
+        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead)
+      }
       return errorResponse(404, 'not_found', { headOnly: isHead })
     }
+    if (metaStatus.status === 'invalid') {
+      return errorResponse(404, 'not_found', { headOnly: isHead })
+    }
+    const meta = metaStatus.meta
 
     const imagePath = resolveContainedPath(runtimeDir, meta.filename)
     if (imagePath === null) {
@@ -565,6 +647,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "sandbox; default-src 'none'",
+      'X-Launchpad-Wallpaper-Source': 'custom',
     }
 
     if (isHead) {

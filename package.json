@@ -20,6 +20,7 @@
     "dist/host.js.map",
     "dist/client.js",
     "dist/client.js.map",
+    "assets/*",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

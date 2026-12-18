@@ -227,7 +227,7 @@ var ZH_DICTIONARY = {
   "settings.wallpaper.replace": "\u66F4\u6362\u58C1\u7EB8",
   "settings.wallpaper.remove": "\u79FB\u9664\u58C1\u7EB8",
   "settings.wallpaper.removeConfirm": "\u786E\u8BA4\u79FB\u9664",
-  "settings.wallpaper.removeConfirmHint": "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u79FB\u9664\uFF1B\u672C\u673A\u58C1\u7EB8\u6587\u4EF6\u5C06\u88AB\u6C38\u4E45\u5220\u9664\u3002",
+  "settings.wallpaper.removeConfirmHint": "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u79FB\u9664\uFF1B\u81EA\u5B9A\u4E49\u58C1\u7EB8\u6587\u4EF6\u5C06\u88AB\u5220\u9664\uFF0C\u5E76\u6062\u590D\u4E3A\u9ED8\u8BA4\u56FE\u7247\u58C1\u7EB8\u3002",
   "settings.wallpaper.removeCancel": "\u53D6\u6D88",
   "settings.wallpaper.dropHint": "\u62D6\u62FD\u6216\u70B9\u51FB\u4E0A\u4F20 PNG / JPG / WebP / GIF / AVIF\uFF08\u4E0A\u9650 25 MB\uFF09",
   "settings.wallpaper.uploading": "\u6B63\u5728\u4E0A\u4F20\u58C1\u7EB8\u2026",
@@ -416,7 +416,7 @@ var EN_DICTIONARY = {
   "settings.wallpaper.replace": "Replace image",
   "settings.wallpaper.remove": "Remove wallpaper",
   "settings.wallpaper.removeConfirm": "Confirm removal",
-  "settings.wallpaper.removeConfirmHint": "Confirm again to permanently delete the local wallpaper file.",
+  "settings.wallpaper.removeConfirmHint": "Confirm again to delete your custom wallpaper and restore the default image.",
   "settings.wallpaper.removeCancel": "Cancel",
   "settings.wallpaper.dropHint": "Drop or choose PNG / JPG / WebP / GIF / AVIF (max 25 MB)",
   "settings.wallpaper.uploading": "Uploading wallpaper\u2026",
@@ -3622,8 +3622,7 @@ function BackgroundLayer({
   onWallpaperStateChange
 }) {
   const safe = sanitizeBackgroundConfig(config);
-  const hasUploadedWallpaper = safe.mode === "image" && safe.imageVersion > 0;
-  const imageUrl = hasUploadedWallpaper ? buildWallpaperUrl(safe.imageVersion) : null;
+  const imageUrl = safe.mode === "image" ? buildWallpaperUrl(safe.imageVersion) : null;
   const [status, setStatus] = (0, import_react5.useState)("idle");
   (0, import_react5.useEffect)(() => {
     if (!imageUrl) {
@@ -9748,7 +9747,7 @@ function WallpaperControls({
   backgroundRef.current = background;
   const uploadingRef = (0, import_react24.useRef)(false);
   (0, import_react24.useEffect)(() => {
-    if (background.mode !== "image" || background.imageVersion <= 0) {
+    if (background.mode !== "image") {
       setLocalMissing(false);
       return void 0;
     }
@@ -9767,7 +9766,7 @@ function WallpaperControls({
     };
   }, [background.mode, background.imageVersion]);
   const effectiveMissing = (wallpaperMissing || localMissing) && background.mode === "image";
-  const hasWallpaperImage = background.mode === "image" && background.imageVersion > 0 && !effectiveMissing;
+  const hasWallpaperImage = background.mode === "image" && !effectiveMissing;
   (0, import_react24.useEffect)(() => {
     if (background.mode !== "image" || background.imageVersion <= 0) {
       setConfirmRemove(false);
@@ -9874,7 +9873,7 @@ function WallpaperControls({
       setLocalMissing(false);
       onWallpaperMissingChange?.(false);
       setConfirmRemove(false);
-      onUpdateBackground({ mode: "preset" });
+      onUpdateBackground({ mode: "image", imageVersion: 0 });
     } catch (error) {
       setErrorMessage(
         t("settings.wallpaper.removeFailed", {
@@ -10043,7 +10042,7 @@ function WallpaperControls({
         ] })
       ] })
     ] }),
-    background.mode === "image" && background.imageVersion > 0 && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tuning", children: [
+    background.mode === "image" && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tuning", children: [
       /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-field-group", children: [
         /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.fitLabel") }),
         /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(

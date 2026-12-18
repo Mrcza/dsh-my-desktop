@@ -55,6 +55,7 @@ var ALLOWED_MIME_SET = new Set(WALLPAPER_ALLOWED_MIMES);
 var PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 var AVIF_DIRECT_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
 var AVIF_CONTAINER_BRANDS = /* @__PURE__ */ new Set(["mif1", "msf1", "miaf"]);
+var DEFAULT_WALLPAPER_FILENAME = "liang-FiatCar.jpeg";
 var BodyTooLargeError = class extends Error {
   constructor() {
     super("Request body exceeds maximum allowed wallpaper size.");
@@ -74,6 +75,9 @@ function resolvePluginRootFromModuleUrl(moduleUrl) {
 }
 function resolveDefaultRuntimeDir(moduleUrl = import.meta.url) {
   return join(resolvePluginRootFromModuleUrl(moduleUrl), "runtime");
+}
+function resolveDefaultWallpaperPath(moduleUrl = import.meta.url) {
+  return join(resolvePluginRootFromModuleUrl(moduleUrl), "assets", DEFAULT_WALLPAPER_FILENAME);
 }
 function isAllowedMime(value) {
   return ALLOWED_MIME_SET.has(value);
@@ -313,6 +317,7 @@ async function writeFileAtomic(targetPath, data) {
 }
 function createWallpaperService(options = {}) {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url));
+  const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null;
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let disposed = false;
@@ -325,23 +330,84 @@ function createWallpaperService(options = {}) {
     );
     return next;
   }
-  async function readMeta() {
+  async function readMetaStatus() {
     const metaPath = join(runtimeDir, META_FILENAME);
     let raw;
     try {
       raw = await readFile(metaPath, "utf8");
     } catch (readError) {
-      if (isErrnoCode(readError, "ENOENT")) return null;
+      if (isErrnoCode(readError, "ENOENT")) return { status: "none" };
       throw readError;
     }
-    return parseWallpaperMeta(raw);
+    const parsed = parseWallpaperMeta(raw);
+    if (parsed === null) return { status: "invalid" };
+    return { status: "ok", meta: parsed };
+  }
+  async function serveDefaultWallpaper(request, targetPath, isHead) {
+    try {
+      const info = await lstat(targetPath);
+      if (!info.isFile()) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      if (info.size > maxBytes) {
+        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      }
+      const buf = await readFile(targetPath);
+      if (buf.byteLength > maxBytes) {
+        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      }
+      const bytes = new Uint8Array(buf.byteLength);
+      bytes.set(buf);
+      const detectedMime = detectImageMime(bytes);
+      if (detectedMime === null) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      const etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
+      const cacheControl = "no-cache";
+      if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            "Cache-Control": cacheControl,
+            "X-Content-Type-Options": "nosniff",
+            "X-Launchpad-Wallpaper-Source": "default"
+          }
+        });
+      }
+      const headers = {
+        "Content-Type": detectedMime,
+        "Content-Length": String(bytes.byteLength),
+        ETag: etag,
+        "Cache-Control": cacheControl,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "X-Launchpad-Wallpaper-Source": "default"
+      };
+      if (isHead) {
+        return new Response(null, { status: 200, headers });
+      }
+      return new Response(bytes, { status: 200, headers });
+    } catch (fsError) {
+      if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      throw fsError;
+    }
   }
   async function handleGetOrHead(request) {
     const isHead = request.method === "HEAD";
-    const meta = await readMeta();
-    if (meta === null) {
+    const metaStatus = await readMetaStatus();
+    if (metaStatus.status === "none") {
+      if (defaultWallpaperPath !== null) {
+        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead);
+      }
       return errorResponse(404, "not_found", { headOnly: isHead });
     }
+    if (metaStatus.status === "invalid") {
+      return errorResponse(404, "not_found", { headOnly: isHead });
+    }
+    const meta = metaStatus.meta;
     const imagePath = resolveContainedPath(runtimeDir, meta.filename);
     if (imagePath === null) {
       return errorResponse(404, "not_found", { headOnly: isHead });
@@ -417,7 +483,8 @@ function createWallpaperService(options = {}) {
       ETag: etag,
       "Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "sandbox; default-src 'none'"
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "X-Launchpad-Wallpaper-Source": "custom"
     };
     if (isHead) {
       return new Response(null, { status: 200, headers });
@@ -657,7 +724,8 @@ var name = LAUNCHPAD_NAMESPACE;
 function apply(ctx) {
   ctx.inject(["connection"], (connCtx) => {
     const service = createWallpaperService({
-      runtimeDir: resolveDefaultRuntimeDir(import.meta.url)
+      runtimeDir: resolveDefaultRuntimeDir(import.meta.url),
+      defaultWallpaperPath: resolveDefaultWallpaperPath(import.meta.url)
     });
     connCtx.effect(
       () => () => {
@@ -679,6 +747,7 @@ function apply(ctx) {
 export {
   Config,
   DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  DEFAULT_WALLPAPER_FILENAME,
   MIME_TO_EXTENSION,
   apply,
   createLaunchpadConfigSchema,
@@ -686,6 +755,7 @@ export {
   detectImageMime,
   name,
   resolveDefaultRuntimeDir,
+  resolveDefaultWallpaperPath,
   resolvePluginRootFromModuleUrl
 };
 //# sourceMappingURL=host.js.map

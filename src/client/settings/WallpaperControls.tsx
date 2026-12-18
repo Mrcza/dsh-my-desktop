@@ -208,9 +208,9 @@ export function WallpaperControls({
   backgroundRef.current = background
   const uploadingRef = useRef(false)
 
-  // Verify local wallpaper availability when opened in `image` mode (e.g. inside DSH Settings).
+  // Verify wallpaper availability when opened in `image` mode (bundled default or custom upload).
   useEffect(() => {
-    if (background.mode !== 'image' || background.imageVersion <= 0) {
+    if (background.mode !== 'image') {
       setLocalMissing(false)
       return undefined
     }
@@ -235,8 +235,7 @@ export function WallpaperControls({
   }, [background.mode, background.imageVersion])
 
   const effectiveMissing = (wallpaperMissing || localMissing) && background.mode === 'image'
-  const hasWallpaperImage =
-    background.mode === 'image' && background.imageVersion > 0 && !effectiveMissing
+  const hasWallpaperImage = background.mode === 'image' && !effectiveMissing
 
   useEffect(() => {
     if (background.mode !== 'image' || background.imageVersion <= 0) {
@@ -356,7 +355,7 @@ export function WallpaperControls({
       setLocalMissing(false)
       onWallpaperMissingChange?.(false)
       setConfirmRemove(false)
-      onUpdateBackground({ mode: 'preset' })
+      onUpdateBackground({ mode: 'image', imageVersion: 0 })
     } catch (error) {
       setErrorMessage(
         t('settings.wallpaper.removeFailed', {
@@ -539,7 +538,7 @@ export function WallpaperControls({
       </div>
 
       {/* Windows 5 Fit Modes & Sliders (active when using image wallpaper) */}
-      {background.mode === 'image' && background.imageVersion > 0 && (
+      {background.mode === 'image' && (
         <div className="dsh-lp-wp-tuning">
           <div className="dsh-lp-field-group">
             <span className="dsh-lp-field-label">{t('settings.wallpaper.fitLabel')}</span>

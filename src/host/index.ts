@@ -17,9 +17,11 @@ import {
 } from './config-schema.ts'
 import {
   createWallpaperService,
+  DEFAULT_WALLPAPER_FILENAME,
   detectImageMime,
   MIME_TO_EXTENSION,
   resolveDefaultRuntimeDir,
+  resolveDefaultWallpaperPath,
   resolvePluginRootFromModuleUrl,
   type WallpaperService,
   type WallpaperServiceOptions,
@@ -32,10 +34,12 @@ export {
   Config,
   createLaunchpadConfigSchema,
   DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  DEFAULT_WALLPAPER_FILENAME,
   createWallpaperService,
   detectImageMime,
   MIME_TO_EXTENSION,
   resolveDefaultRuntimeDir,
+  resolveDefaultWallpaperPath,
   resolvePluginRootFromModuleUrl,
   type WallpaperService,
   type WallpaperServiceOptions,
@@ -54,6 +58,7 @@ export function apply(ctx: DshHostContext): void {
   ctx.inject(['connection'], (connCtx) => {
     const service = createWallpaperService({
       runtimeDir: resolveDefaultRuntimeDir(import.meta.url),
+      defaultWallpaperPath: resolveDefaultWallpaperPath(import.meta.url),
     })
 
     connCtx.effect(
