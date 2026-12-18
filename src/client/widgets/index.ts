@@ -25,10 +25,11 @@ import {
   createWorkspacePulseWidgetMeta,
   type BuiltinWorkspacePulseWidgetProps,
 } from './WorkspacePulseWidget.tsx'
-import ecosysCss from './ecosys.css'
+import { LAUNCHPAD_STYLE_MODULES } from '../styles/index.ts'
 import type { LaunchpadWidgetRegistryHandle } from './widget-registry.ts'
 
-export const ECOSYS_CSS: string = ecosysCss
+/** @deprecated Modular styles are now composed centrally in `src/client/styles/index.ts`. */
+export const ECOSYS_CSS: string = LAUNCHPAD_STYLE_MODULES.widgets
 
 export {
   createLaunchpadWidgetRegistry,

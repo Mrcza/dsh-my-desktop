@@ -23,6 +23,7 @@ import {
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
+  LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
   addAppToFolder,
   computeDragPreview,
   extractAppFromFolder,
@@ -33,6 +34,7 @@ import {
   reorderFolderChildren,
   resolveIconDisplayTitle,
   shouldUseLightForegroundOverImage,
+  type WallpaperAnalysis,
 } from '../../shared/index.ts'
 import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
 import { useDiscoveredApps, type PluginManagerBridge } from '../discovery/index.ts'
@@ -132,7 +134,7 @@ function ToolbarPlusIcon(): React.ReactElement {
       <path
         d="M8 3.25v9.5M3.25 8h9.5"
         stroke="currentColor"
-        strokeWidth="1.6"
+        strokeWidth="1.3"
         strokeLinecap="round"
       />
     </svg>
@@ -142,10 +144,10 @@ function ToolbarPlusIcon(): React.ReactElement {
 function ToolbarManageIcon(): React.ReactElement {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="9" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="2.25" y="9" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-      <circle cx="11.375" cy="11.375" r="2.1" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="9" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="2.25" y="9" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="11.375" cy="11.375" r="2.1" stroke="currentColor" strokeWidth="1.3" />
     </svg>
   )
 }
@@ -156,12 +158,12 @@ function ToolbarSettingsIcon(): React.ReactElement {
       <path
         d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
         stroke="currentColor"
-        strokeWidth="1.4"
+        strokeWidth="1.3"
         strokeLinecap="round"
       />
-      <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" />
-      <circle cx="10.5" cy="8" r="1.4" fill="currentColor" />
-      <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" />
+      <circle cx="5.5" cy="4.5" r="1.25" fill="currentColor" />
+      <circle cx="10.5" cy="8" r="1.25" fill="currentColor" />
+      <circle cx="6.5" cy="11.5" r="1.25" fill="currentColor" />
     </svg>
   )
 }
@@ -247,6 +249,7 @@ export function LaunchpadDesktop({
   const [customizingAppId, setCustomizingAppId] = useState<string | null>(null)
   const customizeReturnFocusRef = useRef<HTMLElement | null>(null)
   const [wallpaperLoadState, setWallpaperLoadState] = useState<WallpaperLoadState>('idle')
+  const [wallpaperAnalysis, setWallpaperAnalysis] = useState<WallpaperAnalysis | null>(null)
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -373,14 +376,26 @@ export function LaunchpadDesktop({
   const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? state.activePageIndex
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)))
 
-  // Keyboard Left/Right pagination when desktop is focused and no input/overlay is active.
+  // Keyboard pagination (Left/Right) & Spotlight quick-open (`/` or `⌘K`) when desktop is active.
   useEffect(() => {
     if (!isDesktopActive || overlayActive || contextMenu !== null || drag.activeDrag !== null) {
       return
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      if (event.defaultPrevented || event.isComposing) return
       if (isEditableElement(document.activeElement)) return
+      const isSlash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
+      const isCmdK =
+        (event.key === 'k' || event.key === 'K') &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey
+      if (renderSpotlight && (isSlash || isCmdK)) {
+        event.preventDefault()
+        setSpotlightExpanded(true)
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (event.key === 'ArrowLeft' && safePageIndex > 0) {
         event.preventDefault()
         store.setActivePageIndex(safePageIndex - 1)
@@ -398,6 +413,7 @@ export function LaunchpadDesktop({
     overlayActive,
     contextMenu,
     drag.activeDrag,
+    renderSpotlight,
     safePageIndex,
     pageCount,
     store,
@@ -902,6 +918,16 @@ export function LaunchpadDesktop({
     drag.activeDrag !== null &&
     drag.activeDrag.currentPageIndex >= state.layout.pages.length - 1
 
+  const isLightPhotoLowScrim =
+    useWallpaperLightText &&
+    wallpaperAnalysis?.tone === 'light-photo' &&
+    state.background.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
+
+  const rootAccentStyle: React.CSSProperties | undefined =
+    useWallpaperLightText && wallpaperAnalysis?.dominantAccent
+      ? ({ '--lp-wallpaper-accent': wallpaperAnalysis.dominantAccent } as React.CSSProperties)
+      : undefined
+
   return (
     <div
       ref={rootRef}
@@ -909,6 +935,9 @@ export function LaunchpadDesktop({
       data-color-scheme={colorScheme}
       data-cols={gridDims.cols}
       data-compact={gridDims.cols <= 3 ? 'true' : undefined}
+      data-wallpaper-tone={useWallpaperLightText ? wallpaperAnalysis?.tone : undefined}
+      data-wallpaper-low-scrim={isLightPhotoLowScrim ? 'true' : undefined}
+      style={rootAccentStyle}
       role="region"
       aria-label={t('desktop.ariaLabel')}
       onDragStart={(event) => {
@@ -919,6 +948,7 @@ export function LaunchpadDesktop({
         config={state.background}
         colorScheme={colorScheme}
         onWallpaperStateChange={handleWallpaperStateChange}
+        onWallpaperAnalysisChange={setWallpaperAnalysis}
       />
 
       {/* Top safe-area minimal glass toolbar */}
@@ -1024,7 +1054,7 @@ export function LaunchpadDesktop({
                 <p className="dsh-lp-empty-desc">{t('desktop.empty.description')}</p>
                 <button
                   type="button"
-                  className="dsh-lp-btn dsh-lp-btn-primary"
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
                   onClick={toggleManager}
                 >
                   {t('desktop.empty.manageAction')}

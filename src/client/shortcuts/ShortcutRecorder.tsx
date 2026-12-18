@@ -9,6 +9,7 @@
  * and applies sequential `edit(op, revision)` transactions with fresh revisions.
  */
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { classifyShortcutCandidate } from '../../shared/shortcut-restore.ts'
 import {
   LAUNCHPAD_SHORTCUT_ID,
@@ -624,10 +625,11 @@ export function ShortcutRecorder({
         </div>
       )}
 
-      {/* Confirmation dialog when recorded shortcut conflicts with editable DSH command(s) */}
-      {pendingConflict !== null && (
+      {/* Portaled viewport-centered confirmation dialog when recorded shortcut conflicts */}
+      {pendingConflict !== null && typeof document !== 'undefined' && createPortal(
         <div
-          className="dsh-lp-modal-backdrop"
+          className="dsh-lp-modal-backdrop is-conflict"
+          data-color-scheme={colorScheme}
           role="presentation"
           onClick={() => {
             if (!busy) setPendingConflict(null)
@@ -673,7 +675,8 @@ export function ShortcutRecorder({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

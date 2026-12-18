@@ -141,7 +141,7 @@ export function IconCustomizeDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="dsh-lp-modal-card"
+        className="dsh-lp-modal dsh-lp-customize-modal"
         data-color-scheme={colorScheme}
         onSubmit={handleSubmit}
       >
@@ -151,11 +151,18 @@ export function IconCustomizeDialog({
           </h2>
           <button
             type="button"
-            className="dsh-lp-modal-close"
+            className="dsh-lp-icon-close-btn"
             aria-label={t('customize.cancel')}
             onClick={onClose}
           >
-            ✕
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
         </div>
 
@@ -229,16 +236,16 @@ export function IconCustomizeDialog({
         <div className="dsh-lp-modal-actions">
           <button
             type="button"
-            className="dsh-lp-btn dsh-lp-btn-ghost"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--ghost"
             onClick={handleReset}
           >
             {t('customize.reset')}
           </button>
           <div className="dsh-lp-modal-actions-end">
-            <button type="button" className="dsh-lp-btn" onClick={onClose}>
+            <button type="button" className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle" onClick={onClose}>
               {t('customize.cancel')}
             </button>
-            <button type="submit" className="dsh-lp-btn dsh-lp-btn-primary">
+            <button type="submit" className="dsh-lp-pill-btn dsh-lp-pill-btn--primary">
               {t('customize.save')}
             </button>
           </div>

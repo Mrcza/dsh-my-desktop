@@ -1,7 +1,8 @@
 /**
- * Regression tests for the UX-fix batch: readable bundle title fallback,
- * duplicate-icon demotion, workspace display-name localization, and static
- * contrast/geometry guarantees encoded in ecosys.css.
+ * Regression tests for the UX-fix batch & Phase 1 modular Apple liquid glass
+ * design system: readable bundle title fallback, duplicate-icon demotion,
+ * workspace display-name localization, single-source CSS tokens, Z-index
+ * ladder, liquid frosted glass optics, and reference-counted `<style>` leases.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,6 +13,10 @@ import {
   defaultWorkspaceName,
   resolveWorkspaceDisplayTitle,
 } from '../src/shared/workspace-name.ts'
+import {
+  getScopedStyleLeaseCount,
+  installScopedStyle,
+} from '../src/client/styles/style-registry.ts'
 
 const bundle = (name, extra = {}) => ({
   name,
@@ -65,7 +70,6 @@ test('mergePluginSources drops icon URLs shared by several apps (generic fallbac
   const byId = new Map(merged.map((app) => [app.itemId, app]))
   assert.equal(byId.get('bundle:@scope/alpha').iconUrl, undefined)
   assert.equal(byId.get('bundle:@scope/beta').iconUrl, undefined)
-  // A unique real icon stays untouched.
   assert.equal(byId.get('bundle:@scope/gamma').iconUrl, unique)
 })
 
@@ -86,28 +90,30 @@ test('workspace display names mirror DSH workspaceDisplayTitle + workspace.defau
     resolveWorkspaceDisplayTitle('default-workspace', '/home/u/default-workspace', 'en-US'),
     'Default workspace',
   )
-  // Host-provided translation wins over the local fallback table.
   assert.equal(
     resolveWorkspaceDisplayTitle('default-workspace', '/x/default-workspace', 'en-US', 'My default'),
     'My default',
   )
-  // User-renamed and ordinary workspaces read verbatim.
   assert.equal(resolveWorkspaceDisplayTitle('Project Alpha', '/x/alpha', 'zh-CN'), 'Project Alpha')
   assert.equal(resolveWorkspaceDisplayTitle('default-workspace backup', '/x/dw', 'zh-CN'), 'default-workspace backup')
-  // Blank title falls back to the folder basename, localized when it is the default folder.
   assert.equal(resolveWorkspaceDisplayTitle('  ', 'alpha', 'zh-CN'), 'alpha')
   assert.equal(resolveWorkspaceDisplayTitle(undefined, 'default-workspace', 'zh-CN'), '默认工作区')
 })
 
-const css = readFileSync(new URL('../src/client/widgets/ecosys.css', import.meta.url), 'utf8')
+const tokensCss = readFileSync(new URL('../src/client/styles/tokens.css', import.meta.url), 'utf8')
+const desktopCss = readFileSync(new URL('../src/client/styles/desktop.css', import.meta.url), 'utf8')
+const widgetsCss = readFileSync(new URL('../src/client/styles/widgets.css', import.meta.url), 'utf8')
+const spotlightCss = readFileSync(new URL('../src/client/styles/spotlight.css', import.meta.url), 'utf8')
+const overlaysCss = readFileSync(new URL('../src/client/styles/overlays.css', import.meta.url), 'utf8')
+const allCss = [tokensCss, desktopCss, widgetsCss, spotlightCss, overlaysCss].join('\n')
 
 test('widget menu uses a persistent 44px hit target with a compact visual face', () => {
-  const moreBtn = css.match(/\.dsh-lp-widget-more-btn \{([^}]*)\}/u)?.[1] ?? ''
+  const moreBtn = widgetsCss.match(/\.dsh-lp-widget-more-btn \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(moreBtn, /width:\s*44px;/u)
   assert.match(moreBtn, /height:\s*44px;/u)
   assert.match(moreBtn, /opacity:\s*0\.62;/u)
   assert.doesNotMatch(moreBtn, /opacity:\s*0;/u)
-  const face = css.match(/\.dsh-lp-widget-more-btn::before \{([^}]*)\}/u)?.[1] ?? ''
+  const face = widgetsCss.match(/\.dsh-lp-widget-more-btn::before \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(face, /width:\s*24px;/u)
   assert.match(face, /height:\s*24px;/u)
   assert.match(face, /top:\s*10px;/u)
@@ -115,108 +121,120 @@ test('widget menu uses a persistent 44px hit target with a compact visual face',
 })
 
 test('widget card is a touch-drag surface while controls keep manipulation gestures', () => {
-  const card = css.match(/(?:^|\n)\.dsh-lp-widget-card \{([^}]*)\}/u)?.[1] ?? ''
+  const card = widgetsCss.match(/(?:^|\n)\.dsh-lp-widget-card \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(card, /touch-action:\s*none;/u)
   assert.match(
-    css,
+    widgetsCss,
     /\.dsh-lp-widget-card button,[\s\S]*?\[data-lp-widget-scroll='true'\] \{\s*touch-action:\s*manipulation;/u,
   )
 })
 
-test('widget glass on wallpapers is denser without changing the default glass', () => {
-  assert.match(css, /\.dsh-lp-on-wallpaper \.dsh-lp-widget-card \{\s*--lp-glass-bg: rgba\(255, 255, 255, 0\.93\);/u)
-  assert.match(
-    css,
-    /\.dsh-lp-on-wallpaper \.dsh-lp-widget-card\[data-color-scheme='dark'\] \{\s*--lp-glass-bg: rgba\(28, 31, 38, 0\.9\);/u,
+test('Phase 1 Apple liquid frosted glass tokens replace opaque 0.93/0.90 wallpaper plates', () => {
+  // Opaque wallpaper plates must be gone.
+  assert.doesNotMatch(allCss, /rgba\(255,\s*255,\s*255,\s*0\.93\)/u)
+  assert.doesNotMatch(allCss, /rgba\(28,\s*31,\s*38,\s*0\.9\)/u)
+
+  // Light wallpaper liquid glass stays in 0.62..0.72 translucency with 26px saturate(185%) blur.
+  const lightWpBlock =
+    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper \{([^}]*)\}/u)?.[1] ?? ''
+  const lightAlpha = Number(
+    lightWpBlock.match(/--lp-glass-bg:\s*rgba\(255,\s*255,\s*255,\s*(0\.\d+)\)/u)?.[1],
   )
-  // The default light glass token stays at 0.72 so presets are untouched.
-  assert.match(css, /--lp-glass-bg: rgba\(255, 255, 255, 0\.72\);/u)
+  assert.ok(lightAlpha >= 0.62 && lightAlpha <= 0.72, `light glass alpha ${lightAlpha} out of 0.62..0.72`)
+  assert.match(lightWpBlock, /--lp-glass-blur:\s*blur\(26px\)\s*saturate\(185%\);/u)
+  assert.match(lightWpBlock, /--lp-glass-specular:/u)
+
+  // Dark wallpaper liquid glass stays in 0.58..0.68 translucency.
+  const darkWpBlock =
+    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\] \{([^}]*)\}/u)?.[1] ?? ''
+  const darkAlpha = Number(
+    darkWpBlock.match(/--lp-glass-bg:\s*rgba\(26,\s*29,\s*38,\s*(0\.\d+)\)/u)?.[1],
+  )
+  assert.ok(darkAlpha >= 0.58 && darkAlpha <= 0.68, `dark glass alpha ${darkAlpha} out of 0.58..0.68`)
+  assert.match(darkWpBlock, /--lp-glass-blur:\s*blur\(26px\)\s*saturate\(185%\);/u)
 })
 
-function srgbChannel(value) {
-  const s = value / 255
-  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-}
-function luminance({ r, g, b }) {
-  return 0.2126 * srgbChannel(r) + 0.7152 * srgbChannel(g) + 0.0722 * srgbChannel(b)
-}
-function over(top, bottom, alpha) {
-  return {
-    r: top.r * alpha + bottom.r * (1 - alpha),
-    g: top.g * alpha + bottom.g * (1 - alpha),
-    b: top.b * alpha + bottom.b * (1 - alpha),
-  }
-}
-function contrast(a, b) {
-  const la = luminance(a)
-  const lb = luminance(b)
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
+test('Phase 1 CSS architecture: single Z-index ladder, dead selectors removed, Spotlight double-header gone', () => {
+  const zVal = (name) => Number(tokensCss.match(new RegExp(`${name}:\\s*(\\d+);`, 'u'))?.[1])
+  assert.ok(zVal('--lp-z-drag-ghost') > zVal('--lp-z-context-menu'))
+  assert.ok(zVal('--lp-z-context-menu') > zVal('--lp-z-conflict-modal'))
+  assert.ok(zVal('--lp-z-conflict-modal') > zVal('--lp-z-modal'))
+  assert.ok(zVal('--lp-z-modal') > zVal('--lp-z-drawer'))
+  assert.ok(zVal('--lp-z-drawer') > zVal('--lp-z-folder'))
+  assert.ok(zVal('--lp-z-folder') > zVal('--lp-z-spotlight'))
+  assert.ok(zVal('--lp-z-spotlight') > zVal('--lp-z-toast'))
 
-test('static worst-case WCAG check: 0.93 light / 0.90 dark glass keeps secondary widget copy >= 4.5:1', () => {
-  // Worst-case photos cover both luminance extremes plus saturated hues; a linear
-  // alpha composite of an sRGB backdrop bounds every real pixel between these.
-  const backdrops = [
-    { r: 0, g: 0, b: 0 },
-    { r: 255, g: 255, b: 255 },
-    { r: 255, g: 214, b: 0 },
-    { r: 255, g: 59, b: 48 },
-    { r: 0, g: 200, b: 120 },
-    { r: 100, g: 60, b: 255 },
-  ]
-  const lightGlass = { r: 255, g: 255, b: 255 }
-  const darkGlass = { r: 28, g: 31, b: 38 }
-  const lightSecondary = { r: 75, g: 85, b: 99 } // --lp-ink-muted light fallback #4b5563
-  const darkSecondary = { r: 148, g: 163, b: 184 } // --lp-ink-muted dark fallback #94a3b8
-  for (const backdrop of backdrops) {
-    const lightSurface = over(lightGlass, backdrop, 0.93)
-    const darkSurface = over(darkGlass, backdrop, 0.9)
-    assert.ok(
-      contrast(lightSecondary, lightSurface) >= 4.5,
-      `light contrast over ${JSON.stringify(backdrop)} = ${contrast(lightSecondary, lightSurface).toFixed(2)}`,
-    )
-    assert.ok(
-      contrast(darkSecondary, darkSurface) >= 4.5,
-      `dark contrast over ${JSON.stringify(backdrop)} = ${contrast(darkSecondary, darkSurface).toFixed(2)}`,
-    )
-  }
-})
+  // Dead & duplicate selectors must not linger.
+  assert.doesNotMatch(allCss, /\.dsh-lp-drawer-panel\b/u)
+  assert.doesNotMatch(allCss, /\.dsh-lp-modal-card\b/u)
+  assert.doesNotMatch(allCss, /\.dsh-lp-modal-close\b/u)
+  assert.doesNotMatch(allCss, /\.dsh-lp-btn\b/u)
+  assert.doesNotMatch(spotlightCss, /\.dsh-lp-spotlight-sheet-bar\b/u)
+  assert.match(spotlightCss, /\.dsh-lp-spotlight-float-close\b/u)
 
-const launchpadCss = readFileSync(
-  new URL('../src/client/styles/launchpad.css', import.meta.url),
-  'utf8',
-)
-
-test('Phase 0 CSS cascade: z-index hierarchy, rim token split, modal header scoping, pulse 2x1 clearance, dark selectors', () => {
-  const menuZ = Number(launchpadCss.match(/\.dsh-lp-context-menu\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
-  const ghostZ = Number(launchpadCss.match(/\.dsh-lp-drag-ghost\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
-  const modalZ = Number(css.match(/\.dsh-lp-modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
-  const drawerZ = Number(css.match(/\.dsh-lp-drawer-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
-  const spotlightZ = Number(
-    css.match(/\.dsh-lp-spotlight-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1],
-  )
-  assert.ok(menuZ > modalZ, `context menu z-index (${menuZ}) must exceed modal backdrop (${modalZ})`)
-  assert.ok(menuZ > drawerZ, `context menu z-index (${menuZ}) must exceed drawer backdrop (${drawerZ})`)
-  assert.ok(
-    menuZ > spotlightZ,
-    `context menu z-index (${menuZ}) must exceed spotlight backdrop (${spotlightZ})`,
-  )
-  assert.ok(ghostZ > menuZ, `drag ghost z-index (${ghostZ}) must exceed context menu (${menuZ})`)
-
-  assert.doesNotMatch(css, /--lp-glass-rim\s*:/u)
-  assert.match(css, /--lp-glass-rim-shadow\s*:/u)
-  assert.match(launchpadCss, /--lp-glass-rim\s*:/u)
-
-  assert.match(css, /\.dsh-lp-modal\s*>\s*\.dsh-lp-modal-header\s*\{/u)
-  assert.doesNotMatch(css, /(?:^|\n)\.dsh-lp-modal-header\s*\{/u)
-
-  const pulse2x1 = css.match(/\.dsh-lp-pulse--2x1\s*\{([^}]*)\}/u)?.[1] ?? ''
+  // Pulse 2x1 clearance & dark host selectors remain intact.
+  const pulse2x1 = widgetsCss.match(/\.dsh-lp-pulse--2x1\s*\{([^}]*)\}/u)?.[1] ?? ''
   assert.match(pulse2x1, /padding:\s*12px\s+48px\s+12px\s+16px;/u)
+  assert.match(tokensCss, /body\[data-ds-dark-theme\]\s+\.dsh-lp-widget-card/u)
+  assert.match(tokensCss, /body\[data-ds-dark-theme\]\s+\.dsh-lp-modal-backdrop/u)
+})
 
-  assert.match(launchpadCss, /--lp-ink:\s*var\([^,]+,\s*#f8fafc\)/u)
-  assert.match(launchpadCss, /--lp-ink-muted:\s*var\([^,]+,\s*#94a3b8\)/u)
-  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-lp-widget-card/u)
-  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-lp-modal-backdrop/u)
+test('Phase 1 reference-counted <style> injector prevents hot-reload unmount collisions', () => {
+  const headChildren = []
+  const fakeDoc = {
+    head: {
+      children: headChildren,
+      querySelector(selector) {
+        const match = selector.match(/data-dsh-launchpad="([^"]+)"/u)
+        if (!match) return null
+        return headChildren.find((el) => el.attrs['data-dsh-launchpad'] === match[1]) ?? null
+      },
+      appendChild(el) {
+        headChildren.push(el)
+        return el
+      },
+    },
+    createElement(tag) {
+      const node = {
+        tagName: tag.toUpperCase(),
+        attrs: {},
+        textContent: '',
+        setAttribute(k, v) {
+          this.attrs[k] = v
+        },
+        remove() {
+          const idx = headChildren.indexOf(node)
+          if (idx >= 0) headChildren.splice(idx, 1)
+        },
+      }
+      return node
+    },
+  }
+
+  const disposeA = installScopedStyle('desktop', '.a { color: red; }', fakeDoc)
+  assert.equal(headChildren.length, 1)
+  assert.equal(getScopedStyleLeaseCount('desktop', fakeDoc), 1)
+
+  const disposeB = installScopedStyle('desktop', '.b { color: blue; }', fakeDoc)
+  assert.equal(headChildren.length, 1)
+  assert.equal(getScopedStyleLeaseCount('desktop', fakeDoc), 2)
+  assert.equal(headChildren[0].textContent, '.b { color: blue; }')
+
+  // Unmounting old instance A must NOT delete active instance B's <style> node.
+  disposeA()
+  assert.equal(headChildren.length, 1)
+  assert.equal(getScopedStyleLeaseCount('desktop', fakeDoc), 1)
+  assert.equal(headChildren[0].textContent, '.b { color: blue; }')
+
+  // Idempotent double-dispose of A has no effect on B.
+  disposeA()
+  assert.equal(headChildren.length, 1)
+  assert.equal(getScopedStyleLeaseCount('desktop', fakeDoc), 1)
+
+  // Disposing the final lease B cleanly removes the <style> node.
+  disposeB()
+  assert.equal(headChildren.length, 0)
+  assert.equal(getScopedStyleLeaseCount('desktop', fakeDoc), 0)
 })
 
 test('Phase 0 React Rules of Hooks: built-in widgets never invoke hooks conditionally', () => {

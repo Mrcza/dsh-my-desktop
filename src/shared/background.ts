@@ -28,8 +28,15 @@ export const MIN_BLUR_PX = 0
 /** Maximum allowed wallpaper blur radius in pixels (`16`). */
 export const MAX_BLUR_PX = 16
 
-/** Scale factor applied when `blurPx > 0` to eliminate transparent edge bleed. */
+/** Legacy scale constant preserved for backwards compatibility. */
 export const WALLPAPER_BLUR_SCALE = 1.06
+
+/**
+ * Dynamic negative-inset multiplier for blur edge-bleed compensation.
+ * Expanding the blurred canvas by `-2.5 * blurPx` on every edge eliminates
+ * transparent dark/white halos at any viewport width, including 16px blur on narrow screens.
+ */
+export const WALLPAPER_BLUR_INSET_MULTIPLIER = 2.5
 
 /** Default desktop background configuration. */
 export const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
@@ -50,7 +57,7 @@ export interface WallpaperLayerStyle {
   readonly backgroundRepeat: string
   readonly backgroundColor?: string
   readonly filter?: string
-  readonly transform?: string
+  readonly inset?: string
 }
 
 /** Pure CSS property map for rendering the scrim darkening overlay. */
@@ -256,11 +263,12 @@ export function buildWallpaperLayerStyle(
   }
 
   if (safe.blurPx > 0) {
+    const bleedPx = Math.ceil(safe.blurPx * WALLPAPER_BLUR_INSET_MULTIPLIER)
     return {
       backgroundImage,
       ...fitProps,
       filter: `blur(${safe.blurPx}px)`,
-      transform: `scale(${WALLPAPER_BLUR_SCALE})`,
+      inset: `-${bleedPx}px`,
     }
   }
 

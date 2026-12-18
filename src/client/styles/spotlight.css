@@ -1,0 +1,218 @@
+/* ==========================================================================
+   @local/dsh-launchpad — Spotlight Pill & Borderless Liquid Glass Sheet
+   ========================================================================== */
+
+.dsh-lp-spotlight-dock {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  padding: 4px 16px 0;
+  box-sizing: border-box;
+  pointer-events: auto;
+  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);
+}
+
+.dsh-lp-spotlight-dock.is-expanded {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  pointer-events: none;
+}
+
+.dsh-lp-spotlight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, 86vw);
+  height: 44px;
+  padding: 0 14px 0 16px;
+  box-sizing: border-box;
+  border-radius: var(--lp-radius-pill);
+  corner-shape: round;
+  border: 1px solid var(--lp-glass-border-strong);
+  background: var(--lp-glass-bg);
+  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
+  color: var(--lp-ink-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition:
+    transform 220ms var(--lp-ease-spring),
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 200ms ease;
+}
+
+.dsh-lp-spotlight-pill:hover {
+  transform: translateY(-1.5px);
+  background: var(--lp-glass-bg-strong);
+  color: var(--lp-ink-primary);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
+}
+
+.dsh-lp-spotlight-pill:active {
+  transform: scale(0.985);
+}
+
+.dsh-lp-spotlight-pill:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 3px;
+}
+
+.dsh-lp-spotlight-pill.has-draft {
+  color: var(--lp-ink-primary);
+  border-color: var(--lp-accent);
+}
+
+.dsh-lp-spotlight-pill-leading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--lp-ink-muted);
+}
+
+.dsh-lp-spotlight-draft-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--lp-radius-pill);
+  corner-shape: round;
+  background: var(--lp-accent);
+  box-shadow: 0 0 0 3px var(--lp-accent-soft);
+}
+
+.dsh-lp-spotlight-pill-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-lp-spotlight-attach-badge {
+  padding: 1px 6px;
+  border-radius: var(--lp-radius-pill);
+  corner-shape: round;
+  background: var(--lp-accent-soft);
+  color: var(--lp-accent);
+  font-size: 11px;
+  font-weight: 600;
+  flex: none;
+}
+
+.dsh-lp-spotlight-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--lp-glass-bg-subtle);
+  border: 1px solid var(--lp-glass-border);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lp-ink-muted);
+  flex: none;
+}
+
+/* Spotlight expanded morph overlay (borderless — no nested outer title bar) */
+.dsh-lp-spotlight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--lp-z-spotlight);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px 16px min(10vh, 72px);
+  box-sizing: border-box;
+  background: var(--lp-backdrop);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms ease, visibility 220ms ease;
+}
+
+.dsh-lp-spotlight-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.dsh-lp-spotlight-sheet {
+  position: relative;
+  width: min(760px, 92vw);
+  max-height: min(76vh, 620px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--lp-radius-xl);
+  corner-shape: superellipse(2);
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border-strong);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  overflow: visible;
+  transform: translate3d(0, 34px, 0) scale(0.92);
+  opacity: 0;
+  transition:
+    transform 320ms var(--lp-ease-spring),
+    opacity 220ms ease,
+    border-radius 320ms var(--lp-ease-spring);
+}
+
+.dsh-lp-spotlight-sheet.is-open {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+/* Lightweight floating top-right close control (replaces double-header bar) */
+.dsh-lp-spotlight-float-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+}
+
+.dsh-lp-spotlight-sheet-body {
+  padding: 16px 14px 16px;
+  min-height: 156px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dsh-lp-spotlight-status {
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--lp-ink-muted);
+  text-align: center;
+}
+
+.dsh-lp-spotlight-status.is-error {
+  color: var(--lp-danger);
+}
+
+/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */
+.dsh-lp-spotlight-composer-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.dsh-lp-spotlight-composer-host [data-conversation-content] {
+  background: transparent !important;
+  overflow: visible !important;
+}
+
+.dsh-lp-spotlight-composer-host [data-conversation-scroll] {
+  overflow: visible !important;
+  scrollbar-gutter: auto !important;
+  margin-right: 0 !important;
+}

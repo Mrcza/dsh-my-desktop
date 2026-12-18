@@ -18,9 +18,10 @@
  *    Launchpad into the hidden More menu.
  * 3. `sidebar.workspaces`, `sidebar.settings`, `newSessionRow`, `logoRow`, and any
  *    `<nav>` outside the panel list are NEVER affected.
- * 4. Disposing `ctx.effect()` removes `<style data-dsh-launchpad="sidebar">`,
- *    instantly restoring 100% of native sidebar entries.
+ * 4. Disposing `ctx.effect()` releases the reference-counted `<style data-dsh-launchpad="sidebar">`,
+ *    instantly restoring 100% of native sidebar entries when the last instance unloads.
  */
+import { installScopedStyle } from '../styles/style-registry.ts'
 
 export const SIDEBAR_STYLE_MARKER = 'sidebar'
 
@@ -43,24 +44,9 @@ export const SIDEBAR_SIMPLIFY_CSS = `
 `.trim()
 
 /**
- * Inject `<style data-dsh-launchpad="sidebar">` into `document.head` and return
- * a deterministic disposer suitable for `ctx.effect(...)`.
+ * Inject `<style data-dsh-launchpad="sidebar">` into `document.head` under a
+ * reference-counted lease and return an idempotent disposer for `ctx.effect(...)`.
  */
 export function installSidebarSimplificationStyle(doc: Document = document): () => void {
-  const existing = doc.head.querySelector<HTMLStyleElement>(
-    `style[data-dsh-launchpad="${SIDEBAR_STYLE_MARKER}"]`,
-  )
-  if (existing) {
-    existing.textContent = SIDEBAR_SIMPLIFY_CSS
-    return () => {
-      existing.remove()
-    }
-  }
-  const style = doc.createElement('style')
-  style.setAttribute('data-dsh-launchpad', SIDEBAR_STYLE_MARKER)
-  style.textContent = SIDEBAR_SIMPLIFY_CSS
-  doc.head.appendChild(style)
-  return () => {
-    style.remove()
-  }
+  return installScopedStyle(SIDEBAR_STYLE_MARKER, SIDEBAR_SIMPLIFY_CSS, doc)
 }

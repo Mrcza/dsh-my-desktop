@@ -56,7 +56,6 @@ import {
 } from './discovery/index.ts'
 import { installLaunchpadDesktopStyle } from './styles/index.ts'
 import {
-  ECOSYS_CSS,
   WidgetCard,
   WidgetGalleryDrawer,
   createLaunchpadWidgetRegistry,
@@ -68,7 +67,6 @@ import {
   SpotlightChatPill,
 } from './composer/index.ts'
 import {
-  getLaunchpadShortcutHint,
   registerLaunchpadShortcut,
 } from './shortcuts/index.ts'
 import { restoreDisplacedShortcutsOnDispose } from './shortcuts/shortcut-transaction.ts'
@@ -82,8 +80,6 @@ const STARTUP_GUARD_SESSION_KEY = 'dsh.launchpad.startup.triggered.v1'
 
 /** Services required directly on `ctx` before applying Launchpad. */
 export const inject = ['slots', 'locale', 'configForms', 'layout', 'theme'] as const
-
-const NOOP_SUBSCRIBE = (): (() => void) => () => {}
 
 interface ReactiveShortcutsHandle {
   getSnapshot(): DshShortcutsService | undefined
@@ -118,22 +114,6 @@ function useReactiveShortcuts(handle: ReactiveShortcutsHandle): DshShortcutsServ
     () => handle.getSnapshot(),
     () => handle.getSnapshot(),
   )
-}
-
-/**
- * Subscribe reactively to Launchpad's formatted shortcut hint (e.g. `⌘⌥H`)
- * so the Spotlight pill updates immediately whenever the user rebinds `launchpad.open`.
- */
-function useShortcutHint(shortcuts: DshShortcutsService | undefined): string | undefined {
-  const subscribe = useCallback(
-    (listener: () => void) => (shortcuts ? shortcuts.catalog.subscribe(listener) : NOOP_SUBSCRIBE()),
-    [shortcuts],
-  )
-  const getSnapshot = useCallback(
-    () => getLaunchpadShortcutHint(shortcuts),
-    [shortcuts],
-  )
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 /**
@@ -226,7 +206,6 @@ function LaunchpadMainBridge({
   const { t } = useLaunchpadLocale(ctx.locale, slotProps.t)
 
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
-  const shortcutHint = useShortcutHint(shortcuts)
 
   const getSessions = useCallback(() => ctx.get('sessions'), [ctx])
   const getWorkspaces = useCallback(() => ctx.get('workspaces'), [ctx])
@@ -338,7 +317,6 @@ function LaunchpadMainBridge({
           getLayout={getLayout}
           renderSlot={slotProps.renderSlot}
           SessionProvider={slotProps.SessionProvider}
-          shortcutHint={shortcutHint}
           t={t}
         />
       )
@@ -350,7 +328,6 @@ function LaunchpadMainBridge({
       getLayout,
       slotProps.renderSlot,
       slotProps.SessionProvider,
-      shortcutHint,
       t,
     ],
   )
@@ -639,7 +616,7 @@ export function apply(ctx: DshClientContext): void {
     'launchpad: sidebar auto-collapse on entry click',
   )
   ctx.effect(
-    () => (typeof document === 'undefined' ? undefined : installLaunchpadDesktopStyle([ECOSYS_CSS])),
+    () => (typeof document === 'undefined' ? undefined : installLaunchpadDesktopStyle()),
     'launchpad: desktop & ecosystem styles',
   )
 

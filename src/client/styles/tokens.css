@@ -1,0 +1,259 @@
+/* ==========================================================================
+   @local/dsh-launchpad — Phase 1 Single Design Token Source (`tokens.css`)
+   Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.
+   Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).
+   ========================================================================== */
+
+.dsh-lp-root,
+.dsh-lp-modal-backdrop,
+.dsh-lp-drawer-backdrop,
+.dsh-lp-context-menu,
+.dsh-lp-drag-ghost,
+.dsh-lp-spotlight-dock,
+.dsh-lp-spotlight-backdrop,
+.dsh-lp-widget-card,
+.dsh-lp-widget-menu,
+.dsh-lp-settings,
+.dsh-lp-settings-slot-host,
+.dsh-lp-shortcut-card,
+.dsh-lp-wp-controls {
+  /* ---- Typography ---- */
+  --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+
+  /* ---- Motion & Spring Curves ---- */
+  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-ease-snappy: cubic-bezier(0.2, 0.88, 0.32, 1.06);
+  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- Radii ---- */
+  --lp-radius-xs: 8px;
+  --lp-radius-sm: 10px;
+  --lp-radius-md: 14px;
+  --lp-radius-lg: 20px;
+  --lp-radius-xl: 24px;
+  --lp-radius-pill: 999px;
+
+  /* ---- Complete Z-Index Ladder (Single Source of Truth) ---- */
+  --lp-z-bg: 0;
+  --lp-z-stage: 10;
+  --lp-z-header: 20;
+  --lp-z-footer: 25;
+  --lp-z-edge-zone: 30;
+  --lp-z-toast: 60;
+  --lp-z-spotlight: 80;
+  --lp-z-folder: 90;
+  --lp-z-drawer: 100;
+  --lp-z-modal: 110;
+  --lp-z-conflict-modal: 120;
+  --lp-z-context-menu: 130;
+  --lp-z-drag-ghost: 140;
+
+  /* ---- Semantic & Accent Colors (Light) ---- */
+  --lp-accent: var(--dsw-alias-state-business-primary, #2563eb);
+  --lp-accent-soft: rgba(37, 99, 235, 0.12);
+  --lp-accent-ink: #ffffff;
+  --lp-wallpaper-accent: var(--lp-accent);
+  --lp-live: #10b981;
+  --lp-danger: var(--dsw-alias-state-error-primary, #dc2626);
+  --lp-danger-soft: rgba(220, 38, 38, 0.11);
+  --lp-warn: #d97706;
+  --lp-warn-soft: rgba(217, 119, 6, 0.13);
+  --lp-success: var(--dsw-alias-state-success-primary, #059669);
+  --lp-success-soft: rgba(5, 150, 105, 0.12);
+
+  /* ---- Ink Tokens (Light) ---- */
+  --lp-ink-primary: var(--dsw-alias-label-primary, #111827);
+  --lp-ink-secondary: var(--dsw-alias-label-secondary, #4b5563);
+  /* Keep muted/caption copy legible (>= 4.5:1) over translucent glass. */
+  --lp-ink-muted: var(--dsw-alias-label-secondary, #525965);
+  --lp-tile-label-color: var(--lp-ink-primary);
+  --lp-tile-label-shadow: none;
+  --lp-widget-ink-shadow: none;
+
+  /* ---- Surface & Glass Material Tokens (Light Preset) ---- */
+  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);
+  --lp-glass-bg: rgba(255, 255, 255, 0.72);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.045);
+  --lp-glass-bg-hover: rgba(15, 23, 42, 0.08);
+  --lp-glass-border: rgba(15, 23, 42, 0.09);
+  --lp-glass-border-strong: rgba(15, 23, 42, 0.17);
+  --lp-glass-blur: blur(24px) saturate(175%);
+  --lp-glass-specular:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.04);
+
+  /* ---- Shadows (Light) ---- */
+  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.07);
+  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.22), 0 8px 24px -6px rgba(15, 23, 42, 0.10);
+  --lp-shadow-card: 0 10px 28px -8px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --lp-shadow-float: 0 24px 64px -10px rgba(15, 23, 42, 0.20), 0 6px 18px rgba(15, 23, 42, 0.08);
+  --lp-icon-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.22), 0 3px 8px -2px rgba(15, 23, 42, 0.12);
+  --lp-icon-shadow-hover: 0 16px 30px -6px rgba(15, 23, 42, 0.28), 0 6px 14px -3px rgba(15, 23, 42, 0.16);
+  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);
+
+  /* ---- Desktop Specifics ---- */
+  --lp-icon-size: 64px;
+  --lp-folder-glass: rgba(255, 255, 255, 0.54);
+  --lp-folder-border: rgba(255, 255, 255, 0.68);
+  --lp-dot-inactive: rgba(15, 23, 42, 0.22);
+  --lp-dot-active: rgba(15, 23, 42, 0.78);
+  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);
+  --lp-backdrop: rgba(15, 23, 42, 0.28);
+  --lp-blur-px: 0px;
+}
+
+/* ---- Dark Theme Tokens ---- */
+body[data-ds-dark-theme] .dsh-lp-root,
+body[data-ds-dark-theme] .dsh-lp-modal-backdrop,
+body[data-ds-dark-theme] .dsh-lp-drawer-backdrop,
+body[data-ds-dark-theme] .dsh-lp-context-menu,
+body[data-ds-dark-theme] .dsh-lp-drag-ghost,
+body[data-ds-dark-theme] .dsh-lp-spotlight-dock,
+body[data-ds-dark-theme] .dsh-lp-spotlight-backdrop,
+body[data-ds-dark-theme] .dsh-lp-widget-card,
+body[data-ds-dark-theme] .dsh-lp-widget-menu,
+body[data-ds-dark-theme] .dsh-lp-settings,
+body[data-ds-dark-theme] .dsh-lp-settings-slot-host,
+body[data-ds-dark-theme] .dsh-lp-shortcut-card,
+body[data-ds-dark-theme] .dsh-lp-wp-controls,
+.dsh-lp-root[data-color-scheme='dark'],
+.dsh-lp-modal-backdrop[data-color-scheme='dark'],
+.dsh-lp-drawer-backdrop[data-color-scheme='dark'],
+.dsh-lp-context-menu[data-color-scheme='dark'],
+.dsh-lp-drag-ghost[data-color-scheme='dark'],
+.dsh-lp-spotlight-dock[data-color-scheme='dark'],
+.dsh-lp-spotlight-backdrop[data-color-scheme='dark'],
+.dsh-lp-widget-card[data-color-scheme='dark'],
+.dsh-lp-widget-menu[data-color-scheme='dark'],
+.dsh-lp-settings[data-color-scheme='dark'],
+.dsh-lp-settings-slot-host[data-color-scheme='dark'],
+.dsh-lp-shortcut-card[data-color-scheme='dark'],
+.dsh-lp-wp-controls[data-color-scheme='dark'] {
+  --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);
+  --lp-accent-soft: rgba(91, 140, 255, 0.18);
+  --lp-live: #34d399;
+  --lp-danger: #f87171;
+  --lp-danger-soft: rgba(248, 113, 113, 0.15);
+  --lp-warn: #fbbf24;
+  --lp-warn-soft: rgba(251, 191, 36, 0.16);
+  --lp-success: #34d399;
+  --lp-success-soft: rgba(52, 211, 153, 0.16);
+
+  --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);
+  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);
+  --lp-ink-muted: var(--dsw-alias-label-tertiary, #94a3b8);
+  --lp-tile-label-color: var(--lp-ink-primary);
+  --lp-widget-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+
+  --lp-surface-base: var(--dsw-alias-bg-base, #151618);
+  --lp-glass-bg: rgba(28, 31, 38, 0.70);
+  --lp-glass-bg-strong: rgba(24, 27, 34, 0.88);
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.065);
+  --lp-glass-bg-hover: rgba(255, 255, 255, 0.115);
+  --lp-glass-border: rgba(255, 255, 255, 0.12);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.22);
+  --lp-glass-blur: blur(26px) saturate(180%);
+  --lp-glass-specular:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.34);
+
+  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.46), 0 4px 14px -2px rgba(0, 0, 0, 0.28);
+  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.64), 0 10px 26px -6px rgba(0, 0, 0, 0.36);
+  --lp-shadow-card: 0 14px 36px -8px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --lp-shadow-float: 0 28px 72px -10px rgba(0, 0, 0, 0.60), 0 8px 24px rgba(0, 0, 0, 0.34);
+  --lp-icon-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.46), 0 4px 10px -2px rgba(0, 0, 0, 0.30);
+  --lp-icon-shadow-hover: 0 18px 34px -6px rgba(0, 0, 0, 0.56), 0 6px 14px -3px rgba(0, 0, 0, 0.34);
+  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);
+
+  --lp-folder-glass: rgba(255, 255, 255, 0.14);
+  --lp-folder-border: rgba(255, 255, 255, 0.22);
+  --lp-dot-inactive: rgba(255, 255, 255, 0.30);
+  --lp-dot-active: rgba(255, 255, 255, 0.94);
+  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);
+  --lp-backdrop: rgba(0, 0, 0, 0.50);
+}
+
+/* ==========================================================================
+   Wallpaper Mode — Apple iPadOS 18 / visionOS Liquid Frosted Glass Optics
+   Translucent glass (0.66 light / 0.62 dark) + 26px saturate(185%) blur +
+   1px top specular inner rim + delicate hairline border & layered shadow.
+   ========================================================================== */
+
+.dsh-lp-root.dsh-lp-on-wallpaper {
+  --lp-tile-label-color: #ffffff;
+  --lp-tile-label-shadow: 0 1px 3px rgba(0, 0, 0, 0.64), 0 2px 10px rgba(0, 0, 0, 0.34);
+  --lp-dot-inactive: rgba(15, 23, 42, 0.30);
+  --lp-dot-active: rgba(15, 23, 42, 0.86);
+
+  /* Light Liquid Frosted Glass */
+  --lp-glass-bg: rgba(255, 255, 255, 0.66);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.42);
+  --lp-glass-bg-hover: rgba(255, 255, 255, 0.60);
+  --lp-glass-border: rgba(255, 255, 255, 0.58);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.76);
+  --lp-glass-blur: blur(26px) saturate(185%);
+  --lp-glass-specular:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.08);
+  --lp-shadow-card:
+    0 14px 36px -10px rgba(15, 23, 42, 0.24),
+    0 2px 8px rgba(15, 23, 42, 0.09);
+  --lp-widget-ink-shadow: 0 1px 0 rgba(255, 255, 255, 0.34);
+
+  --lp-ink-primary: #0f172a;
+  --lp-ink-secondary: rgba(15, 23, 42, 0.74);
+  --lp-ink-muted: rgba(15, 23, 42, 0.58);
+}
+
+.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'] {
+  --lp-dot-inactive: rgba(255, 255, 255, 0.38);
+  --lp-dot-active: #ffffff;
+
+  /* Dark Liquid Frosted Glass */
+  --lp-glass-bg: rgba(26, 29, 38, 0.62);
+  --lp-glass-bg-strong: rgba(26, 29, 38, 0.78);
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.085);
+  --lp-glass-bg-hover: rgba(255, 255, 255, 0.145);
+  --lp-glass-border: rgba(255, 255, 255, 0.18);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.28);
+  --lp-glass-blur: blur(26px) saturate(185%);
+  --lp-glass-specular:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.38);
+  --lp-shadow-card:
+    0 18px 42px -10px rgba(0, 0, 0, 0.56),
+    0 2px 10px rgba(0, 0, 0, 0.28);
+  --lp-widget-ink-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+
+  --lp-ink-primary: #f8fafc;
+  --lp-ink-secondary: rgba(241, 245, 249, 0.80);
+  --lp-ink-muted: rgba(203, 213, 225, 0.70);
+}
+
+/* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */
+.dsh-lp-root.dsh-lp-on-wallpaper[data-wallpaper-tone='light-photo'][data-wallpaper-low-scrim='true'] {
+  --lp-tile-label-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.82),
+    0 2px 8px rgba(0, 0, 0, 0.54),
+    0 0 14px rgba(0, 0, 0, 0.34);
+}
+
+.dsh-lp-root[data-compact='true'] {
+  --lp-icon-size: 56px;
+}
+
+.dsh-lp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

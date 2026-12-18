@@ -394,7 +394,7 @@ export function FolderModal({
 
   return createPortal(
     <div
-      className="dsh-lp-modal-backdrop"
+      className="dsh-lp-modal-backdrop is-folder"
       data-color-scheme={colorScheme}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) {

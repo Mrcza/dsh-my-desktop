@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_BACKGROUND_CONFIG,
   ICON_PALETTE,
+  LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
   WALLPAPER_API_PATH,
-  WALLPAPER_BLUR_SCALE,
+  WALLPAPER_BLUR_INSET_MULTIPLIER,
+  analyzeWallpaperPixels,
   buildScrimLayerStyle,
   buildWallpaperLayerStyle,
   buildWallpaperUrl,
@@ -116,8 +118,11 @@ test('buildWallpaperLayerStyle generates exact CSS for all 5 Windows display mod
     backgroundRepeat: 'no-repeat',
     backgroundColor: '#0b0f17',
     filter: 'blur(8px)',
-    transform: `scale(${WALLPAPER_BLUR_SCALE})`,
+    inset: `-${Math.ceil(8 * WALLPAPER_BLUR_INSET_MULTIPLIER)}px`,
   })
+
+  const maxBlur = buildWallpaperLayerStyle({ ...base, imageFit: 'fill', blurPx: 16 })
+  assert.equal(maxBlur.inset, '-40px')
 
   assert.deepEqual(buildScrimLayerStyle({ ...base, scrimOpacity: 0.42 }), {
     backgroundColor: '#000000',
@@ -128,6 +133,44 @@ test('buildWallpaperLayerStyle generates exact CSS for all 5 Windows display mod
   assert.equal(useLightForegroundOverImage(base, true), true)
   assert.equal(useLightForegroundOverImage(base, false), false)
   assert.equal(shouldUseLightForegroundOverImage(DEFAULT_BACKGROUND_CONFIG, true), false)
+})
+
+test('analyzeWallpaperPixels detects light-photo snow scenes vs dark-photo scenes and extracts dominant accent', () => {
+  const w = 32
+  const h = 32
+  const snowSky = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
+      if (y < h / 2) {
+        snowSky[i] = 40
+        snowSky[i + 1] = 110
+        snowSky[i + 2] = 220
+        snowSky[i + 3] = 255
+      } else {
+        snowSky[i] = 242
+        snowSky[i + 1] = 246
+        snowSky[i + 2] = 252
+        snowSky[i + 3] = 255
+      }
+    }
+  }
+  const snowResult = analyzeWallpaperPixels(snowSky, w, h)
+  assert.equal(snowResult.tone, 'light-photo')
+  assert.ok(snowResult.lowerLuminance > 0.8)
+  assert.ok(snowResult.dominantAccent !== null && snowResult.dominantAccent.startsWith('#'))
+  assert.ok(LIGHT_PHOTO_LOW_SCRIM_THRESHOLD > 0 && LIGHT_PHOTO_LOW_SCRIM_THRESHOLD <= 0.35)
+
+  const darkScene = new Uint8ClampedArray(w * h * 4)
+  for (let i = 0; i < darkScene.length; i += 4) {
+    darkScene[i] = 20
+    darkScene[i + 1] = 24
+    darkScene[i + 2] = 36
+    darkScene[i + 3] = 255
+  }
+  const darkResult = analyzeWallpaperPixels(darkScene, w, h)
+  assert.equal(darkResult.tone, 'dark-photo')
+  assert.ok(darkResult.overallLuminance < 0.2)
 })
 
 test('icon-palette exposes 10 distinct gradients, deterministic FNV-1a mapping, and override resolution', () => {

@@ -187,7 +187,7 @@ export function SpotlightChatPill({
   getLayout,
   renderSlot,
   SessionProvider,
-  shortcutHint,
+  shortcutHint = '/',
   t,
 }: SpotlightChatPillProps): React.ReactElement {
   const [internalExpanded, setInternalExpanded] = useState(false)
@@ -421,37 +421,22 @@ export function SpotlightChatPill({
           aria-label={t('spotlight.openAria')}
           data-spotlight-dialog="true"
         >
-          <div className="dsh-lp-spotlight-sheet-bar">
-            <div className="dsh-lp-spotlight-sheet-badge">
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
-                <path
-                  d="M8 1.8L9.5 6L13.7 7.5L9.5 9L8 13.2L6.5 9L2.3 7.5L6.5 6L8 1.8Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>{t('spotlight.placeholder')}</span>
-            </div>
-            <div className="dsh-lp-spotlight-sheet-controls">
-              <span className="dsh-lp-spotlight-esc-hint">{t('spotlight.escHint')}</span>
-              <button
-                type="button"
-                className="dsh-lp-icon-close-btn"
-                aria-label={t('spotlight.closeAria')}
-                onClick={handleCollapse}
-              >
-                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
-                  <path
-                    d="M4 4l8 8M12 4l-8 8"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            className="dsh-lp-icon-close-btn dsh-lp-spotlight-float-close"
+            aria-label={t('spotlight.closeAria')}
+            title={`${t('spotlight.closeAria')} (${t('spotlight.escHint')})`}
+            onClick={handleCollapse}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
 
           <div className="dsh-lp-spotlight-sheet-body">
             {expanded && status === 'loading' && sessionRef === null && (

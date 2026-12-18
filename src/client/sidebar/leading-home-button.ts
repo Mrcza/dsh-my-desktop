@@ -28,6 +28,8 @@ import type {
 } from '../dsh-types.ts'
 import { formatShortcutKeys } from '../shortcuts/shortcut-controller.ts'
 
+import { installScopedStyle } from '../styles/style-registry.ts'
+
 export const LEADING_HOME_STYLE_MARKER = 'leading-home'
 export const LEADING_HOME_BUTTON_ATTR = 'data-launchpad-leading-home'
 export const SHELL_LEADING_SELECTOR = '[data-shell-leading]'
@@ -40,15 +42,17 @@ interface RectSpec {
 }
 
 const SQUIRCLE_RECTS: readonly RectSpec[] = [
-  { x: '2.25', y: '2.25' },
-  { x: '11.25', y: '2.25' },
-  { x: '2.25', y: '11.25' },
+  { x: '2.5', y: '2.5' },
+  { x: '11.25', y: '2.5' },
+  { x: '2.5', y: '11.25' },
   { x: '11.25', y: '11.25' },
 ]
 
 /**
- * Native-matched button styles plus `--dsh-frame-leading-clearance` +36px
- * adjustments (`8px` gap + `28px` button) scoped via `:has()`.
+ * Native-matched button styles (matching DSH's frameless 28×28 thin-stroke
+ * leading controls), Apple liquid-glass floating capsule treatment when
+ * Launchpad is active over a photographic wallpaper, plus
+ * `--dsh-frame-leading-clearance` +36px adjustments scoped via `:has()`.
  */
 export const LEADING_HOME_BUTTON_CSS = `
 [${LEADING_HOME_BUTTON_ATTR}="true"] {
@@ -60,19 +64,25 @@ export const LEADING_HOME_BUTTON_CSS = `
   height: 28px;
   margin-left: 8px;
   padding: 0;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--dsw-radius-sm, 6px);
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
   appearance: none;
   -webkit-app-region: no-drag;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) {
   [${LEADING_HOME_BUTTON_ATTR}="true"]:hover {
     background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary, currentColor);
   }
+}
+
+[${LEADING_HOME_BUTTON_ATTR}="true"]:active {
+  transform: scale(0.93);
 }
 
 [${LEADING_HOME_BUTTON_ATTR}="true"]:focus-visible {
@@ -80,9 +90,65 @@ export const LEADING_HOME_BUTTON_CSS = `
   outline-offset: -2px;
 }
 
+/* Keep the active state frameless & visually harmonious with adjacent DSH
+   native titlebar icons (sidebar toggle / new chat) — no chunky gray block. */
 [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
-  background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover));
+  background: transparent;
   color: var(--dsw-alias-label-primary, currentColor);
+  opacity: 0.78;
+}
+
+@media (hover: hover) {
+  [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"]:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    opacity: 1;
+  }
+}
+
+/* Wallpaper mode: float as a compact circular Apple liquid frosted glass
+   capsule echoing Launchpad's top-right toolbar across light & dark photos. */
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"] {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: rgba(255, 255, 255, 0.66);
+  border-color: rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.08),
+    0 4px 14px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  color: rgba(15, 23, 42, 0.78);
+  opacity: 1;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"]:hover,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.76);
+  color: #0f172a;
+  opacity: 1;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"] {
+  background: rgba(26, 29, 38, 0.62);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.36),
+    0 6px 18px rgba(0, 0, 0, 0.36);
+  color: rgba(248, 250, 252, 0.88);
+  opacity: 1;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"]:hover,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
+  background: rgba(34, 38, 50, 0.76);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  opacity: 1;
 }
 
 /* Reserve +36px (8px gap + 28px button) in DSH's leading chrome clearance so
@@ -135,25 +201,11 @@ function defaultScheduleFrame(callback: () => void): () => void {
 }
 
 /**
- * Inject `<style data-dsh-launchpad="leading-home">` into `document.head`.
+ * Inject `<style data-dsh-launchpad="leading-home">` into `document.head`
+ * under a reference-counted lease.
  */
 export function installLeadingHomeButtonStyle(doc: Document = document): () => void {
-  const existing = doc.head.querySelector<HTMLStyleElement>(
-    `style[data-dsh-launchpad="${LEADING_HOME_STYLE_MARKER}"]`,
-  )
-  if (existing) {
-    existing.textContent = LEADING_HOME_BUTTON_CSS
-    return () => {
-      existing.remove()
-    }
-  }
-  const style = doc.createElement('style')
-  style.setAttribute('data-dsh-launchpad', LEADING_HOME_STYLE_MARKER)
-  style.textContent = LEADING_HOME_BUTTON_CSS
-  doc.head.appendChild(style)
-  return () => {
-    style.remove()
-  }
+  return installScopedStyle(LEADING_HOME_STYLE_MARKER, LEADING_HOME_BUTTON_CSS, doc)
 }
 
 interface CreatedLeadingButton {
@@ -179,12 +231,12 @@ function createLeadingHomeButtonElement(doc: Document): CreatedLeadingButton {
     const rect = doc.createElementNS(SVG_NS, 'rect')
     rect.setAttribute('x', spec.x)
     rect.setAttribute('y', spec.y)
-    rect.setAttribute('width', '6.5')
-    rect.setAttribute('height', '6.5')
-    rect.setAttribute('rx', '2.1')
+    rect.setAttribute('width', '6.25')
+    rect.setAttribute('height', '6.25')
+    rect.setAttribute('rx', '1.85')
     rect.setAttribute('fill', 'none')
     rect.setAttribute('stroke', 'currentColor')
-    rect.setAttribute('stroke-width', '1.5')
+    rect.setAttribute('stroke-width', '1.3')
     svg.appendChild(rect)
   }
 
