@@ -90,6 +90,14 @@ export function createRecentSessionsWidgetMeta(t: LaunchpadTranslateFn): Launchp
   }
 }
 
+function useFallbackSessions<T>(selector: (state: DshSessionListState) => T): T {
+  return selector(EMPTY_SESSIONS)
+}
+
+function useFallbackWorkspaces<T>(selector: (state: DshWorkspaceSnapshot) => T): T {
+  return selector(EMPTY_WORKSPACES)
+}
+
 /**
  * Adaptive Recent Sessions launcher widget backed by DSH's live Session & Workspace stores.
  */
@@ -106,8 +114,10 @@ export function RecentSessionsWidget({
   onStartNewChat,
 }: BuiltinRecentSessionsWidgetProps): React.ReactElement {
   const { t } = useLaunchpadLocale(localeService, slotT)
-  const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS
-  const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES
+  const useSessionsHook = useSessions ?? useFallbackSessions
+  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
+  const sessionsState = useSessionsHook((s) => s)
+  const workspacesState = useWorkspacesHook((s) => s)
 
   const limit = maxItemsForSpan(cols, rows)
   const isCompact = rows <= 1

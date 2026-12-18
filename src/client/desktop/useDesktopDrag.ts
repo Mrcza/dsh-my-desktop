@@ -311,8 +311,11 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     clickSuppression.reset()
   }, [clickSuppression])
 
+  const activeCleanupRef = useRef<(() => void) | null>(null)
+
   const resetAllDragState = useCallback(
     (restorePage: boolean): void => {
+      activeCleanupRef.current?.()
       clearTimers()
       const current = activeRef.current
       pendingRef.current = null
@@ -410,23 +413,14 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       const cur = activeRef.current
       if (!cur) return
 
-      if (direction !== null && (cur.mergeCandidate !== null || cur.armedMerge !== null)) {
-        const cleaned: ActiveDesktopDrag = {
-          ...cur,
-          pointerX: lastPointerRef.current.x,
-          pointerY: lastPointerRef.current.y,
-          mergeCandidate: null,
-          armedMerge: null,
-        }
-        activeRef.current = cleaned
-        setActiveDrag(cleaned)
-      }
-
-      if (cur.armedEdge !== direction) {
+      const shouldClearMerge =
+        direction !== null && (cur.mergeCandidate !== null || cur.armedMerge !== null)
+      if (shouldClearMerge || cur.armedEdge !== direction) {
         const updated: ActiveDesktopDrag = {
           ...cur,
           pointerX: lastPointerRef.current.x,
           pointerY: lastPointerRef.current.y,
+          ...(shouldClearMerge ? { mergeCandidate: null, armedMerge: null } : {}),
           armedEdge: direction,
         }
         activeRef.current = updated
@@ -560,12 +554,22 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
       // 1. Check left/right 48px edge-drag hotzones.
       const stageRect = optionsRef.current.stageRef.current?.getBoundingClientRect()
+      const basePages = baseLayoutRef.current.pages
+      const totalPages = basePages.length + (active.hasTempTrailingPage ? 1 : 0)
+      const currentPage = basePages[active.currentPageIndex]
+      const hasOtherContentOnPage =
+        (currentPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
+        active.sourceFolderId !== null
+      const canFlipRight =
+        active.currentPageIndex + 1 < totalPages ||
+        (!active.hasTempTrailingPage && hasOtherContentOnPage)
+
       let inEdgeZone = false
       if (stageRect && stageRect.width > EDGE_ZONE_WIDTH_PX * 3) {
         if (event.clientX <= stageRect.left + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
           armEdgeFlip('left')
           inEdgeZone = true
-        } else if (event.clientX >= stageRect.right - EDGE_ZONE_WIDTH_PX) {
+        } else if (canFlipRight && event.clientX >= stageRect.right - EDGE_ZONE_WIDTH_PX) {
           armEdgeFlip('right')
           inEdgeZone = true
         } else {
@@ -825,7 +829,11 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     return cleanup
   }, [handlePointerMove, handlePointerUp, resetAllDragState])
 
-  const activeCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (options.disabled && (activeRef.current || pendingRef.current)) {
+      cancelDrag()
+    }
+  }, [options.disabled, cancelDrag])
 
   useEffect(() => {
     return () => {

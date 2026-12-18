@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   DEFAULT_VISIBILITY_CONFIG,
+  classifyPluginSource,
   getVisibleApps,
   isAppVisible,
   mergePluginSources,
@@ -86,10 +87,10 @@ const SAMPLE_BUNDLES = [
   },
 ]
 
-test('mergePluginSources classifies A/B/C accurately, excludes launchpad & disabled bundles, and deduplicates panels', () => {
+test('mergePluginSources classifies A/B/C accurately, excludes launchpad, keeps disabled bundles last, and deduplicates panels', () => {
   const merged = mergePluginSources(SAMPLE_PANELS, SAMPLE_BUNDLES)
 
-  // Launchpad excluded, disabled bundle excluded, matched bundles NOT duplicated!
+  // Launchpad excluded, matched bundles NOT duplicated, disabled bundle kept at the very end!
   const ids = merged.map((app) => app.itemId)
   assert.deepEqual(ids, [
     toPanelItemId('plugins'),
@@ -97,38 +98,59 @@ test('mergePluginSources classifies A/B/C accurately, excludes launchpad & disab
     toPanelItemId('reader'),
     toBundleItemId('@local/dsh-theme-pack'),
     toBundleItemId('@local/dsh-mcp-bridge'),
+    toBundleItemId('@local/dsh-disabled-tool'),
   ])
 
   const byId = new Map(merged.map((app) => [app.itemId, app]))
 
   // Class A enriched with bundle packageName, iconUrl, description, settingsSectionId
+  // System plugin (`@deepseek-ai/...`) is hidden by default until opted in.
   const pluginsApp = byId.get('panel:plugins')
   assert.equal(pluginsApp.category, 'A')
-  assert.equal(pluginsApp.defaultVisible, true)
+  assert.equal(pluginsApp.source, 'system')
+  assert.equal(pluginsApp.enabled, true)
+  assert.equal(pluginsApp.defaultVisible, false)
   assert.equal(pluginsApp.packageName, '@deepseek-ai/dsh-client-ui-plugin-manager')
   assert.equal(pluginsApp.iconUrl, 'data:image/svg+xml;base64,PM')
 
   // Slug fallback enrichment when panel.module was absent
   const diskApp = byId.get('panel:disk-monitor')
   assert.equal(diskApp.category, 'A')
+  assert.equal(diskApp.source, 'marketplace')
+  assert.equal(diskApp.enabled, true)
+  assert.equal(diskApp.defaultVisible, true)
   assert.equal(diskApp.packageName, '@local/dsh-disk-monitor')
   assert.equal(diskApp.iconUrl, 'data:image/svg+xml;base64,DM')
 
   // rowModules match enriches reader Class A and prevents duplicate bundle entry
   const readerApp = byId.get('panel:reader')
   assert.equal(readerApp.category, 'A')
+  assert.equal(readerApp.source, 'marketplace')
+  assert.equal(readerApp.enabled, true)
+  assert.equal(readerApp.defaultVisible, true)
   assert.equal(readerApp.packageName, '@acme/reader-bundle')
   assert.equal(readerApp.settingsSectionId, 'reader-settings')
 
   // Class B: client/config UI bundle not in Class A
   const themeApp = byId.get('bundle:@local/dsh-theme-pack')
   assert.equal(themeApp.category, 'B')
+  assert.equal(themeApp.enabled, true)
   assert.equal(themeApp.defaultVisible, true)
 
   // Class C: pure backend bundle hidden by default
   const mcpApp = byId.get('bundle:@local/dsh-mcp-bridge')
   assert.equal(mcpApp.category, 'C')
+  assert.equal(mcpApp.enabled, true)
   assert.equal(mcpApp.defaultVisible, false)
+
+  // Disabled bundle: placed last, enabled: false, defaultVisible: false, never shown on desktop
+  const disabledApp = byId.get('bundle:@local/dsh-disabled-tool')
+  assert.equal(disabledApp.enabled, false)
+  assert.equal(disabledApp.defaultVisible, false)
+  assert.equal(
+    isAppVisible(disabledApp, { hiddenIds: [], shownBackgroundIds: [disabledApp.itemId] }),
+    false,
+  )
 })
 
 test('mergePluginSources gracefully degrades to Class A only when bundle source is unavailable', () => {
@@ -137,16 +159,18 @@ test('mergePluginSources gracefully degrades to Class A only when bundle source 
     merged.map((a) => a.itemId),
     ['panel:plugins', 'panel:disk-monitor', 'panel:reader'],
   )
-  assert.equal(merged.every((a) => a.category === 'A' && a.defaultVisible), true)
+  assert.equal(merged.every((a) => a.category === 'A'), true)
+  const byId = new Map(merged.map((a) => [a.itemId, a]))
+  assert.equal(byId.get('panel:plugins')?.defaultVisible, false)
+  assert.equal(byId.get('panel:reader')?.defaultVisible, true)
 })
 
-test('visibility rules hide opted-out A/B apps and reveal opted-in C apps', () => {
+test('visibility rules hide system & C apps by default, hide opted-out A/B apps, and reveal opted-in apps', () => {
   const merged = mergePluginSources(SAMPLE_PANELS, SAMPLE_BUNDLES)
   const defaultVis = getVisibleApps(merged, DEFAULT_VISIBILITY_CONFIG)
   assert.deepEqual(
     defaultVis.map((a) => a.itemId),
     [
-      'panel:plugins',
       'panel:disk-monitor',
       'panel:reader',
       'bundle:@local/dsh-theme-pack',
@@ -155,7 +179,7 @@ test('visibility rules hide opted-out A/B apps and reveal opted-in C apps', () =
 
   const customVisibility = {
     hiddenIds: ['panel:reader'],
-    shownBackgroundIds: ['bundle:@local/dsh-mcp-bridge'],
+    shownBackgroundIds: ['panel:plugins', 'bundle:@local/dsh-mcp-bridge'],
   }
   const customVis = getVisibleApps(merged, customVisibility)
   assert.deepEqual(
@@ -168,7 +192,10 @@ test('visibility rules hide opted-out A/B apps and reveal opted-in C apps', () =
     ],
   )
 
+  const plugins = merged.find((a) => a.itemId === 'panel:plugins')
   const mcp = merged.find((a) => a.itemId === 'bundle:@local/dsh-mcp-bridge')
+  assert.equal(isAppVisible(plugins, DEFAULT_VISIBILITY_CONFIG), false)
+  assert.equal(isAppVisible(plugins, customVisibility), true)
   assert.equal(isAppVisible(mcp, DEFAULT_VISIBILITY_CONFIG), false)
   assert.equal(isAppVisible(mcp, customVisibility), true)
 })
@@ -204,7 +231,11 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
     ],
   }
 
-  const reconciled = reconcileLayout(savedLayout, merged, DEFAULT_VISIBILITY_CONFIG)
+  const optInPluginsVis = {
+    hiddenIds: [],
+    shownBackgroundIds: ['panel:plugins'],
+  }
+  const reconciled = reconcileLayout(savedLayout, merged, optInPluginsVis)
   assert.equal(validateLayoutInvariants(reconciled).valid, true)
 
   const items = reconciled.pages[0].items
@@ -228,7 +259,7 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
   assert.deepEqual({ col: theme.col, row: theme.row }, { col: 3, row: 0 })
 
   // Optional registeredWidgetIds prunes unregistered widgets when explicitly supplied
-  const prunedWidgets = reconcileLayout(savedLayout, merged, DEFAULT_VISIBILITY_CONFIG, new Set(['other:widget']))
+  const prunedWidgets = reconcileLayout(savedLayout, merged, optInPluginsVis, new Set(['other:widget']))
   assert.equal(prunedWidgets.pages[0].items.some((i) => i.kind === 'widget'), false)
 })
 
@@ -237,6 +268,7 @@ test('reconcileLayout appends newly visible apps to a new page when last page is
     id: `app-${String(i).padStart(2, '0')}`,
     label: `App ${i}`,
     order: i,
+    module: `@local/app-${i}`,
   }))
   const apps = mergePluginSources(manyPanels, [])
   const fresh = resetLayoutToDefault(apps)
@@ -248,7 +280,7 @@ test('reconcileLayout appends newly visible apps to a new page when last page is
 
   // Add one more app onto page-1-full + page-2-has-3 -> lands on page-2 at (3,0)
   const moreApps = mergePluginSources(
-    [...manyPanels, { id: 'app-99', label: 'App 99', order: 99 }],
+    [...manyPanels, { id: 'app-99', label: 'App 99', order: 99, module: '@local/app-99' }],
     [],
   )
   const reconciled = reconcileLayout(fresh, moreApps)
@@ -256,4 +288,162 @@ test('reconcileLayout appends newly visible apps to a new page when last page is
   assert.equal(reconciled.pages.length, 2)
   const added = reconciled.pages[1].items.find((i) => i.itemId === 'panel:app-99')
   assert.deepEqual({ col: added.col, row: added.row }, { col: 3, row: 0 })
+})
+
+test('classifyPluginSource and mergePluginSources separate system vs marketplace (including local) plugins', () => {
+  assert.equal(
+    classifyPluginSource({ name: '@deepseek-ai/dsh-core', official: true, availability: 'installation' }),
+    'system',
+  )
+  assert.equal(
+    classifyPluginSource({ name: '@deepseek-ai/dsh-market-ext', official: true, availability: 'profile' }),
+    'marketplace',
+  )
+  assert.equal(
+    classifyPluginSource({ name: '@local/my-tool', official: false, availability: 'profile' }),
+    'marketplace',
+  )
+  assert.equal(classifyPluginSource(undefined, '@deepseek-ai/dsh-client-ui-skills'), 'system')
+  assert.equal(classifyPluginSource(undefined, '@local/dsh-disk-monitor'), 'marketplace')
+  assert.equal(classifyPluginSource(undefined, undefined), 'marketplace')
+
+  const merged = mergePluginSources(SAMPLE_PANELS, SAMPLE_BUNDLES)
+  const byId = new Map(merged.map((app) => [app.itemId, app]))
+  assert.equal(byId.get('panel:plugins')?.source, 'system')
+  assert.equal(byId.get('panel:disk-monitor')?.source, 'marketplace')
+  assert.equal(byId.get('panel:reader')?.source, 'marketplace')
+  assert.equal(byId.get('bundle:@local/dsh-theme-pack')?.source, 'marketplace')
+  assert.equal(byId.get('bundle:@local/dsh-mcp-bridge')?.source, 'marketplace')
+})
+
+test('mergePluginSources filters out uninstalled, missing, and internal untitled system bundles to match native Plugin Manager', () => {
+  const merged = mergePluginSources([], [
+    {
+      name: '@deepseek-ai/dsh-uninstalled-optional',
+      title: 'Optional Feature',
+      enabled: false,
+      installed: false,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: true,
+      hasClientModule: false,
+      hasConfigUi: true,
+      rowModules: ['@deepseek-ai/dsh-uninstalled-optional'],
+    },
+    {
+      name: '@deepseek-ai/dsh-client-internal-plumbing',
+      title: 'Client Internal Plumbing',
+      enabled: true,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: false,
+      hasClientModule: true,
+      hasConfigUi: false,
+      rowModules: ['@deepseek-ai/dsh-client-internal-plumbing'],
+    },
+    {
+      name: '@deepseek-ai/dsh-empty-rows',
+      title: 'Empty Rows',
+      enabled: true,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: true,
+      hasClientModule: false,
+      hasConfigUi: false,
+      rowModules: [],
+    },
+    {
+      name: '@local/missing-plugin',
+      title: 'Missing Plugin',
+      enabled: false,
+      installed: true,
+      official: false,
+      availability: 'missing',
+      hasMetaTitle: true,
+      hasClientModule: false,
+      hasConfigUi: false,
+      rowModules: ['@local/missing-plugin'],
+    },
+    {
+      name: '@deepseek-ai/dsh-mcp-client',
+      title: 'MCP Client',
+      enabled: true,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: true,
+      hasClientModule: false,
+      hasConfigUi: true,
+      rowModules: ['@deepseek-ai/dsh-mcp-client'],
+    },
+    {
+      name: '@deepseek-ai/dsh-disabled-official',
+      title: 'Disabled Official',
+      enabled: false,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: true,
+      hasClientModule: false,
+      hasConfigUi: true,
+      rowModules: ['@deepseek-ai/dsh-disabled-official'],
+    },
+    {
+      name: '@local/untitled-local-plugin',
+      title: 'Untitled Local Plugin',
+      enabled: true,
+      installed: true,
+      official: false,
+      availability: 'profile',
+      hasMetaTitle: false,
+      hasClientModule: true,
+      hasConfigUi: false,
+      rowModules: ['@local/untitled-local-plugin'],
+    },
+  ])
+
+  assert.deepEqual(
+    merged.map((app) => app.itemId),
+    [
+      'bundle:@deepseek-ai/dsh-mcp-client',
+      'bundle:@local/untitled-local-plugin',
+      'bundle:@deepseek-ai/dsh-disabled-official',
+    ],
+  )
+})
+
+test('mergePluginSources keeps official system bundles with hasConfigUi or settingsSectionId even without meta title', () => {
+  const merged = mergePluginSources([], [
+    {
+      name: '@deepseek-ai/dsh-config-only',
+      title: '',
+      enabled: true,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: false,
+      hasClientModule: false,
+      hasConfigUi: true,
+      rowModules: ['@deepseek-ai/dsh-config-only'],
+    },
+    {
+      name: '@deepseek-ai/dsh-settings-only',
+      title: '',
+      enabled: true,
+      installed: true,
+      official: true,
+      availability: 'installation',
+      hasMetaTitle: false,
+      hasClientModule: false,
+      hasConfigUi: false,
+      settingsSectionId: 'official-settings',
+      rowModules: ['@deepseek-ai/dsh-settings-only'],
+    },
+  ])
+  assert.deepEqual(
+    merged.map((app) => app.itemId),
+    ['bundle:@deepseek-ai/dsh-config-only', 'bundle:@deepseek-ai/dsh-settings-only'],
+  )
 })

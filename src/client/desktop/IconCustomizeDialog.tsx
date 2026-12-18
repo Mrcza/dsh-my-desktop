@@ -54,10 +54,15 @@ export function IconCustomizeDialog({
   // to the invoking app tile on close (with the hook's activeElement fallback).
   useFocusTrap(app !== null, formRef, { initialFocusRef: inputRef, restoreFocusRef: returnFocusRef })
 
+  const appId = app?.itemId ?? null
+  const currentOverrideRef = useRef(currentOverride)
+  currentOverrideRef.current = currentOverride
+
   useEffect(() => {
-    if (!app) return
-    setNameDraft(currentOverride?.customTitle ?? '')
-    setPaletteDraft(currentOverride?.paletteId)
+    if (!appId) return
+    const latestOverride = currentOverrideRef.current
+    setNameDraft(latestOverride?.customTitle ?? '')
+    setPaletteDraft(latestOverride?.paletteId)
     const timer = setTimeout(() => {
       const input = inputRef.current
       if (!input) return
@@ -71,7 +76,7 @@ export function IconCustomizeDialog({
     return () => {
       clearTimeout(timer)
     }
-  }, [app, currentOverride])
+  }, [appId])
 
   useEffect(() => {
     if (!app) return

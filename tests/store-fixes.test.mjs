@@ -511,3 +511,143 @@ test('dispose flushes pending dirty fields and removes lifecycle listeners', asy
   await sleep(10)
   assert.equal(mutateCalls.length, 1)
 })
+
+test('setAppsVisible toggles single and batch system/marketplace apps atomically and ignores disabled apps', () => {
+  const { store } = makeStoreHarness()
+  const apps = [
+    {
+      itemId: 'panel:plugins',
+      category: 'A',
+      source: 'system',
+      enabled: true,
+      title: 'Plugins',
+      panelId: 'plugins',
+      defaultVisible: false,
+      order: 0,
+    },
+    {
+      itemId: 'bundle:@local/theme',
+      category: 'B',
+      source: 'marketplace',
+      enabled: true,
+      title: 'Theme',
+      packageName: '@local/theme',
+      defaultVisible: true,
+      order: 10_000,
+    },
+    {
+      itemId: 'bundle:@local/mcp',
+      category: 'C',
+      source: 'marketplace',
+      enabled: true,
+      title: 'MCP',
+      packageName: '@local/mcp',
+      defaultVisible: false,
+      order: 20_000,
+    },
+    {
+      itemId: 'bundle:@local/disabled-tool',
+      category: 'B',
+      source: 'marketplace',
+      enabled: false,
+      title: 'Disabled Tool',
+      packageName: '@local/disabled-tool',
+      defaultVisible: false,
+      order: 30_000,
+    },
+  ]
+
+  // Show all (including default-hidden system & Class C apps) in one atomic call; disabled app is ignored.
+  store.setAppsVisible(apps, true)
+  let snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.deepEqual(snap.visibility.hiddenIds, [])
+  assert.deepEqual(snap.visibility.shownBackgroundIds, ['panel:plugins', 'bundle:@local/mcp'])
+  assert.equal(listAppOccurrences(snap.layout).length, 3)
+
+  // Calling show all again is a no-op with no duplicates.
+  store.setAppsVisible(apps, true)
+  snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.equal(listAppOccurrences(snap.layout).length, 3)
+
+  // Hide only the marketplace apps (Class B -> hiddenIds, Class C -> removed from shownBackgroundIds).
+  store.setAppsVisible(apps.slice(1), false)
+  snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.deepEqual(snap.visibility.hiddenIds, ['bundle:@local/theme'])
+  assert.deepEqual(snap.visibility.shownBackgroundIds, ['panel:plugins'])
+  assert.deepEqual(listAppOccurrences(snap.layout), ['panel:plugins'])
+
+  // Hide the system plugin -> removed from shownBackgroundIds and layout (never pollutes hiddenIds).
+  store.setAppsVisible([apps[0]], false)
+  snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.deepEqual(snap.visibility.hiddenIds, ['bundle:@local/theme'])
+  assert.deepEqual(snap.visibility.shownBackgroundIds, [])
+  assert.deepEqual(listAppOccurrences(snap.layout), [])
+  store.dispose()
+})
+
+test('hideApp on a !defaultVisible plugin removes it from shownBackgroundIds without polluting hiddenIds', () => {
+  const { store } = makeStoreHarness()
+  store.setBackgroundPluginShown('bundle:@local/mcp', true)
+  assert.deepEqual(store.getSnapshot().visibility.shownBackgroundIds, ['bundle:@local/mcp'])
+
+  store.hideApp('bundle:@local/mcp', 'Undo', 'hidden', { defaultVisible: false })
+  let snap = store.getSnapshot()
+  assert.deepEqual(snap.visibility.hiddenIds, [])
+  assert.deepEqual(snap.visibility.shownBackgroundIds, [])
+  assert.equal(listAppOccurrences(snap.layout).includes('bundle:@local/mcp'), false)
+
+  // Undo restores it back to shownBackgroundIds and desktop without touching hiddenIds.
+  snap.toast?.onUndo?.()
+  snap = store.getSnapshot()
+  assert.deepEqual(snap.visibility.hiddenIds, [])
+  assert.deepEqual(snap.visibility.shownBackgroundIds, ['bundle:@local/mcp'])
+  assert.equal(listAppOccurrences(snap.layout).includes('bundle:@local/mcp'), true)
+  store.dispose()
+})
+
+test('hideApp Undo does not resurrect a dissolved folder sibling that was also hidden in the meantime', () => {
+  const { store } = makeStoreHarness()
+  store.setLayout({
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          {
+            kind: 'folder',
+            itemId: 'folder:pair',
+            title: 'Pair',
+            col: 1,
+            row: 1,
+            children: ['panel:alpha', 'panel:beta'],
+          },
+        ],
+      },
+    ],
+  })
+
+  // Hide alpha -> folder dissolves so beta becomes top-level.
+  store.hideApp('panel:alpha', 'Undo', 'hidden alpha')
+  const undoAlpha = store.getSnapshot().toast?.onUndo
+  assert.equal(typeof undoAlpha, 'function')
+
+  // Before undoing alpha, user also hides beta.
+  store.hideApp('panel:beta', 'Undo', 'hidden beta')
+  assert.equal(store.getSnapshot().visibility.hiddenIds.includes('panel:beta'), true)
+  assert.deepEqual(listAppOccurrences(store.getSnapshot().layout), [])
+
+  // Now undo alpha: beta must NOT be resurrected as a ghost item inside a recreated folder!
+  undoAlpha()
+  const snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.equal(findItemLocation(snap.layout, 'folder:pair'), null)
+  assert.ok(findItemLocation(snap.layout, 'panel:alpha'))
+  assert.equal(listAppOccurrences(snap.layout).includes('panel:beta'), false)
+  assert.equal(snap.visibility.hiddenIds.includes('panel:beta'), true)
+  assert.equal(snap.visibility.hiddenIds.includes('panel:alpha'), false)
+  store.dispose()
+})

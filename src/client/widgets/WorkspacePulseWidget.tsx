@@ -70,6 +70,14 @@ export function createWorkspacePulseWidgetMeta(t: LaunchpadTranslateFn): Launchp
   }
 }
 
+function useFallbackSessions<T>(selector: (state: DshSessionListState) => T): T {
+  return selector(EMPTY_SESSIONS)
+}
+
+function useFallbackWorkspaces<T>(selector: (state: DshWorkspaceSnapshot) => T): T {
+  return selector(EMPTY_WORKSPACES)
+}
+
 /**
  * Adaptive Workspace & App overview dashboard widget exercising up to `4x3`.
  */
@@ -87,8 +95,10 @@ export function WorkspacePulseWidget({
   onStartNewChat,
 }: BuiltinWorkspacePulseWidgetProps): React.ReactElement {
   const { t, localeId } = useLaunchpadLocale(localeService, slotT)
-  const sessionsState = useSessions ? useSessions((s) => s) : EMPTY_SESSIONS
-  const workspacesState = useWorkspaces ? useWorkspaces((s) => s) : EMPTY_WORKSPACES
+  const useSessionsHook = useSessions ?? useFallbackSessions
+  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
+  const sessionsState = useSessionsHook((s) => s)
+  const workspacesState = useWorkspacesHook((s) => s)
   const installedAppCount = getInstalledAppCount ? getInstalledAppCount() : 0
   // DSH's common locale namespace owns `workspace.defaultName`; slotT falls
   // back to it automatically. Keep the widget's own locale table as fallback

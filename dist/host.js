@@ -321,14 +321,55 @@ function createWallpaperService(options = {}) {
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let disposed = false;
-  let writeQueue = Promise.resolve();
-  function withWriteLock(operation) {
-    const next = writeQueue.then(operation, operation);
-    writeQueue = next.then(
-      () => void 0,
-      () => void 0
-    );
-    return next;
+  let activeReaders = 0;
+  let activeWriter = false;
+  const pendingReaders = [];
+  const pendingWriters = [];
+  function flushLockWaiters() {
+    if (activeWriter) return;
+    if (pendingWriters.length > 0) {
+      if (activeReaders === 0) {
+        activeWriter = true;
+        const nextWriter = pendingWriters.shift();
+        nextWriter?.();
+      }
+      return;
+    }
+    while (pendingReaders.length > 0) {
+      activeReaders += 1;
+      const nextReader = pendingReaders.shift();
+      nextReader?.();
+    }
+  }
+  async function withReadLock(operation) {
+    if (activeWriter || pendingWriters.length > 0) {
+      await new Promise((resolveWait) => {
+        pendingReaders.push(resolveWait);
+      });
+    } else {
+      activeReaders += 1;
+    }
+    try {
+      return await operation();
+    } finally {
+      activeReaders -= 1;
+      flushLockWaiters();
+    }
+  }
+  async function withWriteLock(operation) {
+    if (activeWriter || activeReaders > 0) {
+      await new Promise((resolveWait) => {
+        pendingWriters.push(resolveWait);
+      });
+    } else {
+      activeWriter = true;
+    }
+    try {
+      return await operation();
+    } finally {
+      activeWriter = false;
+      flushLockWaiters();
+    }
   }
   async function readMetaStatus() {
     const metaPath = join(runtimeDir, META_FILENAME);
@@ -395,61 +436,42 @@ function createWallpaperService(options = {}) {
       throw fsError;
     }
   }
-  async function handleGetOrHead(request) {
-    const isHead = request.method === "HEAD";
-    const metaStatus = await readMetaStatus();
-    if (metaStatus.status === "none") {
-      if (defaultWallpaperPath !== null) {
-        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead);
-      }
-      return errorResponse(404, "not_found", { headOnly: isHead });
-    }
-    if (metaStatus.status === "invalid") {
-      return errorResponse(404, "not_found", { headOnly: isHead });
-    }
-    const meta = metaStatus.meta;
-    const imagePath = resolveContainedPath(runtimeDir, meta.filename);
-    if (imagePath === null) {
-      return errorResponse(404, "not_found", { headOnly: isHead });
-    }
-    const url = new URL(request.url);
-    const versionParam = url.searchParams.get("v");
-    const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
-    let etag = `"${meta.sha256}"`;
-    let actualSize;
-    let bytes = null;
-    try {
-      const info = await lstat(imagePath);
-      if (!info.isFile()) {
+  function handleGetOrHead(request) {
+    return withReadLock(async () => {
+      const isHead = request.method === "HEAD";
+      const metaStatus = await readMetaStatus();
+      if (metaStatus.status === "none") {
+        if (defaultWallpaperPath !== null) {
+          return serveDefaultWallpaper(request, defaultWallpaperPath, isHead);
+        }
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
-      if (info.size > maxBytes) {
-        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      if (metaStatus.status === "invalid") {
+        return errorResponse(404, "not_found", { headOnly: isHead });
       }
-      if (isHead) {
-        actualSize = info.size;
-      } else {
-        if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-          return new Response(null, {
-            status: 304,
-            headers: {
-              ETag: etag,
-              "Cache-Control": cacheControl,
-              "X-Content-Type-Options": "nosniff"
-            }
-          });
+      const meta = metaStatus.meta;
+      const imagePath = resolveContainedPath(runtimeDir, meta.filename);
+      if (imagePath === null) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      const url = new URL(request.url);
+      const versionParam = url.searchParams.get("v");
+      const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
+      let etag = `"${meta.sha256}"`;
+      let actualSize;
+      let bytes = null;
+      try {
+        const info = await lstat(imagePath);
+        if (!info.isFile()) {
+          return errorResponse(404, "not_found", { headOnly: isHead });
         }
-        const buf = await readFile(imagePath);
-        actualSize = buf.byteLength;
-        if (actualSize > maxBytes) {
-          return errorResponse(413, "file_too_large", { maxBytes });
+        if (info.size > maxBytes) {
+          return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
         }
-        const copy = new Uint8Array(buf.byteLength);
-        copy.set(buf);
-        bytes = copy;
-        if (actualSize !== meta.size) {
-          etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
-          if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+        if (isHead) {
+          actualSize = info.size;
+        } else {
+          if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
             return new Response(null, {
               status: 304,
               headers: {
@@ -459,37 +481,58 @@ function createWallpaperService(options = {}) {
               }
             });
           }
+          const buf = await readFile(imagePath);
+          actualSize = buf.byteLength;
+          if (actualSize > maxBytes) {
+            return errorResponse(413, "file_too_large", { maxBytes });
+          }
+          const copy = new Uint8Array(buf.byteLength);
+          copy.set(buf);
+          bytes = copy;
+          if (actualSize !== meta.size) {
+            etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
+            if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+              return new Response(null, {
+                status: 304,
+                headers: {
+                  ETag: etag,
+                  "Cache-Control": cacheControl,
+                  "X-Content-Type-Options": "nosniff"
+                }
+              });
+            }
+          }
         }
-      }
-    } catch (fsError) {
-      if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
-        return errorResponse(404, "not_found", { headOnly: isHead });
-      }
-      throw fsError;
-    }
-    if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-      return new Response(null, {
-        status: 304,
-        headers: {
-          ETag: etag,
-          "Cache-Control": cacheControl,
-          "X-Content-Type-Options": "nosniff"
+      } catch (fsError) {
+        if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
+          return errorResponse(404, "not_found", { headOnly: isHead });
         }
-      });
-    }
-    const headers = {
-      "Content-Type": meta.mime,
-      "Content-Length": String(actualSize),
-      ETag: etag,
-      "Cache-Control": cacheControl,
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "sandbox; default-src 'none'",
-      "X-Launchpad-Wallpaper-Source": "custom"
-    };
-    if (isHead) {
-      return new Response(null, { status: 200, headers });
-    }
-    return new Response(bytes, { status: 200, headers });
+        throw fsError;
+      }
+      if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            "Cache-Control": cacheControl,
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+      const headers = {
+        "Content-Type": meta.mime,
+        "Content-Length": String(actualSize),
+        ETag: etag,
+        "Cache-Control": cacheControl,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "X-Launchpad-Wallpaper-Source": "custom"
+      };
+      if (isHead) {
+        return new Response(null, { status: 200, headers });
+      }
+      return new Response(bytes, { status: 200, headers });
+    });
   }
   async function extractUploadedPayload(request) {
     const rawContentType = request.headers.get("content-type") ?? "";
@@ -664,13 +707,13 @@ function createWallpaperService(options = {}) {
     if (disposed) {
       return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
     }
-    await withWriteLock(async () => {
-      if (disposed) return;
+    const deleted = await withWriteLock(async () => {
+      if (disposed) return false;
       let entries;
       try {
         entries = await readdir(runtimeDir);
       } catch (readdirError) {
-        if (isErrnoCode(readdirError, "ENOENT")) return;
+        if (isErrnoCode(readdirError, "ENOENT")) return true;
         throw readdirError;
       }
       await Promise.all(
@@ -678,7 +721,11 @@ function createWallpaperService(options = {}) {
           (entry) => entry === META_FILENAME || CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry) || CLEANABLE_TEMP_PATTERN.test(entry)
         ).map((target) => rm(join(runtimeDir, target), { force: true }))
       );
+      return true;
     });
+    if (!deleted) {
+      return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+    }
     return jsonResponse({ ok: true }, 200);
   }
   return {
@@ -709,7 +756,7 @@ function createWallpaperService(options = {}) {
           return errorResponse(499, "internal_error", { message: "Request aborted." });
         }
         return errorResponse(500, "internal_error", {
-          message: error instanceof Error ? error.message : "Unexpected wallpaper service error."
+          message: "Unexpected wallpaper service error."
         });
       }
     },

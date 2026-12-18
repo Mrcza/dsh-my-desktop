@@ -102,9 +102,15 @@ export interface LaunchpadStore {
   reconcileWithApps(apps: readonly DiscoveredApp[], options?: ReconcileOptions): void
   resetLayout(apps: readonly DiscoveredApp[]): void
 
-  hideApp(itemId: string, undoLabel: string, hiddenText: string): void
+  hideApp(
+    itemId: string,
+    undoLabel: string,
+    hiddenText: string,
+    options?: { readonly defaultVisible?: boolean },
+  ): void
   restoreApp(itemId: string): void
   setBackgroundPluginShown(itemId: string, shown: boolean): void
+  setAppsVisible(apps: readonly DiscoveredApp[], shown: boolean): void
   setIconOverride(itemId: string, override: IconOverride | null): void
   addWidget(widgetId: string, size: WidgetSize, pageIndex?: number): string
   resizeWidget(itemId: string, newSize: WidgetSize): void
@@ -293,6 +299,7 @@ function restoreHiddenAppLayout(
   current: DesktopLayoutV1,
   previous: DesktopLayoutV1,
   itemId: string,
+  currentlyHiddenIds: ReadonlySet<string> = new Set(),
 ): DesktopLayoutV1 {
   const containing = findContainingTopLevelItem(previous, itemId)
   if (!containing) return current
@@ -310,14 +317,12 @@ function restoreHiddenAppLayout(
   if (containing.item.kind !== 'folder') return current
 
   const prevFolder = containing.item
-  const affectedIds = new Set(prevFolder.children)
-  affectedIds.add(itemId)
   const currentFolderLoc = findItemLocation(current, prevFolder.itemId)
   if (currentFolderLoc && currentFolderLoc.item.kind === 'folder') {
     // The original folder still exists: keep its surviving children in order,
-    // remove only stale copies of the affected apps elsewhere, then insert the
-    // hidden app back at its previous index.
-    const cleaned = stripAppOccurrences(current, affectedIds, prevFolder.itemId)
+    // remove only stale copies of the restored app elsewhere, then insert the
+    // restored app back at its previous index.
+    const cleaned = stripAppOccurrences(current, new Set([itemId]), prevFolder.itemId)
     const cleanedFolderLoc = findItemLocation(cleaned, prevFolder.itemId)
     if (!cleanedFolderLoc || cleanedFolderLoc.item.kind !== 'folder') return cleaned
     if (cleanedFolderLoc.item.children.includes(itemId)) return cleaned
@@ -344,15 +349,32 @@ function restoreHiddenAppLayout(
   }
 
   // The folder dissolved when its remaining child became a top-level app.
-  // Remove every current occurrence of the original children (top-level or
-  // inside any folder, e.g. a sibling the user dragged elsewhere) before
-  // restoring the folder so no app can exist in two places at once.
-  const cleaned = stripAppOccurrences(current, affectedIds)
+  // Only include siblings that are not currently hidden and still exist on the
+  // desktop so Undo never resurrects an already-hidden sibling as a ghost item.
+  const survivingChildren = dedupeAppIds(prevFolder.children).filter(
+    (childId) =>
+      childId === itemId ||
+      (!currentlyHiddenIds.has(childId) && isAppPresentAnywhere(current, childId)),
+  )
+  if (survivingChildren.length <= 1) {
+    if (isAppPresentAnywhere(current, itemId)) return current
+    return pruneEmptyTrailingPages(
+      placeItemWithReflow(
+        current,
+        containing.pageIndex,
+        { kind: 'app', itemId, col: prevFolder.col, row: prevFolder.row },
+        prevFolder.col,
+        prevFolder.row,
+      ),
+    )
+  }
+
+  const cleaned = stripAppOccurrences(current, new Set(survivingChildren))
   return pruneEmptyTrailingPages(
     placeItemWithReflow(
       cleaned,
       containing.pageIndex,
-      { ...prevFolder, children: dedupeAppIds(prevFolder.children) },
+      { ...prevFolder, children: survivingChildren },
       prevFolder.col,
       prevFolder.row,
     ),
@@ -401,6 +423,7 @@ export function createLaunchpadStore(
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let toastTimer: ReturnType<typeof setTimeout> | null = null
   let pendingWrites = 0
+  let flushImmediateQueued = false
   let toastSeq = 0
   let disposed = false
 
@@ -417,11 +440,17 @@ export function createLaunchpadStore(
 
   const flushDirtyFields = async (): Promise<void> => {
     if (disposed || !form || dirtyFields.size === 0) return
+    // Serialize concurrent flushes so out-of-order Host writes cannot clobber newer edits.
+    if (pendingWrites > 0) {
+      flushImmediateQueued = true
+      return
+    }
 
     const fieldsToWrite = [...dirtyFields]
     dirtyFields.clear()
 
     const serialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
+    const preWriteHostSnap = form.getSnapshot()
     pendingWrites += 1
     let accepted = true
     try {
@@ -444,6 +473,8 @@ export function createLaunchpadStore(
       accepted = false
     } finally {
       pendingWrites = Math.max(0, pendingWrites - 1)
+      const runImmediate = flushImmediateQueued
+      flushImmediateQueued = false
       if (!disposed) {
         if (!accepted) {
           // Keep the optimistic local state and requeue the failed fields so
@@ -458,8 +489,14 @@ export function createLaunchpadStore(
         }
         if (accepted) {
           if (dirtyFields.size > 0) {
-            scheduleFlush()
-          } else if (pendingWrites === 0) {
+            if (runImmediate) {
+              void flushDirtyFields()
+            } else {
+              scheduleFlush()
+            }
+          } else if (pendingWrites === 0 && form.getSnapshot() !== preWriteHostSnap) {
+            // Only adopt if the Host actually published a newer snapshot during the write;
+            // reading back an unchanged pre-write snapshot would roll back the just-saved edit.
             adoptFromHost()
           }
         }
@@ -492,23 +529,41 @@ export function createLaunchpadStore(
     patch: Partial<LaunchpadStoreState>,
     changedFields: readonly (keyof LaunchpadHostConfig)[],
   ): void => {
+    const prevSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
     const nextLayout = patch.layout ?? state.layout
     const nextPageIndex =
       patch.activePageIndex !== undefined
         ? clampPageIndex(patch.activePageIndex, nextLayout)
         : clampPageIndex(state.activePageIndex, nextLayout)
 
-    state = {
+    const nextState: LaunchpadStoreState = {
       ...state,
       ...patch,
       activePageIndex: nextPageIndex,
     }
-    writeWarmSnapshot(storage, extractConfigSnapshot(state))
-    for (const field of changedFields) {
-      dirtyFields.add(field)
+    const nextSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(nextState))
+    const effectiveChangedFields = changedFields.filter(
+      (field) => prevSerialized[field] !== nextSerialized[field],
+    )
+    const uiStateChanged =
+      nextState.activePageIndex !== state.activePageIndex ||
+      nextState.wallpaperMissing !== state.wallpaperMissing
+
+    if (effectiveChangedFields.length === 0 && !uiStateChanged) {
+      return
+    }
+
+    state = nextState
+    if (effectiveChangedFields.length > 0) {
+      writeWarmSnapshot(storage, extractConfigSnapshot(state))
+      for (const field of effectiveChangedFields) {
+        dirtyFields.add(field)
+      }
     }
     emit()
-    scheduleFlush()
+    if (effectiveChangedFields.length > 0) {
+      scheduleFlush()
+    }
   }
 
   const adoptFromHost = (): void => {
@@ -674,7 +729,12 @@ export function createLaunchpadStore(
     setLayout(nextLayout, nextPageIndex) {
       const prevJson = serializeLayoutJson(state.layout)
       const nextJson = serializeLayoutJson(nextLayout)
-      if (prevJson === nextJson && nextPageIndex === undefined) return
+      if (prevJson === nextJson) {
+        if (nextPageIndex !== undefined) {
+          store.setActivePageIndex(nextPageIndex)
+        }
+        return
+      }
       commitLocalChange(
         {
           layout: nextLayout,
@@ -708,8 +768,9 @@ export function createLaunchpadStore(
         let nextLayout = state.layout
         let added = false
         for (const app of apps) {
+          if (!app.enabled) continue
           if (hiddenSet.has(app.itemId)) continue
-          if (app.category === 'C' && !shownBgSet.has(app.itemId)) continue
+          if (!app.defaultVisible && !shownBgSet.has(app.itemId)) continue
           if (presentAppIds.has(app.itemId)) continue
           presentAppIds.add(app.itemId)
           nextLayout = placeItemInFirstFreeSlot(nextLayout, {
@@ -746,13 +807,22 @@ export function createLaunchpadStore(
       commitLocalChange({ layout: fresh, activePageIndex: 0 }, ['layoutJson'])
     },
 
-    hideApp(itemId, undoLabel, hiddenText) {
+    hideApp(itemId, undoLabel, hiddenText, hideOptions) {
       const prevLayout = state.layout
       const prevVisibility = state.visibility
+      const isNonDefaultVisible =
+        hideOptions?.defaultVisible === false ||
+        (hideOptions?.defaultVisible === undefined &&
+          prevVisibility.shownBackgroundIds.includes(itemId))
 
-      const nextHidden = prevVisibility.hiddenIds.includes(itemId)
-        ? prevVisibility.hiddenIds
-        : [...prevVisibility.hiddenIds, itemId]
+      // Keep hiddenIds semantics aligned with setAppsVisible: hiding a
+      // `!defaultVisible` plugin removes it from `shownBackgroundIds` without
+      // polluting `hiddenIds`.
+      const nextHidden = isNonDefaultVisible
+        ? prevVisibility.hiddenIds.filter((id) => id !== itemId)
+        : prevVisibility.hiddenIds.includes(itemId)
+          ? prevVisibility.hiddenIds
+          : [...prevVisibility.hiddenIds, itemId]
       const nextShownBg = prevVisibility.shownBackgroundIds.filter((id) => id !== itemId)
       const nextVisibility: VisibilityConfig = {
         hiddenIds: nextHidden,
@@ -770,15 +840,24 @@ export function createLaunchpadStore(
         tone: 'neutral',
         undoLabel,
         onUndo: () => {
-          const restoredLayout = restoreHiddenAppLayout(state.layout, prevLayout, itemId)
+          const currentlyHidden = new Set(state.visibility.hiddenIds)
+          currentlyHidden.delete(itemId)
+          const restoredLayout = restoreHiddenAppLayout(
+            state.layout,
+            prevLayout,
+            itemId,
+            currentlyHidden,
+          )
           const shownSet = new Set(state.visibility.shownBackgroundIds)
-          if (prevVisibility.shownBackgroundIds.includes(itemId)) shownSet.add(itemId)
-          const nextVisibility: VisibilityConfig = {
+          if (prevVisibility.shownBackgroundIds.includes(itemId) || isNonDefaultVisible) {
+            shownSet.add(itemId)
+          }
+          const restoredVisibility: VisibilityConfig = {
             hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
             shownBackgroundIds: [...shownSet],
           }
           commitLocalChange(
-            { layout: restoredLayout, visibility: nextVisibility },
+            { layout: restoredLayout, visibility: restoredVisibility },
             ['layoutJson', 'visibilityJson'],
           )
           dismissToast()
@@ -830,6 +909,58 @@ export function createLaunchpadStore(
         : removeAppEverywhere(state.layout, itemId)
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
+        ['layoutJson', 'visibilityJson'],
+      )
+    },
+
+    setAppsVisible(targetApps, shown) {
+      if (targetApps.length === 0) return
+      const hiddenSet = new Set(state.visibility.hiddenIds)
+      const shownBgSet = new Set(state.visibility.shownBackgroundIds)
+      let nextLayout = state.layout
+
+      for (const app of targetApps) {
+        if (!app.enabled) continue
+        if (shown) {
+          hiddenSet.delete(app.itemId)
+          if (!app.defaultVisible) {
+            shownBgSet.add(app.itemId)
+          }
+          if (!isAppPresentAnywhere(nextLayout, app.itemId)) {
+            nextLayout = placeItemInFirstFreeSlot(nextLayout, {
+              kind: 'app',
+              itemId: app.itemId,
+              col: 0,
+              row: 0,
+            })
+          }
+        } else {
+          if (!app.defaultVisible) {
+            shownBgSet.delete(app.itemId)
+            hiddenSet.delete(app.itemId)
+          } else {
+            hiddenSet.add(app.itemId)
+          }
+          nextLayout = removeAppEverywhere(nextLayout, app.itemId)
+        }
+      }
+
+      const nextHidden = [...hiddenSet]
+      const nextShownBg = [...shownBgSet]
+      const visibilityChanged =
+        nextHidden.length !== state.visibility.hiddenIds.length ||
+        nextShownBg.length !== state.visibility.shownBackgroundIds.length ||
+        nextHidden.some((id, index) => id !== state.visibility.hiddenIds[index]) ||
+        nextShownBg.some((id, index) => id !== state.visibility.shownBackgroundIds[index])
+      const layoutChanged =
+        serializeLayoutJson(nextLayout) !== serializeLayoutJson(state.layout)
+
+      if (!visibilityChanged && !layoutChanged) return
+      commitLocalChange(
+        {
+          layout: nextLayout,
+          visibility: { hiddenIds: nextHidden, shownBackgroundIds: nextShownBg },
+        },
         ['layoutJson', 'visibilityJson'],
       )
     },

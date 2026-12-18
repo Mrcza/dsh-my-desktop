@@ -849,4 +849,55 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       await new Promise((resolveClose) => server.close(resolveClose))
     }
   })
+
+  it('coordinates concurrent GET/HEAD with POST/DELETE via RW lock, returns 503 on disposed DELETE, and sanitizes 500 errors', async () => {
+    const runtimeDir = await makeTempRuntimeDir()
+    const service = createWallpaperService({ runtimeDir })
+
+    // 1. Seed initial PNG, then issue concurrent GET/HEAD/POST/DELETE operations.
+    const png1 = makePng(64)
+    const jpg2 = makeJpeg(64)
+    assert.equal(
+      (await service.handleRequest(
+        new Request(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png1 }),
+      )).status,
+      200,
+    )
+
+    const results = await Promise.all([
+      service.handleRequest(new Request(`${BASE_URL}?v=1`, { method: 'GET' })),
+      service.handleRequest(new Request(`${BASE_URL}?v=1`, { method: 'HEAD' })),
+      service.handleRequest(
+        new Request(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: jpg2 }),
+      ),
+      service.handleRequest(new Request(`${BASE_URL}?v=2`, { method: 'GET' })),
+    ])
+    for (const res of results) {
+      assert.equal(res.status, 200)
+    }
+    // Every GET response's body must match its own ETag (no torn meta/image read).
+    for (const idx of [0, 3]) {
+      const etag = results[idx].headers.get('etag')
+      const body = new Uint8Array(await results[idx].arrayBuffer())
+      assert.equal(etag, `"${sha256Hex(body)}"`)
+    }
+
+    // 2. Sanitized 500 error never leaks host filesystem paths.
+    const badRootFile = join(runtimeDir, 'not-a-directory')
+    await writeFile(badRootFile, 'block-mkdir')
+    const brokenService = createWallpaperService({ runtimeDir: join(badRootFile, 'nested') })
+    const errRes = await brokenService.handleRequest(
+      new Request(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: makePng(16) }),
+    )
+    assert.equal(errRes.status, 500)
+    const errBody = await errRes.json()
+    assert.equal(errBody.error, 'internal_error')
+    assert.equal(errBody.message, 'Unexpected wallpaper service error.')
+    assert.equal(errBody.message.includes(runtimeDir), false)
+
+    // 3. DELETE after dispose returns 503 (never 200).
+    service.dispose()
+    const delAfterDispose = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    assert.equal(delAfterDispose.status, 503)
+  })
 })

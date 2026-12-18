@@ -284,6 +284,7 @@ export function ShortcutRecorder({
     const held = new Set<string>()
 
     const resetCapture = (): void => {
+      composing = false
       pending = null
       held.clear()
       blocked = false
@@ -375,6 +376,18 @@ export function ShortcutRecorder({
           modifiers,
         }
         const described = shortcuts.describeBinding(rawCandidate)
+        if (described.issue !== null || described.binding === null) {
+          pending = null
+          blocked = desktopChords
+          if (mountedRef.current) {
+            setLivePreviewKeys([])
+          }
+          showFeedback(
+            described.issue !== null ? issueMessage(described.issue, t) : t('shortcut.invalidKey'),
+            'error',
+          )
+          return
+        }
         pending = described.binding
         if (mountedRef.current) {
           setLivePreviewKeys(described.keys)

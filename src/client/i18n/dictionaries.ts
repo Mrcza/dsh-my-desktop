@@ -186,7 +186,15 @@ export const ZH_DICTIONARY = {
 
   // Desktop manager
   'manager.title': '管理桌面',
-  'manager.subtitle': '恢复已隐藏应用、管理纯后台插件入口或重置默认布局',
+  'manager.subtitle': '按系统插件与市场插件（含自建）管理桌面展示，或重置默认布局',
+  'manager.systemTab': '系统插件',
+  'manager.marketplaceTab': '市场插件',
+  'manager.systemEmpty': '暂未发现系统插件',
+  'manager.marketplaceEmpty': '暂未发现市场或自建插件',
+  'manager.showAllOnDesktop': '在桌面展示全部',
+  'manager.shownCount': '已展示 {shown} / {total}',
+  'manager.disabledBadge': '已停用',
+  'manager.disabledPluginNotice': '请先在插件设置中开启此插件功能',
   'manager.hiddenTab': '已隐藏应用',
   'manager.backgroundTab': '后台插件',
   'manager.hiddenEmpty': '当前没有被隐藏的应用',
@@ -388,7 +396,15 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
 
   // Desktop manager
   'manager.title': 'Manage desktop',
-  'manager.subtitle': 'Restore hidden apps, surface background plugins, or reset your default layout',
+  'manager.subtitle': 'Manage system and marketplace/local plugins on your desktop, or reset your layout',
+  'manager.systemTab': 'System plugins',
+  'manager.marketplaceTab': 'Marketplace plugins',
+  'manager.systemEmpty': 'No system plugins discovered',
+  'manager.marketplaceEmpty': 'No marketplace or local plugins discovered',
+  'manager.showAllOnDesktop': 'Show all on desktop',
+  'manager.shownCount': '{shown} / {total} shown',
+  'manager.disabledBadge': 'Disabled',
+  'manager.disabledPluginNotice': 'Please enable this plugin in Plugin Settings first',
   'manager.hiddenTab': 'Hidden apps',
   'manager.backgroundTab': 'Background plugins',
   'manager.hiddenEmpty': 'No hidden apps',

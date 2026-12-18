@@ -242,9 +242,28 @@ export async function commitShortcutBindingTransaction(
     return { ...outcome, operations, nextDisplaced, ledgerStatus: 'saved' }
   }
 
+  const failedRollbackIds = new Set(outcome.rollbackFailures.map((f) => f.commandId))
+  let ledgerToRestore: readonly DisplacedShortcutRecord[] = input.displaced
+  if (failedRollbackIds.size > 0) {
+    const liveBindings = new Map<string, NormalizedBinding | null>()
+    for (const entry of input.shortcuts.catalog.getSnapshot()) {
+      liveBindings.set(entry.id, entry.binding)
+    }
+    const existingIds = new Set(input.displaced.map((record) => record.commandId))
+    const retainedFromNext = nextDisplaced.filter((record) => {
+      if (existingIds.has(record.commandId)) return false
+      if (!failedRollbackIds.has(record.commandId)) return false
+      const liveBinding = liveBindings.get(record.commandId)
+      return liveBinding === undefined || liveBinding === null
+    })
+    if (retainedFromNext.length > 0) {
+      ledgerToRestore = [...input.displaced, ...retainedFromNext]
+    }
+  }
+
   let ledgerStatus: ShortcutCommitLedgerStatus = 'restored'
   try {
-    input.onSaveDisplacedShortcuts(input.displaced)
+    input.onSaveDisplacedShortcuts(ledgerToRestore)
   } catch {
     ledgerStatus = 'restore-failed'
   }
@@ -392,9 +411,12 @@ export async function restoreDisplacedShortcutsOnDispose(
       remaining.push(record)
       continue
     }
+    const restoreOperation: ShortcutEditOp = record.wasModified
+      ? { type: 'set', id: record.commandId, binding: cloneNormalizedBinding(previousBinding) }
+      : { type: 'reset', id: record.commandId }
     const attempt = await applyEditWithStaleRetry(
       shortcuts,
-      { type: 'set', id: record.commandId, binding: cloneNormalizedBinding(previousBinding) },
+      restoreOperation,
       revision,
     )
     revision = attempt.revision

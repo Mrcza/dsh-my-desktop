@@ -357,8 +357,10 @@ export function FolderModal({
       const pointerId = 'pointerId' in event ? (event as PointerEvent).pointerId : undefined
       const active = dragRef.current
       const pending = pendingRef.current
-      if (active && pointerId !== active.pointerId) return
-      if (!active && pending && pointerId !== pending.pointerId) return
+      if (pointerId !== undefined) {
+        if (active && pointerId !== active.pointerId) return
+        if (!active && pending && pointerId !== pending.pointerId) return
+      }
       const wasDragging = active !== null
       stopInternalDrag()
       if (wasDragging && event.type === 'pointerup') {

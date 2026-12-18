@@ -181,3 +181,61 @@ test('static worst-case WCAG check: 0.93 light / 0.90 dark glass keeps secondary
     )
   }
 })
+
+const launchpadCss = readFileSync(
+  new URL('../src/client/styles/launchpad.css', import.meta.url),
+  'utf8',
+)
+
+test('Phase 0 CSS cascade: z-index hierarchy, rim token split, modal header scoping, pulse 2x1 clearance, dark selectors', () => {
+  const menuZ = Number(launchpadCss.match(/\.dsh-lp-context-menu\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
+  const ghostZ = Number(launchpadCss.match(/\.dsh-lp-drag-ghost\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
+  const modalZ = Number(css.match(/\.dsh-lp-modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
+  const drawerZ = Number(css.match(/\.dsh-lp-drawer-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1])
+  const spotlightZ = Number(
+    css.match(/\.dsh-lp-spotlight-backdrop\s*\{[^}]*z-index:\s*(\d+)/u)?.[1],
+  )
+  assert.ok(menuZ > modalZ, `context menu z-index (${menuZ}) must exceed modal backdrop (${modalZ})`)
+  assert.ok(menuZ > drawerZ, `context menu z-index (${menuZ}) must exceed drawer backdrop (${drawerZ})`)
+  assert.ok(
+    menuZ > spotlightZ,
+    `context menu z-index (${menuZ}) must exceed spotlight backdrop (${spotlightZ})`,
+  )
+  assert.ok(ghostZ > menuZ, `drag ghost z-index (${ghostZ}) must exceed context menu (${menuZ})`)
+
+  assert.doesNotMatch(css, /--lp-glass-rim\s*:/u)
+  assert.match(css, /--lp-glass-rim-shadow\s*:/u)
+  assert.match(launchpadCss, /--lp-glass-rim\s*:/u)
+
+  assert.match(css, /\.dsh-lp-modal\s*>\s*\.dsh-lp-modal-header\s*\{/u)
+  assert.doesNotMatch(css, /(?:^|\n)\.dsh-lp-modal-header\s*\{/u)
+
+  const pulse2x1 = css.match(/\.dsh-lp-pulse--2x1\s*\{([^}]*)\}/u)?.[1] ?? ''
+  assert.match(pulse2x1, /padding:\s*12px\s+48px\s+12px\s+16px;/u)
+
+  assert.match(launchpadCss, /--lp-ink:\s*var\([^,]+,\s*#f8fafc\)/u)
+  assert.match(launchpadCss, /--lp-ink-muted:\s*var\([^,]+,\s*#94a3b8\)/u)
+  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-lp-widget-card/u)
+  assert.match(css, /body\[data-ds-dark-theme\]\s+\.dsh-lp-modal-backdrop/u)
+})
+
+test('Phase 0 React Rules of Hooks: built-in widgets never invoke hooks conditionally', () => {
+  const widgetFiles = [
+    '../src/client/widgets/ClockWidget.tsx',
+    '../src/client/widgets/RecentSessionsWidget.tsx',
+    '../src/client/widgets/WorkspacePulseWidget.tsx',
+  ]
+  for (const relPath of widgetFiles) {
+    const src = readFileSync(new URL(relPath, import.meta.url), 'utf8')
+    assert.doesNotMatch(
+      src,
+      /\?\s*use(?:PanelInfo|Sessions|Workspaces)\(/u,
+      `${relPath} must not call hooks conditionally via ternary`,
+    )
+    assert.doesNotMatch(
+      src,
+      /use(?:PanelInfo|Sessions|Workspaces)\?\.\(/u,
+      `${relPath} must not call hooks via optional chaining`,
+    )
+  }
+})

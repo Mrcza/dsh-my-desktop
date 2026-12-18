@@ -25,7 +25,7 @@
   --lp-glass-bg-hover: rgba(15, 23, 42, 0.08);
   --lp-glass-border: rgba(15, 23, 42, 0.1);
   --lp-glass-border-strong: rgba(15, 23, 42, 0.18);
-  --lp-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --lp-glass-rim-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
   --lp-shadow-card: 0 10px 28px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.05);
   --lp-shadow-float: 0 24px 64px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.08);
   --lp-ink-primary: var(--dsw-alias-label-primary, #111827);
@@ -56,6 +56,12 @@
 [data-color-scheme='dark'].dsh-lp-settings,
 [data-color-scheme='dark'].dsh-lp-shortcut-card,
 [data-color-scheme='dark'].dsh-lp-wp-controls,
+body[data-ds-dark-theme] .dsh-lp-widget-card,
+body[data-ds-dark-theme] .dsh-lp-widget-menu,
+body[data-ds-dark-theme] .dsh-lp-drawer-backdrop,
+body[data-ds-dark-theme] .dsh-lp-modal-backdrop,
+body[data-ds-dark-theme] .dsh-lp-spotlight-dock,
+body[data-ds-dark-theme] .dsh-lp-spotlight-backdrop,
 body[data-ds-dark-theme] .dsh-lp-settings,
 body[data-ds-dark-theme] .dsh-lp-shortcut-card,
 body[data-ds-dark-theme] .dsh-lp-wp-controls {
@@ -65,7 +71,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   --lp-glass-bg-hover: rgba(255, 255, 255, 0.11);
   --lp-glass-border: rgba(255, 255, 255, 0.12);
   --lp-glass-border-strong: rgba(255, 255, 255, 0.22);
-  --lp-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --lp-glass-rim-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --lp-shadow-card: 0 14px 36px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
   --lp-shadow-float: 0 28px 72px rgba(0, 0, 0, 0.56), 0 8px 24px rgba(0, 0, 0, 0.32);
   --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);
@@ -357,7 +363,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   corner-shape: superellipse(2);
   background: var(--lp-glass-bg);
   border: 1px solid var(--lp-glass-border);
-  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim-shadow);
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   color: var(--lp-ink-primary);
@@ -553,7 +559,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   border-radius: 16px;
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
-  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim-shadow);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   display: flex;
@@ -1109,7 +1115,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  /* Reserve 48px on the right so the New Chat button clears the 44x44 menu target. */
+  padding: 12px 48px 12px 16px;
   gap: 10px;
 }
 
@@ -1328,7 +1335,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   corner-shape: round;
   border: 1px solid var(--lp-glass-border-strong);
   background: var(--lp-glass-bg);
-  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-card), var(--lp-glass-rim-shadow);
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
   color: var(--lp-ink-secondary);
@@ -1342,7 +1349,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   transform: translateY(-1.5px);
   background: var(--lp-glass-bg-strong);
   color: var(--lp-ink-primary);
-  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim-shadow);
 }
 
 .dsh-lp-spotlight-pill:active {
@@ -1415,7 +1422,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 .dsh-lp-spotlight-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 980;
+  z-index: 860;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1445,7 +1452,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   corner-shape: superellipse(2);
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
-  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim-shadow);
   backdrop-filter: blur(32px) saturate(190%);
   -webkit-backdrop-filter: blur(32px) saturate(190%);
   overflow: visible;
@@ -1533,7 +1540,6 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 .dsh-lp-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1050;
   background: var(--lp-backdrop);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -1541,10 +1547,12 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 }
 
 .dsh-lp-drawer-backdrop {
+  z-index: 810;
   justify-content: flex-end;
 }
 
 .dsh-lp-modal-backdrop {
+  z-index: 820;
   align-items: center;
   justify-content: center;
   padding: 20px;
@@ -1566,7 +1574,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
 }
 
 .dsh-lp-drawer-header,
-.dsh-lp-modal-header {
+.dsh-lp-modal > .dsh-lp-modal-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1617,7 +1625,7 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   corner-shape: superellipse(2);
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
-  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim-shadow);
   backdrop-filter: blur(32px) saturate(185%);
   -webkit-backdrop-filter: blur(32px) saturate(185%);
   color: var(--lp-ink-primary);
@@ -2342,13 +2350,56 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   font-variant-numeric: tabular-nums;
 }
 
+.dsh-lp-manager-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+
+.dsh-lp-manager-show-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  flex: none;
+}
+
+.dsh-lp-manager-show-all-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsh-lp-manager-show-all-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lp-ink-primary);
+}
+
+.dsh-lp-manager-show-all-meta {
+  font-size: 11.5px;
+  color: var(--lp-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-lp-manager-divider {
+  height: 1px;
+  width: 100%;
+  background: var(--lp-glass-border);
+  flex: none;
+}
+
 .dsh-lp-manager-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  max-height: 300px;
-  min-height: 110px;
+  max-height: 280px;
+  min-height: 96px;
   padding-right: 2px;
 }
 
@@ -2367,6 +2418,52 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   border-radius: 13px;
   background: var(--lp-glass-bg-subtle);
   border: 1px solid var(--lp-glass-border);
+}
+
+.dsh-lp-manager-row.is-disabled {
+  opacity: 0.56;
+}
+
+.dsh-lp-manager-row.is-disabled .dsh-lp-manager-avatar {
+  filter: grayscale(1);
+  background: var(--lp-glass-bg-hover);
+  color: var(--lp-ink-muted);
+}
+
+.dsh-lp-manager-row.is-disabled .dsh-lp-manager-row-title {
+  color: var(--lp-ink-muted);
+}
+
+.dsh-lp-switch.is-disabled {
+  opacity: 0.6;
+}
+
+.dsh-lp-manager-toast {
+  position: fixed;
+  top: calc(var(--dsh-frame-top-clearance, 0px) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, 88vw);
+  padding: 9px 14px 9px 16px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-warn);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-rim-shadow);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  color: var(--lp-ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  animation: dsh-lp-modal-in 180ms var(--lp-spring);
+}
+
+.dsh-lp-manager-toast-text {
+  line-height: 1.35;
 }
 
 .dsh-lp-manager-avatar {
@@ -2427,6 +2524,11 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls {
   font-weight: 600;
   color: var(--lp-ink-secondary);
   flex: none;
+}
+
+.dsh-lp-cat-badge.is-disabled {
+  background: var(--lp-glass-bg-subtle);
+  color: var(--lp-ink-muted);
 }
 
 .dsh-lp-manager-reset {

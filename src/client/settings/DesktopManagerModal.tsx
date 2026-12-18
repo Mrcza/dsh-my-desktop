@@ -1,13 +1,24 @@
 /**
  * Desktop Manager Modal (`DesktopManagerModal`).
  *
- * Allows users to:
- * 1. Restore manually hidden Class A/B apps back onto the desktop with one click.
- * 2. Toggle Class C background/tool plugins onto or off the desktop.
- * 3. Reset the desktop layout back to defaults with safe two-step confirmation.
+ * Organizes discovered plugins into two source tabs:
+ * 1. System plugins (built-in / DSH installation plugins).
+ * 2. Marketplace plugins (including locally built plugins).
+ *
+ * Each tab provides a top "Show all on desktop" toggle separated by a thin
+ * horizontal rule from the individual plugin toggles below. Disabled plugins
+ * are listed at the bottom in gray, never shown on the desktop, and clicking
+ * their toggle displays a prompt instructing the user to enable them in Plugin
+ * Settings first.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import type { AppCategory, DiscoveredApp, VisibilityConfig } from '../../shared/types.ts'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isAppVisible } from '../../shared/plugin-merge.ts'
+import type {
+  AppCategory,
+  DiscoveredApp,
+  PluginSourceKind,
+  VisibilityConfig,
+} from '../../shared/types.ts'
 import type { LaunchpadLocaleKey, LaunchpadTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 
@@ -16,14 +27,15 @@ export interface DesktopManagerModalProps {
   readonly onClose: () => void
   readonly apps: readonly DiscoveredApp[]
   readonly visibility: VisibilityConfig
-  readonly onRestoreApp: (itemId: string) => void
-  readonly onToggleBackgroundApp: (itemId: string, shown: boolean) => void
+  readonly onSetAppsVisible: (apps: readonly DiscoveredApp[], shown: boolean) => void
   readonly onResetLayout: () => void
   readonly colorScheme?: 'light' | 'dark'
   readonly t: LaunchpadTranslateFn
 }
 
-type ManagerTab = 'hidden' | 'background'
+type ManagerTab = PluginSourceKind
+
+const DISABLED_NOTICE_MS = 3200
 
 function categoryLabelKey(category: AppCategory): LaunchpadLocaleKey {
   switch (category) {
@@ -34,6 +46,13 @@ function categoryLabelKey(category: AppCategory): LaunchpadLocaleKey {
     case 'C':
       return 'manager.categoryC'
   }
+}
+
+function sortEnabledFirst(list: readonly DiscoveredApp[]): DiscoveredApp[] {
+  return [...list].sort((a, b) => {
+    if (a.enabled !== b.enabled) return a.enabled ? -1 : 1
+    return 0
+  })
 }
 
 function monogramOf(title: string): string {
@@ -65,27 +84,49 @@ function AppMiniAvatar({ app }: { readonly app: DiscoveredApp }): React.ReactEle
 }
 
 /**
- * Frosted glass modal for managing hidden apps, Class C background plugins, and layout resets.
+ * Frosted glass modal for managing system and marketplace/local plugin
+ * visibility on the desktop, plus layout resets.
  */
 export function DesktopManagerModal({
   open,
   onClose,
   apps,
   visibility,
-  onRestoreApp,
-  onToggleBackgroundApp,
+  onSetAppsVisible,
   onResetLayout,
   colorScheme = 'dark',
   t,
 }: DesktopManagerModalProps): React.ReactElement | null {
-  const [activeTab, setActiveTab] = useState<ManagerTab>('hidden')
+  const [activeTab, setActiveTab] = useState<ManagerTab>('system')
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [disabledNotice, setDisabledNotice] = useState<string | null>(null)
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const modalRef = useRef<HTMLDivElement | null>(null)
   useFocusTrap(open, modalRef)
+
+  const clearDisabledNotice = useCallback((): void => {
+    if (noticeTimerRef.current !== null) {
+      clearTimeout(noticeTimerRef.current)
+      noticeTimerRef.current = null
+    }
+    setDisabledNotice(null)
+  }, [])
+
+  const showDisabledPluginNotice = useCallback((): void => {
+    if (noticeTimerRef.current !== null) {
+      clearTimeout(noticeTimerRef.current)
+    }
+    setDisabledNotice(t('manager.disabledPluginNotice'))
+    noticeTimerRef.current = setTimeout(() => {
+      noticeTimerRef.current = null
+      setDisabledNotice(null)
+    }, DISABLED_NOTICE_MS)
+  }, [t])
 
   useEffect(() => {
     if (!open) {
       setConfirmingReset(false)
+      clearDisabledNotice()
       return undefined
     }
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -103,22 +144,40 @@ export function DesktopManagerModal({
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [open, confirmingReset, onClose])
+  }, [open, confirmingReset, onClose, clearDisabledNotice])
 
-  const hiddenApps = useMemo(() => {
-    const hiddenSet = new Set(visibility.hiddenIds)
-    return apps.filter((app) => app.category !== 'C' && hiddenSet.has(app.itemId))
-  }, [apps, visibility.hiddenIds])
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        clearTimeout(noticeTimerRef.current)
+        noticeTimerRef.current = null
+      }
+    }
+  }, [])
 
-  const backgroundApps = useMemo(
-    () => apps.filter((app) => app.category === 'C'),
+  const systemApps = useMemo(
+    () => sortEnabledFirst(apps.filter((app) => app.source === 'system')),
     [apps],
   )
 
-  const shownBgSet = useMemo(
-    () => new Set(visibility.shownBackgroundIds),
-    [visibility.shownBackgroundIds],
+  const marketplaceApps = useMemo(
+    () => sortEnabledFirst(apps.filter((app) => app.source === 'marketplace')),
+    [apps],
   )
+
+  const currentApps = activeTab === 'system' ? systemApps : marketplaceApps
+
+  const enabledApps = useMemo(
+    () => currentApps.filter((app) => app.enabled),
+    [currentApps],
+  )
+
+  const shownCount = useMemo(
+    () => enabledApps.reduce((count, app) => count + (isAppVisible(app, visibility) ? 1 : 0), 0),
+    [enabledApps, visibility],
+  )
+
+  const allShown = enabledApps.length > 0 && shownCount === enabledApps.length
 
   if (!open) return null
 
@@ -129,6 +188,27 @@ export function DesktopManagerModal({
       data-color-scheme={colorScheme}
       onClick={onClose}
     >
+      {disabledNotice !== null && (
+        <div
+          className="dsh-lp-manager-toast"
+          role="status"
+          aria-live="polite"
+          onClick={(event) => {
+            event.stopPropagation()
+          }}
+        >
+          <span className="dsh-lp-manager-toast-text">{disabledNotice}</span>
+          <button
+            type="button"
+            className="dsh-lp-toast-dismiss"
+            aria-label={t('toast.dismiss')}
+            onClick={clearDisabledNotice}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <div
         ref={modalRef}
         className="dsh-lp-modal dsh-lp-manager-modal"
@@ -166,90 +246,114 @@ export function DesktopManagerModal({
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'hidden'}
-              className={`dsh-lp-segmented-btn${activeTab === 'hidden' ? ' is-active' : ''}`}
+              aria-selected={activeTab === 'system'}
+              className={`dsh-lp-segmented-btn${activeTab === 'system' ? ' is-active' : ''}`}
               onClick={() => {
-                setActiveTab('hidden')
+                setActiveTab('system')
               }}
             >
-              <span>{t('manager.hiddenTab')}</span>
-              {hiddenApps.length > 0 && (
-                <span className="dsh-lp-tab-count">{hiddenApps.length}</span>
-              )}
+              <span>{t('manager.systemTab')}</span>
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'background'}
-              className={`dsh-lp-segmented-btn${activeTab === 'background' ? ' is-active' : ''}`}
+              aria-selected={activeTab === 'marketplace'}
+              className={`dsh-lp-segmented-btn${activeTab === 'marketplace' ? ' is-active' : ''}`}
               onClick={() => {
-                setActiveTab('background')
+                setActiveTab('marketplace')
               }}
             >
-              <span>{t('manager.backgroundTab')}</span>
-              {backgroundApps.length > 0 && (
-                <span className="dsh-lp-tab-count">{backgroundApps.length}</span>
-              )}
+              <span>{t('manager.marketplaceTab')}</span>
             </button>
           </div>
 
-          <div className="dsh-lp-manager-list" role="tabpanel">
-            {activeTab === 'hidden' ? (
-              hiddenApps.length === 0 ? (
-                <div className="dsh-lp-manager-empty">{t('manager.hiddenEmpty')}</div>
-              ) : (
-                hiddenApps.map((app) => (
-                  <div key={app.itemId} className="dsh-lp-manager-row">
-                    <AppMiniAvatar app={app} />
-                    <div className="dsh-lp-manager-row-info">
-                      <div className="dsh-lp-manager-row-title">{app.title}</div>
-                      <div className="dsh-lp-manager-row-meta">
-                        <span className="dsh-lp-cat-badge">{t(categoryLabelKey(app.category))}</span>
-                        {app.packageName && <span>{app.packageName}</span>}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-                      onClick={() => {
-                        onRestoreApp(app.itemId)
-                      }}
-                    >
-                      {t('manager.restoreApp')}
-                    </button>
-                  </div>
-                ))
-              )
-            ) : backgroundApps.length === 0 ? (
-              <div className="dsh-lp-manager-empty">{t('manager.backgroundEmpty')}</div>
+          <div className="dsh-lp-manager-panel" role="tabpanel">
+            {currentApps.length === 0 ? (
+              <div className="dsh-lp-manager-empty">
+                {activeTab === 'system'
+                  ? t('manager.systemEmpty')
+                  : t('manager.marketplaceEmpty')}
+              </div>
             ) : (
-              backgroundApps.map((app) => {
-                const shown = shownBgSet.has(app.itemId)
-                return (
-                  <div key={app.itemId} className="dsh-lp-manager-row">
-                    <AppMiniAvatar app={app} />
-                    <div className="dsh-lp-manager-row-info">
-                      <div className="dsh-lp-manager-row-title">{app.title}</div>
-                      <div className="dsh-lp-manager-row-meta">
-                        <span className="dsh-lp-cat-badge">{t(categoryLabelKey(app.category))}</span>
-                        <span>{app.description ?? app.packageName ?? app.itemId}</span>
-                      </div>
+              <>
+                <div className="dsh-lp-manager-show-all">
+                  <div className="dsh-lp-manager-show-all-copy">
+                    <div className="dsh-lp-manager-show-all-title">
+                      {t('manager.showAllOnDesktop')}
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={shown}
-                      aria-label={`${t('manager.showOnDesktop')}: ${app.title}`}
-                      className={`dsh-lp-switch${shown ? ' is-on' : ''}`}
-                      onClick={() => {
-                        onToggleBackgroundApp(app.itemId, !shown)
-                      }}
-                    >
-                      <span className="dsh-lp-switch-thumb" />
-                    </button>
+                    <div className="dsh-lp-manager-show-all-meta">
+                      {t('manager.shownCount', {
+                        shown: shownCount,
+                        total: enabledApps.length,
+                      })}
+                    </div>
                   </div>
-                )
-              })
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allShown}
+                    aria-label={t('manager.showAllOnDesktop')}
+                    className={`dsh-lp-switch${allShown ? ' is-on' : ''}${enabledApps.length === 0 ? ' is-disabled' : ''}`}
+                    onClick={() => {
+                      if (enabledApps.length === 0) {
+                        showDisabledPluginNotice()
+                        return
+                      }
+                      onSetAppsVisible(enabledApps, !allShown)
+                    }}
+                  >
+                    <span className="dsh-lp-switch-thumb" />
+                  </button>
+                </div>
+
+                <div className="dsh-lp-manager-divider" role="separator" />
+
+                <div className="dsh-lp-manager-list">
+                  {currentApps.map((app) => {
+                    const isDisabled = !app.enabled
+                    const shown = !isDisabled && isAppVisible(app, visibility)
+                    return (
+                      <div
+                        key={app.itemId}
+                        className={`dsh-lp-manager-row${isDisabled ? ' is-disabled' : ''}`}
+                      >
+                        <AppMiniAvatar app={app} />
+                        <div className="dsh-lp-manager-row-info">
+                          <div className="dsh-lp-manager-row-title">{app.title}</div>
+                          <div className="dsh-lp-manager-row-meta">
+                            {isDisabled && (
+                              <span className="dsh-lp-cat-badge is-disabled">
+                                {t('manager.disabledBadge')}
+                              </span>
+                            )}
+                            <span className="dsh-lp-cat-badge">
+                              {t(categoryLabelKey(app.category))}
+                            </span>
+                            <span>{app.description ?? app.packageName ?? app.itemId}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={shown}
+                          aria-disabled={isDisabled || undefined}
+                          aria-label={`${t('manager.showOnDesktop')}: ${app.title}`}
+                          className={`dsh-lp-switch${shown ? ' is-on' : ''}${isDisabled ? ' is-disabled' : ''}`}
+                          onClick={() => {
+                            if (isDisabled) {
+                              showDisabledPluginNotice()
+                              return
+                            }
+                            onSetAppsVisible([app], !shown)
+                          }}
+                        >
+                          <span className="dsh-lp-switch-thumb" />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
             )}
           </div>
 

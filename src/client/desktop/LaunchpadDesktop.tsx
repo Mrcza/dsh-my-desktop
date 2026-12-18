@@ -343,6 +343,7 @@ export function LaunchpadDesktop({
 
   const overlayActive =
     openFolderState !== null ||
+    contextMenu !== null ||
     customizingAppId !== null ||
     galleryOpen ||
     settingsOpen ||
@@ -463,6 +464,7 @@ export function LaunchpadDesktop({
       app: DiscoveredApp,
       folderId?: string,
     ): void => {
+      drag.cancelDrag()
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
       const returnFocusTarget = findIconTileOpener(app.itemId, point)
       const items: ContextMenuActionItem[] = []
@@ -621,6 +623,7 @@ export function LaunchpadDesktop({
             app.itemId,
             t('toast.undo'),
             t('toast.appHidden', { name: displayTitle }),
+            { defaultVisible: app.defaultVisible },
           )
         },
       })
@@ -632,7 +635,7 @@ export function LaunchpadDesktop({
         items,
       })
     },
-    [ctx, state.iconOverrides, store, t],
+    [ctx, drag, state.iconOverrides, store, t],
   )
 
   const openFolderContextMenu = useCallback(
@@ -640,6 +643,7 @@ export function LaunchpadDesktop({
       point: { readonly clientX: number; readonly clientY: number },
       folder: FolderDesktopItem,
     ): void => {
+      drag.cancelDrag()
       const items: ContextMenuActionItem[] = [
         {
           kind: 'action',
@@ -723,7 +727,7 @@ export function LaunchpadDesktop({
         items,
       })
     },
-    [store, t],
+    [drag, store, t],
   )
 
   const handleResizeWidget = useCallback(
@@ -759,6 +763,13 @@ export function LaunchpadDesktop({
   }, [openFolderState, openFolderLocated])
 
   const customizingApp = customizingAppId ? appsById.get(customizingAppId) ?? null : null
+
+  // Auto-clear customizing state if the target app was uninstalled while the dialog was open.
+  useEffect(() => {
+    if (customizingAppId !== null && customizingApp === null) {
+      setCustomizingAppId(null)
+    }
+  }, [customizingAppId, customizingApp])
   const useWallpaperLightText = shouldUseLightForegroundOverImage(
     state.background,
     wallpaperLoadState === 'loaded',
@@ -873,10 +884,23 @@ export function LaunchpadDesktop({
     )
   }
 
+  const canShowRightEdgeZone = ((): boolean => {
+    const active = drag.activeDrag
+    if (!active) return false
+    if (active.hasTempTrailingPage) return false
+    const lastIndex = state.layout.pages.length - 1
+    if (active.currentPageIndex < lastIndex) return true
+    const currentPage = state.layout.pages[active.currentPageIndex]
+    const itemCount = currentPage?.items.length ?? 0
+    const draggedIsOnCurrentPage =
+      currentPage?.items.some((item) => item.itemId === active.item.itemId) ?? false
+    return draggedIsOnCurrentPage ? itemCount > 1 : itemCount > 0
+  })()
+
   const showRightNewPageHint =
+    canShowRightEdgeZone &&
     drag.activeDrag !== null &&
-    drag.activeDrag.currentPageIndex >= state.layout.pages.length - 1 &&
-    !drag.activeDrag.hasTempTrailingPage
+    drag.activeDrag.currentPageIndex >= state.layout.pages.length - 1
 
   return (
     <div
@@ -974,7 +998,7 @@ export function LaunchpadDesktop({
             </span>
           </div>
         )}
-        {drag.activeDrag && (
+        {canShowRightEdgeZone && drag.activeDrag && (
           <div
             className="dsh-lp-edge-zone dsh-lp-edge-zone-right"
             data-visible="true"

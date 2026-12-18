@@ -468,15 +468,58 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
   const now = options.now ?? (() => new Date())
 
   let disposed = false
-  let writeQueue: Promise<void> = Promise.resolve()
+  let activeReaders = 0
+  let activeWriter = false
+  const pendingReaders: Array<() => void> = []
+  const pendingWriters: Array<() => void> = []
 
-  function withWriteLock<T>(operation: () => Promise<T>): Promise<T> {
-    const next = writeQueue.then(operation, operation)
-    writeQueue = next.then(
-      () => undefined,
-      () => undefined,
-    )
-    return next
+  function flushLockWaiters(): void {
+    if (activeWriter) return
+    if (pendingWriters.length > 0) {
+      if (activeReaders === 0) {
+        activeWriter = true
+        const nextWriter = pendingWriters.shift()
+        nextWriter?.()
+      }
+      return
+    }
+    while (pendingReaders.length > 0) {
+      activeReaders += 1
+      const nextReader = pendingReaders.shift()
+      nextReader?.()
+    }
+  }
+
+  async function withReadLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (activeWriter || pendingWriters.length > 0) {
+      await new Promise<void>((resolveWait) => {
+        pendingReaders.push(resolveWait)
+      })
+    } else {
+      activeReaders += 1
+    }
+    try {
+      return await operation()
+    } finally {
+      activeReaders -= 1
+      flushLockWaiters()
+    }
+  }
+
+  async function withWriteLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (activeWriter || activeReaders > 0) {
+      await new Promise<void>((resolveWait) => {
+        pendingWriters.push(resolveWait)
+      })
+    } else {
+      activeWriter = true
+    }
+    try {
+      return await operation()
+    } finally {
+      activeWriter = false
+      flushLockWaiters()
+    }
   }
 
   async function readMetaStatus(): Promise<
@@ -550,9 +593,10 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     }
   }
 
-  async function handleGetOrHead(request: Request): Promise<Response> {
-    const isHead = request.method === 'HEAD'
-    const metaStatus = await readMetaStatus()
+  function handleGetOrHead(request: Request): Promise<Response> {
+    return withReadLock(async () => {
+      const isHead = request.method === 'HEAD'
+      const metaStatus = await readMetaStatus()
     if (metaStatus.status === 'none') {
       if (defaultWallpaperPath !== null) {
         return serveDefaultWallpaper(request, defaultWallpaperPath, isHead)
@@ -650,10 +694,11 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       'X-Launchpad-Wallpaper-Source': 'custom',
     }
 
-    if (isHead) {
-      return new Response(null, { status: 200, headers })
-    }
-    return new Response(bytes, { status: 200, headers })
+      if (isHead) {
+        return new Response(null, { status: 200, headers })
+      }
+      return new Response(bytes, { status: 200, headers })
+    })
   }
 
   async function extractUploadedPayload(
@@ -865,13 +910,13 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
     }
 
-    await withWriteLock(async () => {
-      if (disposed) return
+    const deleted = await withWriteLock(async (): Promise<boolean> => {
+      if (disposed) return false
       let entries: string[]
       try {
         entries = await readdir(runtimeDir)
       } catch (readdirError: unknown) {
-        if (isErrnoCode(readdirError, 'ENOENT')) return
+        if (isErrnoCode(readdirError, 'ENOENT')) return true
         throw readdirError
       }
 
@@ -885,8 +930,12 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
           )
           .map((target) => rm(join(runtimeDir, target), { force: true })),
       )
+      return true
     })
 
+    if (!deleted) {
+      return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
+    }
     return jsonResponse({ ok: true }, 200)
   }
 
@@ -918,7 +967,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
           return errorResponse(499, 'internal_error', { message: 'Request aborted.' })
         }
         return errorResponse(500, 'internal_error', {
-          message: error instanceof Error ? error.message : 'Unexpected wallpaper service error.',
+          message: 'Unexpected wallpaper service error.',
         })
       }
     },

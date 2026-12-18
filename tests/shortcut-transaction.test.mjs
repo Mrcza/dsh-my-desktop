@@ -356,8 +356,11 @@ test('failure during rollback continues with remaining compensations and reports
   assert.equal(shortcuts.bindingOf('search.open'), null)
   assert.deepEqual(shortcuts.bindingOf('sidebar.toggle'), CTRL_B)
   assert.equal(shortcuts.edits.length, 5)
-  // The ledger was still restored to the pre-call value after rollback attempts.
-  assert.deepEqual(recorder.value, [])
+  // Failed-rollback command (`search.open`) remains unbound, so the ledger retains
+  // it rather than wiping it out; the rolled-back command (`sidebar.toggle`) is dropped.
+  assert.deepEqual(recorder.value, [
+    { commandId: 'search.open', wasModified: true, previousBinding: CTRL_K },
+  ])
   assert.equal(eventLog.at(-1).kind, 'ledger')
 })
 
@@ -560,6 +563,10 @@ test('dispose restore only restores still-empty commands and never overwrites a 
       'search.open': CTRL_B,
       'noop.command': null,
     },
+    defaults: {
+      'sidebar.toggle': CTRL_B,
+      'search.open': CTRL_K,
+    },
   })
   const ledger = [
     { commandId: 'sidebar.toggle', wasModified: false, previousBinding: CTRL_B },
@@ -580,7 +587,8 @@ test('dispose restore only restores still-empty commands and never overwrites a 
   assert.equal(shortcuts.bindingOf('removed.command'), undefined)
   assert.equal(shortcuts.bindingOf('noop.command'), null)
   assert.equal(shortcuts.edits.length, 1)
-  assert.deepEqual(shortcuts.edits[0].op, { type: 'set', id: 'sidebar.toggle', binding: CTRL_B })
+  // Unmodified default shortcut must be restored via `reset` rather than `set`.
+  assert.deepEqual(shortcuts.edits[0].op, { type: 'reset', id: 'sidebar.toggle' })
   assert.equal(shortcuts.edits[0].revision, 'rev-0')
   // Only the actually restored record leaves the ledger; skipped records remain pending.
   assert.deepEqual(outcome.remainingDisplaced, [ledger[1], ledger[2]])
@@ -594,6 +602,10 @@ test('dispose restore of all eligible commands clears the ledger and retries sta
       'sidebar.toggle': null,
       'search.open': null,
       'noop.command': null,
+    },
+    defaults: {
+      'sidebar.toggle': CTRL_B,
+      'search.open': CTRL_K,
     },
     staleOnCalls: [1],
   })
@@ -616,6 +628,8 @@ test('dispose restore of all eligible commands clears the ledger and retries sta
   assert.deepEqual(shortcuts.bindingOf('search.open'), CTRL_K)
   assert.equal(shortcuts.edits.length, 3)
   assert.equal(shortcuts.edits[0].status, 'stale')
+  assert.deepEqual(shortcuts.edits[1].op, { type: 'reset', id: 'sidebar.toggle' })
+  assert.deepEqual(shortcuts.edits[2].op, { type: 'set', id: 'search.open', binding: CTRL_K })
   assert.equal(shortcuts.edits[1].revision, shortcuts.edits[0].returnedRevision)
   assert.equal(shortcuts.edits[2].revision, shortcuts.edits[1].returnedRevision)
 })
@@ -626,6 +640,11 @@ test('dispose restore keeps going after failures/throws and keeps unfinished rec
       'a.command': null,
       'b.command': null,
       'c.command': null,
+    },
+    defaults: {
+      'a.command': CTRL_B,
+      'b.command': CTRL_K,
+      'c.command': ALT_P,
     },
     failOnCalls: [1],
     throwOnCalls: [2],
@@ -650,7 +669,10 @@ test('dispose restore keeps going after failures/throws and keeps unfinished rec
 })
 
 test('dispose restore resolves safely when saving the ledger throws', async () => {
-  const shortcuts = createFakeShortcuts({ bindings: { 'a.command': null } })
+  const shortcuts = createFakeShortcuts({
+    bindings: { 'a.command': null },
+    defaults: { 'a.command': CTRL_B },
+  })
   const ledger = [{ commandId: 'a.command', wasModified: false, previousBinding: CTRL_B }]
   const outcome = await restoreDisplacedShortcutsOnDispose(shortcuts, ledger, () => {
     throw new Error('store disposed')

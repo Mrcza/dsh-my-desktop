@@ -21,6 +21,7 @@ import type {
   DesktopLayoutV1,
   DesktopPage,
   DiscoveredApp,
+  PluginSourceKind,
   SidebarPanelSource,
   VisibilityConfig,
 } from './types.ts'
@@ -108,6 +109,24 @@ function compareCategory(a: AppCategory, b: AppCategory): number {
 }
 
 /**
+ * Classify a plugin into `'system'` (built-in / DSH installation) or
+ * `'marketplace'` (marketplace-installed and locally built plugins).
+ */
+export function classifyPluginSource(
+  bundle?: Pick<BundleSource, 'official' | 'availability' | 'name'>,
+  packageName?: string,
+): PluginSourceKind {
+  if (bundle?.availability === 'installation') return 'system'
+  if (bundle?.availability === 'profile') return 'marketplace'
+  if (bundle?.official === true) return 'system'
+  if (bundle?.official === false) return 'marketplace'
+  const pkg = bundle?.name ?? packageName
+  if (!pkg) return 'marketplace'
+  if (pkg.startsWith('@deepseek-ai/')) return 'system'
+  return 'marketplace'
+}
+
+/**
  * Merge live `sidebar.panellist` panels (Class A) and enabled plugin bundles
  * (Class B & C) into a deduplicated, deterministically ordered `DiscoveredApp[]`.
  *
@@ -131,14 +150,22 @@ export function mergePluginSources(
   const excludedPackages = new Set(excludePackageNames)
 
   const enabledBundles: BundleSource[] = []
+  const disabledBundles: BundleSource[] = []
   const seenBundleNames = new Set<string>()
   for (const bundle of bundles) {
-    if (!bundle.enabled) continue
     if (excludedPackages.has(bundle.name)) continue
     if (bundle.rowModules.some((mod) => excludedPackages.has(mod))) continue
+    if (bundle.availability === 'missing') continue
+    // Skip uninstalled optional bundles (only keep installed or currently enabled bundles,
+    // matching DSH's native Plugin Manager installed-plugins list).
+    if (bundle.installed === false && !bundle.enabled) continue
     if (seenBundleNames.has(bundle.name)) continue
     seenBundleNames.add(bundle.name)
-    enabledBundles.push(bundle)
+    if (bundle.enabled) {
+      enabledBundles.push(bundle)
+    } else {
+      disabledBundles.push(bundle)
+    }
   }
 
   const bundleByName = new Map<string, BundleSource>()
@@ -216,10 +243,13 @@ export function mergePluginSources(
     const bundleTitle = matched?.title.trim() ?? ''
     const title = labelTrimmed || bundleTitle || panel.id
     const packageName = matched?.name ?? panel.module
+    const source = classifyPluginSource(matched, packageName)
 
     discovered.push({
       itemId: toPanelItemId(panel.id),
       category: 'A',
+      source,
+      enabled: true,
       title,
       ...(matched?.description !== undefined ? { description: matched.description } : {}),
       panelId: panel.id,
@@ -228,13 +258,26 @@ export function mergePluginSources(
         ? { settingsSectionId: matched.settingsSectionId }
         : {}),
       ...(matched?.iconUrl !== undefined ? { iconUrl: matched.iconUrl } : {}),
-      defaultVisible: true,
+      defaultVisible: source !== 'system',
       order: Number.isFinite(panel.order) ? panel.order : 0,
     })
   }
 
+  // Filter out internal system plumbing bundles that do not surface in DSH's native
+  // Plugin Manager UI (untitled or rowless system modules not backing a sidebar panel).
+  const isUserFacingBundle = (bundle: BundleSource): boolean => {
+    const source = classifyPluginSource(bundle, bundle.name)
+    if (source !== 'system') return true
+    if (bundle.hasConfigUi || bundle.settingsSectionId !== undefined) return true
+    if (bundle.rowModules.length === 0) return false
+    if (bundle.hasMetaTitle === false) return false
+    return true
+  }
+
   // Emit remaining enabled bundles as Class B (UI/config/client) or Class C (pure backend).
-  const remainingBundles = enabledBundles.filter((bundle) => !matchedBundleNames.has(bundle.name))
+  const remainingBundles = enabledBundles.filter(
+    (bundle) => !matchedBundleNames.has(bundle.name) && isUserFacingBundle(bundle),
+  )
   const classBBundles: BundleSource[] = []
   const classCBundles: BundleSource[] = []
 
@@ -256,9 +299,12 @@ export function mergePluginSources(
     })
 
   sortBundles(classBBundles).forEach((bundle, index) => {
+    const source = classifyPluginSource(bundle, bundle.name)
     discovered.push({
       itemId: toBundleItemId(bundle.name),
       category: 'B',
+      source,
+      enabled: true,
       title: resolveBundleTitle(bundle.title, bundle.name),
       ...(bundle.description !== undefined ? { description: bundle.description } : {}),
       packageName: bundle.name,
@@ -266,7 +312,7 @@ export function mergePluginSources(
         ? { settingsSectionId: bundle.settingsSectionId }
         : {}),
       ...(bundle.iconUrl !== undefined ? { iconUrl: bundle.iconUrl } : {}),
-      defaultVisible: true,
+      defaultVisible: source !== 'system',
       order: 10_000 + index,
     })
   })
@@ -275,6 +321,8 @@ export function mergePluginSources(
     discovered.push({
       itemId: toBundleItemId(bundle.name),
       category: 'C',
+      source: classifyPluginSource(bundle, bundle.name),
+      enabled: true,
       title: resolveBundleTitle(bundle.title, bundle.name),
       ...(bundle.description !== undefined ? { description: bundle.description } : {}),
       packageName: bundle.name,
@@ -284,6 +332,28 @@ export function mergePluginSources(
       ...(bundle.iconUrl !== undefined ? { iconUrl: bundle.iconUrl } : {}),
       defaultVisible: false,
       order: 20_000 + index,
+    })
+  })
+
+  // Emit installed disabled bundles at the end (never shown on the desktop; displayed grayed out in Desktop Manager).
+  const visibleDisabledBundles = disabledBundles.filter((bundle) => isUserFacingBundle(bundle))
+  sortBundles(visibleDisabledBundles).forEach((bundle, index) => {
+    const isClassB =
+      bundle.hasConfigUi || bundle.hasClientModule || bundle.settingsSectionId !== undefined
+    discovered.push({
+      itemId: toBundleItemId(bundle.name),
+      category: isClassB ? 'B' : 'C',
+      source: classifyPluginSource(bundle, bundle.name),
+      enabled: false,
+      title: resolveBundleTitle(bundle.title, bundle.name),
+      ...(bundle.description !== undefined ? { description: bundle.description } : {}),
+      packageName: bundle.name,
+      ...(bundle.settingsSectionId !== undefined
+        ? { settingsSectionId: bundle.settingsSectionId }
+        : {}),
+      ...(bundle.iconUrl !== undefined ? { iconUrl: bundle.iconUrl } : {}),
+      defaultVisible: false,
+      order: 30_000 + index,
     })
   })
 
@@ -302,6 +372,8 @@ export function mergePluginSources(
     return {
       itemId: app.itemId,
       category: app.category,
+      source: app.source,
+      enabled: app.enabled,
       title: app.title,
       ...(app.description !== undefined ? { description: app.description } : {}),
       ...(app.panelId !== undefined ? { panelId: app.panelId } : {}),
@@ -313,6 +385,7 @@ export function mergePluginSources(
   })
 
   return deduped.sort((a, b) => {
+    if (a.enabled !== b.enabled) return a.enabled ? -1 : 1
     const catCmp = compareCategory(a.category, b.category)
     if (catCmp !== 0) return catCmp
     if (a.order !== b.order) return a.order - b.order
@@ -329,9 +402,10 @@ export function mergePluginSources(
  * @returns True if the app should appear on the desktop.
  */
 export function isAppVisible(app: DiscoveredApp, visibility: VisibilityConfig): boolean {
+  if (!app.enabled) return false
   const isHidden = visibility.hiddenIds.includes(app.itemId)
   if (isHidden) return false
-  if (app.category === 'C') {
+  if (!app.defaultVisible) {
     return visibility.shownBackgroundIds.includes(app.itemId)
   }
   return true
@@ -351,8 +425,9 @@ export function getVisibleApps(
   const hiddenSet = new Set(visibility.hiddenIds)
   const shownBgSet = new Set(visibility.shownBackgroundIds)
   return discoveredApps.filter((app) => {
+    if (!app.enabled) return false
     if (hiddenSet.has(app.itemId)) return false
-    if (app.category === 'C') return shownBgSet.has(app.itemId)
+    if (!app.defaultVisible) return shownBgSet.has(app.itemId)
     return true
   })
 }

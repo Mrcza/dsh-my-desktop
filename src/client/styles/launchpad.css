@@ -82,6 +82,9 @@ body[data-ds-dark-theme] .dsh-lp-settings-slot-host,
 .dsh-lp-drag-ghost[data-color-scheme="dark"],
 .dsh-lp-portal-scope[data-color-scheme="dark"],
 .dsh-lp-settings-slot-host[data-color-scheme="dark"] {
+  --lp-ink: var(--dsw-alias-label-primary, #f3f4f6);
+  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);
+  --lp-ink-tertiary: var(--dsw-alias-label-secondary, #94a3b8);
   --lp-surface-base: var(--dsw-alias-bg-base, #151618);
   --lp-glass-bg: rgba(34, 37, 44, 0.68);
   --lp-glass-bg-strong: rgba(30, 33, 40, 0.86);
@@ -728,7 +731,7 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon="true"],
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 960;
+  z-index: 1040;
   pointer-events: none;
   will-change: transform;
   filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));
@@ -1025,7 +1028,7 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon="true"],
 
 .dsh-lp-context-menu {
   position: fixed;
-  z-index: 940;
+  z-index: 1020;
   min-width: 208px;
   max-width: 272px;
   padding: 6px;

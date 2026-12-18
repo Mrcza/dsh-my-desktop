@@ -272,11 +272,18 @@ export type IconOverridesMap = Readonly<Record<string, IconOverride>>
  */
 export type AppCategory = 'A' | 'B' | 'C'
 
+/**
+ * Plugin origin bucket shown in the Desktop Manager modal:
+ * - `system`: Built-in / official DSH installation plugins.
+ * - `marketplace`: Marketplace-installed and locally built (`@local/...`) plugins.
+ */
+export type PluginSourceKind = 'system' | 'marketplace'
+
 /** User visibility lists persisted in `visibilityJson`. */
 export interface VisibilityConfig {
-  /** Class A/B app `itemId`s explicitly hidden by the user. */
+  /** Default-visible (`defaultVisible: true`) app `itemId`s explicitly hidden by the user. */
   readonly hiddenIds: readonly string[]
-  /** Class C app `itemId`s explicitly opted into the desktop by the user. */
+  /** Default-hidden (`defaultVisible: false`, e.g. system & Class C) app `itemId`s explicitly opted into the desktop. */
   readonly shownBackgroundIds: readonly string[]
 }
 
@@ -285,6 +292,10 @@ export interface DiscoveredApp {
   /** Stable ID (`panel:<panelId>` or `bundle:<packageName>`). */
   readonly itemId: string
   readonly category: AppCategory
+  /** Origin bucket (`system` vs `marketplace`, which includes locally built plugins). */
+  readonly source: PluginSourceKind
+  /** Whether the plugin is currently enabled in DSH (`false` for disabled bundles). */
+  readonly enabled: boolean
   readonly title: string
   readonly description?: string
   /** Present for Class A apps that open via `ctx.layout.selectPanel(panelId)`. */
@@ -295,7 +306,7 @@ export interface DiscoveredApp {
   readonly settingsSectionId?: string
   /** Optional base64 data URL or loadable URL for the plugin's custom icon. */
   readonly iconUrl?: string
-  /** True for Class A/B, false for Class C. */
+  /** True for enabled marketplace/local Class A/B apps; false for system, Class C, or disabled plugins. */
   readonly defaultVisible: boolean
   /** Deterministic source order hint for initial placement. */
   readonly order: number
@@ -317,6 +328,11 @@ export interface BundleSource {
   readonly description?: string
   readonly iconUrl?: string
   readonly enabled: boolean
+  readonly installed?: boolean
+  readonly official?: boolean
+  readonly availability?: 'installation' | 'profile' | 'missing'
+  /** True when `bundle.meta.title` resolved to a non-empty user-facing title. */
+  readonly hasMetaTitle?: boolean
   readonly hasClientModule: boolean
   readonly hasConfigUi: boolean
   readonly settingsSectionId?: string

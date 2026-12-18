@@ -16,9 +16,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import {
   LAUNCHPAD_COMPOSER_SLOT,
   LAUNCHPAD_LOCALE_NS,
+  LAUNCHPAD_NAMESPACE,
   LAUNCHPAD_PANEL_ID,
   LAUNCHPAD_WIDGET_SLOT,
   type DiscoveredApp,
+  type LaunchpadHostConfig,
   type WidgetSize,
 } from '../shared/types.ts'
 import type {
@@ -35,6 +37,8 @@ import {
 } from './i18n/index.ts'
 import {
   LaunchpadSidebarIcon,
+  installLeadingHomeButton,
+  installSidebarAutoCollapseOnLaunchpadClick,
   installSidebarSimplificationStyle,
 } from './sidebar/index.ts'
 import {
@@ -438,11 +442,8 @@ function LaunchpadMainBridge({
         onClose={onClose}
         apps={discoveredApps}
         visibility={state.visibility}
-        onRestoreApp={(itemId) => {
-          store.restoreApp(itemId)
-        }}
-        onToggleBackgroundApp={(itemId, shown) => {
-          store.setBackgroundPluginShown(itemId, shown)
+        onSetAppsVisible={(targetApps, shown) => {
+          store.setAppsVisible(targetApps, shown)
         }}
         onResetLayout={() => {
           store.resetLayout(discoveredApps)
@@ -623,10 +624,19 @@ export function apply(ctx: DshClientContext): void {
     params?: Record<string, string | number>,
   ): string => createLaunchpadTranslator(boundT, ctx.locale.getSnapshot().active)(key, params)
 
-  // 2. Inject scoped stylesheets with 100% deterministic DOM removal on dispose.
+  // 2. Inject scoped stylesheets and sidebar auto-collapse with deterministic teardown.
   ctx.effect(
     () => (typeof document === 'undefined' ? undefined : installSidebarSimplificationStyle()),
     'launchpad: sidebar simplification style',
+  )
+  ctx.effect(
+    () =>
+      typeof document === 'undefined'
+        ? undefined
+        : installSidebarAutoCollapseOnLaunchpadClick({
+            getLayout: () => ctx.get('layout') ?? ctx.layout,
+          }),
+    'launchpad: sidebar auto-collapse on entry click',
   )
   ctx.effect(
     () => (typeof document === 'undefined' ? undefined : installLaunchpadDesktopStyle([ECOSYS_CSS])),
@@ -634,8 +644,10 @@ export function apply(ctx: DshClientContext): void {
   )
 
   // 3. Create shared dual-write store & open widget registry.
+  let storeDisposed = false
   const store = createLaunchpadStore(ctx)
   ctx.effect(() => () => {
+    storeDisposed = true
     store.dispose()
   }, 'launchpad: store')
 
@@ -684,6 +696,20 @@ export function apply(ctx: DshClientContext): void {
   }
 
   const shortcutsHandle = createReactiveShortcutsHandle(ctx.get('shortcuts'))
+
+  // 3.5 Inject a native-styled Return-to-Desktop button beside `shell.leading` controls.
+  ctx.effect(
+    () =>
+      typeof document === 'undefined'
+        ? undefined
+        : installLeadingHomeButton({
+            getLayout: () => ctx.get('layout') ?? ctx.layout,
+            getLabel: () => liveT('shortcut.commandLabel'),
+            locale: ctx.locale,
+            shortcutsSource: shortcutsHandle,
+          }),
+    'launchpad: shell.leading home button',
+  )
 
   // 4. Register top sidebar entry (`id: 'launchpad', order: -100`).
   ctx.slots.inject('sidebar.panellist', () =>
@@ -791,7 +817,20 @@ export function apply(ctx: DshClientContext): void {
         const displaced = store.getSnapshot().displacedShortcuts
         if (liveShortcuts !== undefined && displaced.length > 0) {
           void restoreDisplacedShortcutsOnDispose(liveShortcuts, displaced, (remaining) => {
-            store.setDisplacedShortcuts(remaining)
+            if (!storeDisposed) {
+              store.setDisplacedShortcuts(remaining)
+              return
+            }
+            const form = ctx.configForms?.get<LaunchpadHostConfig>(LAUNCHPAD_NAMESPACE)
+            if (!form) return
+            const serialized = JSON.stringify(remaining)
+            const persist =
+              typeof form.mutate === 'function'
+                ? form.mutate([{ op: 'set', path: ['displacedShortcutsJson'], value: serialized }])
+                : form.set('displacedShortcutsJson', serialized)
+            void Promise.resolve(persist).catch((error: unknown) => {
+              console.warn('[dsh-launchpad] shortcut ledger write-back failed:', error)
+            })
           }).catch((error: unknown) => {
             console.warn('[dsh-launchpad] shortcut cleanup failed:', error)
           })

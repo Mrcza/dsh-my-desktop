@@ -256,6 +256,9 @@ export function SpotlightChatPill({
       composingRef.current = false
       lastCompositionEndRef.current = Date.now()
     }
+    const onBlur = (): void => {
+      composingRef.current = false
+    }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       if (event.defaultPrevented) return
@@ -269,11 +272,14 @@ export function SpotlightChatPill({
 
     document.addEventListener('compositionstart', onCompStart, true)
     document.addEventListener('compositionend', onCompEnd, true)
+    window.addEventListener('blur', onBlur)
     // Bubble phase so DSH's own popovers/command menus handle Esc first.
     document.addEventListener('keydown', onKeyDown, false)
     return () => {
+      composingRef.current = false
       document.removeEventListener('compositionstart', onCompStart, true)
       document.removeEventListener('compositionend', onCompEnd, true)
+      window.removeEventListener('blur', onBlur)
       document.removeEventListener('keydown', onKeyDown, false)
     }
   }, [expanded, setExpanded])

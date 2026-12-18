@@ -45,6 +45,7 @@ export function FolderTile({
   onPointerDown,
 }: FolderTileProps): React.ReactElement {
   const longPressTimerRef = useRef<number | null>(null)
+  const longPressResetTimerRef = useRef<number | null>(null)
   const longPressFiredRef = useRef(false)
   const pressOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null)
   const clearLongPress = (): void => {
@@ -54,11 +55,21 @@ export function FolderTile({
     }
     pressOriginRef.current = null
   }
+  const clearLongPressReset = (): void => {
+    if (longPressResetTimerRef.current !== null) {
+      window.clearTimeout(longPressResetTimerRef.current)
+      longPressResetTimerRef.current = null
+    }
+  }
   useEffect(
     () => () => {
       if (longPressTimerRef.current !== null) {
         window.clearTimeout(longPressTimerRef.current)
         longPressTimerRef.current = null
+      }
+      if (longPressResetTimerRef.current !== null) {
+        window.clearTimeout(longPressResetTimerRef.current)
+        longPressResetTimerRef.current = null
       }
     },
     [],
@@ -82,6 +93,7 @@ export function FolderTile({
       onClick={() => {
         if (longPressFiredRef.current) {
           longPressFiredRef.current = false
+          clearLongPressReset()
           return
         }
         onOpen(folder)
@@ -103,10 +115,11 @@ export function FolderTile({
         }
       }}
       onPointerDown={(event) => {
+        clearLongPressReset()
+        longPressFiredRef.current = false
         onPointerDown?.(event)
         if (event.pointerType === 'mouse') return
         clearLongPress()
-        longPressFiredRef.current = false
         const rect = event.currentTarget.getBoundingClientRect()
         pressOriginRef.current = {
           x: event.clientX,
@@ -136,9 +149,17 @@ export function FolderTile({
           longPressTimerRef.current = null
         }
         pressOriginRef.current = null
+        if (longPressFiredRef.current) {
+          clearLongPressReset()
+          longPressResetTimerRef.current = window.setTimeout(() => {
+            longPressResetTimerRef.current = null
+            longPressFiredRef.current = false
+          }, 0)
+        }
       }}
       onPointerCancel={() => {
         clearLongPress()
+        clearLongPressReset()
         longPressFiredRef.current = false
       }}
     >

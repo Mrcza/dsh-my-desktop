@@ -99,6 +99,14 @@ export function createClockWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetM
   }
 }
 
+const FALLBACK_PANEL_INFO = { activePanelId: LAUNCHPAD_PANEL_ID } as const
+
+function useFallbackPanelInfo<T>(
+  selector: (info: { readonly activePanelId: string | null }) => T,
+): T {
+  return selector(FALLBACK_PANEL_INFO)
+}
+
 /**
  * Adaptive iPadOS live clock widget with visibility-aware interval pausing.
  */
@@ -112,9 +120,8 @@ export function ClockWidget({
   localeService,
 }: BuiltinClockWidgetProps): React.ReactElement {
   const { localeId, isZh, t } = useLaunchpadLocale(localeService, slotT)
-  const isDesktopActive = usePanelInfo
-    ? usePanelInfo((info) => info.activePanelId === LAUNCHPAD_PANEL_ID)
-    : true
+  const usePanelInfoHook = usePanelInfo ?? useFallbackPanelInfo
+  const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === LAUNCHPAD_PANEL_ID)
 
   const [now, setNow] = useState<Date>(() => new Date())
   const [docVisible, setDocVisible] = useState<boolean>(() =>

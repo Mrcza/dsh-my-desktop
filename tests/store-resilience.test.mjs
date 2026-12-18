@@ -134,6 +134,8 @@ test('non-pruning reconcile preserves saved Class B entries while bundle discove
   const panelApp = {
     itemId: 'panel:plugins',
     category: 'A',
+    source: 'marketplace',
+    enabled: true,
     title: 'Plugins',
     defaultVisible: true,
     order: 10,
@@ -214,5 +216,77 @@ test('hide-app Undo restores the hidden app without reverting concurrent moves',
   assert.equal(moved.item.col, 4)
   assert.equal(moved.item.row, 3)
   assert.equal(store.getSnapshot().visibility.hiddenIds.includes('panel:plugins'), false)
+  store.dispose()
+})
+
+test('concurrent flushDirtyFields serializes writes and never rolls back on unchanged Host snapshot', async () => {
+  let activeMutates = 0
+  let maxConcurrentMutates = 0
+  let releaseFirst
+  const firstEntered = new Promise((resolve) => {
+    releaseFirst = resolve
+  })
+  let resumeFirst
+  const firstGate = new Promise((resolve) => {
+    resumeFirst = resolve
+  })
+
+  // Custom harness where the Host resolves `mutate` BEFORE publishing a new snapshot reference.
+  let snapshot = {
+    status: 'ready',
+    writable: true,
+    revision: 0,
+    value: serializeSnapshotToHostConfig(createDefaultSnapshot()),
+  }
+  const mutateCalls = []
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    async mutate(ops) {
+      mutateCalls.push(ops)
+      activeMutates += 1
+      maxConcurrentMutates = Math.max(maxConcurrentMutates, activeMutates)
+      if (mutateCalls.length === 1) {
+        releaseFirst()
+        await firstGate
+      }
+      activeMutates -= 1
+      // Intentionally do NOT advance `snapshot` yet to simulate a delayed Host echo.
+      return true
+    },
+    async set(field, value) {
+      return form.mutate([{ op: 'set', path: [field], value }])
+    },
+  }
+  const ctx = { configForms: { get: (ns) => (ns === 'dsh-launchpad' ? form : undefined) } }
+  const store = createLaunchpadStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+
+  store.setOpenOnStartup(true)
+  await firstEntered
+
+  // Queue another edit while the first mutate is still in flight.
+  store.setIconOverride('panel:plugins', { customTitle: 'Queued' })
+  await sleep(15)
+  assert.equal(maxConcurrentMutates, 1, 'second flush must wait until first mutate finishes')
+
+  resumeFirst()
+  await sleep(30)
+
+  assert.equal(maxConcurrentMutates, 1)
+  assert.equal(mutateCalls.length, 2)
+  // Optimistic local state must NOT be rolled back by the stale pre-write Host snapshot!
+  assert.equal(store.getSnapshot().openOnStartup, true)
+  assert.equal(store.getSnapshot().iconOverrides['panel:plugins']?.customTitle, 'Queued')
+  store.dispose()
+})
+
+test('skips redundant persistence writes when local mutations produce identical serialized state', async () => {
+  const { store, mutateCalls } = makeStoreHarness()
+  const initialBg = store.getSnapshot().background
+  store.setBackground(initialBg)
+  store.setDisplacedShortcuts([])
+  store.setLayout(store.getSnapshot().layout, 0)
+  await sleep(25)
+  assert.equal(mutateCalls.length, 0)
   store.dispose()
 })
