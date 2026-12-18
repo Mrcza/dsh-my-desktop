@@ -7,7 +7,7 @@
   justify-content: center;
   align-items: center;
   width: 100%;
-  padding: 4px 16px 0;
+  padding: 0 16px;
   box-sizing: border-box;
   pointer-events: auto;
   transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);
@@ -155,8 +155,7 @@
   max-height: min(76vh, 620px);
   display: flex;
   flex-direction: column;
-  border-radius: var(--lp-radius-xl);
-  corner-shape: superellipse(2);
+  border-radius: var(--lp-widget-radius);
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
@@ -169,6 +168,13 @@
     transform 320ms var(--lp-ease-spring),
     opacity 220ms ease,
     border-radius 320ms var(--lp-ease-spring);
+}
+
+@supports (corner-shape: squircle) {
+  .dsh-lp-spotlight-sheet {
+    corner-shape: squircle;
+    border-radius: var(--lp-widget-radius-squircle);
+  }
 }
 
 .dsh-lp-spotlight-sheet.is-open {

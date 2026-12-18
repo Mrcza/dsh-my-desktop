@@ -235,7 +235,7 @@ export function ClockWidget({
       data-color-scheme={colorScheme}
     >
       <div className="dsh-lp-clock-header">
-        <span className="dsh-lp-clock-greeting-pill">
+        <span className="dsh-lp-clock-greeting">
           <PeriodGlyph period={period} />
           <span>{greeting}</span>
         </span>

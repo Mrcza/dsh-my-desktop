@@ -159,65 +159,82 @@ export function ContextMenu({
   const top = position?.top ?? menu.y
 
   const content = (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={menu.ariaLabel}
-      className="dsh-lp-context-menu"
-      data-color-scheme={colorScheme}
-      style={{ left, top }}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      {menu.items.map((entry) => {
-        if (entry.kind === 'separator') {
-          return <div key={entry.id} role="separator" className="dsh-lp-menu-sep" />
-        }
-        if (entry.kind === 'sizes') {
-          return (
-            <div key={entry.id}>
-              <div className="dsh-lp-menu-section-label">{entry.label}</div>
-              <div className="dsh-lp-menu-size-row">
-                {entry.sizes.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    role="menuitem"
-                    className="dsh-lp-menu-size-chip"
-                    data-active={size === entry.currentSize ? 'true' : undefined}
-                    onClick={() => {
-                      entry.onSelectSize(size)
-                      onClose()
-                    }}
-                  >
-                    {size.replace('x', '×')}
-                  </button>
-                ))}
+    <>
+      <div
+        className="dsh-lp-context-menu-backdrop"
+        data-no-drag="true"
+        aria-hidden="true"
+        onPointerDown={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }}
+      />
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label={menu.ariaLabel}
+        className="dsh-lp-context-menu"
+        data-color-scheme={colorScheme}
+        style={{ left, top }}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onClose()
+        }}
+      >
+        {menu.items.map((entry) => {
+          if (entry.kind === 'separator') {
+            return <div key={entry.id} role="separator" className="dsh-lp-menu-sep" />
+          }
+          if (entry.kind === 'sizes') {
+            return (
+              <div key={entry.id}>
+                <div className="dsh-lp-menu-section-label">{entry.label}</div>
+                <div className="dsh-lp-menu-size-row">
+                  {entry.sizes.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      role="menuitem"
+                      className="dsh-lp-menu-size-chip"
+                      data-active={size === entry.currentSize ? 'true' : undefined}
+                      onClick={() => {
+                        entry.onSelectSize(size)
+                        onClose()
+                      }}
+                    >
+                      {size.replace('x', '×')}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )
+          }
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              role="menuitem"
+              className="dsh-lp-menu-item"
+              data-danger={entry.danger ? 'true' : undefined}
+              disabled={entry.disabled}
+              onClick={() => {
+                entry.onSelect()
+                onClose()
+              }}
+            >
+              {entry.icon && <span aria-hidden="true">{entry.icon}</span>}
+              <span>{entry.label}</span>
+            </button>
           )
-        }
-        return (
-          <button
-            key={entry.id}
-            type="button"
-            role="menuitem"
-            className="dsh-lp-menu-item"
-            data-danger={entry.danger ? 'true' : undefined}
-            disabled={entry.disabled}
-            onClick={() => {
-              entry.onSelect()
-              onClose()
-            }}
-          >
-            {entry.icon && <span aria-hidden="true">{entry.icon}</span>}
-            <span>{entry.label}</span>
-          </button>
-        )
-      })}
-    </div>
+        })}
+      </div>
+    </>
   )
 
   return createPortal(content, document.body)

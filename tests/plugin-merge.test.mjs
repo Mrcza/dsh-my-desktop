@@ -264,7 +264,7 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
 })
 
 test('reconcileLayout appends newly visible apps to a new page when last page is full, and resetLayoutToDefault packs cleanly', () => {
-  const manyPanels = Array.from({ length: 23 }, (_, i) => ({
+  const manyPanels = Array.from({ length: 27 }, (_, i) => ({
     id: `app-${String(i).padStart(2, '0')}`,
     label: `App ${i}`,
     order: i,
@@ -275,7 +275,7 @@ test('reconcileLayout appends newly visible apps to a new page when last page is
 
   assert.equal(validateLayoutInvariants(fresh).valid, true)
   assert.equal(fresh.pages.length, 2)
-  assert.equal(fresh.pages[0].items.length, 20)
+  assert.equal(fresh.pages[0].items.length, 24)
   assert.equal(fresh.pages[1].items.length, 3)
 
   // Add one more app onto page-1-full + page-2-has-3 -> lands on page-2 at (3,0)

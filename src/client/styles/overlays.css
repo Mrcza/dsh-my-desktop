@@ -104,8 +104,7 @@
   max-height: min(84vh, 680px);
   display: flex;
   flex-direction: column;
-  border-radius: 22px;
-  corner-shape: superellipse(2);
+  border-radius: var(--lp-widget-radius);
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
@@ -256,6 +255,14 @@
 /* ==========================================================================
    Boutique Frosted Context Menu
    ========================================================================== */
+
+.dsh-lp-context-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--lp-z-context-menu, 130) - 1);
+  background: transparent;
+  -webkit-app-region: no-drag;
+}
 
 .dsh-lp-context-menu {
   position: fixed;
@@ -1293,14 +1300,25 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  corner-shape: superellipse(2);
+  border-radius: 22.37%;
   background: var(--lp-accent-soft);
   color: var(--lp-accent);
   font-size: 14px;
   font-weight: 700;
   overflow: hidden;
   flex: none;
+}
+
+@supports (corner-shape: squircle) {
+  .dsh-lp-modal {
+    corner-shape: squircle;
+    border-radius: var(--lp-widget-radius-squircle);
+  }
+
+  .dsh-lp-manager-avatar {
+    corner-shape: squircle;
+    border-radius: 41.2%;
+  }
 }
 
 .dsh-lp-manager-avatar img {

@@ -111,6 +111,8 @@ export function getGridDimensions(width: number, height?: number): GridDimension
     cols = 3
   } else if (width < GRID_BREAKPOINTS.wideMinWidth) {
     cols = 4
+  } else if (width < GRID_BREAKPOINTS.extraWideMinWidth) {
+    cols = 5
   } else {
     cols = CANONICAL_GRID_COLS
   }
@@ -120,10 +122,13 @@ export function getGridDimensions(width: number, height?: number): GridDimension
   }
 
   const isCompact = cols <= 3
-  const verticalPadding = isCompact ? 16 : 20
-  const rowGap = isCompact ? 12 : 16
-  const minRowHeight = isCompact ? 96 : 108
-  const maxRows = cols >= CANONICAL_GRID_COLS ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
+  const isMedium = cols === 4
+  // Match actual CSS cell height, row gap, and slide vertical padding (+ safety margin)
+  // so bottom-row 2-line labels never clip behind the page dots.
+  const verticalPadding = isCompact ? 22 : 24
+  const rowGap = isCompact ? 16 : isMedium ? 20 : 22
+  const minRowHeight = isCompact ? 100 : isMedium ? 108 : 112
+  const maxRows = cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
 
   const availableHeight = Math.max(0, height - verticalPadding)
   const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap))

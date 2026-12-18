@@ -204,10 +204,31 @@ export function RecentSessionsWidget({
         </div>
       ) : recentRows.length === 0 ? (
         <div className="dsh-lp-recent-empty">
-          <div className="dsh-lp-recent-empty-text">{t('widget.recent.empty')}</div>
+          <span className="dsh-lp-recent-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+              <path
+                d="M4.25 6.5A2.75 2.75 0 0 1 7 3.75h6A2.75 2.75 0 0 1 15.75 6.5v4.5A2.75 2.75 0 0 1 13 13.75H8.6l-2.95 2.35a.5.5 0 0 1-.8-.4v-2.1A2.75 2.75 0 0 1 4.25 11V6.5Z"
+                stroke="currentColor"
+                strokeWidth="1.45"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M7.5 8.5h5M7.5 10.75h3.2"
+                stroke="currentColor"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <div className="dsh-lp-recent-empty-copy">
+            <div className="dsh-lp-recent-empty-title">{t('widget.recent.empty')}</div>
+            {!isCompact && (
+              <div className="dsh-lp-recent-empty-desc">{t('widget.recent.description')}</div>
+            )}
+          </div>
           <button
             type="button"
-            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+            className="dsh-lp-recent-empty-cta"
             data-no-drag="true"
             onClick={handleStartChat}
           >

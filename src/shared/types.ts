@@ -53,15 +53,16 @@ export type WallpaperMime = (typeof WALLPAPER_ALLOWED_MIMES)[number]
 // ---------------------------------------------------------------------------
 
 /** Canonical persisted desktop column count (wide layout authority). */
-export const CANONICAL_GRID_COLS = 5 as const
+export const CANONICAL_GRID_COLS = 6 as const
 
 /** Canonical desktop row count per page. */
 export const CANONICAL_GRID_ROWS = 4 as const
 
 /** Responsive container-width breakpoints matching the iPadOS grid spec. */
 export const GRID_BREAKPOINTS = {
-  wideMinWidth: 1040,
-  mediumMinWidth: 760,
+  extraWideMinWidth: 1160,
+  wideMinWidth: 940,
+  mediumMinWidth: 720,
 } as const
 
 /** All six standard widget grid sizes supported by MyDesktop. */

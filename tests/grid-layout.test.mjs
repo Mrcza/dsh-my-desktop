@@ -86,17 +86,20 @@ function assertProjectedNoOverlaps(projected) {
   }
 }
 
-test('responsive breakpoints map container width to 5, 4, or 3 columns with 4 rows', () => {
-  assert.deepEqual(getGridDimensions(1440), { cols: 5, rows: 4 })
-  assert.deepEqual(getGridDimensions(1040), { cols: 5, rows: 4 })
-  assert.deepEqual(getGridDimensions(1039), { cols: 4, rows: 4 })
-  assert.deepEqual(getGridDimensions(760), { cols: 4, rows: 4 })
-  assert.deepEqual(getGridDimensions(759), { cols: 3, rows: 4 })
+test('responsive breakpoints map container width to 6, 5, 4, or 3 columns with 4 rows', () => {
+  assert.deepEqual(getGridDimensions(1440), { cols: 6, rows: 4 })
+  assert.deepEqual(getGridDimensions(1160), { cols: 6, rows: 4 })
+  assert.deepEqual(getGridDimensions(1159), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(940), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(939), { cols: 4, rows: 4 })
+  assert.deepEqual(getGridDimensions(720), { cols: 4, rows: 4 })
+  assert.deepEqual(getGridDimensions(719), { cols: 3, rows: 4 })
   assert.deepEqual(getGridDimensions(320), { cols: 3, rows: 4 })
   assert.deepEqual(getGridDimensions(0), { cols: 3, rows: 4 })
   assert.deepEqual(getGridDimensions(-100), { cols: 3, rows: 4 })
   assert.deepEqual(getGridDimensions(Number.NaN), { cols: 3, rows: 4 })
-  assert.equal(getGridColumns(1100), 5)
+  assert.equal(getGridColumns(1200), 6)
+  assert.equal(getGridColumns(1000), 5)
   assert.equal(getGridColumns(800), 4)
   assert.equal(getGridColumns(600), 3)
 })
@@ -150,7 +153,7 @@ test('occupancy matrix, collision detection, and first free slot finder', () => 
 
   assert.deepEqual(findFirstFreeSlot([w, a], { cols: 1, rows: 1 }), { col: 3, row: 0 })
   assert.deepEqual(findFirstFreeSlot([w, a], { cols: 2, rows: 2 }), { col: 3, row: 0 })
-  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 4, rows: 2 }), { col: 0, row: 2 })
+  assert.deepEqual(findFirstFreeSlot([w, a], { cols: 4, rows: 2 }), { col: 2, row: 1 })
   assert.deepEqual(findFirstFreeSlot([w, a], { cols: 2, rows: 2 }, 5, 4, w.itemId), {
     col: 0,
     row: 0,
@@ -183,48 +186,48 @@ test('placeItemWithReflow shifts colliding items in reading order without distur
   assert.equal(initial.pages[0].items[0].col, 0)
 })
 
-test('placeItemWithReflow handles full 20-cell page reorder in both directions without spurious overflow', () => {
+test('placeItemWithReflow handles full 24-cell page reorder in both directions without spurious overflow', () => {
   const full = makeFullPageLayout('f')
-  assert.equal(full.pages[0].items.length, 20)
+  assert.equal(full.pages[0].items.length, 24)
 
-  // Move last item (4,3) to (0,0): shifts all 19 other items forward, stays 1 page!
-  const movedToStart = placeItemWithReflow(full, 0, full.pages[0].items[19], 0, 0)
+  // Move last item (5,3) to (0,0): shifts all 23 other items forward, stays 1 page!
+  const movedToStart = placeItemWithReflow(full, 0, full.pages[0].items[23], 0, 0)
   assert.equal(movedToStart.pages.length, 1)
-  assert.equal(movedToStart.pages[0].items.length, 20)
+  assert.equal(movedToStart.pages[0].items.length, 24)
   assert.equal(validateLayoutInvariants(movedToStart).valid, true)
-  const f19 = movedToStart.pages[0].items.find((i) => i.itemId === 'panel:f19')
-  assert.deepEqual({ col: f19.col, row: f19.row }, { col: 0, row: 0 })
+  const f23 = movedToStart.pages[0].items.find((i) => i.itemId === 'panel:f23')
+  assert.deepEqual({ col: f23.col, row: f23.row }, { col: 0, row: 0 })
 
-  // Move first item (0,0) to (4,3): displaced (4,3) wraps into freed (0,0), stays 1 page!
-  const movedToEnd = placeItemWithReflow(full, 0, full.pages[0].items[0], 4, 3)
+  // Move first item (0,0) to (5,3): displaced (5,3) wraps into freed (0,0), stays 1 page!
+  const movedToEnd = placeItemWithReflow(full, 0, full.pages[0].items[0], 5, 3)
   assert.equal(movedToEnd.pages.length, 1)
-  assert.equal(movedToEnd.pages[0].items.length, 20)
+  assert.equal(movedToEnd.pages[0].items.length, 24)
   assert.equal(validateLayoutInvariants(movedToEnd).valid, true)
   const f0 = movedToEnd.pages[0].items.find((i) => i.itemId === 'panel:f0')
-  assert.deepEqual({ col: f0.col, row: f0.row }, { col: 4, row: 3 })
+  assert.deepEqual({ col: f0.col, row: f0.row }, { col: 5, row: 3 })
 })
 
 test('placeItemWithReflow overflows displaced items onto subsequent or newly created pages for large widgets', () => {
   const full = makeFullPageLayout('p1_')
   const bigWidget = makeWidget('dash', '4x3', 0, 0)
 
-  // Drop 4x3 widget (12 cells) onto full 20-item page: 8 apps remain on page 1, 12 overflow to page 2!
-  const afterDrop = placeItemWithReflow(full, 0, bigWidget, 4, 3)
+  // Drop 4x3 widget (12 cells) onto full 24-item page: 12 apps remain on page 1, 12 overflow to page 2!
+  const afterDrop = placeItemWithReflow(full, 0, bigWidget, 5, 3)
   assert.equal(validateLayoutInvariants(afterDrop).valid, true)
   assert.equal(afterDrop.pages.length, 2)
-  assert.equal(countAllItems(afterDrop), 21)
+  assert.equal(countAllItems(afterDrop), 25)
 
-  // Widget dropped at (4,3) must be clamped to (1,1) so 1+4<=5 and 1+3<=4.
+  // Widget dropped at (5,3) must be clamped to (2,1) so 2+4<=6 and 1+3<=4.
   const placedWidget = afterDrop.pages[0].items.find((i) => i.itemId === bigWidget.itemId)
-  assert.deepEqual({ col: placedWidget.col, row: placedWidget.row }, { col: 1, row: 1 })
-  assert.equal(afterDrop.pages[0].items.length, 9) // 1 widget (12 cells) + 8 apps
+  assert.deepEqual({ col: placedWidget.col, row: placedWidget.row }, { col: 2, row: 1 })
+  assert.equal(afterDrop.pages[0].items.length, 13) // 1 widget (12 cells) + 12 apps
   assert.equal(afterDrop.pages[1].items.length, 12)
 
   // Drop another 4x2 widget onto page 0 already containing 4x3 widget: 4x3 overflows cleanly!
   const wideWidget = makeWidget('wide', '4x2', 0, 0)
   const afterSecond = placeItemWithReflow(afterDrop, 0, wideWidget, 0, 0)
   assert.equal(validateLayoutInvariants(afterSecond).valid, true)
-  assert.equal(countAllItems(afterSecond), 22)
+  assert.equal(countAllItems(afterSecond), 26)
 })
 
 test('computeDragPreview produces live reflow without mutating persisted state or pruning pages mid-drag', () => {
@@ -265,14 +268,14 @@ test('projectPageForColumns losslessly projects 5 -> 4 -> 3 columns without muta
   }
   const canonicalCopy = JSON.stringify(page)
 
-  // 5-col projection preserves exact canonical coordinates
-  const proj5 = projectPageForColumns(page, 5, 4)
-  assert.equal(proj5.cols, 5)
-  assert.equal(proj5.rows, 4)
-  assert.equal(proj5.items.length, page.items.length)
-  assertProjectedNoOverlaps(proj5)
+  // 6-col projection preserves exact canonical coordinates
+  const proj6 = projectPageForColumns(page, 6, 4)
+  assert.equal(proj6.cols, 6)
+  assert.equal(proj6.rows, 4)
+  assert.equal(proj6.items.length, page.items.length)
+  assertProjectedNoOverlaps(proj6)
   assert.deepEqual(
-    proj5.items.map((p) => ({ id: p.item.itemId, col: p.col, row: p.row })),
+    proj6.items.map((p) => ({ id: p.item.itemId, col: p.col, row: p.row })),
     page.items.map((i) => ({ id: i.itemId, col: i.col, row: i.row })),
   )
 
@@ -344,12 +347,12 @@ test('moveItemAcrossPages and resizeWidget cleanly reflow neighbors and clamp ex
     ],
   }
 
-  // Expand 2x2 widget at (3,2) to 4x3 -> clamps to (1,1), zero overlaps!
+  // Expand 2x2 widget at (3,2) to 4x3 -> clamps to (2,1) in 6-col canonical grid, zero overlaps!
   const resized = resizeWidget(layout, 'widget:test:clock', '4x3')
   assert.equal(validateLayoutInvariants(resized).valid, true)
   const clock = resized.pages[0].items.find((i) => i.itemId === 'widget:test:clock')
   assert.equal(clock.size, '4x3')
-  assert.deepEqual({ col: clock.col, row: clock.row }, { col: 1, row: 1 })
+  assert.deepEqual({ col: clock.col, row: clock.row }, { col: 2, row: 1 })
 
   // Move sole item from page-2 onto page-1 -> page-2 is pruned!
   const moved = moveItemAcrossPages(resized, 'panel:d', 0, { col: 0, row: 0 })
@@ -513,13 +516,13 @@ test('compactLayout fills holes in reading order, keeps folders and widgets inta
 
   // Reading order on page-1 was: a (1,0), folder (3,0), clock 2x2 (2,1), b (4,3);
   // then page-3: wide 3x2 (2,0), c (2,2).
-  // Packed into 5x4:
+  // Packed into 6x4:
   // - a -> (0,0)
   // - folder -> (1,0) with children preserved
   // - clock (2x2) -> (2,0)
   // - b -> (4,0)
   // - wide (3x2) -> (0,2)
-  // - c -> (0,1)
+  // - c -> (5,0)
   const byId = new Map(compacted.pages[0].items.map((item) => [item.itemId, item]))
   assert.deepEqual({ col: byId.get('panel:a').col, row: byId.get('panel:a').row }, { col: 0, row: 0 })
   const compactedFolder = byId.get('folder:work')
@@ -534,7 +537,7 @@ test('compactLayout fills holes in reading order, keeps folders and widgets inta
   const compactedWide = byId.get('widget:test:wide')
   assert.equal(compactedWide.size, '3x2')
   assert.deepEqual({ col: compactedWide.col, row: compactedWide.row }, { col: 0, row: 2 })
-  assert.deepEqual({ col: byId.get('panel:c').col, row: byId.get('panel:c').row }, { col: 0, row: 1 })
+  assert.deepEqual({ col: byId.get('panel:c').col, row: byId.get('panel:c').row }, { col: 5, row: 0 })
 
   // Idempotency: compacting an already-compact layout produces the exact same result
   assert.deepEqual(compactLayout(compacted), compacted)
@@ -589,22 +592,26 @@ test('compactLayout handles empty layouts and multi-page overflow with mixed wid
 })
 
 test('getGridDimensions adapts rows to stage height without exceeding viewport bounds', () => {
-  // Wide desktop keeps canonical 5x4 on standard/tall heights, shrinks only on very short windows
-  assert.deepEqual(getGridDimensions(1280, 720), { cols: 5, rows: 4 })
-  assert.deepEqual(getGridDimensions(1280, 560), { cols: 5, rows: 4 })
-  assert.deepEqual(getGridDimensions(1280, 380), { cols: 5, rows: 3 })
-  assert.deepEqual(getGridDimensions(1280, 220), { cols: 5, rows: 2 })
+  // Extra-wide desktop uses canonical 6x4 on standard/tall heights, shrinks only on very short windows
+  assert.deepEqual(getGridDimensions(1280, 720), { cols: 6, rows: 4 })
+  assert.deepEqual(getGridDimensions(1280, 560), { cols: 6, rows: 4 })
+  assert.deepEqual(getGridDimensions(1280, 420), { cols: 6, rows: 3 })
+  assert.deepEqual(getGridDimensions(1280, 220), { cols: 6, rows: 2 })
 
-  // Narrow portrait 3-col expands up to 5-6 rows on tall viewports and shrinks cleanly on short ones
-  assert.deepEqual(getGridDimensions(520, 700), { cols: 3, rows: 6 })
-  assert.deepEqual(getGridDimensions(520, 580), { cols: 3, rows: 5 })
-  assert.deepEqual(getGridDimensions(520, 460), { cols: 3, rows: 4 })
-  assert.deepEqual(getGridDimensions(520, 350), { cols: 3, rows: 3 })
+  // Standard 5-col wide window keeps 4 rows when height fits
+  assert.deepEqual(getGridDimensions(1040, 560), { cols: 5, rows: 4 })
+
+  // Narrow portrait 3-col expands up to 5-6 rows only when height truly fits CSS cells (no bottom clipping)
+  assert.deepEqual(getGridDimensions(520, 720), { cols: 3, rows: 6 })
+  assert.deepEqual(getGridDimensions(520, 660), { cols: 3, rows: 5 })
+  assert.deepEqual(getGridDimensions(520, 600), { cols: 3, rows: 5 })
+  assert.deepEqual(getGridDimensions(520, 480), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(520, 360), { cols: 3, rows: 3 })
   assert.deepEqual(getGridDimensions(520, 200), { cols: 3, rows: 2 })
 
   // Medium 4-col expands up to 5 rows when tall
   assert.deepEqual(getGridDimensions(860, 700), { cols: 4, rows: 5 })
-  assert.deepEqual(getGridDimensions(860, 520), { cols: 4, rows: 4 })
+  assert.deepEqual(getGridDimensions(860, 540), { cols: 4, rows: 4 })
 })
 
 test('projectLayoutForViewport strictly bounds rows and paginates overflow horizontally without mutating canonical layout', () => {

@@ -239,11 +239,13 @@ export function WidgetCard({
     document.addEventListener('pointerdown', onPointerDownDoc, true)
     document.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('resize', onScroll)
+    window.addEventListener('blur', onScroll)
     return () => {
       window.clearTimeout(focusTimer)
       document.removeEventListener('pointerdown', onPointerDownDoc, true)
       document.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('resize', onScroll)
+      window.removeEventListener('blur', onScroll)
     }
   }, [menuPos])
 
@@ -358,67 +360,84 @@ export function WidgetCard({
       {menuPos !== null &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div
-            ref={menuRef}
-            className="dsh-lp-widget-menu"
-            role="menu"
-            aria-label={widgetTitle}
-            data-color-scheme={colorScheme}
-            data-no-drag="true"
-            style={{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }}
-            onPointerDown={(event) => {
-              event.stopPropagation()
-            }}
-          >
-          <div className="dsh-lp-widget-menu-section-title">{t('menu.resizeWidget')}</div>
-          <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={t('menu.resizeWidget')}>
-            {allowedSizes.map((candidate) => {
-              const active = candidate === item.size
-              return (
-                <button
-                  key={candidate}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={active}
-                  className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setMenuPos(null)
-                    if (!active) {
-                      onResize(item.itemId, candidate)
-                    }
-                  }}
-                >
-                  <span>{formatSizeLabel(candidate)}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="dsh-lp-widget-menu-divider" role="separator" />
-
-          {canOpenOwningPlugin && (
-            <button
-              type="button"
-              role="menuitem"
-              className="dsh-lp-widget-menu-item"
-              onClick={() => {
+          <>
+            <div
+              className="dsh-lp-widget-menu-backdrop"
+              data-no-drag="true"
+              aria-hidden="true"
+              onPointerDown={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
                 setMenuPos(null)
-                openApp()
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setMenuPos(null)
+              }}
+            />
+            <div
+              ref={menuRef}
+              className="dsh-lp-widget-menu"
+              role="menu"
+              aria-label={widgetTitle}
+              data-color-scheme={colorScheme}
+              data-no-drag="true"
+              style={{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }}
+              onPointerDown={(event) => {
+                event.stopPropagation()
               }}
             >
-              <span>{t('menu.openOwningPlugin')}</span>
-            </button>
-          )}
+              <div className="dsh-lp-widget-menu-section-title">{t('menu.resizeWidget')}</div>
+              <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={t('menu.resizeWidget')}>
+                {allowedSizes.map((candidate) => {
+                  const active = candidate === item.size
+                  return (
+                    <button
+                      key={candidate}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setMenuPos(null)
+                        if (!active) {
+                          onResize(item.itemId, candidate)
+                        }
+                      }}
+                    >
+                      <span>{formatSizeLabel(candidate)}</span>
+                    </button>
+                  )
+                })}
+              </div>
 
-          <button
-            type="button"
-            role="menuitem"
-            className="dsh-lp-widget-menu-item is-danger"
-            onClick={handleRemove}
-          >
-            <span>{t('menu.removeWidget')}</span>
-          </button>
-          </div>,
+              <div className="dsh-lp-widget-menu-divider" role="separator" />
+
+              {canOpenOwningPlugin && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dsh-lp-widget-menu-item"
+                  onClick={() => {
+                    setMenuPos(null)
+                    openApp()
+                  }}
+                >
+                  <span>{t('menu.openOwningPlugin')}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                role="menuitem"
+                className="dsh-lp-widget-menu-item is-danger"
+                onClick={handleRemove}
+              >
+                <span>{t('menu.removeWidget')}</span>
+              </button>
+            </div>
+          </>,
           document.body,
         )}
     </div>

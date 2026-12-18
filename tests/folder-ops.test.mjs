@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  CANONICAL_GRID_COLS,
+  CANONICAL_GRID_ROWS,
   addAppToFolder,
   canMergeIntoTarget,
   dissolveSingleChildFolders,
@@ -204,8 +206,8 @@ test('extractAppFromFolder places app onto desktop, reflows explicit drop target
 test('extractAppFromFolder overflows onto a new page when source page is completely full', () => {
   const items = []
   let idx = 0
-  for (let row = 0; row < 4; row += 1) {
-    for (let col = 0; col < 5; col += 1) {
+  for (let row = 0; row < CANONICAL_GRID_ROWS; row += 1) {
+    for (let col = 0; col < CANONICAL_GRID_COLS; col += 1) {
       if (row === 0 && col === 0) {
         items.push(folder('f1', 'Full', 0, 0, ['panel:k1', 'panel:k2']))
       } else {

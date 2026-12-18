@@ -64,7 +64,7 @@ export function AppIconVisual({
     app.iconUrl !== failedUrl
 
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
-  const glyphSize = variant === 'mini' ? 12 : compact ? 26 : 30
+  const glyphSize = variant === 'mini' ? 12 : compact ? 26 : 32
 
   const renderInner = (): React.ReactNode => {
     if (canUseCustomImg && app.iconUrl) {
@@ -116,7 +116,6 @@ export function AppIconVisual({
           ? undefined
           : {
               background: palette.gradient,
-              border: `1px solid ${palette.rim}`,
             }
       }
       aria-hidden="true"
