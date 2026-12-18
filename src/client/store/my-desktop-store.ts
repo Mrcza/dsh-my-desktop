@@ -1,10 +1,10 @@
 /**
- * Dual-write reactive store for `@local/dsh-launchpad`.
+ * Dual-write reactive store for `@local/dsh-my-desktop`.
  *
  * Persistence architecture:
- * - Warm start: synchronous read from `localStorage['dsh.launchpad.cache.v1']`
+ * - Warm start: synchronous read from `localStorage['dsh.my-desktop.cache.v1']`
  *   so the desktop renders immediately with zero white flash.
- * - Authoritative sync: subscribes to `ctx.configForms.get('dsh-launchpad')`
+ * - Authoritative sync: subscribes to `ctx.configForms.get('dsh-my-desktop')`
  *   with a `pendingWrites` + `dirtyFields` echo guard so a 250ms debounced write
  *   or in-flight Host echo NEVER snaps an actively dragged icon back.
  * - Atomic batch writes: coalesces rapid changes over 250ms and writes dirty
@@ -12,8 +12,8 @@
  */
 import { useSyncExternalStore } from 'react'
 import {
-  LAUNCHPAD_CACHE_KEY,
-  LAUNCHPAD_NAMESPACE,
+  MY_DESKTOP_CACHE_KEY,
+  MY_DESKTOP_NAMESPACE,
   type BackgroundConfig,
   type DesktopItem,
   type DesktopLayoutV1,
@@ -21,13 +21,14 @@ import {
   type DisplacedShortcutRecord,
   type IconOverride,
   type IconOverridesMap,
-  type LaunchpadConfigSnapshot,
-  type LaunchpadHostConfig,
+  type MyDesktopConfigSnapshot,
+  type MyDesktopHostConfig,
   type VisibilityConfig,
   type WidgetDesktopItem,
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
+  compactLayout as compactLayoutInGrid,
   createDefaultSnapshot,
   findAppInFolders,
   findItemLocation,
@@ -54,7 +55,7 @@ import type {
 const DEBOUNCE_MS = 250
 const DEFAULT_TOAST_MS = 4500
 
-export interface LaunchpadToastMessage {
+export interface MyDesktopToastMessage {
   readonly id: number
   readonly text: string
   readonly tone?: 'neutral' | 'success' | 'danger'
@@ -62,7 +63,7 @@ export interface LaunchpadToastMessage {
   readonly onUndo?: () => void
 }
 
-export interface LaunchpadStoreState {
+export interface MyDesktopStoreState {
   readonly openOnStartup: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
@@ -74,7 +75,7 @@ export interface LaunchpadStoreState {
   readonly configWritable: boolean
   readonly saveError: boolean
   readonly wallpaperMissing: boolean
-  readonly toast: LaunchpadToastMessage | null
+  readonly toast: MyDesktopToastMessage | null
 }
 
 export interface ReconcileOptions {
@@ -83,14 +84,14 @@ export interface ReconcileOptions {
   readonly registeredWidgetIds?: ReadonlySet<string>
 }
 
-export interface LaunchpadStore {
-  getSnapshot(): LaunchpadStoreState
+export interface MyDesktopStore {
+  getSnapshot(): MyDesktopStoreState
   subscribe(listener: () => void): () => void
   dispose(): void
 
   setActivePageIndex(index: number): void
   setWallpaperMissing(missing: boolean): void
-  showToast(toast: Omit<LaunchpadToastMessage, 'id'>, durationMs?: number): void
+  showToast(toast: Omit<MyDesktopToastMessage, 'id'>, durationMs?: number): void
   dismissToast(): void
 
   setOpenOnStartup(value: boolean): void
@@ -100,6 +101,11 @@ export interface LaunchpadStore {
     nextPageIndex?: number,
   ): void
   reconcileWithApps(apps: readonly DiscoveredApp[], options?: ReconcileOptions): void
+  compactLayout(options?: {
+    readonly undoLabel?: string
+    readonly compactedText?: string
+    readonly alreadyCompactText?: string
+  }): boolean
   resetLayout(apps: readonly DiscoveredApp[]): void
 
   hideApp(
@@ -136,10 +142,10 @@ function getBrowserStorage(): StorageLike | null {
   }
 }
 
-function readWarmSnapshot(storage: StorageLike | null): LaunchpadConfigSnapshot {
+function readWarmSnapshot(storage: StorageLike | null): MyDesktopConfigSnapshot {
   if (!storage) return createDefaultSnapshot()
   try {
-    const raw = storage.getItem(LAUNCHPAD_CACHE_KEY)
+    const raw = storage.getItem(MY_DESKTOP_CACHE_KEY)
     const parsed = parseWarmCacheJson(raw)
     return parsed ? parsed.snapshot : createDefaultSnapshot()
   } catch (_err: unknown) {
@@ -148,10 +154,10 @@ function readWarmSnapshot(storage: StorageLike | null): LaunchpadConfigSnapshot 
   }
 }
 
-function writeWarmSnapshot(storage: StorageLike | null, snapshot: LaunchpadConfigSnapshot): void {
+function writeWarmSnapshot(storage: StorageLike | null, snapshot: MyDesktopConfigSnapshot): void {
   if (!storage) return
   try {
-    storage.setItem(LAUNCHPAD_CACHE_KEY, serializeWarmCache(snapshot))
+    storage.setItem(MY_DESKTOP_CACHE_KEY, serializeWarmCache(snapshot))
   } catch (_err: unknown) {
     // Swallow quota or private-mode errors so UI stays responsive.
   }
@@ -165,7 +171,7 @@ function generateInstanceUuid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function extractConfigSnapshot(state: LaunchpadStoreState): LaunchpadConfigSnapshot {
+function extractConfigSnapshot(state: MyDesktopStoreState): MyDesktopConfigSnapshot {
   return {
     openOnStartup: state.openOnStartup,
     layout: state.layout,
@@ -381,7 +387,7 @@ function restoreHiddenAppLayout(
   )
 }
 
-function hostConfigsEqual(a: LaunchpadHostConfig, b: LaunchpadHostConfig): boolean {
+function hostConfigsEqual(a: MyDesktopHostConfig, b: MyDesktopHostConfig): boolean {
   return (
     a.openOnStartup === b.openOnStartup &&
     a.layoutJson === b.layoutJson &&
@@ -393,22 +399,22 @@ function hostConfigsEqual(a: LaunchpadHostConfig, b: LaunchpadHostConfig): boole
 }
 
 /**
- * Create the singleton Launchpad dual-write store bound to DSH's `configForms`.
+ * Create the singleton MyDesktop dual-write store bound to DSH's `configForms`.
  */
-export function createLaunchpadStore(
+export function createMyDesktopStore(
   ctx: DshClientContext,
   options?: {
     readonly storage?: StorageLike | null
     readonly debounceMs?: number
   },
-): LaunchpadStore {
+): MyDesktopStore {
   const storage = options?.storage !== undefined ? options.storage : getBrowserStorage()
   const debounceMs = options?.debounceMs ?? DEBOUNCE_MS
-  const form: DshConfigFormHandle<LaunchpadHostConfig> | undefined =
-    ctx.configForms?.get<LaunchpadHostConfig>(LAUNCHPAD_NAMESPACE)
+  const form: DshConfigFormHandle<MyDesktopHostConfig> | undefined =
+    ctx.configForms?.get<MyDesktopHostConfig>(MY_DESKTOP_NAMESPACE)
 
   const warm = readWarmSnapshot(storage)
-  let state: LaunchpadStoreState = {
+  let state: MyDesktopStoreState = {
     ...warm,
     activePageIndex: 0,
     hydrated: false,
@@ -419,7 +425,7 @@ export function createLaunchpadStore(
   }
 
   const listeners = new Set<() => void>()
-  const dirtyFields = new Set<keyof LaunchpadHostConfig>()
+  const dirtyFields = new Set<keyof MyDesktopHostConfig>()
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let toastTimer: ReturnType<typeof setTimeout> | null = null
   let pendingWrites = 0
@@ -433,7 +439,7 @@ export function createLaunchpadStore(
     }
   }
 
-  const setState = (patch: Partial<LaunchpadStoreState>): void => {
+  const setState = (patch: Partial<MyDesktopStoreState>): void => {
     state = { ...state, ...patch }
     emit()
   }
@@ -526,8 +532,8 @@ export function createLaunchpadStore(
   }
 
   const commitLocalChange = (
-    patch: Partial<LaunchpadStoreState>,
-    changedFields: readonly (keyof LaunchpadHostConfig)[],
+    patch: Partial<MyDesktopStoreState>,
+    changedFields: readonly (keyof MyDesktopHostConfig)[],
   ): void => {
     const prevSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
     const nextLayout = patch.layout ?? state.layout
@@ -536,7 +542,7 @@ export function createLaunchpadStore(
         ? clampPageIndex(patch.activePageIndex, nextLayout)
         : clampPageIndex(state.activePageIndex, nextLayout)
 
-    const nextState: LaunchpadStoreState = {
+    const nextState: MyDesktopStoreState = {
       ...state,
       ...patch,
       activePageIndex: nextPageIndex,
@@ -646,7 +652,7 @@ export function createLaunchpadStore(
   }
 
   const showToast = (
-    toast: Omit<LaunchpadToastMessage, 'id'>,
+    toast: Omit<MyDesktopToastMessage, 'id'>,
     durationMs: number = DEFAULT_TOAST_MS,
   ): void => {
     if (toastTimer !== null) {
@@ -675,7 +681,7 @@ export function createLaunchpadStore(
     }
   }
 
-  const store: LaunchpadStore = {
+  const store: MyDesktopStore = {
     getSnapshot: () => state,
 
     subscribe(listener) {
@@ -800,6 +806,37 @@ export function createLaunchpadStore(
         return
       }
       commitLocalChange({ layout: reconciled }, ['layoutJson'])
+    },
+
+    compactLayout(compactOptions) {
+      const prevLayout = state.layout
+      const prevPageIndex = state.activePageIndex
+      const nextLayout = compactLayoutInGrid(prevLayout)
+      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
+        if (compactOptions?.alreadyCompactText) {
+          showToast({
+            text: compactOptions.alreadyCompactText,
+            tone: 'neutral',
+          })
+        }
+        return false
+      }
+      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
+      if (compactOptions?.compactedText) {
+        showToast({
+          text: compactOptions.compactedText,
+          tone: 'success',
+          ...(compactOptions.undoLabel ? { undoLabel: compactOptions.undoLabel } : {}),
+          onUndo: () => {
+            commitLocalChange(
+              { layout: prevLayout, activePageIndex: prevPageIndex },
+              ['layoutJson'],
+            )
+            dismissToast()
+          },
+        })
+      }
+      return true
     },
 
     resetLayout(apps) {
@@ -1071,8 +1108,8 @@ export function createLaunchpadStore(
 }
 
 /**
- * Subscribe a React component to the Launchpad store snapshot.
+ * Subscribe a React component to the MyDesktop store snapshot.
  */
-export function useLaunchpadStore(store: LaunchpadStore): LaunchpadStoreState {
+export function useMyDesktopStore(store: MyDesktopStore): MyDesktopStoreState {
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 }

@@ -15,7 +15,7 @@ import {
 } from '../src/shared/index.ts'
 
 const SAMPLE_PANELS = [
-  { id: 'launchpad', label: 'Launchpad', order: -100, module: '@local/dsh-launchpad' },
+  { id: 'my-desktop', label: 'MyDesktop', order: -100, module: '@local/dsh-my-desktop' },
   { id: 'plugins', label: 'Plugins', order: 10, module: '@deepseek-ai/dsh-client-ui-plugin-manager' },
   { id: 'disk-monitor', label: 'Disk Monitor', order: 20 },
   { id: 'reader', label: 'Reader', order: 30, module: '@acme/reader-ui' },
@@ -23,12 +23,12 @@ const SAMPLE_PANELS = [
 
 const SAMPLE_BUNDLES = [
   {
-    name: '@local/dsh-launchpad',
-    title: 'Launchpad',
+    name: '@local/dsh-my-desktop',
+    title: 'MyDesktop',
     enabled: true,
     hasClientModule: true,
     hasConfigUi: true,
-    rowModules: ['@local/dsh-launchpad'],
+    rowModules: ['@local/dsh-my-desktop'],
   },
   {
     name: '@deepseek-ai/dsh-client-ui-plugin-manager',
@@ -87,10 +87,10 @@ const SAMPLE_BUNDLES = [
   },
 ]
 
-test('mergePluginSources classifies A/B/C accurately, excludes launchpad, keeps disabled bundles last, and deduplicates panels', () => {
+test('mergePluginSources classifies A/B/C accurately, excludes my-desktop, keeps disabled bundles last, and deduplicates panels', () => {
   const merged = mergePluginSources(SAMPLE_PANELS, SAMPLE_BUNDLES)
 
-  // Launchpad excluded, matched bundles NOT duplicated, disabled bundle kept at the very end!
+  // MyDesktop excluded, matched bundles NOT duplicated, disabled bundle kept at the very end!
   const ids = merged.map((app) => app.itemId)
   assert.deepEqual(ids, [
     toPanelItemId('plugins'),
@@ -220,8 +220,8 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
           },
           {
             kind: 'widget',
-            itemId: 'widget:launchpad:clock:1',
-            widgetId: 'launchpad:clock',
+            itemId: 'widget:my-desktop:clock:1',
+            widgetId: 'my-desktop:clock',
             size: '2x2',
             col: 0,
             row: 0,
@@ -244,7 +244,7 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
   assert.deepEqual({ col: plugins.col, row: plugins.row }, { col: 4, row: 3 })
 
   // Existing widget kept untouched when registeredWidgetIds omitted
-  const clock = items.find((i) => i.itemId === 'widget:launchpad:clock:1')
+  const clock = items.find((i) => i.itemId === 'widget:my-desktop:clock:1')
   assert.deepEqual({ col: clock.col, row: clock.row, size: clock.size }, { col: 0, row: 0, size: '2x2' })
 
   // Folder had removed-plugin pruned -> 1 child left -> auto-dissolved at exact (2,1)!

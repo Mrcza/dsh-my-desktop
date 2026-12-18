@@ -67,7 +67,7 @@ export function useFocusTrap(
     if (!container || typeof document === 'undefined') return undefined
 
     const entry: FocusTrapEntry = {
-      id: Symbol('launchpad-focus-trap'),
+      id: Symbol('my-desktop-focus-trap'),
       container,
       restore: document.activeElement instanceof HTMLElement ? document.activeElement : null,
     }

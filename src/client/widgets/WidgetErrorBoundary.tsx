@@ -1,9 +1,9 @@
 /**
  * Per-widget-instance React ErrorBoundary isolating third-party or runtime
- * widget crashes so a faulty widget NEVER crashes the Launchpad desktop.
+ * widget crashes so a faulty widget NEVER crashes the MyDesktop desktop.
  */
 import React from 'react'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export interface WidgetErrorBoundaryProps {
   readonly widgetTitle: string
@@ -13,7 +13,7 @@ export interface WidgetErrorBoundaryProps {
   readonly externalError?: string | null
   readonly onRetry: () => void
   readonly onRemove: () => void
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
   readonly children: React.ReactNode
 }
 
@@ -37,13 +37,13 @@ export function WidgetCrashFallback({
   readonly errorMessage: string | null
   readonly onRetry: () => void
   readonly onRemove: () => void
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
   return (
     <div
       className="dsh-lp-widget-fallback"
       role="alert"
-      data-launchpad-widget-error="true"
+      data-my-desktop-widget-error="true"
     >
       <div className="dsh-lp-widget-fallback-icon" aria-hidden="true">
         <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -106,7 +106,7 @@ export class WidgetErrorBoundary extends React.Component<
   }
 
   override componentDidCatch(error: unknown): void {
-    console.error(`[dsh-launchpad] widget "${this.props.widgetId}" crashed:`, error)
+    console.error(`[dsh-my-desktop] widget "${this.props.widgetId}" crashed:`, error)
   }
 
   override componentDidUpdate(prevProps: WidgetErrorBoundaryProps): void {

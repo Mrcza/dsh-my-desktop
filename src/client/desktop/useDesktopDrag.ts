@@ -1,5 +1,5 @@
 /**
- * Pointer Events drag-and-drop engine for Launchpad's multi-page 2D desktop.
+ * Pointer Events drag-and-drop engine for MyDesktop's multi-page 2D desktop.
  *
  * Implements:
  * - 6px movement threshold (sub-6px releases stay pure clicks)
@@ -17,6 +17,7 @@ import {
   CANONICAL_GRID_ROWS,
   type DesktopItem,
   type DesktopLayoutV1,
+  type ProjectedLayoutPage,
 } from '../../shared/types.ts'
 import {
   addAppToFolder,
@@ -27,8 +28,8 @@ import {
   computeDragPreview,
   createEmptyPage,
   createPageId,
+  projectLayoutForViewport,
   pruneEmptyTrailingPages,
-  projectPageForColumns,
 } from '../../shared/grid-layout.ts'
 import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
 
@@ -48,7 +49,10 @@ export interface ActiveDesktopDrag {
   readonly item: DesktopItem
   readonly sourceFolderId: string | null
   readonly originPageIndex: number
+  /** Active display (virtual) page index in the horizontal carousel. */
   readonly currentPageIndex: number
+  /** Canonical page index in `DesktopLayoutV1.pages` corresponding to `currentPageIndex`. */
+  readonly canonicalPageIndex: number
   readonly targetCol: number
   readonly targetRow: number
   readonly pointerX: number
@@ -139,22 +143,19 @@ function isInteractiveWidgetControl(target: EventTarget | null): boolean {
  * candidate stable; while a candidate is hovered, reflow preview is suspended.
  */
 function findMergeCandidateAtPoint(
-  layout: DesktopLayoutV1,
-  pageIndex: number,
+  projectedPage: ProjectedLayoutPage | undefined,
   gridEl: HTMLDivElement | null,
   clientX: number,
   clientY: number,
   draggedItemId: string,
   sourceFolderId: string | null,
-  visibleCols: number,
-  visibleRows: number,
 ): HitMergeCandidate | null {
-  if (!gridEl) return null
+  if (!gridEl || !projectedPage) return null
   const gridRect = gridEl.getBoundingClientRect()
   if (gridRect.width <= 0 || gridRect.height <= 0) return null
-  const page = layout.pages[pageIndex]
-  if (!page) return null
 
+  const visibleCols = projectedPage.cols
+  const visibleRows = projectedPage.rows
   const style = getComputedStyle(gridEl)
   const colGap = Number.parseFloat(style.columnGap) || 0
   const rowGap = Number.parseFloat(style.rowGap) || 0
@@ -162,8 +163,7 @@ function findMergeCandidateAtPoint(
   const cellHeight = (gridRect.height - rowGap * Math.max(0, visibleRows - 1)) / visibleRows
   if (cellWidth <= 0 || cellHeight <= 0) return null
 
-  const projected = projectPageForColumns(page, visibleCols, visibleRows).items
-  for (const placed of projected) {
+  for (const placed of projectedPage.items) {
     const item = placed.item
     if (item.kind !== 'app' && item.kind !== 'folder') continue
     if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue
@@ -221,8 +221,59 @@ function computeCellFromPoint(
   const rawCol = Math.floor((relX / rect.width) * visibleCols)
   const rawRow = Math.floor((relY / rect.height) * visibleRows)
   return {
-    col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, Math.min(visibleCols - 1, rawCol))),
-    row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, Math.min(visibleRows - 1, rawRow))),
+    col: Math.max(0, Math.min(visibleCols - 1, rawCol)),
+    row: Math.max(0, Math.min(visibleRows - 1, rawRow)),
+  }
+}
+
+function mapDisplayCellToCanonical(
+  projectedPages: readonly ProjectedLayoutPage[],
+  displayPageIndex: number,
+  cell: { readonly col: number; readonly row: number },
+  visibleCols: number,
+  visibleRows: number,
+): { readonly canonicalPageIndex: number; readonly col: number; readonly row: number } {
+  const slice = projectedPages[displayPageIndex]
+  const canonicalPageIndex = slice?.sourcePageIndex ?? Math.max(0, displayPageIndex)
+
+  if (visibleCols >= CANONICAL_GRID_COLS && visibleRows >= CANONICAL_GRID_ROWS) {
+    return {
+      canonicalPageIndex,
+      col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, cell.col)),
+      row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row)),
+    }
+  }
+
+  if (slice) {
+    const occupant = slice.items.find(
+      (placed) =>
+        cell.col >= placed.col &&
+        cell.col < placed.col + placed.colSpan &&
+        cell.row >= placed.row &&
+        cell.row < placed.row + placed.rowSpan,
+    )
+    if (occupant) {
+      return {
+        canonicalPageIndex,
+        col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, occupant.item.col)),
+        row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, occupant.item.row)),
+      }
+    }
+    const linearIdx =
+      slice.subPageIndex * visibleCols * visibleRows + cell.row * visibleCols + cell.col
+    const maxCanonicalSlot = CANONICAL_GRID_COLS * CANONICAL_GRID_ROWS - 1
+    const clamped = Math.max(0, Math.min(maxCanonicalSlot, linearIdx))
+    return {
+      canonicalPageIndex,
+      col: clamped % CANONICAL_GRID_COLS,
+      row: Math.floor(clamped / CANONICAL_GRID_COLS),
+    }
+  }
+
+  return {
+    canonicalPageIndex,
+    col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, cell.col)),
+    row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row)),
   }
 }
 
@@ -325,10 +376,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       setPreviewLayout(null)
       clickSuppression.reset()
       if (restorePage && current && current.hasTempTrailingPage) {
-        const safeIdx = Math.min(
-          current.originPageIndex,
-          Math.max(0, optionsRef.current.layout.pages.length - 1),
-        )
+        const projectedCount = projectLayoutForViewport(
+          optionsRef.current.layout,
+          optionsRef.current.visibleCols,
+          optionsRef.current.visibleRows,
+        ).length
+        const safeIdx = Math.min(current.originPageIndex, Math.max(0, projectedCount - 1))
         optionsRef.current.onPageChange(safeIdx)
       }
     },
@@ -365,7 +418,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
           drag.sourceFolderId,
           drag.item.itemId,
           {
-            pageIndex: drag.currentPageIndex,
+            pageIndex: drag.canonicalPageIndex,
             col: drag.targetCol,
             row: drag.targetRow,
           },
@@ -379,7 +432,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       const nextPreview = computeDragPreview(
         workingBase,
         drag.item,
-        drag.currentPageIndex,
+        drag.canonicalPageIndex,
         drag.targetCol,
         drag.targetRow,
         CANONICAL_GRID_COLS,
@@ -440,16 +493,23 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         }
         mergeCandidateIdRef.current = null
 
-        const basePagesCount = baseLayoutRef.current.pages.length
-        const totalPages = basePagesCount + (live.hasTempTrailingPage ? 1 : 0)
+        const workingBase = computeWorkingLayout(baseLayoutRef.current, live.hasTempTrailingPage)
+        const projectedWorking = projectLayoutForViewport(
+          workingBase,
+          optionsRef.current.visibleCols,
+          optionsRef.current.visibleRows,
+        )
+        const totalDisplayPages = projectedWorking.length
 
         if (direction === 'left' && live.currentPageIndex > 0) {
           const nextPageIndex = live.currentPageIndex - 1
+          const nextCanonical = projectedWorking[nextPageIndex]?.sourcePageIndex ?? nextPageIndex
           const nextDrag: ActiveDesktopDrag = {
             ...live,
             pointerX: lastPointerRef.current.x,
             pointerY: lastPointerRef.current.y,
             currentPageIndex: nextPageIndex,
+            canonicalPageIndex: nextCanonical,
             mergeCandidate: null,
             armedMerge: null,
             armedEdge: null,
@@ -462,13 +522,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         }
 
         if (direction === 'right') {
-          if (live.currentPageIndex + 1 < totalPages) {
+          if (live.currentPageIndex + 1 < totalDisplayPages) {
             const nextPageIndex = live.currentPageIndex + 1
+            const nextCanonical = projectedWorking[nextPageIndex]?.sourcePageIndex ?? nextPageIndex
             const nextDrag: ActiveDesktopDrag = {
               ...live,
               pointerX: lastPointerRef.current.x,
               pointerY: lastPointerRef.current.y,
               currentPageIndex: nextPageIndex,
+              canonicalPageIndex: nextCanonical,
               mergeCandidate: null,
               armedMerge: null,
               armedEdge: null,
@@ -479,18 +541,20 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             refreshPreview(nextDrag)
             return
           }
-          // On last page: allow spawning one temporary blank page if the current page has other items.
-          const currentPage = baseLayoutRef.current.pages[live.currentPageIndex]
+          // On last page: allow spawning one temporary blank page if the current canonical page has other items.
+          const currentCanonicalPage = baseLayoutRef.current.pages[live.canonicalPageIndex]
           const hasOtherContent =
-            (currentPage?.items.some((it) => it.itemId !== live.item.itemId) ?? false) ||
+            (currentCanonicalPage?.items.some((it) => it.itemId !== live.item.itemId) ?? false) ||
             live.sourceFolderId !== null
           if (!live.hasTempTrailingPage && hasOtherContent) {
-            const nextPageIndex = basePagesCount
+            const nextDisplayIndex = totalDisplayPages
+            const nextCanonicalIndex = baseLayoutRef.current.pages.length
             const nextDrag: ActiveDesktopDrag = {
               ...live,
               pointerX: lastPointerRef.current.x,
               pointerY: lastPointerRef.current.y,
-              currentPageIndex: nextPageIndex,
+              currentPageIndex: nextDisplayIndex,
+              canonicalPageIndex: nextCanonicalIndex,
               targetCol: 0,
               targetRow: 0,
               mergeCandidate: null,
@@ -500,7 +564,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             }
             activeRef.current = nextDrag
             setActiveDrag(nextDrag)
-            optionsRef.current.onPageChange(nextPageIndex)
+            optionsRef.current.onPageChange(nextDisplayIndex)
             refreshPreview(nextDrag)
           }
         }
@@ -519,12 +583,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
         window.getSelection?.()?.removeAllRanges()
         baseLayoutRef.current = optionsRef.current.layout
+        const projectedBase = projectLayoutForViewport(
+          baseLayoutRef.current,
+          optionsRef.current.visibleCols,
+          optionsRef.current.visibleRows,
+        )
+        const startDisplayPage = Math.max(
+          0,
+          Math.min(optionsRef.current.activePageIndex, Math.max(0, projectedBase.length - 1)),
+        )
+        const startCanonicalPage =
+          projectedBase[startDisplayPage]?.sourcePageIndex ?? startDisplayPage
         const started: ActiveDesktopDrag = {
           pointerId: pending.pointerId,
           item: pending.item,
           sourceFolderId: null,
           originPageIndex: pending.originPageIndex,
-          currentPageIndex: optionsRef.current.activePageIndex,
+          currentPageIndex: startDisplayPage,
+          canonicalPageIndex: startCanonicalPage,
           targetCol: pending.item.col,
           targetRow: pending.item.row,
           pointerX: event.clientX,
@@ -552,16 +628,23 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
       scheduleGhostTransform(event.clientX - active.offsetX, event.clientY - active.offsetY)
 
+      const workingBase = computeWorkingLayout(baseLayoutRef.current, active.hasTempTrailingPage)
+      const projectedWorking = projectLayoutForViewport(
+        workingBase,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+      )
+      const currentProjectedSlice = projectedWorking[active.currentPageIndex]
+      const totalDisplayPages = projectedWorking.length
+
       // 1. Check left/right 48px edge-drag hotzones.
       const stageRect = optionsRef.current.stageRef.current?.getBoundingClientRect()
-      const basePages = baseLayoutRef.current.pages
-      const totalPages = basePages.length + (active.hasTempTrailingPage ? 1 : 0)
-      const currentPage = basePages[active.currentPageIndex]
+      const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex]
       const hasOtherContentOnPage =
-        (currentPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
+        (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
         active.sourceFolderId !== null
       const canFlipRight =
-        active.currentPageIndex + 1 < totalPages ||
+        active.currentPageIndex + 1 < totalDisplayPages ||
         (!active.hasTempTrailingPage && hasOtherContentOnPage)
 
       let inEdgeZone = false
@@ -598,15 +681,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       //    dragged from the desktop; folder-extracted drags only re-flow/extract).
       if (active.item.kind === 'app' && active.sourceFolderId === null) {
         const hit = findMergeCandidateAtPoint(
-          baseLayoutRef.current,
-          active.currentPageIndex,
+          currentProjectedSlice,
           gridEl,
           event.clientX,
           event.clientY,
           active.item.itemId,
           active.sourceFolderId,
-          optionsRef.current.visibleCols,
-          optionsRef.current.visibleRows,
         )
         if (hit) {
           if (mergeCandidateIdRef.current !== hit.itemId) {
@@ -636,7 +716,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
                 return
               }
               if (
-                !baseLayoutRef.current.pages[active.currentPageIndex]?.items.some(
+                !baseLayoutRef.current.pages[cur.canonicalPageIndex]?.items.some(
                   (item) => item.itemId === hit.itemId,
                 )
               ) {
@@ -677,7 +757,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         setActiveDrag(disarmed)
       }
 
-      // 3. Compute hovered grid cell and update live 2D reflow preview.
+      // 3. Compute hovered grid cell and map back to canonical 5×4 coordinates.
       const cell = computeCellFromPoint(
         gridEl,
         event.clientX,
@@ -687,9 +767,22 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       )
       if (!cell) return
 
+      const canonicalTarget = mapDisplayCellToCanonical(
+        projectedWorking,
+        active.currentPageIndex,
+        cell,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+      )
+
       const live = activeRef.current
       if (!live) return
-      if (cell.col === live.targetCol && cell.row === live.targetRow && previewRef.current !== null) {
+      if (
+        canonicalTarget.canonicalPageIndex === live.canonicalPageIndex &&
+        canonicalTarget.col === live.targetCol &&
+        canonicalTarget.row === live.targetRow &&
+        previewRef.current !== null
+      ) {
         return
       }
 
@@ -697,14 +790,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         ...live,
         pointerX: event.clientX,
         pointerY: event.clientY,
-        targetCol: cell.col,
-        targetRow: cell.row,
+        canonicalPageIndex: canonicalTarget.canonicalPageIndex,
+        targetCol: canonicalTarget.col,
+        targetRow: canonicalTarget.row,
       }
       activeRef.current = nextDrag
       setActiveDrag(nextDrag)
       refreshPreview(nextDrag)
     },
-    [armEdgeFlip, markSuppressClick, refreshPreview, scheduleGhostTransform],
+    [armEdgeFlip, computeWorkingLayout, markSuppressClick, refreshPreview, scheduleGhostTransform],
   )
 
   const handlePointerUp = useCallback((event?: PointerEvent): boolean => {
@@ -724,7 +818,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
     const mergeTargetStillOnPage =
       active.armedMerge !== null &&
-      (baseLayoutRef.current.pages[active.currentPageIndex]?.items.some(
+      (baseLayoutRef.current.pages[active.canonicalPageIndex]?.items.some(
         (item) => item.itemId === active.armedMerge?.targetId,
       ) ??
         false)
@@ -748,7 +842,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         active.sourceFolderId,
         active.item.itemId,
         {
-          pageIndex: active.currentPageIndex,
+          pageIndex: active.canonicalPageIndex,
           col: active.targetCol,
           row: active.targetRow,
         },
@@ -761,7 +855,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         computeDragPreview(
           working,
           active.item,
-          active.currentPageIndex,
+          active.canonicalPageIndex,
           active.targetCol,
           active.targetRow,
           CANONICAL_GRID_COLS,
@@ -770,7 +864,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     }
 
     const pruned = pruneEmptyTrailingPages(committed)
-    const clampedPage = Math.max(0, Math.min(active.currentPageIndex, pruned.pages.length - 1))
+    const clampedPage = Math.max(0, Math.min(active.canonicalPageIndex, pruned.pages.length - 1))
 
     activeRef.current = null
     previewRef.current = null
@@ -887,7 +981,16 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         col: 0,
         row: 0,
       }
-      const gridEl = optionsRef.current.getActiveGridElement(args.originPageIndex)
+      const projectedBase = projectLayoutForViewport(
+        baseLayoutRef.current,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+      )
+      const startDisplayPage = Math.max(
+        0,
+        Math.min(args.originPageIndex, Math.max(0, projectedBase.length - 1)),
+      )
+      const gridEl = optionsRef.current.getActiveGridElement(startDisplayPage)
       const cell = computeCellFromPoint(
         gridEl,
         args.clientX,
@@ -895,15 +998,23 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         optionsRef.current.visibleCols,
         optionsRef.current.visibleRows,
       ) ?? { col: 0, row: 0 }
+      const canonicalTarget = mapDisplayCellToCanonical(
+        projectedBase,
+        startDisplayPage,
+        cell,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+      )
 
       const started: ActiveDesktopDrag = {
         pointerId: args.pointerId,
         item,
         sourceFolderId: args.sourceFolderId,
-        originPageIndex: args.originPageIndex,
-        currentPageIndex: args.originPageIndex,
-        targetCol: cell.col,
-        targetRow: cell.row,
+        originPageIndex: startDisplayPage,
+        currentPageIndex: startDisplayPage,
+        canonicalPageIndex: canonicalTarget.canonicalPageIndex,
+        targetCol: canonicalTarget.col,
+        targetRow: canonicalTarget.row,
         pointerX: args.clientX,
         pointerY: args.clientY,
         offsetX: ghostWidth / 2,

@@ -7,7 +7,7 @@
  *
  *   cannot get property "remote.pluginManager" without inject
  *
- * This bridge declares that dependency on a child fiber (so Launchpad still
+ * This bridge declares that dependency on a child fiber (so MyDesktop still
  * loads when the Plugin Manager remote is absent or unauthorized), mirrors
  * the live namespace into a React-readable snapshot, and forwards
  * `plugin-manager/changed` notifications as immutable snapshot revisions.
@@ -38,8 +38,8 @@ const EMPTY_SNAPSHOT: PluginManagerBridgeSnapshot = Object.freeze({
  * Create and install the Plugin Manager remote bridge.
  *
  * The child `ctx.inject(['remote', 'remote.pluginManager'], ...)` fiber is
- * owned by the Launchpad plugin fiber and unloads automatically with it.
- * @param ctx - Client Cordis context of the Launchpad plugin.
+ * owned by the MyDesktop plugin fiber and unloads automatically with it.
+ * @param ctx - Client Cordis context of the MyDesktop plugin.
  * @returns Snapshot handle for the discovery hook.
  */
 export function createPluginManagerBridge(ctx: DshClientContext): PluginManagerBridge {
@@ -53,7 +53,7 @@ export function createPluginManagerBridge(ctx: DshClientContext): PluginManagerB
       try {
         listener()
       } catch (error) {
-        console.error('[dsh-launchpad] plugin-manager bridge listener failed:', error)
+        console.error('[dsh-my-desktop] plugin-manager bridge listener failed:', error)
       }
     }
   }
@@ -94,14 +94,14 @@ export function createPluginManagerBridge(ctx: DshClientContext): PluginManagerB
       } catch (error) {
         // Passive/non-answering clients reject forwarded-event subscriptions;
         // discovery still works, it simply refreshes on the next explicit load.
-        console.warn('[dsh-launchpad] plugin-manager change subscription unavailable:', error)
+        console.warn('[dsh-my-desktop] plugin-manager change subscription unavailable:', error)
       }
 
       return () => {
         disposeChanged?.()
         publish(undefined)
       }
-    }, 'launchpad: plugin-manager remote bridge')
+    }, 'my-desktop: plugin-manager remote bridge')
   })
 
   return {

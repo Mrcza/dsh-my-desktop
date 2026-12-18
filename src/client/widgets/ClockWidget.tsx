@@ -1,22 +1,22 @@
 /**
- * Built-in boutique iOS/iPadOS Clock & Date widget (`launchpad:clock`).
+ * Built-in boutique iOS/iPadOS Clock & Date widget (`my-desktop:clock`).
  *
  * Supports `1x2`, `2x1`, and `2x2` adaptive layouts with crisp tabular numerals,
  * localized weekday/date, and time-of-day greeting. Automatically pauses its
- * timer whenever Launchpad is not the active panel or `document.hidden === true`.
+ * timer whenever MyDesktop is not the active panel or `document.hidden === true`.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import {
-  LAUNCHPAD_PANEL_ID,
-  type LaunchpadWidgetMeta,
-  type LaunchpadWidgetOwnerProps,
+  MY_DESKTOP_PANEL_ID,
+  type MyDesktopWidgetMeta,
+  type MyDesktopWidgetOwnerProps,
 } from '../../shared/types.ts'
 import type { DshGlobalStandardProps, DshLocaleService, TranslateFn } from '../dsh-types.ts'
-import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
 
-export const CLOCK_WIDGET_ID = 'launchpad:clock' as const
+export const CLOCK_WIDGET_ID = 'my-desktop:clock' as const
 
-export interface BuiltinClockWidgetProps extends LaunchpadWidgetOwnerProps, DshGlobalStandardProps {
+export interface BuiltinClockWidgetProps extends MyDesktopWidgetOwnerProps, DshGlobalStandardProps {
   readonly t?: TranslateFn
   readonly localeService?: DshLocaleService
 }
@@ -30,7 +30,7 @@ function resolveGreetingPeriod(hour: number): GreetingPeriod {
   return 'night'
 }
 
-function greetingLabel(period: GreetingPeriod, t: LaunchpadTranslateFn): string {
+function greetingLabel(period: GreetingPeriod, t: MyDesktopTranslateFn): string {
   switch (period) {
     case 'morning':
       return t('widget.clock.greetingMorning')
@@ -86,12 +86,12 @@ function pad2(value: number): string {
 }
 
 /**
- * Create the metadata registration object for `launchpad:clock`.
+ * Create the metadata registration object for `my-desktop:clock`.
  */
-export function createClockWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetMeta {
+export function createClockWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: CLOCK_WIDGET_ID,
-    pluginName: '@local/dsh-launchpad',
+    pluginName: '@local/dsh-my-desktop',
     title: () => t('widget.clock.title'),
     description: () => t('widget.clock.description'),
     sizes: ['1x2', '2x1', '2x2'],
@@ -99,7 +99,7 @@ export function createClockWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetM
   }
 }
 
-const FALLBACK_PANEL_INFO = { activePanelId: LAUNCHPAD_PANEL_ID } as const
+const FALLBACK_PANEL_INFO = { activePanelId: MY_DESKTOP_PANEL_ID } as const
 
 function useFallbackPanelInfo<T>(
   selector: (info: { readonly activePanelId: string | null }) => T,
@@ -119,9 +119,9 @@ export function ClockWidget({
   t: slotT,
   localeService,
 }: BuiltinClockWidgetProps): React.ReactElement {
-  const { localeId, isZh, t } = useLaunchpadLocale(localeService, slotT)
+  const { localeId, isZh, t } = useMyDesktopLocale(localeService, slotT)
   const usePanelInfoHook = usePanelInfo ?? useFallbackPanelInfo
-  const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === LAUNCHPAD_PANEL_ID)
+  const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === MY_DESKTOP_PANEL_ID)
 
   const [now, setNow] = useState<Date>(() => new Date())
   const [docVisible, setDocVisible] = useState<boolean>(() =>

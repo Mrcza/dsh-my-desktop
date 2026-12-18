@@ -7,7 +7,7 @@ import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WidgetSize } from '../../shared/types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export type ContextMenuActionItem =
   | {
@@ -43,7 +43,7 @@ export interface ContextMenuProps {
   readonly menu: ContextMenuState | null
   readonly colorScheme: 'light' | 'dark'
   readonly onClose: () => void
-  readonly t?: LaunchpadTranslateFn
+  readonly t?: MyDesktopTranslateFn
 }
 
 const VIEWPORT_MARGIN = 12

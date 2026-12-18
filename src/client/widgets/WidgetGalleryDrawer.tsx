@@ -1,8 +1,8 @@
 /**
  * Sleek glass Widget Gallery Drawer (`WidgetGalleryDrawer`).
  *
- * Discovers all registered `launchpad.widget` entries (both explicit
- * `launchpadWidgets.registerMeta` and fallback slot registrations), groups them
+ * Discovers all registered `my-desktop.widget` entries (both explicit
+ * `myDesktopWidgets.registerMeta` and fallback slot registrations), groups them
  * by plugin, renders proportional visual size badges for every declared size
  * (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), and adds widgets to the active
  * desktop page in one click.
@@ -10,27 +10,27 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   WIDGET_SIZE_SPANS,
-  type ResolvedLaunchpadWidget,
+  type ResolvedMyDesktopWidget,
   type WidgetSize,
 } from '../../shared/types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
-import type { LaunchpadWidgetRegistryHandle } from './widget-registry.ts'
+import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetGalleryDrawerProps {
   readonly open: boolean
   readonly onClose: () => void
-  readonly registry: LaunchpadWidgetRegistryHandle
+  readonly registry: MyDesktopWidgetRegistryHandle
   readonly onAddWidget: (widgetId: string, size: WidgetSize, title: string) => void
   readonly colorScheme?: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 interface WidgetGroup {
   readonly key: string
   readonly label: string
   readonly builtin: boolean
-  readonly widgets: readonly ResolvedLaunchpadWidget[]
+  readonly widgets: readonly ResolvedMyDesktopWidget[]
 }
 
 /**
@@ -64,8 +64,8 @@ function formatSizeText(size: WidgetSize): string {
   return `${span.cols}×${span.rows}`
 }
 
-function isBuiltinWidget(widget: ResolvedLaunchpadWidget): boolean {
-  return widget.pluginName === '@local/dsh-launchpad' || widget.id.startsWith('launchpad:')
+function isBuiltinWidget(widget: ResolvedMyDesktopWidget): boolean {
+  return widget.pluginName === '@local/dsh-my-desktop' || widget.id.startsWith('my-desktop:')
 }
 
 function formatPluginGroupLabel(pluginName: string | undefined, fallback: string): string {
@@ -111,8 +111,8 @@ export function WidgetGalleryDrawer({
   }, [open, onClose])
 
   const groups = useMemo<readonly WidgetGroup[]>(() => {
-    const builtinList: ResolvedLaunchpadWidget[] = []
-    const byPlugin = new Map<string, ResolvedLaunchpadWidget[]>()
+    const builtinList: ResolvedMyDesktopWidget[] = []
+    const byPlugin = new Map<string, ResolvedMyDesktopWidget[]>()
 
     for (const widget of widgets) {
       if (isBuiltinWidget(widget)) {

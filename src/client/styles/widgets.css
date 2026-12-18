@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-launchpad — Open Widget Ecosystem & Built-in Boutique Widgets
+   @local/dsh-my-desktop — Open Widget Ecosystem & Built-in Boutique Widgets
    True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.
    ========================================================================== */
 
@@ -21,6 +21,7 @@
   text-shadow: var(--lp-widget-ink-shadow);
   overflow: hidden;
   touch-action: none;
+  -webkit-app-region: no-drag;
   transition:
     transform 200ms var(--lp-ease-spring),
     box-shadow 200ms ease,
@@ -201,6 +202,7 @@
   box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
   backdrop-filter: blur(28px) saturate(185%);
   -webkit-backdrop-filter: blur(28px) saturate(185%);
+  -webkit-app-region: no-drag;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -289,7 +291,7 @@
 }
 
 /* ==========================================================================
-   Built-in Widget 1: Clock & Date (`launchpad:clock`)
+   Built-in Widget 1: Clock & Date (`my-desktop:clock`)
    ========================================================================== */
 
 .dsh-lp-clock {
@@ -728,7 +730,7 @@
 }
 
 /* ==========================================================================
-   Built-in Widget 3: Workspace Pulse Dashboard (`launchpad:workspace-pulse`)
+   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)
    ========================================================================== */
 
 .dsh-lp-pulse {

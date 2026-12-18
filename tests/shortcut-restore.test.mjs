@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  LAUNCHPAD_DEFAULT_SHORTCUTS,
-  LAUNCHPAD_SHORTCUT_ID,
+  MY_DESKTOP_DEFAULT_SHORTCUTS,
+  MY_DESKTOP_SHORTCUT_ID,
   areBindingsEqual,
   classifyShortcutCandidate,
   planRestoreDefaults,
@@ -17,7 +17,7 @@ const BIND_ALT_SHIFT_P = { code: 'KeyP', modifiers: ['alt', 'shift'] }
 const BIND_META_SHIFT_H = { code: 'KeyH', modifiers: ['shift', 'meta'] }
 
 const SAMPLE_CATALOG = [
-  { id: LAUNCHPAD_SHORTCUT_ID, label: 'Open Launchpad', binding: BIND_META_SHIFT_H, modified: false },
+  { id: MY_DESKTOP_SHORTCUT_ID, label: 'Open MyDesktop', binding: BIND_META_SHIFT_H, modified: false },
   { id: 'sidebar.toggle', label: 'Toggle Sidebar', binding: BIND_CTRL_B, modified: false },
   { id: 'search.open', label: 'Quick Search', binding: BIND_CTRL_K, modified: true },
   { id: 'palette.open', label: 'Command Palette', binding: BIND_ALT_SHIFT_P, modified: false },
@@ -28,24 +28,24 @@ const SAMPLE_FIXED = [
   { id: 'composer.send', label: 'Send Message' },
 ]
 
-test('LAUNCHPAD_DEFAULT_SHORTCUTS avoids desktop:linux reserved primary+KeyH and omits web:linux', () => {
-  assert.deepEqual(LAUNCHPAD_DEFAULT_SHORTCUTS['desktop:macos'], {
+test('MY_DESKTOP_DEFAULT_SHORTCUTS avoids desktop:linux reserved primary+KeyH and omits web:linux', () => {
+  assert.deepEqual(MY_DESKTOP_DEFAULT_SHORTCUTS['desktop:macos'], {
     code: 'KeyH',
     modifiers: ['primary', 'shift'],
   })
-  assert.deepEqual(LAUNCHPAD_DEFAULT_SHORTCUTS['desktop:windows'], {
+  assert.deepEqual(MY_DESKTOP_DEFAULT_SHORTCUTS['desktop:windows'], {
     code: 'KeyH',
     modifiers: ['primary', 'shift'],
   })
-  assert.deepEqual(LAUNCHPAD_DEFAULT_SHORTCUTS['desktop:linux'], {
+  assert.deepEqual(MY_DESKTOP_DEFAULT_SHORTCUTS['desktop:linux'], {
     code: 'KeyH',
     modifiers: ['alt', 'shift'],
   })
-  assert.deepEqual(LAUNCHPAD_DEFAULT_SHORTCUTS['web:macos'], {
+  assert.deepEqual(MY_DESKTOP_DEFAULT_SHORTCUTS['web:macos'], {
     code: 'KeyH',
     modifiers: ['primary', 'alt'],
   })
-  assert.equal(LAUNCHPAD_DEFAULT_SHORTCUTS['web:linux'], undefined)
+  assert.equal(MY_DESKTOP_DEFAULT_SHORTCUTS['web:linux'], undefined)
 })
 
 test('classifyShortcutCandidate separates invalid, fixed, editable-conflict, and clear outcomes', () => {
@@ -96,7 +96,7 @@ test('classifyShortcutCandidate separates invalid, fixed, editable-conflict, and
   // Self-only conflict and empty conflicts classify as clear
   assert.deepEqual(
     classifyShortcutCandidate(
-      { binding: BIND_META_SHIFT_H, issue: null, conflicts: [LAUNCHPAD_SHORTCUT_ID] },
+      { binding: BIND_META_SHIFT_H, issue: null, conflicts: [MY_DESKTOP_SHORTCUT_ID] },
       SAMPLE_CATALOG,
       SAMPLE_FIXED,
     ),
@@ -140,7 +140,7 @@ test('recordDisplacedShortcuts preserves earliest original binding across multip
   ])
 })
 
-test('planShortcutOverwrite emits DSH type:set null clears BEFORE setting launchpad.open', () => {
+test('planShortcutOverwrite emits DSH type:set null clears BEFORE setting my-desktop.open', () => {
   const ops = planShortcutOverwrite(BIND_CTRL_B, [
     { id: 'sidebar.toggle', label: 'Toggle Sidebar', binding: BIND_CTRL_B, modified: false },
     { id: 'search.open', label: 'Quick Search', binding: BIND_CTRL_B, modified: true },
@@ -149,7 +149,7 @@ test('planShortcutOverwrite emits DSH type:set null clears BEFORE setting launch
   assert.deepEqual(ops, [
     { type: 'set', id: 'sidebar.toggle', binding: null },
     { type: 'set', id: 'search.open', binding: null },
-    { type: 'set', id: LAUNCHPAD_SHORTCUT_ID, binding: BIND_CTRL_B },
+    { type: 'set', id: MY_DESKTOP_SHORTCUT_ID, binding: BIND_CTRL_B },
   ])
 })
 
@@ -166,7 +166,7 @@ test('planRestoreDefaults performs bidirectional restoration and skips manually 
   ]
 
   const currentCatalog = [
-    { id: LAUNCHPAD_SHORTCUT_ID, binding: BIND_ALT_SHIFT_P },
+    { id: MY_DESKTOP_SHORTCUT_ID, binding: BIND_ALT_SHIFT_P },
     { id: 'sidebar.toggle', binding: null },
     { id: 'search.open', binding: null },
     { id: 'palette.open', binding: { code: 'KeyJ', modifiers: ['control', 'shift'] } },
@@ -175,7 +175,7 @@ test('planRestoreDefaults performs bidirectional restoration and skips manually 
   const plan = planRestoreDefaults(displaced, currentCatalog)
 
   assert.deepEqual(plan.operations, [
-    { type: 'reset', id: LAUNCHPAD_SHORTCUT_ID },
+    { type: 'reset', id: MY_DESKTOP_SHORTCUT_ID },
     { type: 'reset', id: 'sidebar.toggle' },
     { type: 'set', id: 'search.open', binding: BIND_CTRL_K },
   ])

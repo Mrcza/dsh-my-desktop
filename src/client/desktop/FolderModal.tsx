@@ -18,7 +18,7 @@ import type {
   IconOverridesMap,
 } from '../../shared/types.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconTile, AppIconVisual } from './AppIconTile.tsx'
 import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
@@ -39,7 +39,7 @@ export interface FolderModalProps {
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
   readonly colorScheme: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly onClose: () => void
   readonly onRename: (folderId: string, nextTitle: string) => void

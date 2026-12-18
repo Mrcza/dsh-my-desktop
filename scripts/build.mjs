@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build script for @local/dsh-launchpad.
+ * Build script for @local/dsh-my-desktop.
  *
  * Produces:
  *   - dist/host.js    ESM bundle for Node 24/26 (packages kept external so DSH

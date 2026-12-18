@@ -1,5 +1,5 @@
 /**
- * Main iPadOS-style multi-page desktop canvas for `@local/dsh-launchpad`.
+ * Main iPadOS-style multi-page desktop canvas for `@local/dsh-my-desktop`.
  *
  * Orchestrates:
  * - Responsive 5 / 4 / 3-column ResizeObserver geometry (lossless narrow projection)
@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom'
 import {
   CANONICAL_GRID_COLS,
   CANONICAL_GRID_ROWS,
-  LAUNCHPAD_PANEL_ID,
+  MY_DESKTOP_PANEL_ID,
   type DiscoveredApp,
   type FolderDesktopItem,
   type GridDimensions,
@@ -30,6 +30,7 @@ import {
   findItemLocation,
   getGridDimensions,
   moveItemAcrossPages,
+  projectLayoutForViewport,
   renameFolder,
   reorderFolderChildren,
   resolveIconDisplayTitle,
@@ -38,8 +39,8 @@ import {
 } from '../../shared/index.ts'
 import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
 import { useDiscoveredApps, type PluginManagerBridge } from '../discovery/index.ts'
-import { useLaunchpadLocale } from '../i18n/index.ts'
-import { useLaunchpadStore, type LaunchpadStore } from '../store/index.ts'
+import { useMyDesktopLocale } from '../i18n/index.ts'
+import { useMyDesktopStore, type MyDesktopStore } from '../store/index.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
 import { BackgroundLayer, type WallpaperLoadState } from './BackgroundLayer.tsx'
 import {
@@ -54,9 +55,9 @@ import { useDesktopDrag } from './useDesktopDrag.ts'
 
 export type { RenderWidgetItemArgs } from './DesktopGrid.tsx'
 
-export interface LaunchpadDesktopProps extends DshMainSlotProps {
+export interface MyDesktopViewProps extends DshMainSlotProps {
   readonly ctx: DshClientContext
-  readonly store: LaunchpadStore
+  readonly store: MyDesktopStore
   /** Lifecycle-safe optional bridge to DSH's Plugin Manager remote. */
   readonly pluginManagerBridge?: PluginManagerBridge
   /** Optional widget card renderer provided by `ui-ecosys`. */
@@ -130,11 +131,18 @@ function findIconTileOpener(
 
 function ToolbarPlusIcon(): React.ReactElement {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
-        d="M8 3.25v9.5M3.25 8h9.5"
+        d="M10.25 3.25H5.5A2.25 2.25 0 0 0 3.25 5.5v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25V9.75"
         stroke="currentColor"
-        strokeWidth="1.3"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M15 2.75v4.5M12.75 5h4.5"
+        stroke="currentColor"
+        strokeWidth="1.35"
         strokeLinecap="round"
       />
     </svg>
@@ -143,35 +151,30 @@ function ToolbarPlusIcon(): React.ReactElement {
 
 function ToolbarManageIcon(): React.ReactElement {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="9" y="2.25" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="2.25" y="9" width="4.75" height="4.75" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="11.375" cy="11.375" r="2.1" stroke="currentColor" strokeWidth="1.3" />
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="3.25" y="4.5" width="3.5" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M9.5 6.25h7.25" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      <rect x="3.25" y="12" width="3.5" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M9.5 13.75h7.25" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
     </svg>
   )
 }
 
 function ToolbarSettingsIcon(): React.ReactElement {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-      <circle cx="5.5" cy="4.5" r="1.25" fill="currentColor" />
-      <circle cx="10.5" cy="8" r="1.25" fill="currentColor" />
-      <circle cx="6.5" cy="11.5" r="1.25" fill="currentColor" />
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M3.25 6.5h3.5M10.75 6.5h6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      <circle cx="8.75" cy="6.5" r="2" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M3.25 13.5h6.5M13.75 13.5h3" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      <circle cx="11.75" cy="13.5" r="2" stroke="currentColor" strokeWidth="1.35" />
     </svg>
   )
 }
 
 /**
- * Boutique iPadOS Launchpad desktop component mounted into DSH `main` (`key: 'launchpad'`).
+ * Boutique iPadOS MyDesktop desktop component mounted into DSH `main` (`key: 'my-desktop'`).
  */
-export function LaunchpadDesktop({
+export function MyDesktopView({
   ctx,
   store,
   pluginManagerBridge,
@@ -190,9 +193,9 @@ export function LaunchpadDesktop({
   onOpenSettings,
   managerOpen: controlledManagerOpen,
   onOpenManager,
-}: LaunchpadDesktopProps): React.ReactElement {
-  const state = useLaunchpadStore(store)
-  const { isZh, t } = useLaunchpadLocale(ctx.locale, slotT)
+}: MyDesktopViewProps): React.ReactElement {
+  const state = useMyDesktopStore(store)
+  const { isZh, t } = useMyDesktopLocale(ctx.locale, slotT)
   const {
     apps: discoveredApps,
     loadingBundles,
@@ -204,7 +207,7 @@ export function LaunchpadDesktop({
     themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? 'light'
 
   const activePanelId = usePanelInfo?.((info) => info.activePanelId)
-  const isDesktopActive = activePanelId === undefined || activePanelId === LAUNCHPAD_PANEL_ID
+  const isDesktopActive = activePanelId === undefined || activePanelId === MY_DESKTOP_PANEL_ID
 
   // Controlled / uncontrolled overlay states
   const [uncontrolledGalleryOpen, setUncontrolledGalleryOpen] = useState(false)
@@ -260,18 +263,25 @@ export function LaunchpadDesktop({
     cols: CANONICAL_GRID_COLS,
     rows: CANONICAL_GRID_ROWS,
   })
+  const [displayPageIndex, setDisplayPageIndex] = useState<number>(state.activePageIndex)
 
-  // Measure container width via ResizeObserver (5 / 4 / 3 columns) without mutating canonical coordinates.
+  // Measure container width and stage height via ResizeObserver so the grid fits
+  // cleanly without vertical scrolling and overflows horizontally across virtual pages.
   useEffect(() => {
-    const el = rootRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    const rootEl = rootRef.current
+    const stageEl = stageRef.current
+    if (!rootEl || typeof ResizeObserver === 'undefined') return
     let raf: number | null = null
     let disposed = false
 
     const measure = (): void => {
-      const width = el.getBoundingClientRect().width
+      const width = rootEl.getBoundingClientRect().width
       if (width <= 0) return
-      const next = getGridDimensions(width)
+      const stageHeight = stageEl?.getBoundingClientRect().height
+      const next = getGridDimensions(
+        width,
+        stageHeight && stageHeight > 0 ? stageHeight : undefined,
+      )
       setGridDims((prev) =>
         prev.cols === next.cols && prev.rows === next.rows ? prev : next,
       )
@@ -285,7 +295,8 @@ export function LaunchpadDesktop({
         measure()
       })
     })
-    observer.observe(el)
+    observer.observe(rootEl)
+    if (stageEl) observer.observe(stageEl)
     return () => {
       disposed = true
       observer.disconnect()
@@ -353,28 +364,76 @@ export function LaunchpadDesktop({
     managerOpen ||
     spotlightExpanded
 
+  const baseProjectedPages = useMemo(
+    () => projectLayoutForViewport(state.layout, gridDims.cols, gridDims.rows),
+    [state.layout, gridDims.cols, gridDims.rows],
+  )
+
+  const goToDisplayPage = useCallback(
+    (nextDisplayIdx: number): void => {
+      const clamped = Math.max(0, Math.min(nextDisplayIdx, Math.max(0, baseProjectedPages.length - 1)))
+      setDisplayPageIndex(clamped)
+      const sourceIdx = baseProjectedPages[clamped]?.sourcePageIndex
+      if (sourceIdx !== undefined && sourceIdx !== state.activePageIndex) {
+        store.setActivePageIndex(sourceIdx)
+      }
+    },
+    [baseProjectedPages, state.activePageIndex, store],
+  )
+
   const drag = useDesktopDrag({
     layout: state.layout,
-    activePageIndex: state.activePageIndex,
+    activePageIndex: displayPageIndex,
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t('folder.defaultTitle'),
     disabled: overlayActive,
-    onPageChange: (nextIdx) => {
-      store.setActivePageIndex(nextIdx)
+    onPageChange: (nextDisplayIdx) => {
+      setDisplayPageIndex(nextDisplayIdx)
+      const sourceIdx = baseProjectedPages[nextDisplayIdx]?.sourcePageIndex
+      if (sourceIdx !== undefined) {
+        store.setActivePageIndex(sourceIdx)
+      }
     },
-    onCommitLayout: (nextLayout, nextPageIndex) => {
-      store.setLayout(nextLayout, nextPageIndex)
+    onCommitLayout: (nextLayout, nextCanonicalPageIndex) => {
+      store.setLayout(nextLayout, nextCanonicalPageIndex)
     },
   })
 
-  const pageCount = drag.displayLayout.pages.length
-  // While dragging, follow the drag's live page index so a temporary trailing
+  const projectedPages = useMemo(
+    () => projectLayoutForViewport(drag.displayLayout, gridDims.cols, gridDims.rows),
+    [drag.displayLayout, gridDims.cols, gridDims.rows],
+  )
+
+  // Keep displayPageIndex aligned when store.activePageIndex changes externally
+  // (e.g. adding a widget, undo, or resizing the window back to wide 5x4).
+  useEffect(() => {
+    if (drag.activeDrag !== null) return
+    const currentSlice = baseProjectedPages[displayPageIndex]
+    if (currentSlice && currentSlice.sourcePageIndex === state.activePageIndex) {
+      return
+    }
+    const matchingIdx = baseProjectedPages.findIndex(
+      (slice) => slice.sourcePageIndex === state.activePageIndex,
+    )
+    const nextIdx =
+      matchingIdx >= 0
+        ? matchingIdx
+        : Math.max(0, Math.min(displayPageIndex, Math.max(0, baseProjectedPages.length - 1)))
+    if (nextIdx !== displayPageIndex) {
+      setDisplayPageIndex(nextIdx)
+    }
+  }, [baseProjectedPages, displayPageIndex, drag.activeDrag, state.activePageIndex])
+
+  const pageCount = projectedPages.length
+  // While dragging, follow the drag's live display page index so a temporary trailing
   // page is actually visible (the store clamps to persisted pages only).
-  const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? state.activePageIndex
+  const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? displayPageIndex
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)))
+  const activeCanonicalPageIndex =
+    projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
 
   // Keyboard pagination (Left/Right) & Spotlight quick-open (`/` or `⌘K`) when desktop is active.
   useEffect(() => {
@@ -398,10 +457,10 @@ export function LaunchpadDesktop({
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (event.key === 'ArrowLeft' && safePageIndex > 0) {
         event.preventDefault()
-        store.setActivePageIndex(safePageIndex - 1)
+        goToDisplayPage(safePageIndex - 1)
       } else if (event.key === 'ArrowRight' && safePageIndex < pageCount - 1) {
         event.preventDefault()
-        store.setActivePageIndex(safePageIndex + 1)
+        goToDisplayPage(safePageIndex + 1)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -416,7 +475,7 @@ export function LaunchpadDesktop({
     renderSpotlight,
     safePageIndex,
     pageCount,
-    store,
+    goToDisplayPage,
   ])
 
   const handleWheel = useCallback(
@@ -431,13 +490,13 @@ export function LaunchpadDesktop({
 
       if (event.deltaX > 0 && safePageIndex < pageCount - 1) {
         lastWheelFlipRef.current = now
-        store.setActivePageIndex(safePageIndex + 1)
+        goToDisplayPage(safePageIndex + 1)
       } else if (event.deltaX < 0 && safePageIndex > 0) {
         lastWheelFlipRef.current = now
-        store.setActivePageIndex(safePageIndex - 1)
+        goToDisplayPage(safePageIndex - 1)
       }
     },
-    [overlayActive, drag.activeDrag, pageCount, safePageIndex, store],
+    [overlayActive, drag.activeDrag, pageCount, safePageIndex, goToDisplayPage],
   )
 
   const openAppTarget = useCallback(
@@ -904,19 +963,19 @@ export function LaunchpadDesktop({
     const active = drag.activeDrag
     if (!active) return false
     if (active.hasTempTrailingPage) return false
-    const lastIndex = state.layout.pages.length - 1
-    if (active.currentPageIndex < lastIndex) return true
-    const currentPage = state.layout.pages[active.currentPageIndex]
-    const itemCount = currentPage?.items.length ?? 0
+    const lastDisplayIndex = baseProjectedPages.length - 1
+    if (active.currentPageIndex < lastDisplayIndex) return true
+    const currentCanonicalPage = state.layout.pages[active.canonicalPageIndex]
+    const itemCount = currentCanonicalPage?.items.length ?? 0
     const draggedIsOnCurrentPage =
-      currentPage?.items.some((item) => item.itemId === active.item.itemId) ?? false
+      currentCanonicalPage?.items.some((item) => item.itemId === active.item.itemId) ?? false
     return draggedIsOnCurrentPage ? itemCount > 1 : itemCount > 0
   })()
 
   const showRightNewPageHint =
     canShowRightEdgeZone &&
     drag.activeDrag !== null &&
-    drag.activeDrag.currentPageIndex >= state.layout.pages.length - 1
+    drag.activeDrag.currentPageIndex >= baseProjectedPages.length - 1
 
   const isLightPhotoLowScrim =
     useWallpaperLightText &&
@@ -932,6 +991,7 @@ export function LaunchpadDesktop({
     <div
       ref={rootRef}
       className={`dsh-lp-root${useWallpaperLightText ? ' dsh-lp-on-wallpaper' : ''}`}
+      data-desktop-active={isDesktopActive ? 'true' : 'false'}
       data-color-scheme={colorScheme}
       data-cols={gridDims.cols}
       data-compact={gridDims.cols <= 3 ? 'true' : undefined}
@@ -1068,39 +1128,46 @@ export function LaunchpadDesktop({
                 transform: `translate3d(${-safePageIndex * 100}%, 0, 0)`,
               }}
             >
-              {drag.displayLayout.pages.map((page, pageIndex) => (
-                <section
-                  key={page.id}
-                  id={`dsh-lp-page-${page.id}`}
-                  className="dsh-lp-page-slide"
-                  role="tabpanel"
-                  aria-label={t('desktop.page.label', { n: pageIndex + 1 })}
-                  aria-hidden={pageIndex !== safePageIndex}
-                  inert={pageIndex !== safePageIndex}
-                >
-                  <DesktopGrid
-                    page={page}
-                    pageIndex={pageIndex}
-                    cols={gridDims.cols}
-                    rows={gridDims.rows}
-                    colorScheme={colorScheme}
-                    appsById={appsById}
-                    overrides={state.iconOverrides}
-                    activeDrag={drag.activeDrag}
-                    t={t}
-                    renderFactorySlot={renderFactorySlot}
-                    renderWidgetItem={renderWidgetItem}
-                    setGridElementRef={setGridElementRef}
-                    onActivateApp={handleActivateApp}
-                    onOpenFolder={handleOpenFolder}
-                    onAppContextMenu={openAppContextMenu}
-                    onFolderContextMenu={openFolderContextMenu}
-                    onItemPointerDown={drag.onItemPointerDown}
-                    onResizeWidget={handleResizeWidget}
-                    onRemoveWidget={handleRemoveWidget}
-                  />
-                </section>
-              ))}
+              {projectedPages.map((projectedPage, displayIdx) => {
+                const sourcePage = drag.displayLayout.pages[projectedPage.sourcePageIndex] ?? {
+                  id: projectedPage.pageId,
+                  items: [],
+                }
+                return (
+                  <section
+                    key={projectedPage.key}
+                    id={`dsh-lp-page-${projectedPage.key}`}
+                    className="dsh-lp-page-slide"
+                    role="tabpanel"
+                    aria-label={t('desktop.page.label', { n: displayIdx + 1 })}
+                    aria-hidden={displayIdx !== safePageIndex}
+                    inert={displayIdx !== safePageIndex}
+                  >
+                    <DesktopGrid
+                      page={sourcePage}
+                      projectedPage={projectedPage}
+                      pageIndex={displayIdx}
+                      cols={projectedPage.cols}
+                      rows={projectedPage.rows}
+                      colorScheme={colorScheme}
+                      appsById={appsById}
+                      overrides={state.iconOverrides}
+                      activeDrag={drag.activeDrag}
+                      t={t}
+                      renderFactorySlot={renderFactorySlot}
+                      renderWidgetItem={renderWidgetItem}
+                      setGridElementRef={setGridElementRef}
+                      onActivateApp={handleActivateApp}
+                      onOpenFolder={handleOpenFolder}
+                      onAppContextMenu={openAppContextMenu}
+                      onFolderContextMenu={openFolderContextMenu}
+                      onItemPointerDown={drag.onItemPointerDown}
+                      onResizeWidget={handleResizeWidget}
+                      onRemoveWidget={handleRemoveWidget}
+                    />
+                  </section>
+                )
+              })}
             </div>
           )}
         </div>
@@ -1114,18 +1181,18 @@ export function LaunchpadDesktop({
             role="tablist"
             aria-label={t('desktop.page.dotsAria')}
           >
-            {drag.displayLayout.pages.map((page, index) => (
+            {projectedPages.map((projectedPage, index) => (
               <button
-                key={page.id}
+                key={projectedPage.key}
                 type="button"
                 role="tab"
                 className="dsh-lp-page-dot"
                 aria-selected={index === safePageIndex}
-                aria-controls={`dsh-lp-page-${page.id}`}
+                aria-controls={`dsh-lp-page-${projectedPage.key}`}
                 tabIndex={index === safePageIndex ? 0 : -1}
                 aria-label={t('desktop.page.label', { n: index + 1 })}
                 onClick={() => {
-                  store.setActivePageIndex(index)
+                  goToDisplayPage(index)
                 }}
               />
             ))}
@@ -1156,7 +1223,7 @@ export function LaunchpadDesktop({
       {/* Frosted Folder Modal */}
       <FolderModal
         folder={openFolderLocated?.folder ?? null}
-        folderPageIndex={openFolderLocated?.pageIndex ?? safePageIndex}
+        folderPageIndex={safePageIndex}
         autoFocusRename={openFolderState?.autoFocusRename ?? false}
         appsById={appsById}
         overrides={state.iconOverrides}
@@ -1215,7 +1282,7 @@ export function LaunchpadDesktop({
         onClose: () => {
           setGalleryOpen(false)
         },
-        currentPageIndex: safePageIndex,
+        currentPageIndex: activeCanonicalPageIndex,
         colorScheme,
       })}
 

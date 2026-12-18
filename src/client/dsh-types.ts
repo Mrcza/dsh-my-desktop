@@ -1,6 +1,6 @@
 /**
  * Verified DeepSeek Harness (`^0.3.0-rc.1`) browser client service, hook, and
- * slot prop interfaces consumed by `@local/dsh-launchpad`.
+ * slot prop interfaces consumed by `@local/dsh-my-desktop`.
  *
  * Every signature below is verified directly against `/packages/client/` and
  * `/packages/api/` in deepseek-harness so all client modules stay strictly typed
@@ -9,7 +9,7 @@
 import type React from 'react'
 import type {
   BindingIssue,
-  LaunchpadWidgetsService,
+  MyDesktopWidgetsService,
   NormalizedBinding,
   ShortcutBinding,
   ShortcutEditOp,
@@ -400,7 +400,7 @@ export interface DshUiWorkspaceService {
     beforeOpen?: (sessionId: string) => void,
     options?: { readonly agentPreset?: string },
   ): Promise<void>
-  /** Reuse or create a Workspace's blank Session WITHOUT navigating away from Launchpad. */
+  /** Reuse or create a Workspace's blank Session WITHOUT navigating away from MyDesktop. */
   connectWorkspace(
     workspaceId: string,
     options?: { readonly agentPreset?: string },
@@ -472,7 +472,7 @@ export interface DshPluginManagerRemote {
   listBundles(options?: { readonly names?: readonly string[] }): Promise<DshRemoteResult<readonly DshBundleInfo[]>>
 }
 
-/** Optional `ctx.remote` client service slice consumed by Launchpad. */
+/** Optional `ctx.remote` client service slice consumed by MyDesktop. */
 export interface DshRemoteClientService {
   readonly pluginManager?: DshPluginManagerRemote
   $on(event: string, listener: (...args: unknown[]) => void): () => void
@@ -490,7 +490,7 @@ export interface DshPluginNavigationService {
 // ---------------------------------------------------------------------------
 
 /**
- * Cordis Client Context for `@local/dsh-launchpad`.
+ * Cordis Client Context for `@local/dsh-my-desktop`.
  * Services listed in `export const inject` (`slots`, `locale`, `configForms`, `layout`, `theme`)
  * are safe to read directly; ALL optional services MUST be read via `ctx.get(...)`
  * because Cordis's ReflectService Proxy throws on undeclared direct property reads.
@@ -514,7 +514,7 @@ export interface DshClientContext {
   get(name: 'uiWorkspace'): DshUiWorkspaceService | undefined
   get(name: 'remote'): DshRemoteClientService | undefined
   get(name: 'pluginNavigation'): DshPluginNavigationService | undefined
-  get(name: 'launchpadWidgets'): LaunchpadWidgetsService | undefined
+  get(name: 'myDesktopWidgets'): MyDesktopWidgetsService | undefined
   get<T = unknown>(name: string): T | undefined
   readonly slots: DshSlotsService
   readonly locale: DshLocaleService
@@ -533,20 +533,20 @@ export interface DshGlobalStandardProps {
   readonly renderFactorySlot?: RenderFactorySlotFn
 }
 
-/** Props received by Launchpad's `main` (`key: 'launchpad'`) slot component. */
+/** Props received by MyDesktop's `main` (`key: 'my-desktop'`) slot component. */
 export interface DshMainSlotProps extends DshGlobalStandardProps {
   readonly t?: TranslateFn
   readonly renderSlot?: RenderSlotFn
   readonly SessionProvider?: SessionProviderComponent
 }
 
-/** Props received by Launchpad's `settings.section` (`id: 'launchpad'`) slot component. */
+/** Props received by MyDesktop's `settings.section` (`id: 'my-desktop'`) slot component. */
 export interface DshSettingsSectionSlotProps extends DshGlobalStandardProps {
   readonly t?: TranslateFn
   readonly close?: () => void
 }
 
-/** Props received by Launchpad's `launchpad.composer` (`scope: 'session-maybe'`) slot component. */
+/** Props received by MyDesktop's `my-desktop.composer` (`scope: 'session-maybe'`) slot component. */
 export interface DshComposerSlotProps extends DshGlobalStandardProps {
   readonly sessionId?: string
   readonly useSession?: MaybeSnapshotSelectorHook<DshSessionSnapshot>

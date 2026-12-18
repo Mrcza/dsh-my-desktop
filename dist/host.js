@@ -1,6 +1,6 @@
 // src/shared/types.ts
-var LAUNCHPAD_NAMESPACE = "dsh-launchpad";
-var WALLPAPER_API_PATH = "/api/launchpad/wallpaper";
+var MY_DESKTOP_NAMESPACE = "dsh-my-desktop";
+var WALLPAPER_API_PATH = "/api/my-desktop/wallpaper";
 var WALLPAPER_MAX_BYTES = 25 * 1024 * 1024;
 var WALLPAPER_ALLOWED_MIMES = [
   "image/png",
@@ -12,7 +12,7 @@ var WALLPAPER_ALLOWED_MIMES = [
 
 // src/host/config-schema.ts
 import z from "@deepseek-ai/schemastery";
-var DEFAULT_LAUNCHPAD_HOST_CONFIG = {
+var DEFAULT_MY_DESKTOP_HOST_CONFIG = {
   openOnStartup: false,
   layoutJson: "",
   backgroundJson: "",
@@ -20,17 +20,17 @@ var DEFAULT_LAUNCHPAD_HOST_CONFIG = {
   visibilityJson: "{}",
   displacedShortcutsJson: "[]"
 };
-function createLaunchpadConfigSchema(schemastery) {
+function createMyDesktopConfigSchema(schemastery) {
   return schemastery.object({
-    openOnStartup: schemastery.boolean().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.openOnStartup).description("Automatically open the Launchpad desktop on DSH startup.").volatile(),
-    layoutJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical 5x4 coordinates.").volatile(),
-    backgroundJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).").volatile(),
-    iconOverridesJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.iconOverridesJson).description("Serialized per-app icon title and palette overrides JSON.").volatile(),
-    visibilityJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.visibilityJson).description("Serialized hidden app and opted-in background plugin visibility lists JSON.").volatile(),
-    displacedShortcutsJson: schemastery.string().default(DEFAULT_LAUNCHPAD_HOST_CONFIG.displacedShortcutsJson).description("Serialized original bindings of shortcuts displaced by Launchpad for bidirectional restore.").volatile()
+    openOnStartup: schemastery.boolean().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.openOnStartup).description("Automatically open the MyDesktop desktop on DSH startup.").volatile(),
+    layoutJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical 5x4 coordinates.").volatile(),
+    backgroundJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).").volatile(),
+    iconOverridesJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.iconOverridesJson).description("Serialized per-app icon title and palette overrides JSON.").volatile(),
+    visibilityJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.visibilityJson).description("Serialized hidden app and opted-in background plugin visibility lists JSON.").volatile(),
+    displacedShortcutsJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.displacedShortcutsJson).description("Serialized original bindings of shortcuts displaced by MyDesktop for bidirectional restore.").volatile()
   });
 }
-var Config = createLaunchpadConfigSchema(z);
+var Config = createMyDesktopConfigSchema(z);
 
 // src/host/wallpaper-service.ts
 import { createHash, randomBytes } from "node:crypto";
@@ -412,7 +412,7 @@ function createWallpaperService(options = {}) {
             ETag: etag,
             "Cache-Control": cacheControl,
             "X-Content-Type-Options": "nosniff",
-            "X-Launchpad-Wallpaper-Source": "default"
+            "X-My-Desktop-Wallpaper-Source": "default"
           }
         });
       }
@@ -423,7 +423,7 @@ function createWallpaperService(options = {}) {
         "Cache-Control": cacheControl,
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox; default-src 'none'",
-        "X-Launchpad-Wallpaper-Source": "default"
+        "X-My-Desktop-Wallpaper-Source": "default"
       };
       if (isHead) {
         return new Response(null, { status: 200, headers });
@@ -526,7 +526,7 @@ function createWallpaperService(options = {}) {
         "Cache-Control": cacheControl,
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox; default-src 'none'",
-        "X-Launchpad-Wallpaper-Source": "custom"
+        "X-My-Desktop-Wallpaper-Source": "custom"
       };
       if (isHead) {
         return new Response(null, { status: 200, headers });
@@ -767,7 +767,7 @@ function createWallpaperService(options = {}) {
 }
 
 // src/host/index.ts
-var name = LAUNCHPAD_NAMESPACE;
+var name = MY_DESKTOP_NAMESPACE;
 function apply(ctx) {
   ctx.inject(["connection"], (connCtx) => {
     const service = createWallpaperService({
@@ -778,7 +778,7 @@ function apply(ctx) {
       () => () => {
         service.dispose();
       },
-      `${LAUNCHPAD_NAMESPACE}: wallpaper-service`
+      `${MY_DESKTOP_NAMESPACE}: wallpaper-service`
     );
     connCtx.effect(
       () => connCtx.connection.fetch.register({
@@ -787,17 +787,17 @@ function apply(ctx) {
         requestBody: "streaming",
         fetch: (request) => service.handleRequest(request)
       }),
-      `${LAUNCHPAD_NAMESPACE}: ${WALLPAPER_API_PATH}`
+      `${MY_DESKTOP_NAMESPACE}: ${WALLPAPER_API_PATH}`
     );
   });
 }
 export {
   Config,
-  DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  DEFAULT_MY_DESKTOP_HOST_CONFIG,
   DEFAULT_WALLPAPER_FILENAME,
   MIME_TO_EXTENSION,
   apply,
-  createLaunchpadConfigSchema,
+  createMyDesktopConfigSchema,
   createWallpaperService,
   detectImageMime,
   name,

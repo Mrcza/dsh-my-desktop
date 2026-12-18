@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
   LEADING_HOME_BUTTON_ATTR,
@@ -74,12 +75,12 @@ function createFakeElement(tag) {
       }
     },
     querySelector(selector) {
-      if (selector === `style[data-dsh-launchpad="${LEADING_HOME_STYLE_MARKER}"]`) {
+      if (selector === `style[data-dsh-my-desktop="${LEADING_HOME_STYLE_MARKER}"]`) {
         return (
           children.find(
             (child) =>
               child.tagName === 'STYLE' &&
-              child.getAttribute('data-dsh-launchpad') === LEADING_HOME_STYLE_MARKER,
+              child.getAttribute('data-dsh-my-desktop') === LEADING_HOME_STYLE_MARKER,
           ) ?? null
         )
       }
@@ -169,7 +170,7 @@ function createObservable(initial) {
   }
 }
 
-test('mounts Return-to-Desktop button as last child of [data-shell-leading] and navigates to launchpad on click', () => {
+test('mounts Return-to-Desktop button as last child of [data-shell-leading] and navigates to my-desktop on click', () => {
   const doc = createFakeDocument()
   const { seat, nativeControls } = doc.mountLeadingSeat()
   const { FakeMutationObserver, instances } = createFakeObserverClass()
@@ -196,17 +197,23 @@ test('mounts Return-to-Desktop button as last child of [data-shell-leading] and 
   assert.equal(button.getAttribute('aria-label'), '返回桌面')
   assert.equal(button.title, '返回桌面')
   assert.equal(button.getAttribute('data-active'), null)
+  assert.equal(button.hidden, false)
+  assert.equal(button.getAttribute('hidden'), null)
   assert.equal(doc.head.children.length, 1)
 
   button.click()
-  assert.deepEqual(selected, ['launchpad'])
+  assert.deepEqual(selected, ['my-desktop'])
   assert.equal(button.getAttribute('data-active'), 'true')
   assert.equal(button.getAttribute('aria-current'), 'page')
+  assert.equal(button.hidden, true)
+  assert.equal(button.getAttribute('hidden'), '')
 
-  // Switching to another plugin clears active state.
+  // Switching to another plugin clears active state and shows the button again.
   panelInfo.set({ activePanelId: 'disk-monitor' })
   assert.equal(button.getAttribute('data-active'), null)
   assert.equal(button.getAttribute('aria-current'), null)
+  assert.equal(button.hidden, false)
+  assert.equal(button.getAttribute('hidden'), null)
 
   dispose()
   assert.equal(seat.children.length, 1)
@@ -239,7 +246,7 @@ test('re-mounts automatically via rAF batching and short-circuits querySelector 
       panelInfo,
       selectPanel() {},
     }),
-    getLabel: () => 'Open Launchpad',
+    getLabel: () => 'Open MyDesktop',
     ObserverCtor: FakeMutationObserver,
     scheduleFrame(cb) {
       let cancelled = false
@@ -293,7 +300,7 @@ test('reactively updates tooltip, aria-label, and aria-keyshortcuts on locale or
   const panelInfo = createObservable({ activePanelId: null })
   const locale = createObservable('zh')
   const catalog = createObservable([
-    { id: 'launchpad.open', keys: ['⌘', '⌥', 'H'], aria: 'Meta+Alt+H' },
+    { id: 'my-desktop.open', keys: ['⌘', '⌥', 'H'], aria: 'Meta+Alt+H' },
   ])
   const shortcutsSource = createObservable({ catalog })
 
@@ -312,19 +319,19 @@ test('reactively updates tooltip, aria-label, and aria-keyshortcuts on locale or
   assert.equal(button.getAttribute('aria-keyshortcuts'), 'Meta+Alt+H')
 
   // Shortcut rebound -> tooltip updates immediately.
-  catalog.set([{ id: 'launchpad.open', keys: ['⌘', '⇧', 'D'], aria: 'Meta+Shift+D' }])
+  catalog.set([{ id: 'my-desktop.open', keys: ['⌘', '⇧', 'D'], aria: 'Meta+Shift+D' }])
   assert.equal(button.title, '返回桌面 (⌘⇧D)')
   assert.equal(button.getAttribute('aria-keyshortcuts'), 'Meta+Shift+D')
 
   // Locale switches to English -> label and title update.
-  label = 'Open Launchpad'
+  label = 'Open MyDesktop'
   locale.set('en')
-  assert.equal(button.getAttribute('aria-label'), 'Open Launchpad')
-  assert.equal(button.title, 'Open Launchpad (⌘⇧D)')
+  assert.equal(button.getAttribute('aria-label'), 'Open MyDesktop')
+  assert.equal(button.title, 'Open MyDesktop (⌘⇧D)')
 
   // Shortcuts service detaches -> tooltip degrades cleanly.
   shortcutsSource.set(undefined)
-  assert.equal(button.title, 'Open Launchpad')
+  assert.equal(button.title, 'Open MyDesktop')
   assert.equal(button.getAttribute('aria-keyshortcuts'), null)
 
   dispose()
@@ -333,27 +340,88 @@ test('reactively updates tooltip, aria-label, and aria-keyshortcuts on locale or
   assert.equal(shortcutsSource.listenerCount(), 0)
 })
 
-test('passes shortcuts.platform to formatShortcutKeys and defines [data-active="true"] CSS style', () => {
+test('passes shortcuts.platform to formatShortcutKeys and hides [data-active="true"] button cleanly', () => {
   const doc = createFakeDocument()
   const { seat } = doc.mountLeadingSeat()
   const { FakeMutationObserver } = createFakeObserverClass()
-  const panelInfo = createObservable({ activePanelId: null })
+  const panelInfo = createObservable({ activePanelId: 'my-desktop' })
   const catalog = createObservable([
-    { id: 'launchpad.open', keys: ['Ctrl', 'Alt', 'H'], aria: 'Control+Alt+H' },
+    { id: 'my-desktop.open', keys: ['Ctrl', 'Alt', 'H'], aria: 'Control+Alt+H' },
   ])
   const shortcutsSource = createObservable({ platform: 'win32', catalog })
 
   const dispose = installLeadingHomeButton({
     doc,
     getLayout: () => ({ panelInfo, selectPanel() {} }),
-    getLabel: () => 'Open Launchpad',
+    getLabel: () => 'Open MyDesktop',
     shortcutsSource,
     ObserverCtor: FakeMutationObserver,
   })
 
   const button = seat.lastElementChild
-  assert.equal(button.title, 'Open Launchpad (Ctrl+Alt+H)')
-  assert.match(LEADING_HOME_BUTTON_CSS, /\[data-launchpad-leading-home="true"\]\[data-active="true"\]/u)
+  assert.equal(button.title, 'Open MyDesktop (Ctrl Alt H)')
+  assert.equal(button.getAttribute('data-active'), 'true')
+  assert.equal(button.hidden, true)
+  assert.equal(button.getAttribute('hidden'), '')
+  assert.match(
+    LEADING_HOME_BUTTON_CSS,
+    /\[data-my-desktop-leading-home="true"\]\[data-active="true"\],[\s\S]*?display:\s*none;/u,
+  )
 
   dispose()
+})
+
+test('scopes --dsh-frame-leading-clearance bump to non-active panels and wraps entire [data-shell-leading] in wallpaper glass capsule', () => {
+  // Every clearance rule must exclude [data-active="true"] so MyDesktop never reserves phantom width.
+  const clearanceRules = LEADING_HOME_BUTTON_CSS.match(/--dsh-frame-leading-clearance:\s*\d+px;/gu) ?? []
+  assert.equal(clearanceRules.length, 4)
+  const rawUnscopedHas = LEADING_HOME_BUTTON_CSS.match(
+    /:has\(> \[data-shell-leading\] \[data-my-desktop-leading-home="true"\]\)/gu,
+  )
+  assert.equal(rawUnscopedHas, null)
+  const scopedHas = LEADING_HOME_BUTTON_CSS.match(
+    /:has\(> \[data-shell-leading\] \[data-my-desktop-leading-home="true"\]:not\(\[data-active="true"\]\)\)/gu,
+  )
+  assert.equal(scopedHas?.length, 6)
+
+  // Light & dark wallpaper modes wrap [data-shell-leading] (and inner button group) to mirror .dsh-lp-toolbar.
+  assert.match(
+    LEADING_HOME_BUTTON_CSS,
+    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] \{[\s\S]*?height:\s*34px;[\s\S]*?border-radius:\s*999px;[\s\S]*?background:\s*rgba\(255, 255, 255, 0\.66\);/u,
+  )
+  assert.match(
+    LEADING_HOME_BUTTON_CSS,
+    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] button \{[\s\S]*?width:\s*28px;[\s\S]*?height:\s*28px;[\s\S]*?color:\s*#1e293b;/u,
+  )
+  assert.match(
+    LEADING_HOME_BUTTON_CSS,
+    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme="dark"\]:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] \{[\s\S]*?background:\s*rgba\(26, 29, 38, 0\.62\);/u,
+  )
+  assert.match(
+    LEADING_HOME_BUTTON_CSS,
+    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme="dark"\]:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] button \{[\s\S]*?color:\s*#f1f5f9;/u,
+  )
+})
+
+test('MyDesktopView differentiates top-right toolbar icons and exposes data-desktop-active', () => {
+  const src = readFileSync(new URL('../src/client/desktop/MyDesktopView.tsx', import.meta.url), 'utf8')
+  const plusBlock = src.match(/function ToolbarPlusIcon\(\)[\s\S]*?\n\}/u)?.[0] ?? ''
+  const manageBlock = src.match(/function ToolbarManageIcon\(\)[\s\S]*?\n\}/u)?.[0] ?? ''
+  const settingsBlock = src.match(/function ToolbarSettingsIcon\(\)[\s\S]*?\n\}/u)?.[0] ?? ''
+
+  // All 3 right-side toolbar icons match DSH native 18x18 / 20x20 viewBox & 1.35 stroke scale.
+  assert.match(plusBlock, /width="18" height="18" viewBox="0 0 20 20"/u)
+  assert.match(manageBlock, /width="18" height="18" viewBox="0 0 20 20"/u)
+  assert.match(settingsBlock, /width="18" height="18" viewBox="0 0 20 20"/u)
+
+  // ToolbarPlusIcon renders a minimal widget card + corner plus (no inner clutter, not a bare plus).
+  assert.match(plusBlock, /M15 2\.75v4\.5M12\.75 5h4\.5/u)
+  assert.doesNotMatch(plusBlock, /<rect\b/u)
+
+  // ToolbarManageIcon uses a clean 2-row app list rather than a 2x2 four-square grid.
+  assert.equal((manageBlock.match(/<rect\b/gu) ?? []).length, 2)
+  assert.equal((manageBlock.match(/<path\b/gu) ?? []).length, 2)
+
+  // Root element exposes data-desktop-active so wallpaper chrome rules never leak to non-desktop views.
+  assert.match(src, /data-desktop-active=\{isDesktopActive \? 'true' : 'false'\}/u)
 })

@@ -13,7 +13,7 @@ import type {
 } from '../../shared/types.ts'
 import { ICON_PALETTE } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
 
@@ -22,7 +22,7 @@ export interface IconCustomizeDialogProps {
   readonly currentOverride: IconOverride | undefined
   readonly colorScheme: 'light' | 'dark'
   readonly isZh: boolean
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   /** Opener to return focus to on close when the context-menu item is gone. */
   readonly returnFocusRef?: React.RefObject<HTMLElement | null>

@@ -1,7 +1,7 @@
 /**
  * Glassmorphic desktop widget container (`WidgetCard`).
  *
- * Renders one placed `WidgetDesktopItem` via DSH's `launchpad.widget` list slot,
+ * Renders one placed `WidgetDesktopItem` via DSH's `my-desktop.widget` list slot,
  * wraps it in a per-instance `WidgetErrorBoundary` (also detecting DSH inner
  * SlotErrorBoundary abdication so crashing widgets always show Retry/Remove),
  * and provides a right-click (and hover `•••`) context menu strictly scoped to
@@ -10,10 +10,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  LAUNCHPAD_WIDGET_SLOT,
+  MY_DESKTOP_WIDGET_SLOT,
   WIDGET_SIZE_SPANS,
-  type LaunchpadWidgetOwnerProps,
-  type ResolvedLaunchpadWidget,
+  type MyDesktopWidgetOwnerProps,
+  type ResolvedMyDesktopWidget,
   type WidgetDesktopItem,
   type WidgetSize,
 } from '../../shared/types.ts'
@@ -23,9 +23,9 @@ import type {
   DshPluginNavigationService,
   RenderSlotFn,
 } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
-import type { LaunchpadWidgetRegistryHandle } from './widget-registry.ts'
+import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetCardProps {
   readonly item: WidgetDesktopItem
@@ -34,7 +34,7 @@ export interface WidgetCardProps {
   /** Effective rendered row span. */
   readonly rows: number
   readonly colorScheme: 'light' | 'dark'
-  readonly registry: LaunchpadWidgetRegistryHandle
+  readonly registry: MyDesktopWidgetRegistryHandle
   readonly renderSlot?: RenderSlotFn
   /** Standard props forwarded only when directly retrying an abdicated slot entry. */
   readonly standardProps?: DshGlobalStandardProps
@@ -46,7 +46,7 @@ export interface WidgetCardProps {
   readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
   /** True while this widget instance is currently being dragged. */
   readonly isDragging?: boolean
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 interface MenuCoords {
@@ -68,7 +68,7 @@ function clampMenuCoords(x: number, y: number, width: number, height: number): M
   }
 }
 
-type RawWidgetComponent = React.ComponentType<LaunchpadWidgetOwnerProps & DshGlobalStandardProps>
+type RawWidgetComponent = React.ComponentType<MyDesktopWidgetOwnerProps & DshGlobalStandardProps>
 
 function isReactComponentFn(value: unknown): value is RawWidgetComponent {
   return typeof value === 'function'
@@ -84,7 +84,7 @@ function MissingWidgetCard({
 }: {
   readonly widgetId: string
   readonly onRemove: () => void
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
   return (
     <div className="dsh-lp-widget-fallback is-missing">
@@ -132,7 +132,7 @@ export function WidgetCard({
     () => registry.getSnapshot(),
   )
 
-  const meta: ResolvedLaunchpadWidget | undefined = useMemo(
+  const meta: ResolvedMyDesktopWidget | undefined = useMemo(
     () => widgets.find((w) => w.id === item.widgetId) ?? registry.getMeta(item.widgetId),
     [widgets, registry, item.widgetId],
   )
@@ -158,10 +158,10 @@ export function WidgetCard({
   }, [meta?.panelId, meta?.pluginName, getLayout, getPluginNavigation])
 
   const canOpenOwningPlugin = Boolean(
-    meta?.panelId || (meta?.pluginName && meta.pluginName !== '@local/dsh-launchpad'),
+    meta?.panelId || (meta?.pluginName && meta.pluginName !== '@local/dsh-my-desktop'),
   )
 
-  const ownerProps = useMemo<LaunchpadWidgetOwnerProps>(
+  const ownerProps = useMemo<MyDesktopWidgetOwnerProps>(
     () => ({
       size: item.size,
       cols,
@@ -282,7 +282,7 @@ export function WidgetCard({
       return (
         <React.Fragment key={retryKey}>
           {renderSlot(
-            LAUNCHPAD_WIDGET_SLOT,
+            MY_DESKTOP_WIDGET_SLOT,
             {
               size: ownerProps.size,
               cols: ownerProps.cols,

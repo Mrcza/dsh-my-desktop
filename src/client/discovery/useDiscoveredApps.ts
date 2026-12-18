@@ -1,5 +1,5 @@
 /**
- * Dual-source reactive plugin discovery hook for `@local/dsh-launchpad`.
+ * Dual-source reactive plugin discovery hook for `@local/dsh-my-desktop`.
  *
  * Merges:
  * 1. Live `sidebar.panellist` slot registrations (Class A apps with full pages).

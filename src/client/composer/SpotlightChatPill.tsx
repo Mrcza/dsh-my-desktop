@@ -1,6 +1,6 @@
 /**
  * Bottom iOS Spotlight Pill + Silky Native DSH Composer (`SpotlightChatPill`)
- * and its session-maybe slot occupant (`LaunchpadComposerSlot`).
+ * and its session-maybe slot occupant (`MyDesktopComposerSlot`).
  *
  * Collapsed: centered 44px translucent glass pill with search/chat glyph,
  * localized placeholder, subtle shortcut hint, and live unsent-draft indicator
@@ -12,7 +12,7 @@
  * draft persistence, and smooth transition into the live conversation on send.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LAUNCHPAD_COMPOSER_SLOT } from '../../shared/types.ts'
+import { MY_DESKTOP_COMPOSER_SLOT } from '../../shared/types.ts'
 import type {
   DshComposerSlotProps,
   DshInputState,
@@ -23,7 +23,7 @@ import type {
   RenderSlotFn,
   SessionProviderComponent,
 } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { hasOpenComposerPopover } from './composer-popover.ts'
 import { useEmbeddedBlankSession } from './useEmbeddedBlankSession.ts'
@@ -33,8 +33,8 @@ export interface SpotlightDraftInfo {
   readonly attachmentCount: number
 }
 
-/** Owner props passed through `renderSlot('launchpad.composer', ownerProps)`. */
-export interface LaunchpadComposerSlotOwnerProps extends DshComposerSlotProps {
+/** Owner props passed through `renderSlot('my-desktop.composer', ownerProps)`. */
+export interface MyDesktopComposerSlotOwnerProps extends DshComposerSlotProps {
   /** When false, keeps observing draft/submission state without rendering composer DOM. */
   readonly expanded?: boolean
   readonly onDraftInfoChange?: (info: SpotlightDraftInfo) => void
@@ -91,10 +91,10 @@ function SpotlightHeroViews({ renderSlot, useSession }: SpotlightViewsProps): Re
 const SPOTLIGHT_FACTORY_SLOTS = { views: SpotlightHeroViews } as const
 
 /**
- * Slot component registered into `launchpad.composer` (`scope: 'session-maybe'`).
+ * Slot component registered into `my-desktop.composer` (`scope: 'session-maybe'`).
  * Receives real DSH `useSession`, `useInput`, and `renderFactorySlot` inside `SessionProvider`.
  */
-export function LaunchpadComposerSlot({
+export function MyDesktopComposerSlot({
   sessionId,
   useSession,
   useInput,
@@ -104,7 +104,7 @@ export function LaunchpadComposerSlot({
   onDraftInfoChange,
   onSessionSubmitted,
   expanded = true,
-}: LaunchpadComposerSlotOwnerProps): React.ReactElement | null {
+}: MyDesktopComposerSlotOwnerProps): React.ReactElement | null {
   const session = useSession ? useSession((s) => s) : undefined
   const input = useInput ? useInput((s) => s) : undefined
 
@@ -164,7 +164,7 @@ export interface SpotlightChatPillProps {
   readonly SessionProvider?: SessionProviderComponent
   /** Optional keycap hint displayed at the right edge of the collapsed pill. */
   readonly shortcutHint?: string
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 function truncatePreview(text: string, maxLength = 42): string {
@@ -238,7 +238,7 @@ export function SpotlightChatPill({
     void ensureBlankSession()
   }, [expanded, ensureBlankSession])
 
-  // Collapse cleanly if the user navigates away from Launchpad via sidebar/shortcut.
+  // Collapse cleanly if the user navigates away from MyDesktop via sidebar/shortcut.
   useEffect(() => {
     if (!isDesktopActive && expanded) {
       setExpanded(false)
@@ -345,11 +345,11 @@ export function SpotlightChatPill({
 
   const renderComposerTree = (): React.ReactNode => {
     if (!shouldKeepSessionTreeMounted || !SessionProvider || !renderSlot) return null
-    const slotNode = renderSlot(LAUNCHPAD_COMPOSER_SLOT, composerOwnerProps)
+    const slotNode = renderSlot(MY_DESKTOP_COMPOSER_SLOT, composerOwnerProps)
     return (
       <SessionProvider
         session={sessionRef ?? undefined}
-        empty={() => renderSlot(LAUNCHPAD_COMPOSER_SLOT, composerOwnerProps)}
+        empty={() => renderSlot(MY_DESKTOP_COMPOSER_SLOT, composerOwnerProps)}
       >
         {slotNode}
       </SessionProvider>

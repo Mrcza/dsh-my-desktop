@@ -1,5 +1,5 @@
 /**
- * Reference-counted scoped `<style data-dsh-launchpad="...">` injector.
+ * Reference-counted scoped `<style data-dsh-my-desktop="...">` injector.
  *
  * Prevents multi-instance or hot-reload mount/unmount races from accidentally
  * stripping an active instance's stylesheet: each caller acquires a unique
@@ -24,7 +24,7 @@ function getDocRegistry(doc: Document): Map<string, StyleLeaseEntry> {
 }
 
 /**
- * Install or update `<style data-dsh-launchpad="{marker}">` in `doc.head`
+ * Install or update `<style data-dsh-my-desktop="{marker}">` in `doc.head`
  * under a reference-counted lease, returning an idempotent disposer.
  */
 export function installScopedStyle(
@@ -37,11 +37,11 @@ export function installScopedStyle(
 
   if (!entry) {
     const existing = doc.head.querySelector<HTMLStyleElement>(
-      `style[data-dsh-launchpad="${marker}"]`,
+      `style[data-dsh-my-desktop="${marker}"]`,
     )
     const style = existing ?? doc.createElement('style')
     if (!existing) {
-      style.setAttribute('data-dsh-launchpad', marker)
+      style.setAttribute('data-dsh-my-desktop', marker)
       doc.head.appendChild(style)
     }
     entry = {

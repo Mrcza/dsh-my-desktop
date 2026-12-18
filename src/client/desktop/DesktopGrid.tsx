@@ -1,6 +1,7 @@
 /**
- * Single desktop page 2D CSS Grid rendered through `projectPageForColumns` so
- * 5 / 4 / 3-column responsive layouts never overwrite canonical 5-column coordinates.
+ * Single desktop page 2D CSS Grid rendered from a viewport-bounded
+ * `ProjectedLayoutPage` (or `projectPageForColumns` fallback) so responsive
+ * narrow/short layouts never overwrite canonical 5×4 coordinates.
  */
 import type React from 'react'
 import { useMemo } from 'react'
@@ -10,12 +11,13 @@ import type {
   DiscoveredApp,
   FolderDesktopItem,
   IconOverridesMap,
+  ProjectedLayoutPage,
   WidgetDesktopItem,
   WidgetSize,
 } from '../../shared/types.ts'
 import { projectPageForColumns } from '../../shared/grid-layout.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { AppIconTile } from './AppIconTile.tsx'
 import { FolderTile } from './FolderTile.tsx'
 import type { ActiveDesktopDrag } from './useDesktopDrag.ts'
@@ -32,6 +34,8 @@ export interface RenderWidgetItemArgs {
 
 export interface DesktopGridProps {
   readonly page: DesktopPage
+  /** Pre-projected viewport-bounded slice from `projectLayoutForViewport`. */
+  readonly projectedPage?: ProjectedLayoutPage
   readonly pageIndex: number
   readonly cols: number
   readonly rows: number
@@ -39,7 +43,7 @@ export interface DesktopGridProps {
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides: IconOverridesMap
   readonly activeDrag: ActiveDesktopDrag | null
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly renderWidgetItem?: (args: RenderWidgetItemArgs) => React.ReactNode
   readonly setGridElementRef: (pageIndex: number, el: HTMLDivElement | null) => void
@@ -67,6 +71,7 @@ export interface DesktopGridProps {
  */
 export function DesktopGrid({
   page,
+  projectedPage,
   pageIndex,
   cols,
   rows,
@@ -87,14 +92,14 @@ export function DesktopGrid({
   onRemoveWidget,
 }: DesktopGridProps): React.ReactElement {
   const projected = useMemo(
-    () => projectPageForColumns(page, cols, rows),
-    [page, cols, rows],
+    () => projectedPage ?? projectPageForColumns(page, cols, rows),
+    [projectedPage, page, cols, rows],
   )
   const compact = cols <= 3
 
   const gridStyle = {
     '--dsh-lp-cols': projected.cols,
-    '--dsh-lp-rows': Math.max(rows, projected.rows),
+    '--dsh-lp-rows': projectedPage ? projected.rows : Math.max(rows, projected.rows),
   } as React.CSSProperties
 
   return (

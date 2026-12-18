@@ -1,17 +1,17 @@
 /**
- * Open widget metadata registry (`ctx.reflect.provide('launchpadWidgets', ...)`)
- * and automatic fallback discovery for third-party `launchpad.widget` slot entries.
+ * Open widget metadata registry (`ctx.reflect.provide('myDesktopWidgets', ...)`)
+ * and automatic fallback discovery for third-party `my-desktop.widget` slot entries.
  *
  * Also tracks DSH slot error/abdication events via `ctx.slots.onEntryError` so
- * a crashing third-party widget always renders Launchpad's localized Retry /
+ * a crashing third-party widget always renders MyDesktop's localized Retry /
  * Remove fallback card instead of an empty abdicated slot anchor.
  */
 import {
-  LAUNCHPAD_WIDGET_SLOT,
+  MY_DESKTOP_WIDGET_SLOT,
   WIDGET_SIZES,
-  type LaunchpadWidgetMeta,
-  type LaunchpadWidgetsService,
-  type ResolvedLaunchpadWidget,
+  type MyDesktopWidgetMeta,
+  type MyDesktopWidgetsService,
+  type ResolvedMyDesktopWidget,
   type WidgetSize,
 } from '../../shared/types.ts'
 import type { DshClientContext, DshSlotLabel, DshSlotStoredEntry } from '../dsh-types.ts'
@@ -26,11 +26,11 @@ export interface WidgetSlotCrashRecord {
   readonly timestamp: number
 }
 
-/** Extended internal registry face consumed by Launchpad UI components. */
-export interface LaunchpadWidgetRegistryHandle extends LaunchpadWidgetsService {
+/** Extended internal registry face consumed by MyDesktop UI components. */
+export interface MyDesktopWidgetRegistryHandle extends MyDesktopWidgetsService {
   /** Read the current immutable widget list snapshot (reference-stable between mutations). */
-  getSnapshot(): readonly ResolvedLaunchpadWidget[]
-  /** Return the raw `launchpad.widget` slot entry for an ID, even if abdicated. */
+  getSnapshot(): readonly ResolvedMyDesktopWidget[]
+  /** Return the raw `my-desktop.widget` slot entry for an ID, even if abdicated. */
   getSlotEntry(id: string): DshSlotStoredEntry | undefined
   /** Whether the slot entry exists in the ledger and has NOT abdicated. */
   isSlotLive(id: string): boolean
@@ -95,22 +95,22 @@ function isStoredEntry(
 }
 
 /**
- * Create the Launchpad open widget registry bound to DSH's `slots` and `locale` services.
+ * Create the MyDesktop open widget registry bound to DSH's `slots` and `locale` services.
  * @param ctx - Client Cordis context owning the registry lifetime.
- * @returns Registry handle exposing both the public `LaunchpadWidgetsService` and internal slot telemetry.
+ * @returns Registry handle exposing both the public `MyDesktopWidgetsService` and internal slot telemetry.
  */
-export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadWidgetRegistryHandle {
-  const metaById = new Map<string, LaunchpadWidgetMeta>()
+export function createMyDesktopWidgetRegistry(ctx: DshClientContext): MyDesktopWidgetRegistryHandle {
+  const metaById = new Map<string, MyDesktopWidgetMeta>()
   const crashesById = new Map<string, WidgetSlotCrashRecord>()
   const listeners = new Set<() => void>()
-  let snapshot: readonly ResolvedLaunchpadWidget[] = []
+  let snapshot: readonly ResolvedMyDesktopWidget[] = []
   let disposed = false
 
   const resolveFromMeta = (
     id: string,
-    meta: LaunchpadWidgetMeta,
+    meta: MyDesktopWidgetMeta,
     slotEntry?: DshSlotStoredEntry,
-  ): ResolvedLaunchpadWidget => {
+  ): ResolvedMyDesktopWidget => {
     const sizes = sanitizeSizes(meta.sizes)
     const defaultSize =
       meta.defaultSize !== undefined && sizes.includes(meta.defaultSize)
@@ -133,7 +133,7 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
   const resolveFromSlotFallback = (
     id: string,
     slotEntry: DshSlotStoredEntry,
-  ): ResolvedLaunchpadWidget => {
+  ): ResolvedMyDesktopWidget => {
     const pluginName = slotEntry.module
     return {
       id,
@@ -146,9 +146,9 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
   }
 
   const rebuildSnapshot = (): void => {
-    const slotEntries = ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT)
+    const slotEntries = ctx.slots.entries(MY_DESKTOP_WIDGET_SLOT)
     const seenIds = new Set<string>()
-    const next: ResolvedLaunchpadWidget[] = []
+    const next: ResolvedMyDesktopWidget[] = []
 
     for (const entry of slotEntries) {
       const id = entry.options.id
@@ -172,15 +172,15 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
       try {
         listener()
       } catch (error) {
-        console.error('[dsh-launchpad] widget registry listener failed:', error)
+        console.error('[dsh-my-desktop] widget registry listener failed:', error)
       }
     }
   }
 
-  const disposeSlotSub = ctx.slots.subscribe(LAUNCHPAD_WIDGET_SLOT, notify)
+  const disposeSlotSub = ctx.slots.subscribe(MY_DESKTOP_WIDGET_SLOT, notify)
   const disposeLocaleSub = ctx.locale.subscribe(notify)
   const disposeErrorSub = ctx.slots.onEntryError((key, registration, error, info) => {
-    if (key !== LAUNCHPAD_WIDGET_SLOT || !isStoredEntry(registration)) return
+    if (key !== MY_DESKTOP_WIDGET_SLOT || !isStoredEntry(registration)) return
     const widgetId = registration.options.id
     if (typeof widgetId !== 'string' || widgetId.length === 0) return
     crashesById.set(widgetId, {
@@ -195,11 +195,11 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
   rebuildSnapshot()
 
   return {
-    registerMeta(meta: LaunchpadWidgetMeta): () => void {
+    registerMeta(meta: MyDesktopWidgetMeta): () => void {
       if (disposed) return () => {}
       const id = meta.id.trim()
       if (id.length === 0) return () => {}
-      const normalized: LaunchpadWidgetMeta = { ...meta, id }
+      const normalized: MyDesktopWidgetMeta = { ...meta, id }
       metaById.set(id, normalized)
       notify()
       let active = true
@@ -213,15 +213,15 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
       }
     },
 
-    listWidgets(): readonly ResolvedLaunchpadWidget[] {
+    listWidgets(): readonly ResolvedMyDesktopWidget[] {
       return snapshot
     },
 
-    getSnapshot(): readonly ResolvedLaunchpadWidget[] {
+    getSnapshot(): readonly ResolvedMyDesktopWidget[] {
       return snapshot
     },
 
-    getMeta(id: string): ResolvedLaunchpadWidget | undefined {
+    getMeta(id: string): ResolvedMyDesktopWidget | undefined {
       const fromList = snapshot.find((item) => item.id === id)
       if (fromList !== undefined) return fromList
       const explicit = metaById.get(id)
@@ -240,20 +240,20 @@ export function createLaunchpadWidgetRegistry(ctx: DshClientContext): LaunchpadW
     },
 
     getSlotEntry(id: string): DshSlotStoredEntry | undefined {
-      const winners = ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT)
+      const winners = ctx.slots.entriesOfSlot(MY_DESKTOP_WIDGET_SLOT)
       const winner = winners.find((entry) => entry.options.id === id)
       if (winner !== undefined) return winner
-      return ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT).find((entry) => entry.options.id === id)
+      return ctx.slots.entries(MY_DESKTOP_WIDGET_SLOT).find((entry) => entry.options.id === id)
     },
 
     isSlotLive(id: string): boolean {
-      return ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id)
+      return ctx.slots.entriesOfSlot(MY_DESKTOP_WIDGET_SLOT).some((entry) => entry.options.id === id)
     },
 
     isSlotAbdicated(id: string): boolean {
-      const hasAny = ctx.slots.entries(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id)
+      const hasAny = ctx.slots.entries(MY_DESKTOP_WIDGET_SLOT).some((entry) => entry.options.id === id)
       if (!hasAny) return false
-      return !ctx.slots.entriesOfSlot(LAUNCHPAD_WIDGET_SLOT).some((entry) => entry.options.id === id)
+      return !ctx.slots.entriesOfSlot(MY_DESKTOP_WIDGET_SLOT).some((entry) => entry.options.id === id)
     },
 
     getSlotCrash(id: string): WidgetSlotCrashRecord | undefined {

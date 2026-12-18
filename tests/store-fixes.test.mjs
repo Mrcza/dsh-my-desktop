@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
 import {
-  LAUNCHPAD_CACHE_KEY,
+  MY_DESKTOP_CACHE_KEY,
   addAppToFolder,
   createDefaultSnapshot,
   findItemLocation,
@@ -13,7 +13,7 @@ import {
   validateLayoutInvariants,
 } from '../src/shared/index.ts'
 
-const reactStubUrl = 'launchpad-test:react'
+const reactStubUrl = 'my-desktop-test:react'
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'react') return { shortCircuit: true, url: reactStubUrl }
@@ -32,7 +32,7 @@ registerHooks({
   },
 })
 
-const { createLaunchpadStore } = await import('../src/client/store/launchpad-store.ts')
+const { createMyDesktopStore } = await import('../src/client/store/my-desktop-store.ts')
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -83,12 +83,12 @@ function makeStoreHarness({ mutateImpl, debounceMs = 5 } = {}) {
   const ctx = {
     configForms: {
       get(namespace) {
-        return namespace === 'dsh-launchpad' ? form : undefined
+        return namespace === 'dsh-my-desktop' ? form : undefined
       },
     },
   }
   const storage = makeMemoryStorage()
-  const store = createLaunchpadStore(ctx, { storage, debounceMs })
+  const store = createMyDesktopStore(ctx, { storage, debounceMs })
   return { store, form, mutateCalls, storage }
 }
 
@@ -416,7 +416,7 @@ test('pagehide flushes a pending debounced write immediately while keeping the w
   assert.equal(env.fakeDocument.listenerCount('visibilitychange'), 1)
 
   store.setOpenOnStartup(true)
-  const warm = parseWarmCacheJson(storage.getItem(LAUNCHPAD_CACHE_KEY))
+  const warm = parseWarmCacheJson(storage.getItem(MY_DESKTOP_CACHE_KEY))
   assert.equal(warm?.snapshot.openOnStartup, true)
   assert.equal(mutateCalls.length, 0, 'debounce timer is still pending')
 
@@ -649,5 +649,120 @@ test('hideApp Undo does not resurrect a dissolved folder sibling that was also h
   assert.equal(listAppOccurrences(snap.layout).includes('panel:beta'), false)
   assert.equal(snap.visibility.hiddenIds.includes('panel:beta'), true)
   assert.equal(snap.visibility.hiddenIds.includes('panel:alpha'), false)
+  store.dispose()
+})
+
+test('compactLayout compacts fragmented layout, persists changes, and Undo restores exact snapshot and page', async () => {
+  const { store, mutateCalls, storage } = makeStoreHarness({ debounceMs: 5 })
+  const fragmentedLayout = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          {
+            kind: 'folder',
+            itemId: 'folder:work',
+            title: 'Work',
+            col: 2,
+            row: 0,
+            children: ['panel:a', 'panel:b'],
+          },
+          {
+            kind: 'widget',
+            itemId: 'widget:clock:1',
+            widgetId: 'my-desktop:clock',
+            size: '2x2',
+            col: 3,
+            row: 2,
+          },
+        ],
+      },
+      {
+        id: 'page-2',
+        items: [{ kind: 'app', itemId: 'panel:c', col: 4, row: 3 }],
+      },
+    ],
+  }
+  store.setLayout(fragmentedLayout, 1)
+  await sleep(25)
+  const initialMutateCount = mutateCalls.length
+  const beforeJson = serializeLayoutJson(store.getSnapshot().layout)
+  assert.equal(store.getSnapshot().activePageIndex, 1)
+
+  const changed = store.compactLayout({
+    undoLabel: 'Undo',
+    compactedText: 'Desktop layout auto-aligned',
+    alreadyCompactText: 'Already aligned',
+  })
+  assert.equal(changed, true)
+
+  let snap = store.getSnapshot()
+  assertUniqueApps(snap.layout)
+  assert.equal(snap.layout.pages.length, 1)
+  assert.equal(snap.activePageIndex, 0)
+  assert.equal(snap.toast?.text, 'Desktop layout auto-aligned')
+  assert.equal(snap.toast?.undoLabel, 'Undo')
+  assert.equal(typeof snap.toast?.onUndo, 'function')
+
+  // Warm cache & Host persistence updated
+  const warmAfterCompact = parseWarmCacheJson(storage.getItem(MY_DESKTOP_CACHE_KEY))
+  assert.equal(serializeLayoutJson(warmAfterCompact.snapshot.layout), serializeLayoutJson(snap.layout))
+  await sleep(25)
+  assert.equal(mutateCalls.length, initialMutateCount + 1)
+  assert.deepEqual(
+    mutateCalls[mutateCalls.length - 1].map((op) => op.path[0]),
+    ['layoutJson'],
+  )
+
+  // Undo restores exact pre-compaction layout & activePageIndex and dismisses toast
+  const undo = snap.toast.onUndo
+  undo()
+  snap = store.getSnapshot()
+  assert.equal(serializeLayoutJson(snap.layout), beforeJson)
+  assert.equal(snap.activePageIndex, 1)
+  assert.equal(snap.toast, null)
+  await sleep(25)
+  assert.equal(mutateCalls.length, initialMutateCount + 2)
+
+  // Repeating Undo is a safe no-op with zero extra writes
+  undo()
+  await sleep(25)
+  assert.equal(mutateCalls.length, initialMutateCount + 2)
+  store.dispose()
+})
+
+test('compactLayout on an already-compact layout skips writes and shows lightweight toast without Undo', async () => {
+  const { store, mutateCalls } = makeStoreHarness({ debounceMs: 5 })
+  const compactInitial = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+          { kind: 'app', itemId: 'panel:b', col: 1, row: 0 },
+        ],
+      },
+    ],
+  }
+  store.setLayout(compactInitial)
+  await sleep(25)
+  const mutateCountBefore = mutateCalls.length
+
+  const changed = store.compactLayout({
+    undoLabel: 'Undo',
+    compactedText: 'Desktop layout auto-aligned',
+    alreadyCompactText: 'Desktop layout is already aligned',
+  })
+  assert.equal(changed, false)
+
+  const snap = store.getSnapshot()
+  assert.equal(snap.toast?.text, 'Desktop layout is already aligned')
+  assert.equal(snap.toast?.undoLabel, undefined)
+  assert.equal(snap.toast?.onUndo, undefined)
+
+  await sleep(25)
+  assert.equal(mutateCalls.length, mutateCountBefore, 'already-compact layout must not trigger Host writes')
   store.dispose()
 })

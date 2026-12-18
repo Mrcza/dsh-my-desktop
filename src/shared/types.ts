@@ -1,6 +1,6 @@
 /**
  * Frozen domain types, protocol constants, and pure-engine contracts for
- * `@local/dsh-launchpad`. Zero DOM or Node built-in dependencies so every
+ * `@local/dsh-my-desktop`. Zero DOM or Node built-in dependencies so every
  * module in `src/shared/`, `src/host/`, `src/client/`, and `tests/` can
  * import directly under strict TypeScript and native Node 26 strip-types.
  */
@@ -10,28 +10,28 @@
 // ---------------------------------------------------------------------------
 
 /** Cordis patch entry ID and ConfigForm namespace (from cordis.patch.yml). */
-export const LAUNCHPAD_NAMESPACE = 'dsh-launchpad' as const
+export const MY_DESKTOP_NAMESPACE = 'dsh-my-desktop' as const
 
 /** Main panel key and sidebar.panellist registration ID. */
-export const LAUNCHPAD_PANEL_ID = 'launchpad' as const
+export const MY_DESKTOP_PANEL_ID = 'my-desktop' as const
 
 /** Client locale namespace registered via `ctx.locale.register`. */
-export const LAUNCHPAD_LOCALE_NS = 'launchpad' as const
+export const MY_DESKTOP_LOCALE_NS = 'my-desktop' as const
 
-/** Open list slot declared by Launchpad's `main` panel for desktop widgets. */
-export const LAUNCHPAD_WIDGET_SLOT = 'launchpad.widget' as const
+/** Open list slot declared by MyDesktop's `main` panel for desktop widgets. */
+export const MY_DESKTOP_WIDGET_SLOT = 'my-desktop.widget' as const
 
-/** Session-maybe child slot declared by Launchpad's `main` panel for Spotlight composer. */
-export const LAUNCHPAD_COMPOSER_SLOT = 'launchpad.composer' as const
+/** Session-maybe child slot declared by MyDesktop's `main` panel for Spotlight composer. */
+export const MY_DESKTOP_COMPOSER_SLOT = 'my-desktop.composer' as const
 
 /** Shortcut command ID registered with `ctx.shortcuts`. */
-export const LAUNCHPAD_SHORTCUT_ID = 'launchpad.open' as const
+export const MY_DESKTOP_SHORTCUT_ID = 'my-desktop.open' as const
 
 /** Warm-start localStorage cache key for zero-flash desktop rendering. */
-export const LAUNCHPAD_CACHE_KEY = 'dsh.launchpad.cache.v1' as const
+export const MY_DESKTOP_CACHE_KEY = 'dsh.my-desktop.cache.v1' as const
 
 /** Host HTTP endpoint serving local wallpaper upload/read/delete. */
-export const WALLPAPER_API_PATH = '/api/launchpad/wallpaper' as const
+export const WALLPAPER_API_PATH = '/api/my-desktop/wallpaper' as const
 
 /** Strict 25 MiB upload ceiling for local wallpapers. */
 export const WALLPAPER_MAX_BYTES = 25 * 1024 * 1024
@@ -64,7 +64,7 @@ export const GRID_BREAKPOINTS = {
   mediumMinWidth: 760,
 } as const
 
-/** All six standard widget grid sizes supported by Launchpad. */
+/** All six standard widget grid sizes supported by MyDesktop. */
 export const WIDGET_SIZES = ['1x2', '2x1', '2x2', '3x2', '4x2', '4x3'] as const
 
 /** Standard widget size token (`<cols>x<rows>`). */
@@ -131,7 +131,7 @@ export interface WidgetDesktopItem {
   readonly kind: 'widget'
   /** Stable instance ID: `widget:<widgetId>:<instanceUuid>`. */
   readonly itemId: string
-  /** Registered `launchpad.widget` entry ID. */
+  /** Registered `my-desktop.widget` entry ID. */
   readonly widgetId: string
   readonly size: WidgetSize
   readonly col: number
@@ -168,6 +168,21 @@ export interface ProjectedPage {
   readonly cols: number
   readonly rows: number
   readonly items: readonly ProjectedDesktopItem[]
+}
+
+/**
+ * One viewport-bounded horizontal page produced by `projectLayoutForViewport`.
+ * Links back to its canonical `sourcePageIndex` and `subPageIndex` so narrow or
+ * short viewports paginate horizontally without vertical scrolling or mutating
+ * canonical 5×4 coordinates.
+ */
+export interface ProjectedLayoutPage extends ProjectedPage {
+  /** Stable unique key for rendering (e.g. `'page-1'` or `'page-1#1'`). */
+  readonly key: string
+  /** 0-based index of the canonical page in `DesktopLayoutV1.pages`. */
+  readonly sourcePageIndex: number
+  /** 0 for the first viewport slice of `sourcePageIndex`, 1+ for overflow slices. */
+  readonly subPageIndex: number
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +228,7 @@ export interface WallpaperMeta {
   readonly sha256: string
 }
 
-/** Successful JSON response returned by `POST /api/launchpad/wallpaper`. */
+/** Successful JSON response returned by `POST /api/my-desktop/wallpaper`. */
 export interface WallpaperUploadResponse {
   readonly ok: true
   readonly filename: string
@@ -223,7 +238,7 @@ export interface WallpaperUploadResponse {
   readonly sha256: string
 }
 
-/** Structured error payload returned by `/api/launchpad/wallpaper`. */
+/** Structured error payload returned by `/api/my-desktop/wallpaper`. */
 export interface WallpaperErrorResponse {
   readonly ok: false
   readonly error:
@@ -384,7 +399,7 @@ export type ShortcutEditOp =
   | { readonly type: 'reset'; readonly id: string }
   | { readonly type: 'reset-all' }
 
-/** Earliest original binding recorded when Launchpad displaces a conflicting shortcut. */
+/** Earliest original binding recorded when MyDesktop displaces a conflicting shortcut. */
 export interface DisplacedShortcutRecord {
   readonly commandId: string
   readonly wasModified: boolean
@@ -410,8 +425,8 @@ export type ShortcutConflictClassification =
 // Persisted Host Config and warm-start cache
 // ---------------------------------------------------------------------------
 
-/** Exact volatile fields stored in DSH Host Config (`dsh-launchpad`). */
-export interface LaunchpadHostConfig {
+/** Exact volatile fields stored in DSH Host Config (`dsh-my-desktop`). */
+export interface MyDesktopHostConfig {
   readonly openOnStartup: boolean
   readonly layoutJson: string
   readonly backgroundJson: string
@@ -420,8 +435,8 @@ export interface LaunchpadHostConfig {
   readonly displacedShortcutsJson: string
 }
 
-/** Parsed, validated in-memory Launchpad state snapshot. */
-export interface LaunchpadConfigSnapshot {
+/** Parsed, validated in-memory MyDesktop state snapshot. */
+export interface MyDesktopConfigSnapshot {
   readonly openOnStartup: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
@@ -430,20 +445,20 @@ export interface LaunchpadConfigSnapshot {
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
 }
 
-/** Browser warm-cache payload persisted in `localStorage[LAUNCHPAD_CACHE_KEY]`. */
-export interface LaunchpadWarmCacheV1 {
+/** Browser warm-cache payload persisted in `localStorage[MY_DESKTOP_CACHE_KEY]`. */
+export interface MyDesktopWarmCacheV1 {
   readonly version: 1
   readonly savedAt: number
-  readonly snapshot: LaunchpadConfigSnapshot
+  readonly snapshot: MyDesktopConfigSnapshot
 }
 
 // ---------------------------------------------------------------------------
-// Open widget ecosystem protocol (`launchpad.widget` + `launchpadWidgets`)
+// Open widget ecosystem protocol (`my-desktop.widget` + `myDesktopWidgets`)
 // ---------------------------------------------------------------------------
 
-/** Optional metadata registered via `ctx.get('launchpadWidgets')?.registerMeta(...)`. */
-export interface LaunchpadWidgetMeta {
-  /** Must match the `id` registered in slot `launchpad.widget`. */
+/** Optional metadata registered via `ctx.get('myDesktopWidgets')?.registerMeta(...)`. */
+export interface MyDesktopWidgetMeta {
+  /** Must match the `id` registered in slot `my-desktop.widget`. */
   readonly id: string
   /** Owning npm package name (used for "Open Owning Plugin" fallback). */
   readonly pluginName?: string
@@ -458,7 +473,7 @@ export interface LaunchpadWidgetMeta {
 }
 
 /** Resolved, localized widget descriptor shown in the gallery and desktop cards. */
-export interface ResolvedLaunchpadWidget {
+export interface ResolvedMyDesktopWidget {
   readonly id: string
   readonly pluginName?: string
   readonly panelId?: string
@@ -466,12 +481,12 @@ export interface ResolvedLaunchpadWidget {
   readonly description?: string
   readonly sizes: readonly WidgetSize[]
   readonly defaultSize: WidgetSize
-  /** True when discovered purely from `launchpad.widget` slot registration without explicit metadata. */
+  /** True when discovered purely from `my-desktop.widget` slot registration without explicit metadata. */
   readonly fromSlotFallback: boolean
 }
 
-/** Owner props passed to every widget rendered in the `launchpad.widget` list slot. */
-export interface LaunchpadWidgetOwnerProps {
+/** Owner props passed to every widget rendered in the `my-desktop.widget` list slot. */
+export interface MyDesktopWidgetOwnerProps {
   /** Selected size token on the desktop. */
   readonly size: WidgetSize
   /** Effective rendered column span after viewport clamping. */
@@ -484,11 +499,11 @@ export interface LaunchpadWidgetOwnerProps {
   readonly openApp: () => void
 }
 
-/** Public Cordis service interface exposed as `ctx.reflect.provide('launchpadWidgets', ...)`. */
-export interface LaunchpadWidgetsService {
-  registerMeta(meta: LaunchpadWidgetMeta): () => void
-  listWidgets(): readonly ResolvedLaunchpadWidget[]
-  getMeta(id: string): ResolvedLaunchpadWidget | undefined
+/** Public Cordis service interface exposed as `ctx.reflect.provide('myDesktopWidgets', ...)`. */
+export interface MyDesktopWidgetsService {
+  registerMeta(meta: MyDesktopWidgetMeta): () => void
+  listWidgets(): readonly ResolvedMyDesktopWidget[]
+  getMeta(id: string): ResolvedMyDesktopWidget | undefined
   subscribe(listener: () => void): () => void
 }
 
@@ -496,7 +511,7 @@ export interface LaunchpadWidgetsService {
 // Host Cordis Fetch route interfaces (for `src/host/`)
 // ---------------------------------------------------------------------------
 
-/** HTTP methods handled by Launchpad's wallpaper route. */
+/** HTTP methods handled by MyDesktop's wallpaper route. */
 export type HostFetchMethod = 'GET' | 'HEAD' | 'POST' | 'DELETE'
 
 /** Exact route registration object accepted by DSH `connection.fetch.register`. */

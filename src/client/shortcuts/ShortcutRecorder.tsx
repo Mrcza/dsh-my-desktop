@@ -1,6 +1,6 @@
 /**
  * Dedicated shortcut recorder, conflict confirmation dialog, and one-click
- * bidirectional Restore Defaults UI for `launchpad.open`.
+ * bidirectional Restore Defaults UI for `my-desktop.open`.
  *
  * Mirrors DSH's `packages/client/ui-shortcuts/src/client/Editor.tsx` capture
  * semantics (IME/AltGraph/Dead-key guards, macOS/Windows desktop 2-key chords,
@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore }
 import { createPortal } from 'react-dom'
 import { classifyShortcutCandidate } from '../../shared/shortcut-restore.ts'
 import {
-  LAUNCHPAD_SHORTCUT_ID,
+  MY_DESKTOP_SHORTCUT_ID,
   type BindingIssue,
   type DisplacedShortcutRecord,
   type ShortcutBinding,
@@ -24,7 +24,7 @@ import type {
   DshShortcutConfigSnapshot,
   DshShortcutsService,
 } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { formatShortcutKeys } from './shortcut-controller.ts'
 import {
@@ -36,10 +36,10 @@ export interface ShortcutRecorderProps {
   readonly shortcuts: DshShortcutsService | undefined
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
   readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
-  /** Optional external toast dispatcher (e.g. Launchpad desktop store toast). */
+  /** Optional external toast dispatcher (e.g. MyDesktop desktop store toast). */
   readonly onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void
   readonly colorScheme?: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 interface PendingConflictPrompt {
@@ -64,7 +64,7 @@ const FALLBACK_CONFIG: DshShortcutConfigSnapshot = {
 
 const MODIFIER_CODE_RE = /^(Control|Alt|Shift|Meta)(Left|Right)$/u
 
-function issueMessage(issue: BindingIssue, t: LaunchpadTranslateFn): string {
+function issueMessage(issue: BindingIssue, t: MyDesktopTranslateFn): string {
   switch (issue) {
     case 'reserved':
       return t('shortcut.invalidReserved')
@@ -113,7 +113,7 @@ export function ShortcutRecorder({
   const conflictRef = useRef<HTMLDivElement | null>(null)
   useFocusTrap(pendingConflict !== null, conflictRef)
 
-  const selfEntry = catalog.find((row) => row.id === LAUNCHPAD_SHORTCUT_ID)
+  const selfEntry = catalog.find((row) => row.id === MY_DESKTOP_SHORTCUT_ID)
   const runtime = shortcuts?.runtime ?? 'web'
   const platform = shortcuts?.platform ?? 'macos'
   const desktopChords = runtime === 'desktop' && (platform === 'macos' || platform === 'windows')
@@ -193,11 +193,11 @@ export function ShortcutRecorder({
           conflicts,
           displaced: displacedShortcuts,
           onSaveDisplacedShortcuts,
-          selfCommandId: LAUNCHPAD_SHORTCUT_ID,
+          selfCommandId: MY_DESKTOP_SHORTCUT_ID,
         })
         if (!outcome.ok) {
           if (outcome.rollbackFailures.length > 0) {
-            console.warn('[dsh-launchpad] shortcut rollback was incomplete:', outcome.rollbackFailures)
+            console.warn('[dsh-my-desktop] shortcut rollback was incomplete:', outcome.rollbackFailures)
           }
           showFeedback(t('shortcut.saveFailed'), 'error')
           return
@@ -230,7 +230,7 @@ export function ShortcutRecorder({
         described,
         shortcuts.catalog.getSnapshot(),
         shortcuts.fixedCatalog.getSnapshot(),
-        LAUNCHPAD_SHORTCUT_ID,
+        MY_DESKTOP_SHORTCUT_ID,
       )
 
       switch (classification.kind) {
@@ -501,11 +501,11 @@ export function ShortcutRecorder({
         shortcuts,
         displaced: displacedShortcuts,
         onSaveDisplacedShortcuts,
-        selfCommandId: LAUNCHPAD_SHORTCUT_ID,
+        selfCommandId: MY_DESKTOP_SHORTCUT_ID,
       })
       if (!outcome.ok || outcome.ledgerStatus === 'failed') {
         if (outcome.rollbackFailures.length > 0) {
-          console.warn('[dsh-launchpad] shortcut rollback was incomplete:', outcome.rollbackFailures)
+          console.warn('[dsh-my-desktop] shortcut rollback was incomplete:', outcome.rollbackFailures)
         }
         showFeedback(t('shortcut.saveFailed'), 'error')
         return

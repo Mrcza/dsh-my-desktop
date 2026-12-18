@@ -1,6 +1,6 @@
 /**
  * Pure 2D grid geometry, occupancy tracking, collision-free reflow, live drag
- * preview, and lossless responsive projection for `@local/dsh-launchpad`.
+ * preview, and lossless responsive projection for `@local/dsh-my-desktop`.
  *
  * Canonical persistence always uses 5x4 coordinates (`CANONICAL_GRID_COLS` x
  * `CANONICAL_GRID_ROWS`). Responsive narrow viewports (4 or 3 columns) use
@@ -22,6 +22,7 @@ import type {
   GridDimensions,
   GridSpan,
   ProjectedDesktopItem,
+  ProjectedLayoutPage,
   ProjectedPage,
   WidgetDesktopItem,
   WidgetSize,
@@ -90,19 +91,44 @@ function normalizeItemForPlacement(item: DesktopItem, col: number, row: number):
 }
 
 /**
- * Compute responsive grid dimensions for a desktop container width.
+ * Compute responsive grid dimensions for a desktop container width and optional
+ * stage height.
+ *
+ * When `height` is omitted, returns the classic width-only `(5x4 | 4x4 | 3x4)`
+ * grid dimensions. When `height` is provided, computes the maximum number of
+ * rows that fit cleanly without vertical scrolling or bottom-row clipping
+ * (wide 5-column screens cap at `CANONICAL_GRID_ROWS` = 4; narrower portrait
+ * viewports expand up to 5–6 rows when vertical space allows, or shrink down
+ * to 2 rows on short viewports so excess items paginate horizontally).
  *
  * @param width - Desktop container width in CSS pixels.
- * @returns Active `(cols, rows)` dimensions (`5x4`, `4x4`, or `3x4`).
+ * @param height - Optional desktop stage viewport height in CSS pixels.
+ * @returns Active `(cols, rows)` dimensions.
  */
-export function getGridDimensions(width: number): GridDimensions {
+export function getGridDimensions(width: number, height?: number): GridDimensions {
+  let cols: number
   if (!Number.isFinite(width) || width < GRID_BREAKPOINTS.mediumMinWidth) {
-    return { cols: 3, rows: CANONICAL_GRID_ROWS }
+    cols = 3
+  } else if (width < GRID_BREAKPOINTS.wideMinWidth) {
+    cols = 4
+  } else {
+    cols = CANONICAL_GRID_COLS
   }
-  if (width < GRID_BREAKPOINTS.wideMinWidth) {
-    return { cols: 4, rows: CANONICAL_GRID_ROWS }
+
+  if (height === undefined || !Number.isFinite(height) || height <= 0) {
+    return { cols, rows: CANONICAL_GRID_ROWS }
   }
-  return { cols: CANONICAL_GRID_COLS, rows: CANONICAL_GRID_ROWS }
+
+  const isCompact = cols <= 3
+  const verticalPadding = isCompact ? 16 : 20
+  const rowGap = isCompact ? 12 : 16
+  const minRowHeight = isCompact ? 96 : 108
+  const maxRows = cols >= CANONICAL_GRID_COLS ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
+
+  const availableHeight = Math.max(0, height - verticalPadding)
+  const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap))
+  const rows = clampInt(fittedRows, 2, maxRows)
+  return { cols, rows }
 }
 
 /**
@@ -682,6 +708,162 @@ export function projectPageForColumns(
 }
 
 /**
+ * Losslessly project a canonical 5×4 `DesktopLayoutV1` into viewport-bounded
+ * `cols × rows` horizontal pages without mutating canonical coordinates.
+ *
+ * Unlike `projectPageForColumns` (which grows rows vertically on a single page),
+ * `projectLayoutForViewport` strictly caps every emitted page to `rows` and
+ * overflows excess items horizontally into additional virtual slices of the
+ * same canonical page (iPadOS-style horizontal pagination with zero vertical
+ * scrolling). Canonical page boundaries are preserved.
+ *
+ * @param layout - Canonical desktop layout.
+ * @param cols - Active viewport column count.
+ * @param rows - Active viewport row count.
+ * @returns Non-empty array of viewport-bounded `ProjectedLayoutPage`s.
+ */
+export function projectLayoutForViewport(
+  layout: DesktopLayoutV1,
+  cols: number,
+  rows: number = CANONICAL_GRID_ROWS,
+): ProjectedLayoutPage[] {
+  const targetCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS)
+  const targetRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS)
+
+  if (layout.pages.length === 0) {
+    return [
+      {
+        key: 'page-1',
+        pageId: 'page-1',
+        sourcePageIndex: 0,
+        subPageIndex: 0,
+        cols: targetCols,
+        rows: targetRows,
+        items: [],
+      },
+    ]
+  }
+
+  const result: ProjectedLayoutPage[] = []
+
+  for (let sourcePageIndex = 0; sourcePageIndex < layout.pages.length; sourcePageIndex += 1) {
+    const page = layout.pages[sourcePageIndex]
+    if (!page) continue
+
+    if (page.items.length === 0) {
+      result.push({
+        key: page.id,
+        pageId: page.id,
+        sourcePageIndex,
+        subPageIndex: 0,
+        cols: targetCols,
+        rows: targetRows,
+        items: [],
+      })
+      continue
+    }
+
+    if (
+      targetCols >= CANONICAL_GRID_COLS &&
+      targetRows >= CANONICAL_GRID_ROWS &&
+      !hasPageCollisions(page.items, targetCols, targetRows)
+    ) {
+      const projectedItems: ProjectedDesktopItem[] = page.items.map((item) => {
+        const span = getItemSpan(item, targetCols, targetRows)
+        return {
+          item,
+          col: item.col,
+          row: item.row,
+          colSpan: span.cols,
+          rowSpan: span.rows,
+        }
+      })
+      result.push({
+        key: page.id,
+        pageId: page.id,
+        sourcePageIndex,
+        subPageIndex: 0,
+        cols: targetCols,
+        rows: targetRows,
+        items: projectedItems,
+      })
+      continue
+    }
+
+    const sorted = sortItemsReadingOrder(page.items)
+    interface WorkingSlice {
+      readonly occupancy: (string | null)[][]
+      readonly items: ProjectedDesktopItem[]
+    }
+    const createSlice = (): WorkingSlice => ({
+      occupancy: Array.from({ length: targetRows }, () =>
+        Array.from({ length: targetCols }, () => null),
+      ),
+      items: [],
+    })
+    const slices: WorkingSlice[] = [createSlice()]
+
+    for (const item of sorted) {
+      const span = getItemSpan(item, targetCols, targetRows)
+      let placed = false
+      for (const slice of slices) {
+        const slot = findFirstFreeSlotInMatrix(slice.occupancy, span, targetCols, targetRows, {
+          col: 0,
+          row: 0,
+        })
+        if (slot !== null) {
+          markOccupied(
+            slice.occupancy,
+            item.itemId,
+            slot.col,
+            slot.row,
+            span,
+            targetCols,
+            targetRows,
+          )
+          slice.items.push({
+            item,
+            col: slot.col,
+            row: slot.row,
+            colSpan: span.cols,
+            rowSpan: span.rows,
+          })
+          placed = true
+          break
+        }
+      }
+      if (!placed) {
+        const fresh = createSlice()
+        markOccupied(fresh.occupancy, item.itemId, 0, 0, span, targetCols, targetRows)
+        fresh.items.push({
+          item,
+          col: 0,
+          row: 0,
+          colSpan: span.cols,
+          rowSpan: span.rows,
+        })
+        slices.push(fresh)
+      }
+    }
+
+    for (let subPageIndex = 0; subPageIndex < slices.length; subPageIndex += 1) {
+      const slice = slices[subPageIndex]!
+      result.push({
+        key: subPageIndex === 0 ? page.id : `${page.id}#${subPageIndex}`,
+        pageId: page.id,
+        sourcePageIndex,
+        subPageIndex,
+        cols: targetCols,
+        rows: targetRows,
+        items: slice.items,
+      })
+    }
+  }
+
+  return result
+}
+
+/**
  * Place an item into the first free slot starting at `preferredPageIndex` (or
  * the last page when omitted), creating a new page if no existing candidate
  * page has space.
@@ -874,6 +1056,123 @@ export function resizeWidget(
     cols,
     rows,
   )
+}
+
+/**
+ * Compact all desktop items forward in current page order and reading order
+ * (row ascending, then column ascending), filling holes left by hiding,
+ * uninstalling, or dragging items and pruning trailing empty pages.
+ *
+ * Existing folders (with their children intact) and widgets (with their sizes
+ * preserved) are kept unchanged in kind and content; only page and `(col, row)`
+ * placement is compacted. Always returns a new layout satisfying
+ * `validateLayoutInvariants`.
+ *
+ * @param layout - Current desktop layout.
+ * @param cols - Grid column count (defaults to `5`).
+ * @param rows - Grid row count (defaults to `4`).
+ * @returns Compacted `DesktopLayoutV1`.
+ */
+export function compactLayout(
+  layout: DesktopLayoutV1,
+  cols: number = CANONICAL_GRID_COLS,
+  rows: number = CANONICAL_GRID_ROWS,
+): DesktopLayoutV1 {
+  const gridCols = sanitizeGridLimit(cols, CANONICAL_GRID_COLS)
+  const gridRows = sanitizeGridLimit(rows, CANONICAL_GRID_ROWS)
+
+  const orderedItems: DesktopItem[] = []
+  const seenItemIds = new Set<string>()
+  for (const page of layout.pages) {
+    if (!page) continue
+    for (const item of sortItemsReadingOrder(page.items)) {
+      if (seenItemIds.has(item.itemId)) continue
+      seenItemIds.add(item.itemId)
+      if (item.kind === 'folder') {
+        const uniqueChildren: string[] = []
+        for (const childId of item.children) {
+          if (seenItemIds.has(childId)) continue
+          seenItemIds.add(childId)
+          uniqueChildren.push(childId)
+        }
+        orderedItems.push({ ...item, children: uniqueChildren })
+      } else {
+        orderedItems.push(item)
+      }
+    }
+  }
+
+  const preferredPageIds: string[] = []
+  const seenPreferredPageIds = new Set<string>()
+  for (const page of layout.pages) {
+    if (!page || !page.id || seenPreferredPageIds.has(page.id)) continue
+    seenPreferredPageIds.add(page.id)
+    preferredPageIds.push(page.id)
+  }
+
+  if (orderedItems.length === 0) {
+    return createEmptyLayout(preferredPageIds[0] ?? 'page-1')
+  }
+
+  const createEmptyOccupancy = (): (string | null)[][] =>
+    Array.from({ length: gridRows }, () => Array.from({ length: gridCols }, () => null))
+
+  interface WorkingPage {
+    readonly id: string
+    readonly items: DesktopItem[]
+    readonly occupancy: (string | null)[][]
+  }
+
+  const workingPages: WorkingPage[] = []
+  const usedPageIds = new Set<string>()
+
+  const allocatePage = (): WorkingPage => {
+    const preferred = preferredPageIds[workingPages.length]
+    const id =
+      preferred !== undefined && !usedPageIds.has(preferred)
+        ? preferred
+        : createPageId(workingPages)
+    usedPageIds.add(id)
+    const page: WorkingPage = {
+      id,
+      items: [],
+      occupancy: createEmptyOccupancy(),
+    }
+    workingPages.push(page)
+    return page
+  }
+
+  for (const item of orderedItems) {
+    const span = getItemSpan(item, gridCols, gridRows)
+    let placed = false
+    for (const page of workingPages) {
+      const slot = findFirstFreeSlotInMatrix(page.occupancy, span, gridCols, gridRows, {
+        col: 0,
+        row: 0,
+      })
+      if (slot !== null) {
+        markOccupied(page.occupancy, item.itemId, slot.col, slot.row, span, gridCols, gridRows)
+        page.items.push(normalizeItemForPlacement(item, slot.col, slot.row))
+        placed = true
+        break
+      }
+    }
+    if (!placed) {
+      const newPage = allocatePage()
+      markOccupied(newPage.occupancy, item.itemId, 0, 0, span, gridCols, gridRows)
+      newPage.items.push(normalizeItemForPlacement(item, 0, 0))
+    }
+  }
+
+  const compactedPages: DesktopPage[] = workingPages.map((page) => ({
+    id: page.id,
+    items: sortItemsReadingOrder(page.items),
+  }))
+
+  return pruneEmptyTrailingPages({
+    version: 1,
+    pages: compactedPages,
+  })
 }
 
 /**

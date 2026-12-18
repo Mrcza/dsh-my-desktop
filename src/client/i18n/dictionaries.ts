@@ -1,6 +1,6 @@
 /**
- * Bilingual (`zh` / `en`) copy dictionaries for `@local/dsh-launchpad`.
- * Registered into `ctx.locale` under `LAUNCHPAD_LOCALE_NS` (`'launchpad'`)
+ * Bilingual (`zh` / `en`) copy dictionaries for `@local/dsh-my-desktop`.
+ * Registered into `ctx.locale` under `MY_DESKTOP_LOCALE_NS` (`'my-desktop'`)
  * and also usable directly via {@link createFallbackTranslate} during early
  * renders or unit tests.
  */
@@ -67,6 +67,8 @@ export const ZH_DICTIONARY = {
   'toast.widgetRemoved': '已移除小组件「{name}」',
   'toast.widgetAdded': '已添加小组件「{name}」',
   'toast.layoutReset': '桌面布局已重置为默认',
+  'toast.layoutCompacted': '已自动对齐桌面布局',
+  'toast.layoutAlreadyCompact': '桌面布局已紧凑对齐',
   'toast.undo': '撤销',
   'toast.dismiss': '关闭',
   'toast.saveFailed': '桌面配置保存失败，已保留本地更改',
@@ -148,7 +150,7 @@ export const ZH_DICTIONARY = {
 
   // Settings & wallpaper
   'settings.nav': '应用桌面',
-  'settings.title': '应用桌面（Launchpad）',
+  'settings.title': '应用桌面（MyDesktop）',
   'settings.subtitle': '定制 iPadOS 风格多页桌面、本机壁纸与全局快捷键',
   'settings.drawerTitle': '桌面设置',
   'settings.close': '关闭',
@@ -201,6 +203,9 @@ export const ZH_DICTIONARY = {
   'manager.backgroundEmpty': '未发现可展示的纯后台插件',
   'manager.restoreApp': '恢复到桌面',
   'manager.showOnDesktop': '显示在桌面',
+  'manager.compactSectionTitle': '自动对齐桌面',
+  'manager.compactSectionDesc': '保留文件夹与小组件，按当前顺序紧凑前移并消除空洞。',
+  'manager.compactButton': '自动对齐',
   'manager.resetSectionTitle': '重置桌面布局',
   'manager.resetSectionDesc': '解散所有文件夹、清空已放置的小组件，并按默认顺序重新排列可见应用。',
   'manager.resetButton': '恢复默认布局',
@@ -213,12 +218,12 @@ export const ZH_DICTIONARY = {
   'manager.categoryC': '后台插件',
 } as const
 
-export type LaunchpadLocaleKey = keyof typeof ZH_DICTIONARY
+export type MyDesktopLocaleKey = keyof typeof ZH_DICTIONARY
 
-export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
+export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   // Navigation & shell
-  'nav.label': 'Launchpad',
-  'desktop.ariaLabel': 'App Launchpad',
+  'nav.label': 'MyDesktop',
+  'desktop.ariaLabel': 'MyDesktop',
   'desktop.toolbarAria': 'Desktop toolbar',
   'desktop.toolbar.addWidget': 'Add widget',
   'desktop.toolbar.manage': 'Manage desktop',
@@ -277,6 +282,8 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
   'toast.widgetRemoved': 'Removed widget "{name}"',
   'toast.widgetAdded': 'Added widget "{name}"',
   'toast.layoutReset': 'Desktop layout reset to defaults',
+  'toast.layoutCompacted': 'Desktop layout auto-aligned',
+  'toast.layoutAlreadyCompact': 'Desktop layout is already aligned',
   'toast.undo': 'Undo',
   'toast.dismiss': 'Dismiss',
   'toast.saveFailed': 'Could not save desktop config; local changes kept',
@@ -331,8 +338,8 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
   'widget.pulse.noWorkspaces': 'No workspaces yet',
 
   // Shortcuts
-  'shortcut.commandLabel': 'Open Launchpad',
-  'shortcut.sectionTitle': 'Launchpad shortcut',
+  'shortcut.commandLabel': 'Open MyDesktop',
+  'shortcut.sectionTitle': 'MyDesktop shortcut',
   'shortcut.sectionDesc': 'Jump to or toggle the app desktop from anywhere',
   'shortcut.current': 'Current shortcut',
   'shortcut.unassigned': 'Not set',
@@ -350,20 +357,20 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
     'Shortcut {keys} is currently assigned to "{label}". Continuing will clear "{label}" — clicking Restore defaults later will restore both. Continue?',
   'shortcut.conflictConfirm': 'Confirm change',
   'shortcut.conflictCancel': 'Cancel',
-  'shortcut.saved': 'Launchpad shortcut updated',
+  'shortcut.saved': 'MyDesktop shortcut updated',
   'shortcut.restored': 'Default shortcut restored',
   'shortcut.restoredWithDisplaced': 'Restored defaults, including: {names}',
   'shortcut.saveFailed': 'Failed to save shortcut; please try again',
   'shortcut.displacedNote': '{count} displaced shortcut(s) recorded and will be restored with defaults',
 
   // Settings & wallpaper
-  'settings.nav': 'Launchpad',
-  'settings.title': 'Launchpad',
+  'settings.nav': 'MyDesktop',
+  'settings.title': 'MyDesktop',
   'settings.subtitle': 'Customize your iPadOS-style desktop, local wallpaper, and global shortcut',
   'settings.drawerTitle': 'Desktop settings',
   'settings.close': 'Close',
   'settings.startupTitle': 'Startup',
-  'settings.openOnStartup': 'Open Launchpad on startup',
+  'settings.openOnStartup': 'Open MyDesktop on startup',
   'settings.openOnStartupDesc': 'Start on the app desktop instead of a blank conversation when launching DSH',
   'settings.backgroundTitle': 'Background & wallpaper',
   'settings.modePreset': 'Built-in preset',
@@ -411,6 +418,9 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
   'manager.backgroundEmpty': 'No background plugins discovered',
   'manager.restoreApp': 'Restore',
   'manager.showOnDesktop': 'Show on desktop',
+  'manager.compactSectionTitle': 'Auto-align desktop',
+  'manager.compactSectionDesc': 'Keep folders and widgets intact while closing empty gaps in reading order.',
+  'manager.compactButton': 'Auto-align',
   'manager.resetSectionTitle': 'Reset desktop layout',
   'manager.resetSectionDesc': 'Dissolves all folders, clears placed widgets, and restores visible apps to default order.',
   'manager.resetButton': 'Reset layout',
@@ -423,8 +433,8 @@ export const EN_DICTIONARY: Record<LaunchpadLocaleKey, string> = {
   'manager.categoryC': 'Background',
 }
 
-/** Dictionaries object ready for `ctx.locale.register(LAUNCHPAD_LOCALE_NS, LAUNCHPAD_DICTIONARIES)`. */
-export const LAUNCHPAD_DICTIONARIES: Record<string, Record<string, string>> = {
+/** Dictionaries object ready for `ctx.locale.register(MY_DESKTOP_LOCALE_NS, MY_DESKTOP_DICTIONARIES)`. */
+export const MY_DESKTOP_DICTIONARIES: Record<string, Record<string, string>> = {
   zh: ZH_DICTIONARY,
   en: EN_DICTIONARY,
 }

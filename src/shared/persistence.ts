@@ -1,7 +1,7 @@
 /**
- * Safe versioned JSON parsing and serialization for all Launchpad Host Config
+ * Safe versioned JSON parsing and serialization for all MyDesktop Host Config
  * fields (`layoutJson`, `backgroundJson`, `iconOverridesJson`, `visibilityJson`,
- * `displacedShortcutsJson`) and browser warm-start cache (`dsh.launchpad.cache.v1`).
+ * `displacedShortcutsJson`) and browser warm-start cache (`dsh.my-desktop.cache.v1`).
  *
  * Corrupted, truncated, or schema-mismatched JSON ALWAYS recovers gracefully
  * without throwing.
@@ -21,9 +21,9 @@ import type {
   FolderDesktopItem,
   IconOverride,
   IconOverridesMap,
-  LaunchpadConfigSnapshot,
-  LaunchpadHostConfig,
-  LaunchpadWarmCacheV1,
+  MyDesktopConfigSnapshot,
+  MyDesktopHostConfig,
+  MyDesktopWarmCacheV1,
   NormalizedBinding,
   PhysicalModifier,
   VisibilityConfig,
@@ -48,7 +48,7 @@ const MAX_CUSTOM_TITLE_LENGTH = 80
 const MAX_FOLDER_TITLE_LENGTH = 80
 
 /** Default volatile Host Config field values matching `src/host/config-schema.ts`. */
-export const DEFAULT_HOST_CONFIG: LaunchpadHostConfig = {
+export const DEFAULT_HOST_CONFIG: MyDesktopHostConfig = {
   openOnStartup: false,
   layoutJson: '',
   backgroundJson: '',
@@ -309,11 +309,11 @@ function sanitizeDisplacedShortcutsValue(value: unknown): DisplacedShortcutRecor
 }
 
 /**
- * Create a clean default in-memory `LaunchpadConfigSnapshot`.
+ * Create a clean default in-memory `MyDesktopConfigSnapshot`.
  *
  * @returns Fresh default snapshot with empty layout, default glow background, and empty overrides/lists.
  */
-export function createDefaultSnapshot(): LaunchpadConfigSnapshot {
+export function createDefaultSnapshot(): MyDesktopConfigSnapshot {
   return {
     openOnStartup: false,
     layout: createEmptyLayout('page-1'),
@@ -427,15 +427,15 @@ export function serializeDisplacedShortcutsJson(
 }
 
 /**
- * Parse a complete or partial Host Config object (`dsh-launchpad`) into a fully
- * validated `LaunchpadConfigSnapshot`.
+ * Parse a complete or partial Host Config object (`dsh-my-desktop`) into a fully
+ * validated `MyDesktopConfigSnapshot`.
  *
- * @param raw - Raw Host Config values from `ctx.configForms.get('dsh-launchpad')`.
- * @returns Validated `LaunchpadConfigSnapshot`.
+ * @param raw - Raw Host Config values from `ctx.configForms.get('dsh-my-desktop')`.
+ * @returns Validated `MyDesktopConfigSnapshot`.
  */
 export function parseHostConfig(
-  raw: Partial<Record<keyof LaunchpadHostConfig, unknown>> | null | undefined,
-): LaunchpadConfigSnapshot {
+  raw: Partial<Record<keyof MyDesktopHostConfig, unknown>> | null | undefined,
+): MyDesktopConfigSnapshot {
   if (!isPlainRecord(raw)) {
     return createDefaultSnapshot()
   }
@@ -450,15 +450,15 @@ export function parseHostConfig(
 }
 
 /**
- * Serialize an in-memory `LaunchpadConfigSnapshot` back into exact volatile
+ * Serialize an in-memory `MyDesktopConfigSnapshot` back into exact volatile
  * Host Config fields ready for `form.set(...)`.
  *
- * @param snapshot - Current in-memory Launchpad snapshot.
- * @returns Serialized `LaunchpadHostConfig`.
+ * @param snapshot - Current in-memory MyDesktop snapshot.
+ * @returns Serialized `MyDesktopHostConfig`.
  */
 export function serializeSnapshotToHostConfig(
-  snapshot: LaunchpadConfigSnapshot,
-): LaunchpadHostConfig {
+  snapshot: MyDesktopConfigSnapshot,
+): MyDesktopHostConfig {
   return {
     openOnStartup: Boolean(snapshot.openOnStartup),
     layoutJson: serializeLayoutJson(snapshot.layout),
@@ -471,12 +471,12 @@ export function serializeSnapshotToHostConfig(
 
 /**
  * Parse and validate a browser warm-start cache payload stored under
- * `localStorage[LAUNCHPAD_CACHE_KEY]` (`dsh.launchpad.cache.v1`).
+ * `localStorage[MY_DESKTOP_CACHE_KEY]` (`dsh.my-desktop.cache.v1`).
  *
  * @param raw - Raw string read from `localStorage`.
- * @returns Validated `LaunchpadWarmCacheV1`, or `null` when missing/corrupt/unsupported.
+ * @returns Validated `MyDesktopWarmCacheV1`, or `null` when missing/corrupt/unsupported.
  */
-export function parseWarmCacheJson(raw: unknown): LaunchpadWarmCacheV1 | null {
+export function parseWarmCacheJson(raw: unknown): MyDesktopWarmCacheV1 | null {
   const parsed = safeJsonParse(raw)
   if (!isPlainRecord(parsed) || parsed.version !== 1) return null
   if (!isPlainRecord(parsed.snapshot)) return null
@@ -487,7 +487,7 @@ export function parseWarmCacheJson(raw: unknown): LaunchpadWarmCacheV1 | null {
       : 0
 
   const rawSnap = parsed.snapshot
-  const snapshot: LaunchpadConfigSnapshot = {
+  const snapshot: MyDesktopConfigSnapshot = {
     openOnStartup: typeof rawSnap.openOnStartup === 'boolean' ? rawSnap.openOnStartup : false,
     layout: sanitizeLayoutValue(rawSnap.layout),
     background: sanitizeBackgroundConfig(rawSnap.background),
@@ -504,19 +504,19 @@ export function parseWarmCacheJson(raw: unknown): LaunchpadWarmCacheV1 | null {
 }
 
 /**
- * Serialize a `LaunchpadConfigSnapshot` into the version-1 warm-cache string
- * for `localStorage[LAUNCHPAD_CACHE_KEY]`.
+ * Serialize a `MyDesktopConfigSnapshot` into the version-1 warm-cache string
+ * for `localStorage[MY_DESKTOP_CACHE_KEY]`.
  *
  * @param snapshot - Snapshot to cache.
  * @param savedAt - Timestamp in epoch milliseconds (defaults to `Date.now()`).
- * @returns Serialized `LaunchpadWarmCacheV1` JSON string.
+ * @returns Serialized `MyDesktopWarmCacheV1` JSON string.
  */
 export function serializeWarmCache(
-  snapshot: LaunchpadConfigSnapshot,
+  snapshot: MyDesktopConfigSnapshot,
   savedAt: number = Date.now(),
 ): string {
   const safeSavedAt = Number.isFinite(savedAt) && savedAt >= 0 ? Math.floor(savedAt) : 0
-  const payload: LaunchpadWarmCacheV1 = {
+  const payload: MyDesktopWarmCacheV1 = {
     version: 1,
     savedAt: safeSavedAt,
     snapshot: {

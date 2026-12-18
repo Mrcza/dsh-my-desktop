@@ -1,12 +1,12 @@
 /**
- * Barrel exports for Launchpad's Open Widget Ecosystem, built-in boutique
- * widgets (`launchpad:clock`, `launchpad:recent-sessions`,
- * `launchpad:workspace-pulse`), and scoped ecosystem stylesheet.
+ * Barrel exports for MyDesktop's Open Widget Ecosystem, built-in boutique
+ * widgets (`my-desktop:clock`, `my-desktop:recent-sessions`,
+ * `my-desktop:workspace-pulse`), and scoped ecosystem stylesheet.
  */
 import React from 'react'
-import { LAUNCHPAD_LOCALE_NS, LAUNCHPAD_WIDGET_SLOT } from '../../shared/types.ts'
+import { MY_DESKTOP_LOCALE_NS, MY_DESKTOP_WIDGET_SLOT } from '../../shared/types.ts'
 import type { DshClientContext } from '../dsh-types.ts'
-import { createLaunchpadTranslator } from '../i18n/index.ts'
+import { createMyDesktopTranslator } from '../i18n/index.ts'
 import {
   CLOCK_WIDGET_ID,
   ClockWidget,
@@ -25,15 +25,15 @@ import {
   createWorkspacePulseWidgetMeta,
   type BuiltinWorkspacePulseWidgetProps,
 } from './WorkspacePulseWidget.tsx'
-import { LAUNCHPAD_STYLE_MODULES } from '../styles/index.ts'
-import type { LaunchpadWidgetRegistryHandle } from './widget-registry.ts'
+import { MY_DESKTOP_STYLE_MODULES } from '../styles/index.ts'
+import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 /** @deprecated Modular styles are now composed centrally in `src/client/styles/index.ts`. */
-export const ECOSYS_CSS: string = LAUNCHPAD_STYLE_MODULES.widgets
+export const ECOSYS_CSS: string = MY_DESKTOP_STYLE_MODULES.widgets
 
 export {
-  createLaunchpadWidgetRegistry,
-  type LaunchpadWidgetRegistryHandle,
+  createMyDesktopWidgetRegistry,
+  type MyDesktopWidgetRegistryHandle,
   type WidgetSlotCrashRecord,
 } from './widget-registry.ts'
 
@@ -77,20 +77,20 @@ export interface RegisterBuiltinWidgetsOptions {
 }
 
 /**
- * Register all 3 built-in Launchpad widgets (`launchpad:clock`,
- * `launchpad:recent-sessions`, `launchpad:workspace-pulse`) covering all 6
+ * Register all 3 built-in MyDesktop widgets (`my-desktop:clock`,
+ * `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`) covering all 6
  * standard sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`).
  *
  * Returns a single idempotent disposer that removes both metadata and slot entries.
  */
 export function registerBuiltinWidgets(
   ctx: DshClientContext,
-  registry: LaunchpadWidgetRegistryHandle,
+  registry: MyDesktopWidgetRegistryHandle,
   options: RegisterBuiltinWidgetsOptions = {},
 ): () => void {
-  const slotT = ctx.locale.bind(LAUNCHPAD_LOCALE_NS)
-  const liveT = (key: Parameters<ReturnType<typeof createLaunchpadTranslator>>[0], params?: Record<string, string | number>): string =>
-    createLaunchpadTranslator(slotT, ctx.locale.getSnapshot().active)(key, params)
+  const slotT = ctx.locale.bind(MY_DESKTOP_LOCALE_NS)
+  const liveT = (key: Parameters<ReturnType<typeof createMyDesktopTranslator>>[0], params?: Record<string, string | number>): string =>
+    createMyDesktopTranslator(slotT, ctx.locale.getSnapshot().active)(key, params)
   const getUiWorkspace = () => ctx.get('uiWorkspace')
   const getLayout = () => ctx.get('layout') ?? ctx.layout
 
@@ -116,15 +116,15 @@ export function registerBuiltinWidgets(
       ...(options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}),
     })
 
-  const disposeSlotInject = ctx.slots.inject(LAUNCHPAD_WIDGET_SLOT, () => {
+  const disposeSlotInject = ctx.slots.inject(MY_DESKTOP_WIDGET_SLOT, () => {
     const disposeClockMeta = registry.registerMeta(createClockWidgetMeta(liveT))
     const disposeClockSlot = ctx.slots.register(
       {
-        name: LAUNCHPAD_WIDGET_SLOT,
+        name: MY_DESKTOP_WIDGET_SLOT,
         id: CLOCK_WIDGET_ID,
         order: 10,
         label: () => liveT('widget.clock.title'),
-        locale: LAUNCHPAD_LOCALE_NS,
+        locale: MY_DESKTOP_LOCALE_NS,
       },
       BoundClockWidget,
     )
@@ -132,11 +132,11 @@ export function registerBuiltinWidgets(
     const disposeRecentMeta = registry.registerMeta(createRecentSessionsWidgetMeta(liveT))
     const disposeRecentSlot = ctx.slots.register(
       {
-        name: LAUNCHPAD_WIDGET_SLOT,
+        name: MY_DESKTOP_WIDGET_SLOT,
         id: RECENT_SESSIONS_WIDGET_ID,
         order: 20,
         label: () => liveT('widget.recent.title'),
-        locale: LAUNCHPAD_LOCALE_NS,
+        locale: MY_DESKTOP_LOCALE_NS,
       },
       BoundRecentSessionsWidget,
     )
@@ -144,11 +144,11 @@ export function registerBuiltinWidgets(
     const disposePulseMeta = registry.registerMeta(createWorkspacePulseWidgetMeta(liveT))
     const disposePulseSlot = ctx.slots.register(
       {
-        name: LAUNCHPAD_WIDGET_SLOT,
+        name: MY_DESKTOP_WIDGET_SLOT,
         id: WORKSPACE_PULSE_WIDGET_ID,
         order: 30,
         label: () => liveT('widget.pulse.title'),
-        locale: LAUNCHPAD_LOCALE_NS,
+        locale: MY_DESKTOP_LOCALE_NS,
       },
       BoundWorkspacePulseWidget,
     )

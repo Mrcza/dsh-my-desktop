@@ -1,5 +1,5 @@
 /**
- * Isolated desktop background & local wallpaper layer for `@local/dsh-launchpad`.
+ * Isolated desktop background & local wallpaper layer for `@local/dsh-my-desktop`.
  *
  * - Renders the 3 built-in presets (`minimal`, `glow`, `dotgrid`) tailored to
  *   DSH's active light/dark theme.
@@ -68,7 +68,7 @@ export function BackgroundLayer({
 }: BackgroundLayerProps): React.ReactElement {
   const safe = sanitizeBackgroundConfig(config)
   // In `image` mode, `imageVersion: 0` loads the bundled default wallpaper
-  // (`assets/liang-FiatCar.jpeg`) from `/api/launchpad/wallpaper`, while
+  // (`assets/liang-FiatCar.jpeg`) from `/api/my-desktop/wallpaper`, while
   // `imageVersion > 0` loads the user's uploaded custom wallpaper.
   const imageUrl = safe.mode === 'image' ? buildWallpaperUrl(safe.imageVersion) : null
 

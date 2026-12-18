@@ -8,7 +8,7 @@ import {
   serializeSnapshotToHostConfig,
 } from '../src/shared/index.ts'
 
-const reactStubUrl = 'launchpad-test:react'
+const reactStubUrl = 'my-desktop-test:react'
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'react') return { shortCircuit: true, url: reactStubUrl }
@@ -27,7 +27,7 @@ registerHooks({
   },
 })
 
-const { createLaunchpadStore } = await import('../src/client/store/launchpad-store.ts')
+const { createMyDesktopStore } = await import('../src/client/store/my-desktop-store.ts')
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -78,11 +78,11 @@ function makeStoreHarness({ mutateImpl } = {}) {
   const ctx = {
     configForms: {
       get(namespace) {
-        return namespace === 'dsh-launchpad' ? form : undefined
+        return namespace === 'dsh-my-desktop' ? form : undefined
       },
     },
   }
-  const store = createLaunchpadStore(ctx, {
+  const store = createMyDesktopStore(ctx, {
     storage: makeMemoryStorage(),
     debounceMs: 5,
   })
@@ -157,8 +157,8 @@ test('non-pruning reconcile preserves saved Class B entries while bundle discove
 
 test('widget Undo restores the removed widget without reverting concurrent layout edits', () => {
   const { store } = makeStoreHarness()
-  const clockId = store.addWidget('launchpad:clock', '2x2')
-  const recentId = store.addWidget('launchpad:recent-sessions', '2x2')
+  const clockId = store.addWidget('my-desktop:clock', '2x2')
+  const recentId = store.addWidget('my-desktop:recent-sessions', '2x2')
 
   store.removeWidget(clockId, 'Undo', 'removed')
   const undo = store.getSnapshot().toast?.onUndo
@@ -258,8 +258,8 @@ test('concurrent flushDirtyFields serializes writes and never rolls back on unch
       return form.mutate([{ op: 'set', path: [field], value }])
     },
   }
-  const ctx = { configForms: { get: (ns) => (ns === 'dsh-launchpad' ? form : undefined) } }
-  const store = createLaunchpadStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+  const ctx = { configForms: { get: (ns) => (ns === 'dsh-my-desktop' ? form : undefined) } }
+  const store = createMyDesktopStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
 
   store.setOpenOnStartup(true)
   await firstEntered

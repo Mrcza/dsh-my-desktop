@@ -1,7 +1,7 @@
 /**
  * Pure desktop background configuration, validation/clamping, Windows-style
  * 5-mode wallpaper CSS generator, blur bleed compensation, and automatic
- * text-legibility helpers for `@local/dsh-launchpad`.
+ * text-legibility helpers for `@local/dsh-my-desktop`.
  */
 
 import {

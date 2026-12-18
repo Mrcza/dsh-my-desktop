@@ -1,19 +1,19 @@
 /**
- * Sidebar simplification exports for `@local/dsh-launchpad`.
+ * Sidebar simplification exports for `@local/dsh-my-desktop`.
  */
 export {
-  LAUNCHPAD_SIDEBAR_ENTRY_ATTR,
+  MY_DESKTOP_SIDEBAR_ENTRY_ATTR,
   SIDEBAR_SIMPLIFY_CSS,
   SIDEBAR_STYLE_MARKER,
   installSidebarSimplificationStyle,
 } from './sidebar-style.ts'
 export {
-  LaunchpadSidebarIcon,
-  type LaunchpadSidebarIconProps,
-} from './LaunchpadSidebarIcon.tsx'
+  MyDesktopSidebarIcon,
+  type MyDesktopSidebarIconProps,
+} from './MyDesktopSidebarIcon.tsx'
 export {
-  findLaunchpadSidebarButton,
-  installSidebarAutoCollapseOnLaunchpadClick,
+  findMyDesktopSidebarButton,
+  installSidebarAutoCollapseOnMyDesktopClick,
   isSidebarCollapsed,
   isSidebarDrawer,
   type SidebarAutoCollapseOptions,

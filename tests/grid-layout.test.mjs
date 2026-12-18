@@ -7,6 +7,7 @@ import {
   WIDGET_SIZES,
   buildOccupancyMatrix,
   canPlaceAt,
+  compactLayout,
   computeDragPreview,
   createEmptyLayout,
   findFirstFreeSlot,
@@ -20,6 +21,7 @@ import {
   normalizeWidgetSize,
   placeItemInFirstFreeSlot,
   placeItemWithReflow,
+  projectLayoutForViewport,
   projectPageForColumns,
   pruneEmptyTrailingPages,
   resizeWidget,
@@ -454,4 +456,223 @@ test('randomized fuzz/property test: 250 mixed operations maintain zero overlaps
       }
     }
   }
+})
+
+test('compactLayout fills holes in reading order, keeps folders and widgets intact, and prunes trailing empty pages', () => {
+  const folder = {
+    kind: 'folder',
+    itemId: 'folder:work',
+    title: 'Work',
+    col: 3,
+    row: 0,
+    children: ['panel:f1', 'panel:f2'],
+  }
+  const layout = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          makeApp('a', 1, 0),
+          folder,
+          makeWidget('clock', '2x2', 2, 1),
+          makeApp('b', 4, 3),
+        ],
+      },
+      {
+        id: 'page-2',
+        items: [],
+      },
+      {
+        id: 'page-3',
+        items: [
+          makeApp('c', 2, 2),
+          makeWidget('wide', '3x2', 2, 0),
+        ],
+      },
+      {
+        id: 'page-4',
+        items: [],
+      },
+    ],
+  }
+  const beforeJson = JSON.stringify(layout)
+
+  const compacted = compactLayout(layout)
+  // Must not mutate input layout
+  assert.equal(JSON.stringify(layout), beforeJson)
+
+  // Must satisfy all layout invariants
+  const check = validateLayoutInvariants(compacted)
+  assert.equal(check.valid, true, check.errors.join('; '))
+
+  // All items fit on page-1 -> trailing & middle empty pages are pruned
+  assert.equal(compacted.pages.length, 1)
+  assert.equal(compacted.pages[0].id, 'page-1')
+  assert.equal(compacted.pages[0].items.length, 6)
+
+  // Reading order on page-1 was: a (1,0), folder (3,0), clock 2x2 (2,1), b (4,3);
+  // then page-3: wide 3x2 (2,0), c (2,2).
+  // Packed into 5x4:
+  // - a -> (0,0)
+  // - folder -> (1,0) with children preserved
+  // - clock (2x2) -> (2,0)
+  // - b -> (4,0)
+  // - wide (3x2) -> (0,2)
+  // - c -> (0,1)
+  const byId = new Map(compacted.pages[0].items.map((item) => [item.itemId, item]))
+  assert.deepEqual({ col: byId.get('panel:a').col, row: byId.get('panel:a').row }, { col: 0, row: 0 })
+  const compactedFolder = byId.get('folder:work')
+  assert.equal(compactedFolder.kind, 'folder')
+  assert.equal(compactedFolder.title, 'Work')
+  assert.deepEqual(compactedFolder.children, ['panel:f1', 'panel:f2'])
+  assert.deepEqual({ col: compactedFolder.col, row: compactedFolder.row }, { col: 1, row: 0 })
+  const compactedClock = byId.get('widget:test:clock')
+  assert.equal(compactedClock.size, '2x2')
+  assert.deepEqual({ col: compactedClock.col, row: compactedClock.row }, { col: 2, row: 0 })
+  assert.deepEqual({ col: byId.get('panel:b').col, row: byId.get('panel:b').row }, { col: 4, row: 0 })
+  const compactedWide = byId.get('widget:test:wide')
+  assert.equal(compactedWide.size, '3x2')
+  assert.deepEqual({ col: compactedWide.col, row: compactedWide.row }, { col: 0, row: 2 })
+  assert.deepEqual({ col: byId.get('panel:c').col, row: byId.get('panel:c').row }, { col: 0, row: 1 })
+
+  // Idempotency: compacting an already-compact layout produces the exact same result
+  assert.deepEqual(compactLayout(compacted), compacted)
+})
+
+test('compactLayout handles empty layouts and multi-page overflow with mixed widget sizes', () => {
+  const empty = {
+    version: 1,
+    pages: [
+      { id: 'page-1', items: [] },
+      { id: 'page-2', items: [] },
+    ],
+  }
+  const compactedEmpty = compactLayout(empty)
+  assert.equal(validateLayoutInvariants(compactedEmpty).valid, true)
+  assert.equal(compactedEmpty.pages.length, 1)
+  assert.equal(compactedEmpty.pages[0].items.length, 0)
+
+  // Two 4x3 widgets (12 cells each) cannot fit on the same 5x4 page -> must span 2 pages,
+  // while apps from page 3 fill the remaining 8 cells on page 1!
+  const multiPage = {
+    version: 1,
+    pages: [
+      { id: 'page-1', items: [makeWidget('big1', '4x3', 1, 1)] },
+      { id: 'page-2', items: [makeWidget('big2', '4x3', 1, 1)] },
+      {
+        id: 'page-3',
+        items: [
+          makeApp('a1', 4, 3),
+          makeApp('a2', 2, 1),
+          makeApp('a3', 0, 2),
+        ],
+      },
+      { id: 'page-4', items: [] },
+    ],
+  }
+  const compacted = compactLayout(multiPage)
+  assert.equal(validateLayoutInvariants(compacted).valid, true)
+  assert.equal(compacted.pages.length, 2)
+  assert.equal(countAllItems(compacted), 5)
+  // big1 -> page-1 (0,0); big2 -> page-2 (0,0); a2, a3, a1 fill page-1 holes (4,0), (4,1), (4,2)
+  const p1Ids = compacted.pages[0].items.map((item) => item.itemId)
+  assert.ok(p1Ids.includes('widget:test:big1'))
+  assert.ok(p1Ids.includes('panel:a1'))
+  assert.ok(p1Ids.includes('panel:a2'))
+  assert.ok(p1Ids.includes('panel:a3'))
+  assert.deepEqual(
+    compacted.pages[1].items.map((item) => item.itemId),
+    ['widget:test:big2'],
+  )
+  assert.deepEqual(compactLayout(compacted), compacted)
+})
+
+test('getGridDimensions adapts rows to stage height without exceeding viewport bounds', () => {
+  // Wide desktop keeps canonical 5x4 on standard/tall heights, shrinks only on very short windows
+  assert.deepEqual(getGridDimensions(1280, 720), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(1280, 560), { cols: 5, rows: 4 })
+  assert.deepEqual(getGridDimensions(1280, 380), { cols: 5, rows: 3 })
+  assert.deepEqual(getGridDimensions(1280, 220), { cols: 5, rows: 2 })
+
+  // Narrow portrait 3-col expands up to 5-6 rows on tall viewports and shrinks cleanly on short ones
+  assert.deepEqual(getGridDimensions(520, 700), { cols: 3, rows: 6 })
+  assert.deepEqual(getGridDimensions(520, 580), { cols: 3, rows: 5 })
+  assert.deepEqual(getGridDimensions(520, 460), { cols: 3, rows: 4 })
+  assert.deepEqual(getGridDimensions(520, 350), { cols: 3, rows: 3 })
+  assert.deepEqual(getGridDimensions(520, 200), { cols: 3, rows: 2 })
+
+  // Medium 4-col expands up to 5 rows when tall
+  assert.deepEqual(getGridDimensions(860, 700), { cols: 4, rows: 5 })
+  assert.deepEqual(getGridDimensions(860, 520), { cols: 4, rows: 4 })
+})
+
+test('projectLayoutForViewport strictly bounds rows and paginates overflow horizontally without mutating canonical layout', () => {
+  // Mirrors a real canonical 5x4 page with 2x2 clock + 2x1 clock + 14 apps = 20 cells, plus a 2nd page
+  const layout = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          makeWidget('clock-lg', '2x2', 0, 0),
+          makeApp('a0', 2, 0),
+          makeWidget('clock-sm', '2x1', 3, 0),
+          makeApp('a1', 2, 1),
+          makeApp('a2', 3, 1),
+          makeApp('a3', 4, 1),
+          ...Array.from({ length: 10 }, (_, idx) =>
+            makeApp(`r${idx}`, idx % 5, 2 + Math.floor(idx / 5)),
+          ),
+        ],
+      },
+      {
+        id: 'page-2',
+        items: [makeApp('p2a', 0, 0), makeApp('p2b', 1, 0)],
+      },
+    ],
+  }
+  const beforeJson = JSON.stringify(layout)
+
+  // Wide 5x4 preserves 1-to-1 pages and exact coordinates
+  const wide = projectLayoutForViewport(layout, 5, 4)
+  assert.equal(wide.length, 2)
+  assert.equal(wide[0].sourcePageIndex, 0)
+  assert.equal(wide[0].subPageIndex, 0)
+  assert.equal(wide[0].rows, 4)
+  assert.equal(wide[1].sourcePageIndex, 1)
+  for (const slice of wide) assertProjectedNoOverlaps(slice)
+
+  // Narrow 3x5 (15 cells per slice): page-1 (20 cells) splits cleanly into 2 horizontal slices,
+  // and canonical page-2 stays on its own 3rd slice (never merged backwards into page-1).
+  const narrow5 = projectLayoutForViewport(layout, 3, 5)
+  assert.equal(narrow5.length, 3)
+  assert.equal(narrow5[0].key, 'page-1')
+  assert.equal(narrow5[0].sourcePageIndex, 0)
+  assert.equal(narrow5[0].subPageIndex, 0)
+  assert.equal(narrow5[0].rows, 5)
+  assert.equal(narrow5[1].key, 'page-1#1')
+  assert.equal(narrow5[1].sourcePageIndex, 0)
+  assert.equal(narrow5[1].subPageIndex, 1)
+  assert.equal(narrow5[1].rows, 5)
+  assert.equal(narrow5[2].key, 'page-2')
+  assert.equal(narrow5[2].sourcePageIndex, 1)
+  assert.equal(narrow5[2].subPageIndex, 0)
+  assert.equal(narrow5[2].items.length, 2)
+
+  // Every item is conserved with zero overlaps and strict row bounds
+  const projectedIds = new Set()
+  for (const slice of narrow5) {
+    assert.equal(slice.cols, 3)
+    assert.equal(slice.rows, 5)
+    assertProjectedNoOverlaps(slice)
+    for (const entry of slice.items) {
+      assert.ok(entry.row + entry.rowSpan <= 5)
+      projectedIds.add(entry.item.itemId)
+    }
+  }
+  assert.equal(projectedIds.size, countAllItems(layout))
+
+  // Canonical layout is completely untouched
+  assert.equal(JSON.stringify(layout), beforeJson)
 })

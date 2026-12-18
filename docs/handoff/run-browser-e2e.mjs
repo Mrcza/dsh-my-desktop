@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Real-browser Playwright E2E + visual evidence runner for @local/dsh-launchpad
+ * Real-browser Playwright E2E + visual evidence runner for @local/dsh-my-desktop
  * against a live, isolated DeepSeek Harness (DSH) Web instance.
  *
  * Usage (normal macOS Terminal):
@@ -210,8 +210,8 @@ async function dismissOnboarding(page) {
   }
 }
 
-async function openLaunchpad(page) {
-  const lpBtn = page.locator('button:has([data-launchpad-entry="true"])').first()
+async function openMyDesktop(page) {
+  const lpBtn = page.locator('button:has([data-my-desktop-entry="true"])').first()
   await lpBtn.waitFor({ state: 'visible', timeout: 15000 })
   await lpBtn.click()
   await page.locator('.dsh-lp-root').first().waitFor({ state: 'visible', timeout: 15000 })
@@ -505,7 +505,7 @@ async function stopServer(server) {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-launchpad-e2e-'))
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-my-desktop-e2e-'))
   const shimBin = path.join(tmpHome, 'bin')
   makeTempPnpmShim(shimBin)
   const env = {
@@ -542,7 +542,7 @@ async function main() {
   }
 
   try {
-    console.log('[e2e] Installing @local/dsh-launchpad into isolated DSH_HOME:', tmpHome)
+    console.log('[e2e] Installing @local/dsh-my-desktop into isolated DSH_HOME:', tmpHome)
     runDshCli(['plugin', '--profile', 'web', 'add', PLUGIN_DIR], env)
 
     console.log(`[e2e] Starting DSH Web on http://127.0.0.1:${PORT} ...`)
@@ -576,7 +576,7 @@ async function main() {
     await dismissOnboarding(page)
 
     // -----------------------------------------------------------------------
-    // (a) Sidebar simplification + Launchpad mounts in main
+    // (a) Sidebar simplification + MyDesktop mounts in main
     // -----------------------------------------------------------------------
     await scenario('a-sidebar-and-mount', async () => {
       const sidebarAudit = await page.evaluate(() => {
@@ -589,13 +589,13 @@ async function main() {
           totalChildren: children.length,
           visibleChildren: visible.length,
           visibleTexts: visible.map((el) => (el.innerText || '').trim()),
-          onlyLaunchpadVisible: visible.length === 1 && Boolean(visible[0].querySelector('[data-launchpad-entry="true"]')),
+          onlyMyDesktopVisible: visible.length === 1 && Boolean(visible[0].querySelector('[data-my-desktop-entry="true"]')),
           moreHidden: !children.some((el) => (el.innerText || '').trim() === '更多' && getComputedStyle(el).display !== 'none'),
         }
       })
-      check('a1-sidebar-only-launchpad', sidebarAudit.onlyLaunchpadVisible && sidebarAudit.moreHidden, sidebarAudit)
+      check('a1-sidebar-only-my-desktop', sidebarAudit.onlyMyDesktopVisible && sidebarAudit.moreHidden, sidebarAudit)
 
-      await openLaunchpad(page)
+      await openMyDesktop(page)
       const root = page.locator('.dsh-lp-root').first()
       const info = await root.evaluate((el) => {
         const r = el.getBoundingClientRect()
@@ -611,7 +611,7 @@ async function main() {
       })
       const vp = page.viewportSize()
       check(
-        'a2-launchpad-root-mounted-full-pane',
+        'a2-my-desktop-root-mounted-full-pane',
         info.cols === '5' && info.rect.w >= vp.width * 0.6 && info.rect.h >= vp.height * 0.9 && info.opacity === '1' && info.visibility === 'visible',
         info,
       )
@@ -655,7 +655,7 @@ async function main() {
       const audit = await layoutAudit(page, 0)
       check('a4-grid-no-overlap-no-overflow', audit.found && audit.overlaps === 0 && audit.outsideCount === 0 && audit.count === tiles.length, { count: audit.count, overlaps: audit.overlaps, outside: audit.outsideCount })
       results.metrics.initialLayout = audit
-      await shot(page, '01-launchpad-light-5col.png')
+      await shot(page, '01-my-desktop-light-5col.png')
     })
 
     await scenario('a-sidebar-collapsed-rail', async () => {
@@ -668,7 +668,7 @@ async function main() {
           const nav = sidebar?.querySelector('nav')
           const children = nav ? [...nav.children] : []
           const visible = children.filter((el) => getComputedStyle(el).display !== 'none')
-          const lpEntry = sidebar?.querySelector('[data-launchpad-entry="true"]')
+          const lpEntry = sidebar?.querySelector('[data-my-desktop-entry="true"]')
           const brand = sidebar?.querySelector('button')
           return {
             width: Math.round(sidebar?.firstElementChild?.getBoundingClientRect().width ?? 0),
@@ -677,7 +677,7 @@ async function main() {
             brandVisible: brand ? brand.getBoundingClientRect().width > 0 : false,
           }
         })
-        check('a5-collapsed-rail-keeps-only-launchpad', rail.lpVisible && rail.visibleCount <= 1, rail)
+        check('a5-collapsed-rail-keeps-only-my-desktop', rail.lpVisible && rail.visibleCount <= 1, rail)
         await shot(page, '01b-sidebar-collapsed.png')
         const expandBtn = page.locator('button[aria-label="打开侧边栏"]').first()
         await expandBtn.click()
@@ -685,7 +685,7 @@ async function main() {
         const expandedWidth = await page.evaluate(() => Math.round(document.querySelector('[data-slot="sidebar"] > div')?.getBoundingClientRect().width ?? 0))
         check('a6-sidebar-expands-back', expandedWidth >= 200, { expandedWidth })
       } else {
-        check('a5-collapsed-rail-keeps-only-launchpad', false, 'collapse button not found')
+        check('a5-collapsed-rail-keeps-only-my-desktop', false, 'collapse button not found')
       }
     })
 
@@ -700,7 +700,7 @@ async function main() {
       const mainText = await page.evaluate(() => document.body.innerText.slice(0, 4000))
       check('b1-class-a-opens-panel', !lpVisibleAfterOpen && (mainText.includes('插件') || mainText.toLowerCase().includes('plugin')), { lpVisibleAfterOpen, mainSample: mainText.replace(/\s+/g, ' ').slice(0, 160) })
 
-      await openLaunchpad(page)
+      await openMyDesktop(page)
       const baseTile = page.locator('.dsh-lp-tile[data-lp-item-id="bundle:@deepseek-ai/dsh-base"]').first()
       if (await baseTile.count()) {
         await baseTile.click()
@@ -748,7 +748,7 @@ async function main() {
         })
         await page.keyboard.press('Escape')
         await sleep(400)
-        await openLaunchpad(page)
+        await openMyDesktop(page)
       } else {
         check('b2-class-b-opens-plugin-destination', false, 'dsh-base bundle tile not discovered')
       }
@@ -948,7 +948,7 @@ async function main() {
         lpGone && (bodyText.includes('插件') || bodyText.toLowerCase().includes('plugin')),
         { lpGone, openedAfterMs, sample: bodyText.replace(/\s+/g, ' ').slice(0, 120), sourceId: sourceEntry.id, clickTargetId, empty },
       )
-      if (lpGone) await openLaunchpad(page)
+      if (lpGone) await openMyDesktop(page)
       const after = await tileIds(page, 0)
       const audit = await layoutAudit(page, 0)
       check(
@@ -1127,7 +1127,7 @@ async function main() {
       await sleep(120)
       await clockCard.locator('button', { hasText: '添加到桌面' }).click()
       await sleep(500)
-      const clock = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first()
+      const clock = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first()
       await clock.waitFor({ state: 'visible', timeout: 5000 })
       const clockSize = await clock.getAttribute('data-widget-size')
       const clockText = (await clock.innerText()).replace(/\s+/g, ' ')
@@ -1142,7 +1142,7 @@ async function main() {
         await sleep(500)
       }
       const widgetIds = await page.locator('.dsh-lp-widget-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-widget-id')))
-      check('e4-all-three-builtin-widgets-render', ['launchpad:clock', 'launchpad:recent-sessions', 'launchpad:workspace-pulse'].every((id) => widgetIds.includes(id)), widgetIds)
+      check('e4-all-three-builtin-widgets-render', ['my-desktop:clock', 'my-desktop:recent-sessions', 'my-desktop:workspace-pulse'].every((id) => widgetIds.includes(id)), widgetIds)
       // Workspace Pulse (4x2) legitimately overflows page 0 onto page 1, which
       // becomes the active page. Return to page 0 before auditing / screenshots.
       const dotsAfterAdd = page.locator('.dsh-lp-page-dot')
@@ -1162,7 +1162,7 @@ async function main() {
     })
 
     await scenario('e-widget-resize-remove-undo', async () => {
-      const clock = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first()
+      const clock = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first()
       await clock.click({ button: 'right', position: { x: 60, y: 40 } })
       const menu = page.locator('.dsh-lp-widget-menu').first()
       await menu.waitFor({ state: 'visible', timeout: 3000 })
@@ -1194,25 +1194,25 @@ async function main() {
         sizeChipBox.y + sizeChipBox.height / 2,
       )
       await sleep(450)
-      const afterSize = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first().getAttribute('data-widget-size')
-      const afterSpan = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first().evaluate(gridSpanOf)
+      const afterSize = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first().getAttribute('data-widget-size')
+      const afterSpan = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first().evaluate(gridSpanOf)
       check('e7-widget-resize-changes-span', sizes.length === 3 && afterSize === '2x2' && beforeSpan !== afterSpan, { sizes, beforeSpan, afterSpan, afterSize })
       await shot(page, '13-widget-menu-resize.png')
 
       // Remove + Undo
-      const clock2 = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first()
+      const clock2 = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first()
       await clock2.click({ button: 'right', position: { x: 60, y: 40 } })
       await menu.waitFor({ state: 'visible', timeout: 3000 })
       await menu.locator('.dsh-lp-widget-menu-item.is-danger').click()
       await sleep(350)
-      const countAfterRemove = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      const countAfterRemove = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').count()
       const toast = page.locator('.dsh-lp-toast').first()
       await toast.waitFor({ state: 'visible', timeout: 2000 })
       const toastVisible = await toast.isVisible().catch(() => false)
       const toastText = toastVisible ? (await toast.innerText()).replace(/\s+/g, ' ') : ''
       await toast.locator('.dsh-lp-toast-undo').click()
       await sleep(350)
-      const countAfterUndo = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      const countAfterUndo = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').count()
       check('e8-widget-remove-and-undo', countAfterRemove === 0 && toastVisible && countAfterUndo === 1, { countAfterRemove, toastVisible, toastText, countAfterUndo })
     })
 
@@ -1523,7 +1523,7 @@ async function main() {
       const displacedNote = await drawer.locator('.dsh-lp-shortcut-displaced-note').innerText().catch(() => '')
       check('g3-editable-conflict-confirmed-and-saved', conflictText.includes('搜索会话') && keysAfterConflict.includes('K') && displacedNote.length > 0, { conflictText: conflictText.slice(0, 140), keysAfterConflict, displacedNote })
 
-      // Close drawer and verify the new shortcut really toggles Launchpad <-> conversation
+      // Close drawer and verify the new shortcut really toggles MyDesktop <-> conversation
       await page.keyboard.press('Escape')
       await sleep(350)
       await page.keyboard.press('Meta+Alt+KeyK')
@@ -1534,7 +1534,7 @@ async function main() {
       const lpVisibleAfterToggleBack = await page.locator('.dsh-lp-root').isVisible().catch(() => false)
       check('g4-rebound-shortcut-actually-toggles', !lpVisibleAfterToggle && lpVisibleAfterToggleBack, { lpVisibleAfterToggle, lpVisibleAfterToggleBack })
 
-      // Restore defaults → both launchpad.open and displaced session.search restored
+      // Restore defaults → both my-desktop.open and displaced session.search restored
       await settingsBtn.click()
       await drawer.waitFor({ state: 'visible', timeout: 4000 })
       await sleep(400)
@@ -1608,7 +1608,7 @@ async function main() {
       await shot(page, '18-settings-wallpaper-tuning.png')
       await page.keyboard.press('Escape')
       await sleep(400)
-      await shot(page, '19-launchpad-with-wallpaper.png')
+      await shot(page, '19-my-desktop-with-wallpaper.png')
 
       // Real screenshot-pixel WCAG audit over the translucent glass + wallpaper.
       const wallpaperContrastSelectors = [
@@ -1637,7 +1637,7 @@ async function main() {
         wpDark.length >= 4 && wpDark.every((c) => !c.error && c.ratio >= c.required),
         wpDark,
       )
-      await shot(page, '19b-launchpad-wallpaper-dark.png')
+      await shot(page, '19b-my-desktop-wallpaper-dark.png')
       await page.emulateMedia({ colorScheme: 'light' })
       await waitFor(async () => await page.evaluate(() => !document.body.hasAttribute('data-ds-dark-theme')), { timeout: 5000, label: 'light theme restored after wallpaper audit' })
       await sleep(450)
@@ -1648,7 +1648,7 @@ async function main() {
       await page.reload({ waitUntil: 'networkidle' })
       await sleep(800)
       await dismissOnboarding(page)
-      await openLaunchpad(page)
+      await openMyDesktop(page)
       await sleep(700)
       const bg = await page.locator('.dsh-lp-bg-layer').first().evaluate((el) => ({
         mode: el.getAttribute('data-bg-mode'),
@@ -1658,7 +1658,7 @@ async function main() {
       }))
       const apiStatus = bg.mode === 'image'
         ? await page.evaluate(async () => {
-            const res = await fetch('/api/launchpad/wallpaper', { method: 'HEAD' })
+            const res = await fetch('/api/my-desktop/wallpaper', { method: 'HEAD' })
             await res.text()
             return res.status
           })
@@ -1672,7 +1672,7 @@ async function main() {
           apiStatus === 200,
         { bg, apiStatus },
       )
-      await shot(page, '20-launchpad-wallpaper-after-reload.png')
+      await shot(page, '20-my-desktop-wallpaper-after-reload.png')
     })
 
     await scenario('h-wallpaper-remove', async () => {
@@ -1720,8 +1720,8 @@ async function main() {
         if (w === 900 || w === 640) {
           responsiveAudits[w] = [await layoutAudit(page, 0), await layoutAudit(page, 1)]
         }
-        if (w === 900) await shot(page, '03-launchpad-responsive-4col.png')
-        if (w === 640) await shot(page, '04-launchpad-responsive-3col.png')
+        if (w === 900) await shot(page, '03-my-desktop-responsive-4col.png')
+        if (w === 640) await shot(page, '04-my-desktop-responsive-3col.png')
       }
       check('i1-responsive-columns', observed.every((o) => o.cols === o.expected), observed)
       check(
@@ -1752,14 +1752,14 @@ async function main() {
         bgColor: getComputedStyle(el).backgroundColor,
       }))
       check('i3-dark-theme-propagates', dark.scheme === 'dark' && dark.bodyDark, dark)
-      await shot(page, '02-launchpad-dark-5col.png')
+      await shot(page, '02-my-desktop-dark-5col.png')
 
       await page.emulateMedia({ colorScheme: 'light' })
       await waitFor(async () => await page.evaluate(() => !document.body.hasAttribute('data-ds-dark-theme')), { timeout: 5000, label: 'light theme attribute' })
       await sleep(450)
       const light = await root.evaluate((el) => el.getAttribute('data-color-scheme'))
       check('i4-light-theme-restored', light === 'light', { light })
-      await shot(page, '21-launchpad-final-light.png')
+      await shot(page, '21-my-desktop-final-light.png')
     })
 
     // -----------------------------------------------------------------------
@@ -1867,7 +1867,7 @@ async function main() {
       }
       const clockVariantAudit = []
       for (const label of ['1×2', '2×1', '2×2']) {
-        const clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').first()
+        const clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').first()
         await clockCard.click({ button: 'right', position: { x: 30, y: 30 } })
         const menu = page.locator('.dsh-lp-widget-menu').first()
         await menu.waitFor({ state: 'visible', timeout: 3000 })
@@ -1875,7 +1875,7 @@ async function main() {
         await sleep(450)
         const expected = label.replace('×', 'x')
         const info = await page.evaluate((token) => {
-          const card = document.querySelector('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]')
+          const card = document.querySelector('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]')
           const root = card?.querySelector('.dsh-lp-clock')
           const inner = card?.querySelector('.dsh-lp-widget-inner')
           return {
@@ -1920,7 +1920,7 @@ async function main() {
       )
 
       const clockMenuGeometry = await page.evaluate(() => {
-        const card = document.querySelector('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]')
+        const card = document.querySelector('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]')
         if (!card) return null
         const seconds = card.querySelector('.dsh-lp-clock-seconds')
         const btn = card.querySelector('.dsh-lp-widget-more-btn')
@@ -2004,13 +2004,13 @@ async function main() {
     // reload to re-register the abdicated slot entry. Throws and their console
     // traces are expected for this scenario only (matched explicitly below).
     await scenario('w-widget-crash-retry-remove', async () => {
-      let clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible').first()
+      let clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]:visible').first()
       const dotCount = await page.locator('.dsh-lp-page-dot').count()
       if (!(await clockCard.count()) && dotCount > 1) {
         for (let i = 0; i < dotCount; i += 1) {
           await page.locator('.dsh-lp-page-dot').nth(i).click()
           await sleep(450)
-          clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible').first()
+          clockCard = page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]:visible').first()
           if (await clockCard.count()) break
         }
       }
@@ -2033,7 +2033,7 @@ async function main() {
         })
 
       await crashOnce()
-      const fallback = page.locator('.dsh-lp-widget-fallback[data-launchpad-widget-error="true"]').first()
+      const fallback = page.locator('.dsh-lp-widget-fallback[data-my-desktop-widget-error="true"]').first()
       await fallback.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
       const crashShown = await fallback.isVisible().catch(() => false)
       const fallbackText = crashShown ? (await fallback.innerText()).replace(/\s+/g, ' ').slice(0, 120) : ''
@@ -2048,8 +2048,8 @@ async function main() {
       await fallback.locator('button', { hasText: '重试' }).click()
       await sleep(900)
       const recovered =
-        (await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]:visible .dsh-lp-clock').count()) > 0 &&
-        (await page.locator('.dsh-lp-widget-fallback[data-launchpad-widget-error="true"]:visible').count()) === 0
+        (await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]:visible .dsh-lp-clock').count()) > 0 &&
+        (await page.locator('.dsh-lp-widget-fallback[data-my-desktop-widget-error="true"]:visible').count()) === 0
       check('w2-widget-retry-recovers', recovered, { recovered })
       if (!recovered) return
 
@@ -2062,12 +2062,12 @@ async function main() {
 
       await fallback.locator('button', { hasText: '移除' }).click()
       await sleep(500)
-      const removed = (await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()) === 0
+      const removed = (await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').count()) === 0
       const toast = page.locator('.dsh-lp-toast').first()
       const toastVisible = await toast.isVisible().catch(() => false)
       if (toastVisible) await toast.locator('.dsh-lp-toast-undo').click()
       await sleep(500)
-      const restoredCount = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      const restoredCount = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').count()
       check('w4-widget-remove-from-fallback-and-undo', removed && toastVisible && restoredCount === 1, { removed, toastVisible, restoredCount })
 
       // DSH permanently abdicates a crashed slot entry for its registration
@@ -2076,9 +2076,9 @@ async function main() {
       await page.reload({ waitUntil: 'networkidle' })
       await sleep(900)
       await dismissOnboarding(page)
-      await openLaunchpad(page)
+      await openMyDesktop(page)
       await sleep(800)
-      const clocksAfterReload = await page.locator('.dsh-lp-widget-card[data-widget-id="launchpad:clock"]').count()
+      const clocksAfterReload = await page.locator('.dsh-lp-widget-card[data-widget-id="my-desktop:clock"]').count()
       check('w5-clock-recovers-after-reload', clocksAfterReload > 0, { clocksAfterReload })
     })
 
@@ -2094,7 +2094,7 @@ async function main() {
       await page.reload({ waitUntil: 'networkidle' })
       await sleep(900)
       await dismissOnboarding(page)
-      await openLaunchpad(page)
+      await openMyDesktop(page)
       await sleep(900)
       const after = await page.evaluate(() => {
         const g = document.querySelector('.dsh-lp-grid[data-lp-page-index="0"]')
@@ -2113,8 +2113,8 @@ async function main() {
     await scenario('j-clean-uninstall-restores-dsh', async () => {
       await stopServer(server)
       server = undefined
-      runDshCli(['plugin', '--profile', 'web', 'remove', '@local/dsh-launchpad'], env)
-      check('j1-cli-remove-succeeds', true, 'dsh plugin remove @local/dsh-launchpad exit 0')
+      runDshCli(['plugin', '--profile', 'web', 'remove', '@local/dsh-my-desktop'], env)
+      check('j1-cli-remove-succeeds', true, 'dsh plugin remove @local/dsh-my-desktop exit 0')
 
       server = startServer(env)
       const authUrl2 = await waitForAuthUrl(server.child)
@@ -2135,13 +2135,13 @@ async function main() {
           totalChildren: children.length,
           visibleChildren: visible.length,
           visibleTexts: visible.map((el) => (el.innerText || '').trim()),
-          launchpadStyles: document.querySelectorAll('style[data-dsh-launchpad]').length,
-          launchpadEntries: document.querySelectorAll('[data-launchpad-entry="true"]').length,
-          launchpadRoots: document.querySelectorAll('.dsh-lp-root').length,
+          myDesktopStyles: document.querySelectorAll('style[data-dsh-my-desktop]').length,
+          myDesktopEntries: document.querySelectorAll('[data-my-desktop-entry="true"]').length,
+          myDesktopRoots: document.querySelectorAll('.dsh-lp-root').length,
           moreVisible: visible.some((el) => (el.innerText || '').trim() === '更多'),
         }
       })
-      check('j2-sidebar-restored-and-zero-residue', audit.visibleChildren >= 2 && audit.launchpadStyles === 0 && audit.launchpadEntries === 0 && audit.launchpadRoots === 0, audit)
+      check('j2-sidebar-restored-and-zero-residue', audit.visibleChildren >= 2 && audit.myDesktopStyles === 0 && audit.myDesktopEntries === 0 && audit.myDesktopRoots === 0, audit)
       await shot(page2, '22-restored-sidebar-after-uninstall.png')
       await browser.close()
       browser = undefined
@@ -2160,7 +2160,7 @@ async function main() {
   fs.writeFileSync(reportPath, JSON.stringify(results, null, 2))
 
   const failed = results.checks.filter((c) => !c.pass)
-  const expectedErrorPattern = /E2E_INJECTED_CLOCK_CRASH|\[dsh-launchpad\] widget "launchpad:clock" crashed/
+  const expectedErrorPattern = /E2E_INJECTED_CLOCK_CRASH|\[dsh-my-desktop\] widget "my-desktop:clock" crashed/
   const expectedConsoleErrors = results.consoleErrors.filter((text) => expectedErrorPattern.test(String(text)))
   const unexpectedConsoleErrors = results.consoleErrors.filter((text) => !expectedErrorPattern.test(String(text)))
   results.expectedConsoleErrors = expectedConsoleErrors

@@ -1,6 +1,6 @@
 /**
  * Pure shortcut conflict classification, displaced-binding ledger, and
- * bidirectional Restore Defaults planner for `@local/dsh-launchpad`.
+ * bidirectional Restore Defaults planner for `@local/dsh-my-desktop`.
  *
  * Aligned with verified DSH `packages/client/shortcuts` protocol:
  * - `ShortcutEditOp` uses `type: 'set' | 'reset' | 'reset-all'`.
@@ -9,7 +9,7 @@
  *   never be overwritten.
  */
 
-import { LAUNCHPAD_SHORTCUT_ID } from './types.ts'
+import { MY_DESKTOP_SHORTCUT_ID } from './types.ts'
 import type {
   BindingIssue,
   DisplacedShortcutRecord,
@@ -22,10 +22,10 @@ import type {
 } from './types.ts'
 
 /**
- * Verified conflict-free default bindings for `launchpad.open` across DSH profiles.
+ * Verified conflict-free default bindings for `my-desktop.open` across DSH profiles.
  * `desktop:linux` avoids `primary+KeyH` (reserved by DSH); `web:linux` is intentionally omitted.
  */
-export const LAUNCHPAD_DEFAULT_SHORTCUTS: Readonly<Partial<Record<ShortcutProfile, ShortcutBinding>>> = {
+export const MY_DESKTOP_DEFAULT_SHORTCUTS: Readonly<Partial<Record<ShortcutProfile, ShortcutBinding>>> = {
   'desktop:macos': { code: 'KeyH', modifiers: ['primary', 'shift'] },
   'desktop:windows': { code: 'KeyH', modifiers: ['primary', 'shift'] },
   'desktop:linux': { code: 'KeyH', modifiers: ['alt', 'shift'] },
@@ -54,7 +54,7 @@ export interface ShortcutFixedEntryInput {
   readonly label: string
 }
 
-/** Deterministic edit plan for restoring Launchpad and previously displaced commands. */
+/** Deterministic edit plan for restoring MyDesktop and previously displaced commands. */
 export interface RestoreDefaultsPlan {
   readonly operations: readonly ShortcutEditOp[]
   readonly restoredCommandIds: readonly string[]
@@ -106,14 +106,14 @@ export function areBindingsEqual(
  * @param describeResult - Output from `ctx.shortcuts.describeBinding(candidate)`.
  * @param catalog - Active editable commands (`ctx.shortcuts.catalog`).
  * @param fixedCatalog - Active fixed commands (`ctx.shortcuts.fixedCatalog`).
- * @param selfCommandId - Command being edited (defaults to `'launchpad.open'`).
+ * @param selfCommandId - Command being edited (defaults to `'my-desktop.open'`).
  * @returns Classified outcome driving the recorder UI.
  */
 export function classifyShortcutCandidate(
   describeResult: DescribeBindingInput,
   catalog: readonly ShortcutCatalogEntryInput[],
   fixedCatalog: readonly ShortcutFixedEntryInput[],
-  selfCommandId: string = LAUNCHPAD_SHORTCUT_ID,
+  selfCommandId: string = MY_DESKTOP_SHORTCUT_ID,
 ): ShortcutConflictClassification {
   if (describeResult.issue !== null) {
     return { kind: 'invalid', issue: describeResult.issue }
@@ -191,7 +191,7 @@ export function classifyShortcutCandidate(
 export function recordDisplacedShortcuts(
   existing: readonly DisplacedShortcutRecord[],
   newlyDisplaced: readonly ShortcutConflictCandidate[],
-  selfCommandId: string = LAUNCHPAD_SHORTCUT_ID,
+  selfCommandId: string = MY_DESKTOP_SHORTCUT_ID,
 ): DisplacedShortcutRecord[] {
   const result: DisplacedShortcutRecord[] = []
   const recordedIds = new Set<string>()
@@ -232,13 +232,13 @@ export function recordDisplacedShortcuts(
  *
  * @param candidate - New shortcut binding (or `null` to unbind `selfCommandId`).
  * @param conflicts - Editable commands conflicting with `candidate`.
- * @param selfCommandId - Command being updated (defaults to `'launchpad.open'`).
+ * @param selfCommandId - Command being updated (defaults to `'my-desktop.open'`).
  * @returns Ordered list of `ShortcutEditOp` to apply sequentially with fresh revisions.
  */
 export function planShortcutOverwrite(
   candidate: ShortcutBinding | null,
   conflicts: readonly ShortcutConflictCandidate[],
-  selfCommandId: string = LAUNCHPAD_SHORTCUT_ID,
+  selfCommandId: string = MY_DESKTOP_SHORTCUT_ID,
 ): ShortcutEditOp[] {
   const ops: ShortcutEditOp[] = []
   const clearedIds = new Set<string>()
@@ -272,7 +272,7 @@ export function planShortcutOverwrite(
 /**
  * Build the exact ordered bidirectional `Restore Defaults` edit plan:
  * 1. Resets `selfCommandId` (`{ type: 'reset', id: selfCommandId }`) first to
- *    release whatever binding Launchpad currently holds.
+ *    release whatever binding MyDesktop currently holds.
  * 2. For each recorded displaced command, inspects `currentCatalog`:
  *    - If the command is missing or the user manually re-bound it (`binding !== null`),
  *      skips it and lists it in `skippedCommandIds`.
@@ -282,13 +282,13 @@ export function planShortcutOverwrite(
  *
  * @param displaced - Persisted `DisplacedShortcutRecord[]` ledger.
  * @param currentCatalog - Live snapshot of `ctx.shortcuts.catalog`.
- * @param selfCommandId - Command being reset (defaults to `'launchpad.open'`).
+ * @param selfCommandId - Command being reset (defaults to `'my-desktop.open'`).
  * @returns Ordered `RestoreDefaultsPlan` with `operations`, `restoredCommandIds`, and `skippedCommandIds`.
  */
 export function planRestoreDefaults(
   displaced: readonly DisplacedShortcutRecord[],
   currentCatalog: readonly Pick<ShortcutCatalogEntryInput, 'id' | 'binding'>[],
-  selfCommandId: string = LAUNCHPAD_SHORTCUT_ID,
+  selfCommandId: string = MY_DESKTOP_SHORTCUT_ID,
 ): RestoreDefaultsPlan {
   const operations: ShortcutEditOp[] = [{ type: 'reset', id: selfCommandId }]
   const restoredCommandIds: string[] = []

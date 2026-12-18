@@ -1,12 +1,12 @@
 /**
- * Barrel exports for Launchpad global shortcut registration and recorder UI.
+ * Barrel exports for MyDesktop global shortcut registration and recorder UI.
  */
 export {
-  LAUNCHPAD_DEFAULT_SHORTCUTS,
+  MY_DESKTOP_DEFAULT_SHORTCUTS,
   formatShortcutKeys,
-  getLaunchpadShortcutHint,
-  registerLaunchpadShortcut,
-  toggleLaunchpadPanel,
+  getMyDesktopShortcutHint,
+  registerMyDesktopShortcut,
+  toggleMyDesktopPanel,
 } from './shortcut-controller.ts'
 
 export {

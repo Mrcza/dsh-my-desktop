@@ -2,10 +2,10 @@
  * Desktop UI, drag engine, folder modal, context menu, and background layer exports.
  */
 export {
-  LaunchpadDesktop,
-  type LaunchpadDesktopProps,
+  MyDesktopView,
+  type MyDesktopViewProps,
   type RenderWidgetItemArgs,
-} from './LaunchpadDesktop.tsx'
+} from './MyDesktopView.tsx'
 export {
   DesktopGrid,
   type DesktopGridProps,

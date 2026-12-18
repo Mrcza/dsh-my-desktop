@@ -1,10 +1,10 @@
-# dsh-my-desktop (`@local/dsh-launchpad`) — Agent Handoff Start-Here Guide
+# dsh-my-desktop (`@local/dsh-my-desktop`) — Agent Handoff Start-Here Guide
 
-> **Repository:** [Mrcza/dsh-my-desktop](https://github.com/Mrcza/dsh-my-desktop) — standalone repo extracted from `Mrcza/dsh-plugins`; plugin source is at the repository root and handoff docs live in `docs/handoff/`. The package name stays `@local/dsh-launchpad` for existing profile/config compatibility.
+> **Repository:** [Mrcza/dsh-my-desktop](https://github.com/Mrcza/dsh-my-desktop) — standalone repo extracted from `Mrcza/dsh-plugins`; plugin source is at the repository root and handoff docs live in `docs/handoff/`. The package name stays `@local/dsh-my-desktop` for existing profile/config compatibility.
 
 > **Status:** `PASS — DELIVERABLE` — final closing round (2026-12-17 late night, DSH `0.3.0-rc.4` / `0b7b58b`). Typecheck 0 errors · **117/117** unit tests · real DSH Web + Chromium E2E **92/92** checks · 0 unexpected console errors (4 expected from the deliberate widget-crash test) · 0 page errors · 0 failed requests · 28 stable-state screenshots · independent review findings fixed with regressions.
-> **Git history:** 迁移前的 launchpad 提交历史已保留（拆分到独立仓库后提交哈希已重写）；原始收口证据基线为 `510635f` → `0cfc74d`，后续以本仓库 `git log` 为准。
-> **Plugin Package:** `@local/dsh-launchpad` (`/Users/brucechen/dsh-my-desktop/`)
+> **Git history:** 迁移前的 my-desktop 提交历史已保留（拆分到独立仓库后提交哈希已重写）；原始收口证据基线为 `510635f` → `0cfc74d`，后续以本仓库 `git log` 为准。
+> **Plugin Package:** `@local/dsh-my-desktop` (`/Users/brucechen/dsh-my-desktop/`)
 > **Target Host:** DeepSeek Harness (`^0.3.0-rc.1`, `dsh.manifestVersion: 1`) — verified on `0.3.0-rc.4` (`0b7b58b`)
 > **Host Repo Constraint:** `/Users/brucechen/Desktop/deepseek-harness/` is **strictly read-only** — zero host modifications.
 > **Current web profile:** installed (link from `/Users/brucechen/dsh-my-desktop`) — see `VERIFICATION_REPORT.md` §7; refresh `http://127.0.0.1:3090` (restart DSH Web only if the entry does not appear).
@@ -13,15 +13,15 @@
 
 ## 1. What This Project Is
 
-`@local/dsh-launchpad` upgrades DeepSeek Harness (DSH) plugin navigation into an **iPadOS-style multi-page application desktop** delivered as a pure third-party plugin. Disabling or uninstalling the plugin cleanly restores the stock DSH sidebar and state with zero residual styles, listeners, or sessions.
+`@local/dsh-my-desktop` upgrades DeepSeek Harness (DSH) plugin navigation into an **iPadOS-style multi-page application desktop** delivered as a pure third-party plugin. Disabling or uninstalling the plugin cleanly restores the stock DSH sidebar and state with zero residual styles, listeners, or sessions.
 
 Core capabilities:
-1. **Non-destructive sidebar simplification** — preserves DSH branding, new session, workspace/session list, and settings while keeping only **桌面 / Launchpad** in the plugin rail.
+1. **Non-destructive sidebar simplification** — preserves DSH branding, new session, workspace/session list, and settings while keeping only **桌面 / MyDesktop** in the plugin rail.
 2. **iPadOS multi-page 2D desktop** — squircle app icons, responsive 5/4/3-column grid (preserving canonical 5-col coordinates), pointer-event drag with live reflow preview, 350ms hover folder merge, frosted folder modal, inline rename, drag-out extraction, single-icon auto-dissolve, edge-drag cross-page movement, and per-icon customization.
-3. **Open widget protocol** — zero-coupling `launchpad.widget` child slot + optional `launchpadWidgets` Cordis service supporting 6 grid sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), per-widget React ErrorBoundary isolation, widget gallery drawer, and 3 built-in showcase widgets (`launchpad:clock`, `launchpad:recent-sessions`, `launchpad:workspace-pulse`).
+3. **Open widget protocol** — zero-coupling `my-desktop.widget` child slot + optional `myDesktopWidgets` Cordis service supporting 6 grid sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), per-widget React ErrorBoundary isolation, widget gallery drawer, and 3 built-in showcase widgets (`my-desktop:clock`, `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`).
 4. **Bottom iOS Spotlight chat pill** — centered translucent pill morphing into DSH's native `conversation.content` embedded hero composer with unsent draft preservation and automatic handoff into the live session on submit.
-5. **Custom shortcut with bidirectional conflict restoration** — `launchpad.open` shortcut registration, fixed-key blocking, editable-conflict confirmation modal, displaced-binding recording, and one-click restore defaults for both Launchpad and displaced commands.
-6. **Local wallpaper & presets** — host HTTP API (`/api/launchpad/wallpaper`) with magic-byte validation, 25 MiB cap, atomic storage, 5 Windows fit modes (`fill`, `fit`, `stretch`, `tile`, `center`), edge color, scrim opacity, blur with edge-bleed compensation, and 3 built-in background presets (`minimal`, `glow`, `dotgrid`).
+5. **Custom shortcut with bidirectional conflict restoration** — `my-desktop.open` shortcut registration, fixed-key blocking, editable-conflict confirmation modal, displaced-binding recording, and one-click restore defaults for both MyDesktop and displaced commands.
+6. **Local wallpaper & presets** — host HTTP API (`/api/my-desktop/wallpaper`) with magic-byte validation, 25 MiB cap, atomic storage, 5 Windows fit modes (`fill`, `fit`, `stretch`, `tile`, `center`), edge color, scrim opacity, blur with edge-bleed compensation, and 3 built-in background presets (`minimal`, `glow`, `dotgrid`).
 
 ---
 
@@ -90,7 +90,7 @@ node --import tsx/esm apps/cli/src/bin.ts plugin --profile web add /Users/brucec
 node --import tsx/esm apps/cli/src/bin.ts --profile web --patch apps/web/tests/pin-browse-picker.overlay.yml --port 3199 --no-open
 
 # Remove plugin cleanly
-node --import tsx/esm apps/cli/src/bin.ts plugin --profile web remove @local/dsh-launchpad
+node --import tsx/esm apps/cli/src/bin.ts plugin --profile web remove @local/dsh-my-desktop
 ```
 
 Run automated real-browser Playwright E2E + screenshot capture against an isolated DSH Web instance on port 3299 (currently 92 checks; 0 unexpected console/page errors, 4 expected crash-test console errors, 0 failed requests; `shot()` waits document animations + 450 ms before capture):

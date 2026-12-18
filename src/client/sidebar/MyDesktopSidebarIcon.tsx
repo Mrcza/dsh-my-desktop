@@ -1,29 +1,29 @@
 /**
- * Sidebar navigation glyph registered in `sidebar.panellist` (`id: 'launchpad'`).
- * Carries `data-launchpad-entry="true"` so the non-destructive sidebar stylesheet
+ * Sidebar navigation glyph registered in `sidebar.panellist` (`id: 'my-desktop'`).
+ * Carries `data-my-desktop-entry="true"` so the non-destructive sidebar stylesheet
  * preserves this row while hiding every sibling panel row and the More menu.
  */
 import type React from 'react'
 
-export interface LaunchpadSidebarIconProps {
+export interface MyDesktopSidebarIconProps {
   /** Requested square edge in pixels (16 expanded, 18 collapsed rail). */
   readonly size?: number
-  /** Whether Launchpad is the active central panel. */
+  /** Whether MyDesktop is the active central panel. */
   readonly active?: boolean
 }
 
 /**
- * Crisp 2×2 continuous-squircle Launchpad icon matching DSH's native sidebar glyph
+ * Crisp 2×2 continuous-squircle MyDesktop icon matching DSH's native sidebar glyph
  * stroke weight, transitioning cleanly to solid-accent fill when active.
  */
-export function LaunchpadSidebarIcon({
+export function MyDesktopSidebarIcon({
   size = 16,
   active = false,
-}: LaunchpadSidebarIconProps): React.ReactElement {
+}: MyDesktopSidebarIconProps): React.ReactElement {
   const strokeWidth = active ? 1.7 : 1.6
   return (
     <span
-      data-launchpad-entry="true"
+      data-my-desktop-entry="true"
       style={{
         display: 'inline-flex',
         alignItems: 'center',

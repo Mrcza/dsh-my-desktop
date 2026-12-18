@@ -1,10 +1,10 @@
 /**
- * Reusable Launchpad Settings Section (`SettingsSection`) and slide-over
+ * Reusable MyDesktop Settings Section (`SettingsSection`) and slide-over
  * Quick Settings Drawer (`SettingsDrawer`).
  *
  * Renders identically in BOTH:
  * - DSH native `settings.section` (`mode="page"`)
- * - Launchpad desktop's in-page quick settings drawer (`mode="drawer"`)
+ * - MyDesktop desktop's in-page quick settings drawer (`mode="drawer"`)
  *
  * Includes: Open on Startup toggle, Background Presets & Local Wallpaper
  * Controls (5 Windows fit modes, edge color, scrim & blur sliders), and the
@@ -12,18 +12,18 @@
  */
 import React, { useEffect, useRef } from 'react'
 import {
-  LAUNCHPAD_PANEL_ID,
+  MY_DESKTOP_PANEL_ID,
   type BackgroundConfig,
   type DisplacedShortcutRecord,
 } from '../../shared/types.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
-import type { LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { WallpaperControls } from './WallpaperControls.tsx'
 
 export interface SettingsSectionProps {
-  /** `'page'` inside DSH Settings, `'drawer'` inside Launchpad quick settings. */
+  /** `'page'` inside DSH Settings, `'drawer'` inside MyDesktop quick settings. */
   readonly mode?: 'page' | 'drawer'
   readonly openOnStartup: boolean
   readonly onSetOpenOnStartup: (value: boolean) => void
@@ -38,11 +38,11 @@ export interface SettingsSectionProps {
   readonly getLayout?: () => DshLayoutService | undefined
   readonly onClose?: () => void
   readonly colorScheme?: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 /**
- * Full Launchpad settings surface (Startup, Background & Local Wallpaper, Shortcut).
+ * Full MyDesktop settings surface (Startup, Background & Local Wallpaper, Shortcut).
  */
 export function SettingsSection({
   mode = 'page',
@@ -63,8 +63,8 @@ export function SettingsSection({
 }: SettingsSectionProps): React.ReactElement {
   const isDrawer = mode === 'drawer'
 
-  const handleOpenLaunchpad = (): void => {
-    getLayout?.()?.selectPanel(LAUNCHPAD_PANEL_ID)
+  const handleOpenMyDesktop = (): void => {
+    getLayout?.()?.selectPanel(MY_DESKTOP_PANEL_ID)
     onClose?.()
   }
 
@@ -85,7 +85,7 @@ export function SettingsSection({
             <button
               type="button"
               className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
-              onClick={handleOpenLaunchpad}
+              onClick={handleOpenMyDesktop}
             >
               {t('shortcut.commandLabel')}
             </button>
@@ -174,7 +174,7 @@ export interface SettingsDrawerProps extends Omit<SettingsSectionProps, 'mode'> 
 }
 
 /**
- * Slide-over frosted glass drawer hosting `SettingsSection` directly inside Launchpad.
+ * Slide-over frosted glass drawer hosting `SettingsSection` directly inside MyDesktop.
  */
 export function SettingsDrawer({
   open,

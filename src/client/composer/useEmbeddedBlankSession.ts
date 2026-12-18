@@ -1,6 +1,6 @@
 /**
  * Deterministic blank-session retain & workspace-switch lifecycle hook for
- * Launchpad's embedded Spotlight composer.
+ * MyDesktop's embedded Spotlight composer.
  *
  * Guarantees:
  * - Zero leaked `SessionReference` handles across workspace switches, submission
@@ -10,7 +10,7 @@
  * - Draft-preserving workspace switching via `uiWorkspace.connectWorkspace(...)`:
  *   retains the new blank session BEFORE calling `adopt(nextId)` and releases the
  *   previous session AFTER, matching DSH's `moveDraft` contract without closing
- *   Launchpad.
+ *   MyDesktop.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
@@ -25,7 +25,7 @@ import type {
   WorkspaceSelectedHandler,
 } from '../dsh-types.ts'
 
-export const LAUNCHPAD_SPOTLIGHT_RETAIN_SOURCE = 'launchpad-spotlight' as const
+export const MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE = 'my-desktop-spotlight' as const
 
 export interface UseEmbeddedBlankSessionOptions {
   readonly getSessions: () => DshSessionsClientService | undefined
@@ -97,12 +97,12 @@ function safeRelease(ref: DshSessionReference | null): void {
   try {
     ref.release()
   } catch (error) {
-    console.warn('[dsh-launchpad] failed to release spotlight session reference:', error)
+    console.warn('[dsh-my-desktop] failed to release spotlight session reference:', error)
   }
 }
 
 /**
- * Manage a single retained blank session for Launchpad's Spotlight composer.
+ * Manage a single retained blank session for MyDesktop's Spotlight composer.
  */
 export function useEmbeddedBlankSession({
   getSessions,
@@ -151,7 +151,7 @@ export function useEmbeddedBlankSession({
         throw new Error('DSH sessions service is unavailable')
       }
       const nextRef = sessions.retain(targetSessionId, {
-        source: LAUNCHPAD_SPOTLIGHT_RETAIN_SOURCE,
+        source: MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE,
         facets: { conversation: true },
       })
       if (!isValidReference(nextRef)) {

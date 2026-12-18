@@ -2,13 +2,13 @@
  * Reusable Background Preset & Windows-style Local Wallpaper Controls.
  *
  * Embedded inside `SettingsSection` (shared by both DSH native `settings.section`
- * and Launchpad's in-desktop quick settings drawer).
+ * and MyDesktop's in-desktop quick settings drawer).
  *
  * Features:
  * - 3 visual preset cards (`minimal`, `glow`, `dotgrid`) with live mini-previews
  * - Drag-and-drop + file button local wallpaper upload with client-side MIME &
- *   25 MiB pre-validation against `/api/launchpad/wallpaper`
- * - `DELETE /api/launchpad/wallpaper` removal + 404 missing-file notice
+ *   25 MiB pre-validation against `/api/my-desktop/wallpaper`
+ * - `DELETE /api/my-desktop/wallpaper` removal + 404 missing-file notice
  * - 5 Windows display fit modes (`fill`, `fit`, `stretch`, `tile`, `center`)
  * - Edge fill color swatches & picker for `fit` / `center`
  * - Scrim opacity (`0–60%`) and background blur (`0–16px`) sliders
@@ -27,7 +27,7 @@ import {
   type WallpaperFitMode,
   type WallpaperMime,
 } from '../../shared/types.ts'
-import type { LaunchpadLocaleKey, LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export interface WallpaperControlsProps {
   readonly background: BackgroundConfig
@@ -35,7 +35,7 @@ export interface WallpaperControlsProps {
   readonly onUpdateBackground: (patch: Partial<BackgroundConfig>) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
   readonly colorScheme?: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 const ALLOWED_MIME_SET: ReadonlySet<string> = new Set(WALLPAPER_ALLOWED_MIMES)
@@ -70,7 +70,7 @@ function resolveUploadMime(file: File): WallpaperMime | null {
   return null
 }
 
-function presetLabelKey(preset: BackgroundPreset): LaunchpadLocaleKey {
+function presetLabelKey(preset: BackgroundPreset): MyDesktopLocaleKey {
   switch (preset) {
     case 'minimal':
       return 'settings.preset.minimal'
@@ -81,7 +81,7 @@ function presetLabelKey(preset: BackgroundPreset): LaunchpadLocaleKey {
   }
 }
 
-function fitModeLabelKey(mode: WallpaperFitMode): LaunchpadLocaleKey {
+function fitModeLabelKey(mode: WallpaperFitMode): MyDesktopLocaleKey {
   switch (mode) {
     case 'fill':
       return 'settings.wallpaper.fit.fill'
@@ -182,7 +182,7 @@ function parseErrorPayload(text: string): WallpaperErrorResponse | null {
 }
 
 /**
- * Wallpaper & background preset control cluster for Launchpad settings.
+ * Wallpaper & background preset control cluster for MyDesktop settings.
  */
 export function WallpaperControls({
   background,

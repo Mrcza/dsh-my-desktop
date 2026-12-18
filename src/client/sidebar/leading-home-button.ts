@@ -1,7 +1,7 @@
 /**
- * Injects a native-styled "Return to Desktop" (Launchpad) icon button to the
+ * Injects a native-styled "Return to Desktop" (MyDesktop) icon button to the
  * right of DSH's `shell.leading` controls (sidebar toggle + new chat) so the
- * user can jump back to Launchpad from any plugin or conversation view while
+ * user can jump back to MyDesktop from any plugin or conversation view while
  * the left sidebar is collapsed or in drawer mode.
  *
  * Verified against `packages/client/ui-layout/src/client/AppFrame.tsx`,
@@ -20,7 +20,7 @@
  * - Disposing `ctx.effect()` removes both the button and `<style>` node,
  *   restoring 100% of native DSH DOM and CSS.
  */
-import { LAUNCHPAD_PANEL_ID, LAUNCHPAD_SHORTCUT_ID } from '../../shared/types.ts'
+import { MY_DESKTOP_PANEL_ID, MY_DESKTOP_SHORTCUT_ID } from '../../shared/types.ts'
 import type {
   DshLayoutService,
   DshLocaleService,
@@ -31,7 +31,7 @@ import { formatShortcutKeys } from '../shortcuts/shortcut-controller.ts'
 import { installScopedStyle } from '../styles/style-registry.ts'
 
 export const LEADING_HOME_STYLE_MARKER = 'leading-home'
-export const LEADING_HOME_BUTTON_ATTR = 'data-launchpad-leading-home'
+export const LEADING_HOME_BUTTON_ATTR = 'data-my-desktop-leading-home'
 export const SHELL_LEADING_SELECTOR = '[data-shell-leading]'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -50,9 +50,12 @@ const SQUIRCLE_RECTS: readonly RectSpec[] = [
 
 /**
  * Native-matched button styles (matching DSH's frameless 28×28 thin-stroke
- * leading controls), Apple liquid-glass floating capsule treatment when
- * Launchpad is active over a photographic wallpaper, plus
- * `--dsh-frame-leading-clearance` +36px adjustments scoped via `:has()`.
+ * leading controls), unified Apple liquid-glass horizontal capsule wrapping the
+ * entire `[data-shell-leading]` group (native sidebar toggle + new chat + any
+ * visible leading controls) in wallpaper mode to mirror `.dsh-lp-toolbar`,
+ * auto-hiding the injected "Return to Desktop" button while MyDesktop itself is
+ * active, and `--dsh-frame-leading-clearance` +36px adjustments scoped via
+ * `:has()` only when the injected button is visible.
  */
 export const LEADING_HOME_BUTTON_CSS = `
 [${LEADING_HOME_BUTTON_ATTR}="true"] {
@@ -90,84 +93,120 @@ export const LEADING_HOME_BUTTON_CSS = `
   outline-offset: -2px;
 }
 
-/* Keep the active state frameless & visually harmonious with adjacent DSH
-   native titlebar icons (sidebar toggle / new chat) — no chunky gray block. */
-[${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
-  background: transparent;
-  color: var(--dsw-alias-label-primary, currentColor);
-  opacity: 0.78;
+/* Hide the redundant "Return to Desktop" button when MyDesktop itself is active;
+   it reappears automatically on conversation or other plugin panels. */
+[${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"],
+[${LEADING_HOME_BUTTON_ATTR}="true"][hidden] {
+  display: none;
 }
 
-@media (hover: hover) {
-  [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"]:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-    opacity: 1;
-  }
-}
-
-/* Wallpaper mode: float as a compact circular Apple liquid frosted glass
-   capsule echoing Launchpad's top-right toolbar across light & dark photos. */
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"] {
-  width: 30px;
-  height: 30px;
+/* Wallpaper mode: wrap the entire [data-shell-leading] group (native sidebar
+   toggle, new-chat +, and any visible leading buttons) in a horizontal Apple
+   liquid frosted glass capsule matching MyDesktop's top-right .dsh-lp-toolbar. */
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 2px 3px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.58);
   border-radius: 999px;
   corner-shape: round;
   background: rgba(255, 255, 255, 0.66);
-  border-color: rgba(255, 255, 255, 0.58);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.86),
     inset 0 -0.5px 0 rgba(15, 23, 42, 0.08),
-    0 4px 14px rgba(15, 23, 42, 0.16);
+    0 2px 8px rgba(15, 23, 42, 0.07),
+    0 1px 2px rgba(15, 23, 42, 0.04);
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
-  color: rgba(15, 23, 42, 0.78);
+  -webkit-app-region: no-drag;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} div {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  corner-shape: round;
+  background: transparent;
+  box-shadow: none;
+  color: #1e293b;
   opacity: 1;
 }
 
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"]:hover,
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper) [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.76);
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button > *,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button svg {
+  color: inherit;
+  opacity: 1;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button:hover {
+  background: rgba(255, 255, 255, 0.45);
   color: #0f172a;
-  opacity: 1;
 }
 
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"] {
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[aria-expanded="true"],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[data-active="true"] {
+  background: rgba(255, 255, 255, 0.62);
+  color: #0f172a;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} {
   background: rgba(26, 29, 38, 0.62);
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.36),
-    0 6px 18px rgba(0, 0, 0, 0.36);
-  color: rgba(248, 250, 252, 0.88);
-  opacity: 1;
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.38),
+    0 2px 10px rgba(0, 0, 0, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"]:hover,
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]) [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"] {
-  background: rgba(34, 38, 50, 0.76);
-  border-color: rgba(255, 255, 255, 0.28);
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button {
+  color: #f1f5f9;
+}
+
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button:hover {
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
-  opacity: 1;
 }
 
-/* Reserve +36px (8px gap + 28px button) in DSH's leading chrome clearance so
-   conversation headers, plugin pages, and Launchpad itself never overlap the button. */
-html [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]) {
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[aria-expanded="true"],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[data-active="true"] {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Reserve +36px (8px gap + 28px button) in DSH's leading chrome clearance only
+   when the injected Return-to-Desktop button is actually visible (non-desktop
+   panels), avoiding empty overhang or layout jump on MyDesktop itself. */
+html [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])) {
   --dsh-frame-leading-clearance: 120px;
 }
 
-html:not([data-platform]) [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]) {
+html:not([data-platform]) [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])) {
   --dsh-frame-leading-clearance: 84px;
 }
 
-html[data-platform='darwin'] [data-sidebar-collapsed]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]),
-html[data-platform='darwin'] [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]) {
+html[data-platform='darwin'] [data-sidebar-collapsed]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])),
+html[data-platform='darwin'] [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])) {
   --dsh-frame-leading-clearance: 196px;
 }
 
-html[data-platform='darwin'][data-fullscreen] [data-sidebar-collapsed]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]),
-html[data-platform='darwin'][data-fullscreen] [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]) {
+html[data-platform='darwin'][data-fullscreen] [data-sidebar-collapsed]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])),
+html[data-platform='darwin'][data-fullscreen] [data-sidebar-drawer]:has(> ${SHELL_LEADING_SELECTOR} [${LEADING_HOME_BUTTON_ATTR}="true"]:not([data-active="true"])) {
   --dsh-frame-leading-clearance: 120px;
 }
 `.trim()
@@ -201,7 +240,7 @@ function defaultScheduleFrame(callback: () => void): () => void {
 }
 
 /**
- * Inject `<style data-dsh-launchpad="leading-home">` into `document.head`
+ * Inject `<style data-dsh-my-desktop="leading-home">` into `document.head`
  * under a reference-counted lease.
  */
 export function installLeadingHomeButtonStyle(doc: Document = document): () => void {
@@ -243,12 +282,15 @@ function createLeadingHomeButtonElement(doc: Document): CreatedLeadingButton {
   button.appendChild(svg)
 
   const setActive = (active: boolean): void => {
+    button.hidden = active
     if (active) {
       button.setAttribute('data-active', 'true')
       button.setAttribute('aria-current', 'page')
+      button.setAttribute('hidden', '')
     } else {
       button.removeAttribute('data-active')
       button.removeAttribute('aria-current')
+      button.removeAttribute('hidden')
     }
   }
 
@@ -270,7 +312,7 @@ function readShortcutDisplay(shortcuts: DshShortcutsService | undefined): {
   readonly aria?: string
 } {
   if (!shortcuts) return {}
-  const entry = shortcuts.catalog.getSnapshot().find((item) => item.id === LAUNCHPAD_SHORTCUT_ID)
+  const entry = shortcuts.catalog.getSnapshot().find((item) => item.id === MY_DESKTOP_SHORTCUT_ID)
   if (!entry) return {}
   const hint = entry.keys.length > 0 ? formatShortcutKeys(entry.keys, shortcuts.platform) : undefined
   return {
@@ -300,7 +342,7 @@ export function installLeadingHomeButton({
     const layout = getLayout()
     if (!layout) return
     try {
-      layout.selectPanel(LAUNCHPAD_PANEL_ID)
+      layout.selectPanel(MY_DESKTOP_PANEL_ID)
     } catch {
       // Main panel may have unloaded concurrently; ignore safely.
     }
@@ -309,7 +351,7 @@ export function installLeadingHomeButton({
 
   const syncActiveState = (): void => {
     const activePanelId = getLayout()?.panelInfo.getSnapshot().activePanelId ?? null
-    setActive(activePanelId === LAUNCHPAD_PANEL_ID)
+    setActive(activePanelId === MY_DESKTOP_PANEL_ID)
   }
 
   const syncCopy = (): void => {

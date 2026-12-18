@@ -1,11 +1,11 @@
 /**
- * Transactional shortcut edits for `@local/dsh-launchpad`.
+ * Transactional shortcut edits for `@local/dsh-my-desktop`.
  *
  * React-free orchestration shared by the recorder UI and plugin lifecycle:
  * - persist the displaced-shortcut ledger BEFORE touching DSH bindings;
  * - thread the accepted revision through every edit and retry once on `stale`;
  * - on any failure compensate already-applied edits in reverse order (restoring
- *   prior command bindings and Launchpad's own previous binding), then restore
+ *   prior command bindings and MyDesktop's own previous binding), then restore
  *   the previous ledger and report rollback failures;
  * - on plugin dispose, best-effort restore displaced commands that are still
  *   unbound without ever overwriting a command the user rebound later.
@@ -15,7 +15,7 @@ import {
   planShortcutOverwrite,
   recordDisplacedShortcuts,
 } from '../../shared/shortcut-restore.ts'
-import { LAUNCHPAD_SHORTCUT_ID } from '../../shared/types.ts'
+import { MY_DESKTOP_SHORTCUT_ID } from '../../shared/types.ts'
 import type {
   DisplacedShortcutRecord,
   NormalizedBinding,
@@ -215,7 +215,7 @@ export interface CommitShortcutBindingOutcome extends ShortcutTransactionOutcome
 export async function commitShortcutBindingTransaction(
   input: CommitShortcutBindingInput,
 ): Promise<CommitShortcutBindingOutcome> {
-  const selfCommandId = input.selfCommandId ?? LAUNCHPAD_SHORTCUT_ID
+  const selfCommandId = input.selfCommandId ?? MY_DESKTOP_SHORTCUT_ID
   const operations = planShortcutOverwrite(input.candidate, input.conflicts, selfCommandId)
   const nextDisplaced = recordDisplacedShortcuts(input.displaced, input.conflicts, selfCommandId)
 
@@ -311,7 +311,7 @@ export function computeRemainingDisplacedAfterFailure(
 }
 
 /**
- * Restore Launchpad defaults and displaced commands as one rollback-able
+ * Restore MyDesktop defaults and displaced commands as one rollback-able
  * transaction. On edit failure the transaction compensates applied edits; the
  * ledger is never cleared on failure and is pruned only for commands that are
  * demonstrably rebound (so restoration actually took effect despite rollback
@@ -320,7 +320,7 @@ export function computeRemainingDisplacedAfterFailure(
 export async function restoreShortcutDefaultsTransaction(
   input: RestoreShortcutDefaultsInput,
 ): Promise<RestoreShortcutDefaultsOutcome> {
-  const selfCommandId = input.selfCommandId ?? LAUNCHPAD_SHORTCUT_ID
+  const selfCommandId = input.selfCommandId ?? MY_DESKTOP_SHORTCUT_ID
   const plan = planRestoreDefaults(input.displaced, input.shortcuts.catalog.getSnapshot(), selfCommandId)
   const outcome = await runShortcutEditTransaction(input.shortcuts, plan.operations)
 

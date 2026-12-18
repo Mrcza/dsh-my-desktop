@@ -1,12 +1,12 @@
 /**
- * Built-in boutique Recent Sessions widget (`launchpad:recent-sessions`).
+ * Built-in boutique Recent Sessions widget (`my-desktop:recent-sessions`).
  *
  * Reads DSH's `useSessions` and `useWorkspaces` hooks, filters out archived,
  * blank, and subagent rows, shows 2–6 recent conversations adaptively across
  * `2x1`, `2x2`, `3x2`, and `4x2`, and jumps straight into the selected chat.
  */
 import React, { useMemo } from 'react'
-import type { LaunchpadWidgetMeta, LaunchpadWidgetOwnerProps } from '../../shared/types.ts'
+import type { MyDesktopWidgetMeta, MyDesktopWidgetOwnerProps } from '../../shared/types.ts'
 import type {
   DshGlobalStandardProps,
   DshLayoutService,
@@ -17,12 +17,12 @@ import type {
   DshWorkspaceSnapshot,
   TranslateFn,
 } from '../dsh-types.ts'
-import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
 
-export const RECENT_SESSIONS_WIDGET_ID = 'launchpad:recent-sessions' as const
+export const RECENT_SESSIONS_WIDGET_ID = 'my-desktop:recent-sessions' as const
 
 export interface BuiltinRecentSessionsWidgetProps
-  extends LaunchpadWidgetOwnerProps,
+  extends MyDesktopWidgetOwnerProps,
     DshGlobalStandardProps {
   readonly t?: TranslateFn
   readonly localeService?: DshLocaleService
@@ -57,7 +57,7 @@ function basenameOfPath(path: string | undefined): string | undefined {
   return last && last.length > 0 ? last : trimmed
 }
 
-function formatRelativeTime(updatedAt: number, t: LaunchpadTranslateFn): string {
+function formatRelativeTime(updatedAt: number, t: MyDesktopTranslateFn): string {
   if (!Number.isFinite(updatedAt) || updatedAt <= 0) return ''
   const diffSec = Math.max(0, Math.floor((Date.now() - updatedAt) / 1000))
   if (diffSec < 60) return t('widget.recent.justNow')
@@ -77,12 +77,12 @@ function maxItemsForSpan(cols: number, rows: number): number {
 }
 
 /**
- * Create the metadata registration object for `launchpad:recent-sessions`.
+ * Create the metadata registration object for `my-desktop:recent-sessions`.
  */
-export function createRecentSessionsWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetMeta {
+export function createRecentSessionsWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: RECENT_SESSIONS_WIDGET_ID,
-    pluginName: '@local/dsh-launchpad',
+    pluginName: '@local/dsh-my-desktop',
     title: () => t('widget.recent.title'),
     description: () => t('widget.recent.description'),
     sizes: ['2x1', '2x2', '3x2', '4x2'],
@@ -113,7 +113,7 @@ export function RecentSessionsWidget({
   getLayout,
   onStartNewChat,
 }: BuiltinRecentSessionsWidgetProps): React.ReactElement {
-  const { t } = useLaunchpadLocale(localeService, slotT)
+  const { t } = useMyDesktopLocale(localeService, slotT)
   const useSessionsHook = useSessions ?? useFallbackSessions
   const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
   const sessionsState = useSessionsHook((s) => s)

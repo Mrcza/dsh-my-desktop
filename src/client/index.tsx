@@ -1,26 +1,26 @@
 /**
- * Browser client entry point for `@local/dsh-launchpad`.
+ * Browser client entry point for `@local/dsh-my-desktop`.
  *
  * Registers every verified DeepSeek Harness extension point with deterministic
  * `ctx.effect()` teardown so disabling or uninstalling the plugin restores
  * 100% of DSH's native sidebar, shortcuts, and DOM state:
- * - `sidebar.panellist` (`id: 'launchpad', order: -100`) + non-destructive `:has()` sidebar CSS
- * - `main` (`key: 'launchpad'`) declaring BOTH `launchpad.widget` (`list`, `root`)
- *   and `launchpad.composer` (`single`, `session-maybe`, enabling `SessionProvider`)
- * - Optional Cordis service `launchpadWidgets` (`ctx.reflect.provide`) + 3 built-in widgets
- * - `settings.section` (`id: 'launchpad'`) + `settings.section.icon` (`id: 'launchpad'`)
- * - Global shortcut `launchpad.open` via `ctx.inject(['shortcuts'], ...)`
+ * - `sidebar.panellist` (`id: 'my-desktop', order: -100`) + non-destructive `:has()` sidebar CSS
+ * - `main` (`key: 'my-desktop'`) declaring BOTH `my-desktop.widget` (`list`, `root`)
+ *   and `my-desktop.composer` (`single`, `session-maybe`, enabling `SessionProvider`)
+ * - Optional Cordis service `myDesktopWidgets` (`ctx.reflect.provide`) + 3 built-in widgets
+ * - `settings.section` (`id: 'my-desktop'`) + `settings.section.icon` (`id: 'my-desktop'`)
+ * - Global shortcut `my-desktop.open` via `ctx.inject(['shortcuts'], ...)`
  * - Optional once-per-session `openOnStartup` trigger after Host config hydration
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  LAUNCHPAD_COMPOSER_SLOT,
-  LAUNCHPAD_LOCALE_NS,
-  LAUNCHPAD_NAMESPACE,
-  LAUNCHPAD_PANEL_ID,
-  LAUNCHPAD_WIDGET_SLOT,
+  MY_DESKTOP_COMPOSER_SLOT,
+  MY_DESKTOP_LOCALE_NS,
+  MY_DESKTOP_NAMESPACE,
+  MY_DESKTOP_PANEL_ID,
+  MY_DESKTOP_WIDGET_SLOT,
   type DiscoveredApp,
-  type LaunchpadHostConfig,
+  type MyDesktopHostConfig,
   type WidgetSize,
 } from '../shared/types.ts'
 import type {
@@ -31,43 +31,43 @@ import type {
   DshShortcutsService,
 } from './dsh-types.ts'
 import {
-  LAUNCHPAD_DICTIONARIES,
-  createLaunchpadTranslator,
-  useLaunchpadLocale,
+  MY_DESKTOP_DICTIONARIES,
+  createMyDesktopTranslator,
+  useMyDesktopLocale,
 } from './i18n/index.ts'
 import {
-  LaunchpadSidebarIcon,
+  MyDesktopSidebarIcon,
   installLeadingHomeButton,
-  installSidebarAutoCollapseOnLaunchpadClick,
+  installSidebarAutoCollapseOnMyDesktopClick,
   installSidebarSimplificationStyle,
 } from './sidebar/index.ts'
 import {
-  createLaunchpadStore,
-  useLaunchpadStore,
-  type LaunchpadStore,
+  createMyDesktopStore,
+  useMyDesktopStore,
+  type MyDesktopStore,
 } from './store/index.ts'
 import {
-  LaunchpadDesktop,
+  MyDesktopView,
   type RenderWidgetItemArgs,
 } from './desktop/index.ts'
 import {
   createPluginManagerBridge,
   type PluginManagerBridge,
 } from './discovery/index.ts'
-import { installLaunchpadDesktopStyle } from './styles/index.ts'
+import { installMyDesktopViewStyle } from './styles/index.ts'
 import {
   WidgetCard,
   WidgetGalleryDrawer,
-  createLaunchpadWidgetRegistry,
+  createMyDesktopWidgetRegistry,
   registerBuiltinWidgets,
-  type LaunchpadWidgetRegistryHandle,
+  type MyDesktopWidgetRegistryHandle,
 } from './widgets/index.ts'
 import {
-  LaunchpadComposerSlot,
+  MyDesktopComposerSlot,
   SpotlightChatPill,
 } from './composer/index.ts'
 import {
-  registerLaunchpadShortcut,
+  registerMyDesktopShortcut,
 } from './shortcuts/index.ts'
 import { restoreDisplacedShortcutsOnDispose } from './shortcuts/shortcut-transaction.ts'
 import {
@@ -76,9 +76,9 @@ import {
   SettingsSection,
 } from './settings/index.ts'
 
-const STARTUP_GUARD_SESSION_KEY = 'dsh.launchpad.startup.triggered.v1'
+const STARTUP_GUARD_SESSION_KEY = 'dsh.my-desktop.startup.triggered.v1'
 
-/** Services required directly on `ctx` before applying Launchpad. */
+/** Services required directly on `ctx` before applying MyDesktop. */
 export const inject = ['slots', 'locale', 'configForms', 'layout', 'theme'] as const
 
 interface ReactiveShortcutsHandle {
@@ -118,10 +118,10 @@ function useReactiveShortcuts(handle: ReactiveShortcutsHandle): DshShortcutsServ
 
 /**
  * Crisp 2×2 squircle glyph for DSH's `settings.section.icon` slot.
- * Intentionally omits `data-launchpad-entry` so that attribute remains exclusive
+ * Intentionally omits `data-my-desktop-entry` so that attribute remains exclusive
  * to `[data-slot="sidebar"]`.
  */
-function LaunchpadSettingsNavIcon({
+function MyDesktopSettingsNavIcon({
   size = 16,
   active = false,
 }: {
@@ -182,18 +182,18 @@ function LaunchpadSettingsNavIcon({
 
 interface MainBridgeProps extends DshMainSlotProps {
   readonly ctx: DshClientContext
-  readonly store: LaunchpadStore
-  readonly widgetRegistry: LaunchpadWidgetRegistryHandle
+  readonly store: MyDesktopStore
+  readonly widgetRegistry: MyDesktopWidgetRegistryHandle
   readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
   readonly onRegisterSpotlightOpener: (opener: (() => void) | null) => void
 }
 
 /**
- * Main panel bridge wiring `LaunchpadDesktop` with `ui-ecosys` widgets,
+ * Main panel bridge wiring `MyDesktopView` with `ui-ecosys` widgets,
  * Spotlight native composer, widget gallery, settings drawer, and desktop manager.
  */
-function LaunchpadMainBridge({
+function MyDesktopMainBridge({
   ctx,
   store,
   widgetRegistry,
@@ -202,8 +202,8 @@ function LaunchpadMainBridge({
   onRegisterSpotlightOpener,
   ...slotProps
 }: MainBridgeProps): React.ReactElement {
-  const state = useLaunchpadStore(store)
-  const { t } = useLaunchpadLocale(ctx.locale, slotProps.t)
+  const state = useMyDesktopStore(store)
+  const { t } = useMyDesktopLocale(ctx.locale, slotProps.t)
 
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
 
@@ -422,6 +422,13 @@ function LaunchpadMainBridge({
         onSetAppsVisible={(targetApps, shown) => {
           store.setAppsVisible(targetApps, shown)
         }}
+        onCompactLayout={() => {
+          store.compactLayout({
+            undoLabel: t('toast.undo'),
+            compactedText: t('toast.layoutCompacted'),
+            alreadyCompactText: t('toast.layoutAlreadyCompact'),
+          })
+        }}
         onResetLayout={() => {
           store.resetLayout(discoveredApps)
           store.showToast({
@@ -438,7 +445,7 @@ function LaunchpadMainBridge({
   )
 
   return (
-    <LaunchpadDesktop
+    <MyDesktopView
       {...slotProps}
       ctx={ctx}
       store={store}
@@ -454,16 +461,16 @@ function LaunchpadMainBridge({
 
 interface SettingsBridgeProps extends DshSettingsSectionSlotProps {
   readonly ctx: DshClientContext
-  readonly store: LaunchpadStore
+  readonly store: MyDesktopStore
   readonly shortcutsHandle: ReactiveShortcutsHandle
 }
 
 /**
- * Bridge for DSH's native `settings.section` (`id: 'launchpad'`).
+ * Bridge for DSH's native `settings.section` (`id: 'my-desktop'`).
  * Shows inline confirmation toasts right inside Settings so actions like
- * "Restore Defaults" give clear immediate feedback even while Launchpad is closed.
+ * "Restore Defaults" give clear immediate feedback even while MyDesktop is closed.
  */
-function LaunchpadSettingsBridge({
+function MyDesktopSettingsBridge({
   ctx,
   store,
   shortcutsHandle,
@@ -471,8 +478,8 @@ function LaunchpadSettingsBridge({
   useTheme,
   close,
 }: SettingsBridgeProps): React.ReactElement {
-  const state = useLaunchpadStore(store)
-  const { t } = useLaunchpadLocale(ctx.locale, slotT)
+  const state = useMyDesktopStore(store)
+  const { t } = useMyDesktopLocale(ctx.locale, slotT)
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
 
   const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme)
@@ -585,64 +592,64 @@ function markStartupTriggeredInSession(): void {
 }
 
 /**
- * Mount the browser half of `@local/dsh-launchpad`.
+ * Mount the browser half of `@local/dsh-my-desktop`.
  * @param ctx - DSH client Cordis context.
  */
 export function apply(ctx: DshClientContext): void {
   // 1. Register bilingual dictionaries (disposed automatically on unload).
   ctx.effect(
-    () => ctx.locale.register(LAUNCHPAD_LOCALE_NS, LAUNCHPAD_DICTIONARIES),
-    'launchpad: locale dictionaries',
+    () => ctx.locale.register(MY_DESKTOP_LOCALE_NS, MY_DESKTOP_DICTIONARIES),
+    'my-desktop: locale dictionaries',
   )
 
-  const boundT = ctx.locale.bind(LAUNCHPAD_LOCALE_NS)
+  const boundT = ctx.locale.bind(MY_DESKTOP_LOCALE_NS)
   const liveT = (
-    key: Parameters<ReturnType<typeof createLaunchpadTranslator>>[0],
+    key: Parameters<ReturnType<typeof createMyDesktopTranslator>>[0],
     params?: Record<string, string | number>,
-  ): string => createLaunchpadTranslator(boundT, ctx.locale.getSnapshot().active)(key, params)
+  ): string => createMyDesktopTranslator(boundT, ctx.locale.getSnapshot().active)(key, params)
 
   // 2. Inject scoped stylesheets and sidebar auto-collapse with deterministic teardown.
   ctx.effect(
     () => (typeof document === 'undefined' ? undefined : installSidebarSimplificationStyle()),
-    'launchpad: sidebar simplification style',
+    'my-desktop: sidebar simplification style',
   )
   ctx.effect(
     () =>
       typeof document === 'undefined'
         ? undefined
-        : installSidebarAutoCollapseOnLaunchpadClick({
+        : installSidebarAutoCollapseOnMyDesktopClick({
             getLayout: () => ctx.get('layout') ?? ctx.layout,
           }),
-    'launchpad: sidebar auto-collapse on entry click',
+    'my-desktop: sidebar auto-collapse on entry click',
   )
   ctx.effect(
-    () => (typeof document === 'undefined' ? undefined : installLaunchpadDesktopStyle()),
-    'launchpad: desktop & ecosystem styles',
+    () => (typeof document === 'undefined' ? undefined : installMyDesktopViewStyle()),
+    'my-desktop: desktop & ecosystem styles',
   )
 
   // 3. Create shared dual-write store & open widget registry.
   let storeDisposed = false
-  const store = createLaunchpadStore(ctx)
+  const store = createMyDesktopStore(ctx)
   ctx.effect(() => () => {
     storeDisposed = true
     store.dispose()
-  }, 'launchpad: store')
+  }, 'my-desktop: store')
 
-  const widgetRegistry = createLaunchpadWidgetRegistry(ctx)
+  const widgetRegistry = createMyDesktopWidgetRegistry(ctx)
   ctx.effect(() => {
-    const disposeProvide = ctx.reflect.provide('launchpadWidgets', widgetRegistry)
+    const disposeProvide = ctx.reflect.provide('myDesktopWidgets', widgetRegistry)
     return () => {
       widgetRegistry.dispose()
       void disposeProvide()
     }
-  }, 'launchpad: launchpadWidgets service')
+  }, 'my-desktop: myDesktopWidgets service')
 
   // Optional Plugin Manager remote: accessed only through an explicitly
   // injected child fiber so Cordis never raises "without inject" at render time.
   const pluginManagerBridge = createPluginManagerBridge(ctx)
   ctx.effect(() => () => {
     pluginManagerBridge.dispose()
-  }, 'launchpad: plugin-manager bridge')
+  }, 'my-desktop: plugin-manager bridge')
 
   // Track mounted Spotlight opener so built-in widgets can expand Spotlight directly.
   let openSpotlightHandler: (() => void) | null = null
@@ -653,7 +660,7 @@ export function apply(ctx: DshClientContext): void {
   const getInstalledAppCount = (): number => {
     const sidebarPanels = ctx.slots
       .entriesOfSlot('sidebar.panellist')
-      .filter((entry) => entry.options.id !== undefined && entry.options.id !== LAUNCHPAD_PANEL_ID)
+      .filter((entry) => entry.options.id !== undefined && entry.options.id !== MY_DESKTOP_PANEL_ID)
     let layoutApps = 0
     for (const page of store.getSnapshot().layout.pages) {
       for (const item of page.items) {
@@ -685,37 +692,37 @@ export function apply(ctx: DshClientContext): void {
             locale: ctx.locale,
             shortcutsSource: shortcutsHandle,
           }),
-    'launchpad: shell.leading home button',
+    'my-desktop: shell.leading home button',
   )
 
-  // 4. Register top sidebar entry (`id: 'launchpad', order: -100`).
+  // 4. Register top sidebar entry (`id: 'my-desktop', order: -100`).
   ctx.slots.inject('sidebar.panellist', () =>
     ctx.slots.register(
       {
         name: 'sidebar.panellist',
-        id: LAUNCHPAD_PANEL_ID,
+        id: MY_DESKTOP_PANEL_ID,
         order: -100,
         label: () => liveT('nav.label'),
-        locale: LAUNCHPAD_LOCALE_NS,
+        locale: MY_DESKTOP_LOCALE_NS,
       },
-      LaunchpadSidebarIcon,
+      MyDesktopSidebarIcon,
     ),
   )
 
-  // 5. Register `main` (`key: 'launchpad'`) with both open widget & session-maybe composer child slots.
+  // 5. Register `main` (`key: 'my-desktop'`) with both open widget & session-maybe composer child slots.
   ctx.slots.inject('main', () =>
     ctx.slots.register(
       {
         name: 'main',
-        key: LAUNCHPAD_PANEL_ID,
-        locale: LAUNCHPAD_LOCALE_NS,
+        key: MY_DESKTOP_PANEL_ID,
+        locale: MY_DESKTOP_LOCALE_NS,
         children: {
-          [LAUNCHPAD_WIDGET_SLOT]: { kind: 'list', scope: 'root' },
-          [LAUNCHPAD_COMPOSER_SLOT]: { kind: 'single', scope: 'session-maybe' },
+          [MY_DESKTOP_WIDGET_SLOT]: { kind: 'list', scope: 'root' },
+          [MY_DESKTOP_COMPOSER_SLOT]: { kind: 'single', scope: 'session-maybe' },
         },
       },
       (props: DshMainSlotProps) => (
-        <LaunchpadMainBridge
+        <MyDesktopMainBridge
           {...props}
           ctx={ctx}
           store={store}
@@ -728,38 +735,38 @@ export function apply(ctx: DshClientContext): void {
     ),
   )
 
-  // 6. Register embedded Spotlight composer occupant into our `launchpad.composer` child slot.
-  ctx.slots.inject(LAUNCHPAD_COMPOSER_SLOT, () =>
+  // 6. Register embedded Spotlight composer occupant into our `my-desktop.composer` child slot.
+  ctx.slots.inject(MY_DESKTOP_COMPOSER_SLOT, () =>
     ctx.slots.register(
       {
-        name: LAUNCHPAD_COMPOSER_SLOT,
+        name: MY_DESKTOP_COMPOSER_SLOT,
       },
-      LaunchpadComposerSlot,
+      MyDesktopComposerSlot,
     ),
   )
 
-  // 7. Register 3 built-in boutique widgets (`launchpad:clock`, `launchpad:recent-sessions`, `launchpad:workspace-pulse`).
+  // 7. Register 3 built-in boutique widgets (`my-desktop:clock`, `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`).
   ctx.effect(
     () =>
       registerBuiltinWidgets(ctx, widgetRegistry, {
         getInstalledAppCount,
         onStartNewChat,
       }),
-    'launchpad: built-in widgets',
+    'my-desktop: built-in widgets',
   )
 
-  // 8. Register DSH Settings section (`id: 'launchpad'`) and matching nav icon.
+  // 8. Register DSH Settings section (`id: 'my-desktop'`) and matching nav icon.
   ctx.slots.inject('settings.section', () =>
     ctx.slots.register(
       {
         name: 'settings.section',
-        id: LAUNCHPAD_PANEL_ID,
+        id: MY_DESKTOP_PANEL_ID,
         order: 45,
         label: () => liveT('settings.nav'),
-        locale: LAUNCHPAD_LOCALE_NS,
+        locale: MY_DESKTOP_LOCALE_NS,
       },
       (props: DshSettingsSectionSlotProps) => (
-        <LaunchpadSettingsBridge
+        <MyDesktopSettingsBridge
           {...props}
           ctx={ctx}
           store={store}
@@ -773,18 +780,18 @@ export function apply(ctx: DshClientContext): void {
     ctx.slots.register(
       {
         name: 'settings.section.icon',
-        id: LAUNCHPAD_PANEL_ID,
+        id: MY_DESKTOP_PANEL_ID,
       },
-      LaunchpadSettingsNavIcon,
+      MyDesktopSettingsNavIcon,
     ),
   )
 
-  // 9. Register global shortcut `launchpad.open` whenever DSH `shortcuts` service is active.
+  // 9. Register global shortcut `my-desktop.open` whenever DSH `shortcuts` service is active.
   ctx.inject(['shortcuts'], (shortcutCtx) => {
     shortcutCtx.effect(() => {
       const liveShortcuts = shortcutCtx.get('shortcuts')
       shortcutsHandle.set(liveShortcuts)
-      const disposeShortcut = registerLaunchpadShortcut(shortcutCtx, liveT)
+      const disposeShortcut = registerMyDesktopShortcut(shortcutCtx, liveT)
       return () => {
         disposeShortcut()
         shortcutsHandle.set(undefined)
@@ -798,7 +805,7 @@ export function apply(ctx: DshClientContext): void {
               store.setDisplacedShortcuts(remaining)
               return
             }
-            const form = ctx.configForms?.get<LaunchpadHostConfig>(LAUNCHPAD_NAMESPACE)
+            const form = ctx.configForms?.get<MyDesktopHostConfig>(MY_DESKTOP_NAMESPACE)
             if (!form) return
             const serialized = JSON.stringify(remaining)
             const persist =
@@ -806,14 +813,14 @@ export function apply(ctx: DshClientContext): void {
                 ? form.mutate([{ op: 'set', path: ['displacedShortcutsJson'], value: serialized }])
                 : form.set('displacedShortcutsJson', serialized)
             void Promise.resolve(persist).catch((error: unknown) => {
-              console.warn('[dsh-launchpad] shortcut ledger write-back failed:', error)
+              console.warn('[dsh-my-desktop] shortcut ledger write-back failed:', error)
             })
           }).catch((error: unknown) => {
-            console.warn('[dsh-launchpad] shortcut cleanup failed:', error)
+            console.warn('[dsh-my-desktop] shortcut cleanup failed:', error)
           })
         }
       }
-    }, 'launchpad: global shortcut')
+    }, 'my-desktop: global shortcut')
   })
 
   // 10. Optional `openOnStartup` once-per-session trigger after Host config hydrates.
@@ -842,7 +849,7 @@ export function apply(ctx: DshClientContext): void {
       }
       const mainReady = ctx.slots
         .entries('main')
-        .some((entry) => entry.options.key === LAUNCHPAD_PANEL_ID)
+        .some((entry) => entry.options.key === MY_DESKTOP_PANEL_ID)
       if (!mainReady) return
 
       settled = true
@@ -851,7 +858,7 @@ export function apply(ctx: DshClientContext): void {
       const layout = ctx.get('layout') ?? ctx.layout
       if (layout.panelInfo.getSnapshot().activePanelId === null) {
         try {
-          layout.selectPanel(LAUNCHPAD_PANEL_ID)
+          layout.selectPanel(MY_DESKTOP_PANEL_ID)
         } catch {
           // Main panel may have unloaded concurrently; ignore safely.
         }
@@ -863,5 +870,5 @@ export function apply(ctx: DshClientContext): void {
     tryOpenOnStartup()
 
     return cleanup
-  }, 'launchpad: openOnStartup observer')
+  }, 'my-desktop: openOnStartup observer')
 }

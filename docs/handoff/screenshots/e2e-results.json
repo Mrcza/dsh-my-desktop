@@ -3,12 +3,12 @@
   "port": 3299,
   "checks": [
     {
-      "id": "a1-sidebar-only-launchpad",
+      "id": "a1-sidebar-only-my-desktop",
       "pass": true,
-      "detail": "{\"navFound\":true,\"totalChildren\":4,\"visibleChildren\":1,\"visibleTexts\":[\"桌面\"],\"onlyLaunchpadVisible\":true,\"moreHidden\":true}"
+      "detail": "{\"navFound\":true,\"totalChildren\":4,\"visibleChildren\":1,\"visibleTexts\":[\"桌面\"],\"onlyMyDesktopVisible\":true,\"moreHidden\":true}"
     },
     {
-      "id": "a2-launchpad-root-mounted-full-pane",
+      "id": "a2-my-desktop-root-mounted-full-pane",
       "pass": true,
       "detail": "{\"cols\":\"5\",\"scheme\":\"light\",\"rect\":{\"x\":280,\"y\":0,\"w\":1160,\"h\":900},\"opacity\":\"1\",\"visibility\":\"visible\",\"display\":\"flex\"}"
     },
@@ -33,7 +33,7 @@
       "detail": "{\"count\":3,\"overlaps\":0,\"outside\":0}"
     },
     {
-      "id": "a5-collapsed-rail-keeps-only-launchpad",
+      "id": "a5-collapsed-rail-keeps-only-my-desktop",
       "pass": true,
       "detail": "{\"width\":55,\"visibleCount\":1,\"lpVisible\":true,\"brandVisible\":true}"
     },
@@ -175,12 +175,12 @@
     {
       "id": "e4-all-three-builtin-widgets-render",
       "pass": true,
-      "detail": "[\"launchpad:clock\",\"launchpad:recent-sessions\",\"launchpad:workspace-pulse\"]"
+      "detail": "[\"my-desktop:clock\",\"my-desktop:recent-sessions\",\"my-desktop:workspace-pulse\"]"
     },
     {
       "id": "e5-widgets-have-real-content-and-size",
       "pass": true,
-      "detail": "[{\"id\":\"launchpad:clock\",\"text\":\"22 : 21 晚上好 12月17日 · 星期四\",\"rect\":{\"w\":365,\"h\":116}},{\"id\":\"launchpad:recent-sessions\",\"text\":\"最近会话 暂无近期会话 开始新对话\",\"rect\":{\"w\":365,\"h\":256}},{\"id\":\"launchpad:workspace-pulse\",\"text\":\"工作区概览 新建对话 1 工作区 0 运行中 0 会话 3 应用 快速进入工作区 默认工作区 0\",\"rect\":{\"w\":756,\"h\":256}}]"
+      "detail": "[{\"id\":\"my-desktop:clock\",\"text\":\"22 : 21 晚上好 12月17日 · 星期四\",\"rect\":{\"w\":365,\"h\":116}},{\"id\":\"my-desktop:recent-sessions\",\"text\":\"最近会话 暂无近期会话 开始新对话\",\"rect\":{\"w\":365,\"h\":256}},{\"id\":\"my-desktop:workspace-pulse\",\"text\":\"工作区概览 新建对话 1 工作区 0 运行中 0 会话 3 应用 快速进入工作区 默认工作区 0\",\"rect\":{\"w\":756,\"h\":256}}]"
     },
     {
       "id": "e6-widget-grid-no-overlap",
@@ -205,7 +205,7 @@
     {
       "id": "d1-edge-drag-moves-widget-to-next-page",
       "pass": true,
-      "detail": "{\"edgeHintSeen\":true,\"dotsAfterFlip\":2,\"dots\":2,\"pagesAfterDrop\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page0AfterDrop\":[{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"selectedDot\":\"第 2 页\",\"grid1\":true}"
+      "detail": "{\"edgeHintSeen\":true,\"dotsAfterFlip\":2,\"dots\":2,\"pagesAfterDrop\":[{\"id\":\"widget:my-desktop:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page0AfterDrop\":[{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"selectedDot\":\"第 2 页\",\"grid1\":true}"
     },
     {
       "id": "d2-page-dots-navigate",
@@ -220,12 +220,12 @@
     {
       "id": "d4-edge-drag-back-moves-widget-to-previous-page",
       "pass": true,
-      "detail": "{\"page0AfterBack\":[{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"page1AfterBack\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"}],\"dotsAfterBack\":2,\"overlaps\":0,\"outside\":0}"
+      "detail": "{\"page0AfterBack\":[{\"id\":\"widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"},{\"id\":\"bundle:@deepseek-ai/dsh-base\",\"kind\":\"app\"},{\"id\":\"panel:plugins\",\"kind\":\"app\"},{\"id\":\"widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"kind\":\"widget\"},{\"id\":\"panel:schedules\",\"kind\":\"app\"}],\"page1AfterBack\":[{\"id\":\"widget:my-desktop:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"}],\"dotsAfterBack\":2,\"overlaps\":0,\"outside\":0}"
     },
     {
       "id": "d5-temp-trailing-page-created-and-pruned",
       "pass": true,
-      "detail": "{\"tempCreated\":true,\"dotsAfterTemp\":3,\"selectedTempDot\":\"第 3 页\",\"dotsAfterTempDrop\":3,\"page2AfterDrop\":[{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"dotsAfterPrune\":2,\"page1AfterPrune\":[{\"id\":\"widget:launchpad:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page2AfterPrune\":[]}"
+      "detail": "{\"tempCreated\":true,\"dotsAfterTemp\":3,\"selectedTempDot\":\"第 3 页\",\"dotsAfterTempDrop\":3,\"page2AfterDrop\":[{\"id\":\"widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"dotsAfterPrune\":2,\"page1AfterPrune\":[{\"id\":\"widget:my-desktop:workspace-pulse:e85a3179-349b-4fde-8cc5-8469af73ceb9\",\"kind\":\"widget\"},{\"id\":\"widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4\",\"kind\":\"widget\"}],\"page2AfterPrune\":[]}"
     },
     {
       "id": "f1-spotlight-morphs-to-native-composer",
@@ -360,7 +360,7 @@
     {
       "id": "v1-widget-cards-no-content-overflow",
       "pass": true,
-      "detail": "[{\"id\":\"launchpad:recent-sessions\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"launchpad:workspace-pulse\",\"size\":\"4x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"launchpad:clock\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true}]"
+      "detail": "[{\"id\":\"my-desktop:recent-sessions\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"my-desktop:workspace-pulse\",\"size\":\"4x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true},{\"id\":\"my-desktop:clock\",\"size\":\"2x2\",\"overflowX\":0,\"overflowY\":0,\"insideCell\":true}]"
     },
     {
       "id": "v2-settings-drawer-within-viewport",
@@ -450,56 +450,56 @@
     {
       "id": "k1-layout-persists-across-reload",
       "pass": true,
-      "detail": "{\"before\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"],\"after\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"]}"
+      "detail": "{\"before\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"],\"after\":[\"bundle:@deepseek-ai/dsh-base\",\"panel:plugins\",\"widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf\",\"panel:schedules\"]}"
     },
     {
       "id": "j1-cli-remove-succeeds",
       "pass": true,
-      "detail": "dsh plugin remove @local/dsh-launchpad exit 0"
+      "detail": "dsh plugin remove @local/dsh-my-desktop exit 0"
     },
     {
       "id": "j2-sidebar-restored-and-zero-residue",
       "pass": true,
-      "detail": "{\"navFound\":true,\"totalChildren\":3,\"visibleChildren\":3,\"visibleTexts\":[\"插件\",\"自动化任务\",\"更多\"],\"launchpadStyles\":0,\"launchpadEntries\":0,\"launchpadRoots\":0,\"moreVisible\":true}"
+      "detail": "{\"navFound\":true,\"totalChildren\":3,\"visibleChildren\":3,\"visibleTexts\":[\"插件\",\"自动化任务\",\"更多\"],\"myDesktopStyles\":0,\"myDesktopEntries\":0,\"myDesktopRoots\":0,\"moreVisible\":true}"
     }
   ],
   "expectedConsoleErrors": [
-    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
-    "slot entry crashed in 'launchpad.widget': Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
-    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
-    "[dsh-launchpad] widget \"launchpad:clock\" crashed: Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-launchpad/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)"
+    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-my-desktop/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "slot entry crashed in 'my-desktop.widget': Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-my-desktop/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-my-desktop/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)",
+    "[dsh-my-desktop] widget \"my-desktop:clock\" crashed: Error: E2E_INJECTED_CLOCK_CRASH\n    at Date.getHours (eval at evaluate (:303:30), <anonymous>:5:19)\n    at ClockWidget (http://127.0.0.1:3299/plugins/??@deepseek-ai/dsh-client-ui-reference/client.js,@deepseek-ai/dsh-client-ui-secret-mask/client.js,@deepseek-ai/dsh-client-ui-jobs/client.js,@deepseek-ai/dsh-client-ui-schedule/client.js,@deepseek-ai/dsh-client-ui-session-panel/client.js,@deepseek-ai/dsh-client-ui-goal/client.js,@deepseek-ai/dsh-client-ui-message-feedback/client.js,@deepseek-ai/dsh-client-ui-model-selection/client.js,@deepseek-ai/dsh-client-ui-permission-presets/client.js,@deepseek-ai/dsh-client-ui-agent-preset/client.js,@deepseek-ai/dsh-client-ui-entry-customization/client.js,@deepseek-ai/dsh-client-ui-settings-session-log/client.js,@deepseek-ai/dsh-client-ui-settings-shell/client.js,@deepseek-ai/dsh-client-ui-settings-agent-loop/client.js,@deepseek-ai/dsh-client-ui-settings-subagent/client.js,@deepseek-ai/dsh-client-ui-settings-web-search/client.js,@deepseek-ai/dsh-client-ui-plan/client.js,@deepseek-ai/dsh-client-ui-user-questions/client.js,@deepseek-ai/dsh-client-ui-trajectory/client.js,@local/dsh-my-desktop/client.js,@deepseek-ai/dsh-typert-registry/client.js,@deepseek-ai/dsh-api-remote-access/client.js,@deepseek-ai/dsh-session-log-export/client.js,@deepseek-ai/dsh-client-hmr/client.js,@deepseek-ai/dsh-client-file-upload/client.js,@deepseek-ai/dsh-api-remotes/client.js,@deepseek-ai/dsh-device-hub/client.js,@deepseek-ai/dsh-client-ui-connector-account/client.js,@deepseek-ai/dsh-cua/client.js,@deepseek-ai/dsh-client-product-analytics/client.js,@deepseek-ai/dsh-host-directory-picker-auto/client.js,@deepseek-ai/dsh-client-connection/client.js,@deepseek-ai/dsh-client-remote-connection/client.js,@deepseek-ai/dsh-client-ui-deliverables/client.js,@deepseek-ai/dsh-api-session-controller/client.js,@deepseek-ai/dsh-api-workspace-controller/client.js,@deepseek-ai/dsh-deepseek-chat-import/client.js,@deepseek-ai/dsh-cua-animations/client.js,@deepseek-ai/dsh-frame-forwarding/client.js,@deepseek-ai/dsh-app-cast/client.js&rev=efb8a2fe0d5f:7143:26)\n    at renderWithHooks (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:97376)\n    at updateFunctionComponent (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:151232)\n    at beginWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:178315)\n    at performUnitOfWork (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:293864)\n    at workLoopSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290928)\n    at renderRootSync (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:290410)\n    at performWorkOnRoot (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:279979)\n    at performWorkOnRootViaSchedulerTask (http://127.0.0.1:3299/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js?rev=3e0497cc4d2e:29:316413)"
   ],
   "pageErrors": [],
   "failedRequests": [],
   "screenshots": [
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/01-launchpad-light-5col.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/01b-sidebar-collapsed.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/08-context-menu.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/09-folder-merge-armed.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/10-folder-modal.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/11-desktop-after-folder-dissolve.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/06-widget-gallery-drawer.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/12b-desktop-with-widgets-page1.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/12-desktop-with-widgets.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/13-widget-menu-open.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/13-widget-menu-resize.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/14-page-2.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/05-spotlight-expanded.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/07-settings-drawer.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/15-shortcut-conflict-confirm.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/16-shortcut-restored.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/17-settings-wallpaper.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/18-settings-wallpaper-tuning.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/19-launchpad-with-wallpaper.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/19b-launchpad-wallpaper-dark.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/20-launchpad-wallpaper-after-reload.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/03-launchpad-responsive-4col.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/04-launchpad-responsive-3col.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/02-launchpad-dark-5col.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/21-launchpad-final-light.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/24-desktop-manager-modal.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/23-widget-crash-fallback.png",
-    "/Users/brucechen/dsh-plugins/launchpad-handoff/screenshots/22-restored-sidebar-after-uninstall.png"
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/01-my-desktop-light-5col.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/01b-sidebar-collapsed.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/08-context-menu.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/09-folder-merge-armed.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/10-folder-modal.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/11-desktop-after-folder-dissolve.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/06-widget-gallery-drawer.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/12b-desktop-with-widgets-page1.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/12-desktop-with-widgets.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/13-widget-menu-open.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/13-widget-menu-resize.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/14-page-2.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/05-spotlight-expanded.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/07-settings-drawer.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/15-shortcut-conflict-confirm.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/16-shortcut-restored.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/17-settings-wallpaper.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/18-settings-wallpaper-tuning.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/19-my-desktop-with-wallpaper.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/19b-my-desktop-wallpaper-dark.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/20-my-desktop-wallpaper-after-reload.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/03-my-desktop-responsive-4col.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/04-my-desktop-responsive-3col.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/02-my-desktop-dark-5col.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/21-my-desktop-final-light.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/24-desktop-manager-modal.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/23-widget-crash-fallback.png",
+    "/Users/brucechen/dsh-plugins/my-desktop-handoff/screenshots/22-restored-sidebar-after-uninstall.png"
   ],
   "metrics": {
     "initialLayout": {
@@ -770,7 +770,7 @@
       "outsideCount": 0,
       "items": [
         {
-          "id": "widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4",
+          "id": "widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4",
           "kind": "widget",
           "x": 380,
           "y": 146,
@@ -794,7 +794,7 @@
           "h": 102
         },
         {
-          "id": "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
+          "id": "widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
           "kind": "widget",
           "x": 380,
           "y": 286,
@@ -824,7 +824,7 @@
       "outsideCount": 0,
       "items": [
         {
-          "id": "widget:launchpad:clock:7323a607-997e-4983-ba83-25711e1c81b4",
+          "id": "widget:my-desktop:clock:7323a607-997e-4983-ba83-25711e1c81b4",
           "kind": "widget",
           "x": 380,
           "y": 146,
@@ -848,7 +848,7 @@
           "h": 102
         },
         {
-          "id": "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
+          "id": "widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
           "kind": "widget",
           "x": 771,
           "y": 286,
@@ -868,7 +868,7 @@
     "persistedLayout": [
       "bundle:@deepseek-ai/dsh-base",
       "panel:plugins",
-      "widget:launchpad:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
+      "widget:my-desktop:recent-sessions:b51def13-34e2-4ae8-af90-2f4468539ddf",
       "panel:schedules"
     ]
   },

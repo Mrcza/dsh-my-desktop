@@ -1,5 +1,5 @@
 /**
- * Modular Launchpad stylesheet entry (`<style data-dsh-launchpad="desktop">`).
+ * Modular MyDesktop stylesheet entry (`<style data-dsh-my-desktop="desktop">`).
  *
  * Composes the 5 single-responsibility CSS modules in cascade order:
  * 1. `tokens.css`    — Single design token source (Apple liquid glass, Z-index ladder, springs)
@@ -22,8 +22,8 @@ export { installScopedStyle, getScopedStyleLeaseCount } from './style-registry.t
 
 export const DESKTOP_STYLE_MARKER = 'desktop'
 
-/** Modular Launchpad visual system CSS modules in cascade order. */
-export const LAUNCHPAD_STYLE_MODULES = {
+/** Modular MyDesktop visual system CSS modules in cascade order. */
+export const MY_DESKTOP_STYLE_MODULES = {
   tokens: tokensCss,
   desktop: desktopCss,
   widgets: widgetsCss,
@@ -31,8 +31,8 @@ export const LAUNCHPAD_STYLE_MODULES = {
   overlays: overlaysCss,
 } as const
 
-/** Combined CSS text for Launchpad's complete visual system. */
-export const LAUNCHPAD_DESKTOP_CSS: string = [
+/** Combined CSS text for MyDesktop's complete visual system. */
+export const MY_DESKTOP_CSS: string = [
   tokensCss,
   desktopCss,
   widgetsCss,
@@ -41,13 +41,13 @@ export const LAUNCHPAD_DESKTOP_CSS: string = [
 ].join('\n\n')
 
 /**
- * Inject Launchpad's scoped `.dsh-lp-*` stylesheet into `document.head` under
+ * Inject MyDesktop's scoped `.dsh-lp-*` stylesheet into `document.head` under
  * a reference-counted lease and return an idempotent disposer for `ctx.effect(...)`.
  */
-export function installLaunchpadDesktopStyle(
+export function installMyDesktopViewStyle(
   extraCss: readonly string[] = [],
   doc: Document = document,
 ): () => void {
-  const combined = [LAUNCHPAD_DESKTOP_CSS, ...extraCss].filter(Boolean).join('\n\n')
+  const combined = [MY_DESKTOP_CSS, ...extraCss].filter(Boolean).join('\n\n')
   return installScopedStyle(DESKTOP_STYLE_MARKER, combined, doc)
 }

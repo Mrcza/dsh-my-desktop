@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-launchpad — Phase 1 Single Design Token Source (`tokens.css`)
+   @local/dsh-my-desktop — Phase 1 Single Design Token Source (`tokens.css`)
    Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.
    Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).
    ========================================================================== */
@@ -237,9 +237,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
 /* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */
 .dsh-lp-root.dsh-lp-on-wallpaper[data-wallpaper-tone='light-photo'][data-wallpaper-low-scrim='true'] {
   --lp-tile-label-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.82),
-    0 2px 8px rgba(0, 0, 0, 0.54),
-    0 0 14px rgba(0, 0, 0, 0.34);
+    0 1px 4px rgba(10, 16, 28, 0.62),
+    0 2px 12px rgba(10, 16, 28, 0.42);
 }
 
 .dsh-lp-root[data-compact='true'] {

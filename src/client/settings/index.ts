@@ -1,5 +1,5 @@
 /**
- * Barrel exports for Launchpad settings section, wallpaper controls, and desktop manager modal.
+ * Barrel exports for MyDesktop settings section, wallpaper controls, and desktop manager modal.
  */
 export {
   WallpaperControls,

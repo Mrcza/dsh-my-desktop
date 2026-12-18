@@ -8,9 +8,9 @@ import {
   restoreShortcutDefaultsTransaction,
   runShortcutEditTransaction,
 } from '../src/client/shortcuts/shortcut-transaction.ts'
-import { LAUNCHPAD_SHORTCUT_ID } from '../src/shared/index.ts'
+import { MY_DESKTOP_SHORTCUT_ID } from '../src/shared/index.ts'
 
-const LP = LAUNCHPAD_SHORTCUT_ID
+const LP = MY_DESKTOP_SHORTCUT_ID
 const LP_DEFAULT = { code: 'KeyH', modifiers: ['shift', 'meta'] }
 const CTRL_B = { code: 'KeyB', modifiers: ['control'] }
 const CTRL_K = { code: 'KeyK', modifiers: ['control'] }
@@ -260,7 +260,7 @@ for (const failN of [1, 2, 3]) {
     // (a) conflicting commands get exactly their original bindings back.
     assert.deepEqual(shortcuts.bindingOf('sidebar.toggle'), CTRL_B)
     assert.deepEqual(shortcuts.bindingOf('search.open'), CTRL_K)
-    // Launchpad's own binding was never lost.
+    // MyDesktop's own binding was never lost.
     assert.deepEqual(shortcuts.bindingOf(LP), LP_DEFAULT)
     // (c) ledger is restored to the exact value from before the call.
     assert.deepEqual(recorder.value, previousLedger)
@@ -443,7 +443,7 @@ test('restore defaults does not clear the ledger until all edits succeed', async
 })
 
 for (const failN of [1, 2, 3]) {
-  test('restore defaults failure on edit #' + String(failN) + ' rolls back launchpad + commands and retains the ledger', async () => {
+  test('restore defaults failure on edit #' + String(failN) + ' rolls back my-desktop + commands and retains the ledger', async () => {
     const eventLog = []
     const shortcuts = createRestoreFixture({ failOnCalls: [failN], eventLog })
     const recorder = createLedgerRecorder(RESTORE_DISPLACED, eventLog)
@@ -460,7 +460,7 @@ for (const failN of [1, 2, 3]) {
     assert.equal(outcome.ledgerStatus, 'retained')
     assert.deepEqual(outcome.restoredCommandIds, ['sidebar.toggle', 'search.open'])
     assert.deepEqual(outcome.remainingDisplaced, RESTORE_DISPLACED)
-    // The call did not leave a half-restored state: launchpad and commands match the original catalog.
+    // The call did not leave a half-restored state: my-desktop and commands match the original catalog.
     assert.deepEqual(shortcuts.bindingOf(LP), CTRL_J)
     assert.equal(shortcuts.bindingOf('sidebar.toggle'), null)
     assert.equal(shortcuts.bindingOf('search.open'), null)
@@ -508,7 +508,7 @@ test('restore defaults failure with an incomplete rollback keeps only still-disp
   assert.deepEqual(outcome.rollbackFailures, [
     { commandId: 'sidebar.toggle', status: 'write-failed' },
   ])
-  // launchpad was rolled back; sidebar.toggle kept its restored default (non-null).
+  // my-desktop was rolled back; sidebar.toggle kept its restored default (non-null).
   assert.deepEqual(shortcuts.bindingOf(LP), CTRL_J)
   assert.deepEqual(shortcuts.bindingOf('sidebar.toggle'), CTRL_B)
   assert.equal(shortcuts.bindingOf('search.open'), null)

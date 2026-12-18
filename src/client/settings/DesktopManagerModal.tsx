@@ -19,7 +19,7 @@ import type {
   PluginSourceKind,
   VisibilityConfig,
 } from '../../shared/types.ts'
-import type { LaunchpadLocaleKey, LaunchpadTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 
 export interface DesktopManagerModalProps {
@@ -28,16 +28,17 @@ export interface DesktopManagerModalProps {
   readonly apps: readonly DiscoveredApp[]
   readonly visibility: VisibilityConfig
   readonly onSetAppsVisible: (apps: readonly DiscoveredApp[], shown: boolean) => void
+  readonly onCompactLayout: () => void
   readonly onResetLayout: () => void
   readonly colorScheme?: 'light' | 'dark'
-  readonly t: LaunchpadTranslateFn
+  readonly t: MyDesktopTranslateFn
 }
 
 type ManagerTab = PluginSourceKind
 
 const DISABLED_NOTICE_MS = 3200
 
-function categoryLabelKey(category: AppCategory): LaunchpadLocaleKey {
+function categoryLabelKey(category: AppCategory): MyDesktopLocaleKey {
   switch (category) {
     case 'A':
       return 'manager.categoryA'
@@ -93,6 +94,7 @@ export function DesktopManagerModal({
   apps,
   visibility,
   onSetAppsVisible,
+  onCompactLayout,
   onResetLayout,
   colorScheme = 'dark',
   t,
@@ -359,21 +361,39 @@ export function DesktopManagerModal({
 
           <section className="dsh-lp-manager-reset">
             {!confirmingReset ? (
-              <div className="dsh-lp-manager-reset-row">
-                <div className="dsh-lp-manager-reset-copy">
-                  <div className="dsh-lp-manager-reset-title">{t('manager.resetSectionTitle')}</div>
-                  <div className="dsh-lp-manager-reset-desc">{t('manager.resetSectionDesc')}</div>
+              <>
+                <div className="dsh-lp-manager-reset-row">
+                  <div className="dsh-lp-manager-reset-copy">
+                    <div className="dsh-lp-manager-reset-title">{t('manager.compactSectionTitle')}</div>
+                    <div className="dsh-lp-manager-reset-desc">{t('manager.compactSectionDesc')}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                    onClick={() => {
+                      onCompactLayout()
+                      onClose()
+                    }}
+                  >
+                    {t('manager.compactButton')}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
-                  onClick={() => {
-                    setConfirmingReset(true)
-                  }}
-                >
-                  {t('manager.resetButton')}
-                </button>
-              </div>
+                <div className="dsh-lp-manager-reset-row">
+                  <div className="dsh-lp-manager-reset-copy">
+                    <div className="dsh-lp-manager-reset-title">{t('manager.resetSectionTitle')}</div>
+                    <div className="dsh-lp-manager-reset-desc">{t('manager.resetSectionDesc')}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
+                    onClick={() => {
+                      setConfirmingReset(true)
+                    }}
+                  >
+                    {t('manager.resetButton')}
+                  </button>
+                </div>
+              </>
             ) : (
               <div className="dsh-lp-manager-confirm" role="alert">
                 <div className="dsh-lp-manager-reset-title">{t('manager.resetConfirmTitle')}</div>

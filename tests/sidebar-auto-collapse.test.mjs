@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  findLaunchpadSidebarButton,
-  installSidebarAutoCollapseOnLaunchpadClick,
+  findMyDesktopSidebarButton,
+  installSidebarAutoCollapseOnMyDesktopClick,
 } from '../src/client/sidebar/sidebar-auto-collapse.ts'
 
 function createFakeDom({
@@ -31,7 +31,7 @@ function createFakeDom({
     },
   }
 
-  const createElement = ({ tag, parent = null, hasLaunchpadEntry = false }) => {
+  const createElement = ({ tag, parent = null, hasMyDesktopEntry = false }) => {
     const el = {
       tag,
       parentElement: parent,
@@ -53,8 +53,8 @@ function createFakeDom({
         return null
       },
       querySelector(selector) {
-        if (selector === '[data-launchpad-entry="true"]') {
-          return hasLaunchpadEntry ? { tag: 'span' } : null
+        if (selector === '[data-my-desktop-entry="true"]') {
+          return hasMyDesktopEntry ? { tag: 'span' } : null
         }
         return null
       },
@@ -62,11 +62,11 @@ function createFakeDom({
     return el
   }
 
-  const launchpadButton = createElement({ tag: 'button', hasLaunchpadEntry: true })
-  const launchpadSvgChild = createElement({ tag: 'rect', parent: launchpadButton })
-  const launchpadLabelChild = createElement({ tag: 'span', parent: launchpadButton })
-  const launchpadTextNode = { parentElement: launchpadLabelChild }
-  const otherButton = createElement({ tag: 'button', hasLaunchpadEntry: false })
+  const myDesktopButton = createElement({ tag: 'button', hasMyDesktopEntry: true })
+  const myDesktopSvgChild = createElement({ tag: 'rect', parent: myDesktopButton })
+  const myDesktopLabelChild = createElement({ tag: 'span', parent: myDesktopButton })
+  const myDesktopTextNode = { parentElement: myDesktopLabelChild }
+  const otherButton = createElement({ tag: 'button', hasMyDesktopEntry: false })
   const otherChild = createElement({ tag: 'span', parent: otherButton })
 
   const listeners = new Set()
@@ -102,20 +102,20 @@ function createFakeDom({
   return {
     doc,
     frame,
-    launchpadButton,
-    launchpadSvgChild,
-    launchpadLabelChild,
-    launchpadTextNode,
+    myDesktopButton,
+    myDesktopSvgChild,
+    myDesktopLabelChild,
+    myDesktopTextNode,
     otherButton,
     otherChild,
   }
 }
 
-test('collapses expanded sidebar after 1-frame deferral when clicking the Launchpad icon, label, or text node', () => {
+test('collapses expanded sidebar after 1-frame deferral when clicking the MyDesktop icon, label, or text node', () => {
   const dom = createFakeDom({ collapsed: false, drawer: false })
   let toggleCount = 0
   const queued = []
-  const dispose = installSidebarAutoCollapseOnLaunchpadClick({
+  const dispose = installSidebarAutoCollapseOnMyDesktopClick({
     doc: dom.doc,
     getLayout: () => ({
       toggleSidebar() {
@@ -133,29 +133,29 @@ test('collapses expanded sidebar after 1-frame deferral when clicking the Launch
     },
   })
 
-  dom.doc.dispatchClick(dom.launchpadSvgChild)
+  dom.doc.dispatchClick(dom.myDesktopSvgChild)
   assert.equal(toggleCount, 0)
   queued.shift()()
   assert.equal(toggleCount, 1)
 
-  dom.doc.dispatchClick(dom.launchpadLabelChild)
+  dom.doc.dispatchClick(dom.myDesktopLabelChild)
   queued.shift()()
   assert.equal(toggleCount, 2)
 
-  dom.doc.dispatchClick(dom.launchpadTextNode)
+  dom.doc.dispatchClick(dom.myDesktopTextNode)
   queued.shift()()
   assert.equal(toggleCount, 3)
 
   // Even on non-Windows platforms, if selectPanel already collapsed the sidebar
   // before the deferred frame fires, do not mistakenly reopen it.
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   dom.frame.setCollapsed(true)
   queued.shift()()
   assert.equal(toggleCount, 3)
 
   dispose()
   assert.equal(dom.doc.listenerCount(), 0)
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   assert.equal(queued.length, 0)
   assert.equal(toggleCount, 3)
 })
@@ -163,7 +163,7 @@ test('collapses expanded sidebar after 1-frame deferral when clicking the Launch
 test('does not toggle when the sidebar is already collapsed (e.g. 56px icon rail)', () => {
   const dom = createFakeDom({ collapsed: true, drawer: false })
   let toggleCount = 0
-  const dispose = installSidebarAutoCollapseOnLaunchpadClick({
+  const dispose = installSidebarAutoCollapseOnMyDesktopClick({
     doc: dom.doc,
     getLayout: () => ({
       toggleSidebar() {
@@ -172,7 +172,7 @@ test('does not toggle when the sidebar is already collapsed (e.g. 56px icon rail
     }),
   })
 
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   assert.equal(toggleCount, 0)
   dispose()
 })
@@ -180,7 +180,7 @@ test('does not toggle when the sidebar is already collapsed (e.g. 56px icon rail
 test('does not toggle in drawer mode because selectPanel already closes the drawer', () => {
   const dom = createFakeDom({ collapsed: false, drawer: true })
   let toggleCount = 0
-  const dispose = installSidebarAutoCollapseOnLaunchpadClick({
+  const dispose = installSidebarAutoCollapseOnMyDesktopClick({
     doc: dom.doc,
     getLayout: () => ({
       toggleSidebar() {
@@ -189,15 +189,15 @@ test('does not toggle in drawer mode because selectPanel already closes the draw
     }),
   })
 
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   assert.equal(toggleCount, 0)
   dispose()
 })
 
-test('ignores clicks on non-Launchpad buttons and defaultPrevented clicks', () => {
+test('ignores clicks on non-MyDesktop buttons and defaultPrevented clicks', () => {
   const dom = createFakeDom({ collapsed: false, drawer: false })
   let toggleCount = 0
-  const dispose = installSidebarAutoCollapseOnLaunchpadClick({
+  const dispose = installSidebarAutoCollapseOnMyDesktopClick({
     doc: dom.doc,
     getLayout: () => ({
       toggleSidebar() {
@@ -206,9 +206,9 @@ test('ignores clicks on non-Launchpad buttons and defaultPrevented clicks', () =
     }),
   })
 
-  assert.equal(findLaunchpadSidebarButton(dom.otherChild), null)
+  assert.equal(findMyDesktopSidebarButton(dom.otherChild), null)
   dom.doc.dispatchClick(dom.otherChild)
-  dom.doc.dispatchClick(dom.launchpadButton, { defaultPrevented: true })
+  dom.doc.dispatchClick(dom.myDesktopButton, { defaultPrevented: true })
   assert.equal(toggleCount, 0)
   dispose()
 })
@@ -217,7 +217,7 @@ test('Windows titlebar mode defers one frame and skips toggle if selectPanel alr
   const dom = createFakeDom({ collapsed: false, drawer: false, windowsTitlebar: true })
   let toggleCount = 0
   const queued = []
-  const dispose = installSidebarAutoCollapseOnLaunchpadClick({
+  const dispose = installSidebarAutoCollapseOnMyDesktopClick({
     doc: dom.doc,
     getLayout: () => ({
       toggleSidebar() {
@@ -236,7 +236,7 @@ test('Windows titlebar mode defers one frame and skips toggle if selectPanel alr
   })
 
   // Case 1: selectPanel already collapsed the sidebar before the next frame.
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   assert.equal(toggleCount, 0)
   dom.frame.setCollapsed(true)
   queued.shift()()
@@ -244,13 +244,13 @@ test('Windows titlebar mode defers one frame and skips toggle if selectPanel alr
 
   // Case 2: sidebar remained expanded after selectPanel -> collapses on frame.
   dom.frame.setCollapsed(false)
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   assert.equal(toggleCount, 0)
   queued.shift()()
   assert.equal(toggleCount, 1)
 
   // Case 3: dispose cancels any pending frame callback.
-  dom.doc.dispatchClick(dom.launchpadButton)
+  dom.doc.dispatchClick(dom.myDesktopButton)
   dispose()
   queued.shift()()
   assert.equal(toggleCount, 1)

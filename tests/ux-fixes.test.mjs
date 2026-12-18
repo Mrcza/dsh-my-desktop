@@ -185,9 +185,9 @@ test('Phase 1 reference-counted <style> injector prevents hot-reload unmount col
     head: {
       children: headChildren,
       querySelector(selector) {
-        const match = selector.match(/data-dsh-launchpad="([^"]+)"/u)
+        const match = selector.match(/data-dsh-my-desktop="([^"]+)"/u)
         if (!match) return null
-        return headChildren.find((el) => el.attrs['data-dsh-launchpad'] === match[1]) ?? null
+        return headChildren.find((el) => el.attrs['data-dsh-my-desktop'] === match[1]) ?? null
       },
       appendChild(el) {
         headChildren.push(el)

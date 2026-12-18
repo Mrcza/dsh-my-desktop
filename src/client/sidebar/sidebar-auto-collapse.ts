@@ -1,6 +1,6 @@
 /**
  * Automatically collapses DSH's left sidebar when the user clicks the
- * Launchpad entry in `sidebar.panellist`.
+ * MyDesktop entry in `sidebar.panellist`.
  *
  * Verified against `packages/client/ui-layout/src/client/AppFrame.tsx` and
  * `packages/client/ui-layout/src/client/stores.ts`:
@@ -16,9 +16,9 @@
  *   `data-sidebar-collapsed` first so we never re-open it.
  */
 import type { DshLayoutService } from '../dsh-types.ts'
-import { LAUNCHPAD_SIDEBAR_ENTRY_ATTR } from './sidebar-style.ts'
+import { MY_DESKTOP_SIDEBAR_ENTRY_ATTR } from './sidebar-style.ts'
 
-const LAUNCHPAD_ENTRY_SELECTOR = `[${LAUNCHPAD_SIDEBAR_ENTRY_ATTR}="true"]`
+const MY_DESKTOP_ENTRY_SELECTOR = `[${MY_DESKTOP_SIDEBAR_ENTRY_ATTR}="true"]`
 
 export interface SidebarAutoCollapseOptions {
   readonly doc?: Document
@@ -40,9 +40,9 @@ function defaultScheduleFrame(callback: () => void): () => void {
 }
 
 /**
- * Resolve the Launchpad sidebar button when an event originates from inside it.
+ * Resolve the MyDesktop sidebar button when an event originates from inside it.
  */
-export function findLaunchpadSidebarButton(target: EventTarget | null): Element | null {
+export function findMyDesktopSidebarButton(target: EventTarget | null): Element | null {
   if (target === null) return null
   const maybeElement = target as Partial<Element> & { readonly parentElement?: Element | null }
   const startElement =
@@ -53,7 +53,7 @@ export function findLaunchpadSidebarButton(target: EventTarget | null): Element 
 
   const button = startElement.closest('button')
   if (button === null || typeof button.querySelector !== 'function') return null
-  return button.querySelector(LAUNCHPAD_ENTRY_SELECTOR) !== null ? button : null
+  return button.querySelector(MY_DESKTOP_ENTRY_SELECTOR) !== null ? button : null
 }
 
 /**
@@ -80,10 +80,10 @@ export function isSidebarDrawer(button: Element, doc: Document): boolean {
 
 /**
  * Attach a bubble-phase click listener on `document` that collapses the left
- * sidebar whenever the user activates Launchpad's sidebar entry while expanded.
+ * sidebar whenever the user activates MyDesktop's sidebar entry while expanded.
  * Returns a deterministic disposer suitable for `ctx.effect(...)`.
  */
-export function installSidebarAutoCollapseOnLaunchpadClick({
+export function installSidebarAutoCollapseOnMyDesktopClick({
   doc = document,
   getLayout,
   scheduleFrame = defaultScheduleFrame,
@@ -92,7 +92,7 @@ export function installSidebarAutoCollapseOnLaunchpadClick({
 
   const onClick = (event: Event): void => {
     if (event.defaultPrevented) return
-    const button = findLaunchpadSidebarButton(event.target)
+    const button = findMyDesktopSidebarButton(event.target)
     if (button === null) return
     if (isSidebarCollapsed(button, doc) || isSidebarDrawer(button, doc)) return
 

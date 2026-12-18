@@ -226,8 +226,8 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
             },
             {
               kind: 'widget',
-              itemId: 'widget:launchpad:clock:1',
-              widgetId: 'launchpad:clock',
+              itemId: 'widget:my-desktop:clock:1',
+              widgetId: 'my-desktop:clock',
               size: '2x2',
               col: 2,
               row: 0,

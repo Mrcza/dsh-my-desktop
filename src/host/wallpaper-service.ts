@@ -1,5 +1,5 @@
 /**
- * Production-hardened local wallpaper storage and HTTP handler for `@local/dsh-launchpad`.
+ * Production-hardened local wallpaper storage and HTTP handler for `@local/dsh-my-desktop`.
  *
  * Enforces strict MIME allowlist + binary magic-byte validation, streaming 25 MiB
  * body ceiling, atomic temp-file writes with stale extension cleanup, path-traversal
@@ -69,7 +69,7 @@ export interface WallpaperServiceOptions {
   readonly now?: () => Date
 }
 
-/** Host wallpaper HTTP service contract bound to `/api/launchpad/wallpaper`. */
+/** Host wallpaper HTTP service contract bound to `/api/my-desktop/wallpaper`. */
 export interface WallpaperService {
   readonly runtimeDir: string
   readonly maxBytes: number
@@ -568,7 +568,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
             ETag: etag,
             'Cache-Control': cacheControl,
             'X-Content-Type-Options': 'nosniff',
-            'X-Launchpad-Wallpaper-Source': 'default',
+            'X-My-Desktop-Wallpaper-Source': 'default',
           },
         })
       }
@@ -579,7 +579,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
         'Cache-Control': cacheControl,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'",
-        'X-Launchpad-Wallpaper-Source': 'default',
+        'X-My-Desktop-Wallpaper-Source': 'default',
       }
       if (isHead) {
         return new Response(null, { status: 200, headers })
@@ -691,7 +691,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "sandbox; default-src 'none'",
-      'X-Launchpad-Wallpaper-Source': 'custom',
+      'X-My-Desktop-Wallpaper-Source': 'custom',
     }
 
       if (isHead) {

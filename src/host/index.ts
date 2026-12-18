@@ -1,19 +1,19 @@
 /**
- * Host entrypoint for `@local/dsh-launchpad`.
+ * Host entrypoint for `@local/dsh-my-desktop`.
  *
  * Exports the volatile Cordis `Config` schema and mounts the authenticated
- * `/api/launchpad/wallpaper` streaming Fetch route on `ctx.connection.fetch`
+ * `/api/my-desktop/wallpaper` streaming Fetch route on `ctx.connection.fetch`
  * with deterministic effect-scoped disposal.
  */
 import {
-  LAUNCHPAD_NAMESPACE,
+  MY_DESKTOP_NAMESPACE,
   WALLPAPER_API_PATH,
   type DshHostContext,
 } from '../shared/types.ts'
 import {
   Config,
-  createLaunchpadConfigSchema,
-  DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  createMyDesktopConfigSchema,
+  DEFAULT_MY_DESKTOP_HOST_CONFIG,
 } from './config-schema.ts'
 import {
   createWallpaperService,
@@ -27,13 +27,13 @@ import {
   type WallpaperServiceOptions,
 } from './wallpaper-service.ts'
 
-/** Stable Cordis plugin name matching `cordis.patch.yml` (`id: dsh-launchpad`). */
-export const name = LAUNCHPAD_NAMESPACE
+/** Stable Cordis plugin name matching `cordis.patch.yml` (`id: dsh-my-desktop`). */
+export const name = MY_DESKTOP_NAMESPACE
 
 export {
   Config,
-  createLaunchpadConfigSchema,
-  DEFAULT_LAUNCHPAD_HOST_CONFIG,
+  createMyDesktopConfigSchema,
+  DEFAULT_MY_DESKTOP_HOST_CONFIG,
   DEFAULT_WALLPAPER_FILENAME,
   createWallpaperService,
   detectImageMime,
@@ -46,7 +46,7 @@ export {
 }
 
 /**
- * Mount the Host service of `@local/dsh-launchpad` onto the Cordis context.
+ * Mount the Host service of `@local/dsh-my-desktop` onto the Cordis context.
  *
  * Uses `requestBody: 'streaming'` so 25 MiB wallpapers bypass configurable host
  * buffered JSON caps and enforce the exact size ceiling streamingly without
@@ -65,7 +65,7 @@ export function apply(ctx: DshHostContext): void {
       () => () => {
         service.dispose()
       },
-      `${LAUNCHPAD_NAMESPACE}: wallpaper-service`,
+      `${MY_DESKTOP_NAMESPACE}: wallpaper-service`,
     )
 
     connCtx.effect(
@@ -76,7 +76,7 @@ export function apply(ctx: DshHostContext): void {
           requestBody: 'streaming',
           fetch: (request) => service.handleRequest(request),
         }),
-      `${LAUNCHPAD_NAMESPACE}: ${WALLPAPER_API_PATH}`,
+      `${MY_DESKTOP_NAMESPACE}: ${WALLPAPER_API_PATH}`,
     )
   })
 }

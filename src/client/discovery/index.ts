@@ -1,5 +1,5 @@
 /**
- * Dual-source plugin discovery exports for `@local/dsh-launchpad`.
+ * Dual-source plugin discovery exports for `@local/dsh-my-desktop`.
  */
 export {
   useDiscoveredApps,

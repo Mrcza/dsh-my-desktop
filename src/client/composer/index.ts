@@ -1,9 +1,9 @@
 /**
- * Barrel exports for Launchpad's bottom iOS Spotlight Pill and native embedded
+ * Barrel exports for MyDesktop's bottom iOS Spotlight Pill and native embedded
  * DSH composer lifecycle.
  */
 export {
-  LAUNCHPAD_SPOTLIGHT_RETAIN_SOURCE,
+  MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE,
   useEmbeddedBlankSession,
   type EmbeddedBlankSessionStatus,
   type UseEmbeddedBlankSessionOptions,
@@ -11,9 +11,9 @@ export {
 } from './useEmbeddedBlankSession.ts'
 
 export {
-  LaunchpadComposerSlot,
+  MyDesktopComposerSlot,
   SpotlightChatPill,
-  type LaunchpadComposerSlotOwnerProps,
+  type MyDesktopComposerSlotOwnerProps,
   type SpotlightChatPillProps,
   type SpotlightDraftInfo,
 } from './SpotlightChatPill.tsx'

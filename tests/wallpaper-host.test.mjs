@@ -1,5 +1,5 @@
 /**
- * Automated test suite for `@local/dsh-launchpad` Host Config schema,
+ * Automated test suite for `@local/dsh-my-desktop` Host Config schema,
  * wallpaper HTTP service, magic-byte validation, atomic persistence,
  * path-traversal defenses, streaming 25 MiB ceiling, and Cordis route lifecycle.
  */
@@ -117,7 +117,7 @@ function createSchemasteryStub() {
 const tempDirs = []
 
 async function makeTempRuntimeDir() {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-launchpad-host-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-my-desktop-host-'))
   tempDirs.push(dir)
   return join(dir, 'runtime')
 }
@@ -129,24 +129,24 @@ afterEach(async () => {
 describe('Host module path resolution', () => {
   it('resolves plugin root cleanly from dist/, src/host/, and root entrypoints', () => {
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/launchpad/dist/host.js'),
-      '/opt/plugins/launchpad',
+      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/dist/host.js'),
+      '/opt/plugins/my-desktop',
     )
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/launchpad/src/host/wallpaper-service.ts'),
-      '/opt/plugins/launchpad',
+      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/src/host/wallpaper-service.ts'),
+      '/opt/plugins/my-desktop',
     )
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/launchpad/index.js'),
-      '/opt/plugins/launchpad',
+      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/index.js'),
+      '/opt/plugins/my-desktop',
     )
     assert.equal(
-      resolveDefaultRuntimeDir('file:///opt/plugins/launchpad/dist/host.js'),
-      '/opt/plugins/launchpad/runtime',
+      resolveDefaultRuntimeDir('file:///opt/plugins/my-desktop/dist/host.js'),
+      '/opt/plugins/my-desktop/runtime',
     )
     assert.equal(
-      resolveDefaultWallpaperPath('file:///opt/plugins/launchpad/dist/host.js'),
-      `/opt/plugins/launchpad/assets/${DEFAULT_WALLPAPER_FILENAME}`,
+      resolveDefaultWallpaperPath('file:///opt/plugins/my-desktop/dist/host.js'),
+      `/opt/plugins/my-desktop/assets/${DEFAULT_WALLPAPER_FILENAME}`,
     )
   })
 })
@@ -639,12 +639,12 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal(defaultGet.headers.get('content-length'), String(defaultBytes.byteLength))
     assert.equal(defaultGet.headers.get('etag'), `"${defaultSha}"`)
     assert.equal(defaultGet.headers.get('cache-control'), 'no-cache')
-    assert.equal(defaultGet.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.equal(defaultGet.headers.get('x-my-desktop-wallpaper-source'), 'default')
     assert.deepEqual(new Uint8Array(await defaultGet.arrayBuffer()), defaultBytes)
 
     const defaultHead = await service.handleRequest(new Request(BASE_URL, { method: 'HEAD' }))
     assert.equal(defaultHead.status, 200)
-    assert.equal(defaultHead.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.equal(defaultHead.headers.get('x-my-desktop-wallpaper-source'), 'default')
     assert.equal(await defaultHead.text(), '')
 
     const default304 = await service.handleRequest(
@@ -662,7 +662,7 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     const customGet = await service.handleRequest(new Request(`${BASE_URL}?v=1`, { method: 'GET' }))
     assert.equal(customGet.status, 200)
     assert.equal(customGet.headers.get('content-type'), 'image/png')
-    assert.equal(customGet.headers.get('x-launchpad-wallpaper-source'), 'custom')
+    assert.equal(customGet.headers.get('x-my-desktop-wallpaper-source'), 'custom')
     assert.deepEqual(new Uint8Array(await customGet.arrayBuffer()), customPng)
 
     // 3. DELETE custom wallpaper -> falls back to bundled default without touching assets/
@@ -672,24 +672,24 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     const restoredGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
     assert.equal(restoredGet.status, 200)
     assert.equal(restoredGet.headers.get('content-type'), 'image/jpeg')
-    assert.equal(restoredGet.headers.get('x-launchpad-wallpaper-source'), 'default')
+    assert.equal(restoredGet.headers.get('x-my-desktop-wallpaper-source'), 'default')
     assert.deepEqual(new Uint8Array(await restoredGet.arrayBuffer()), defaultBytes)
   })
 })
 
 describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecycle', () => {
-  it('exports Config with all 6 volatile fields and mounts/disposes /api/launchpad/wallpaper cleanly', async () => {
-    const stubKey = '__LAUNCHPAD_SCHEMASTERY_STUB__'
+  it('exports Config with all 6 volatile fields and mounts/disposes /api/my-desktop/wallpaper cleanly', async () => {
+    const stubKey = '__MY_DESKTOP_SCHEMASTERY_STUB__'
     globalThis[stubKey] = createSchemasteryStub()
     const hooks = registerHooks({
       resolve(specifier, context, nextResolve) {
         if (specifier === '@deepseek-ai/schemastery') {
-          return { shortCircuit: true, url: 'launchpad-test:schemastery' }
+          return { shortCircuit: true, url: 'my-desktop-test:schemastery' }
         }
         return nextResolve(specifier, context)
       },
       load(url, context, nextLoad) {
-        if (url === 'launchpad-test:schemastery') {
+        if (url === 'my-desktop-test:schemastery') {
           return {
             shortCircuit: true,
             format: 'module',
@@ -702,7 +702,7 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
 
     try {
       const hostMod = await import(`../src/host/index.ts?t=${Date.now()}`)
-      assert.equal(hostMod.name, 'dsh-launchpad')
+      assert.equal(hostMod.name, 'dsh-my-desktop')
 
       const schema = hostMod.Config
       assert.equal(schema.kind, 'object')
@@ -760,7 +760,7 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
 
       hostMod.apply(mockCtx)
       assert.deepEqual(injectedDeps, ['connection'])
-      assert.ok(registeredRoute !== null, 'Expected /api/launchpad/wallpaper route to be registered')
+      assert.ok(registeredRoute !== null, 'Expected /api/my-desktop/wallpaper route to be registered')
       assert.equal(registeredRoute.path, WALLPAPER_API_PATH)
       assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST', 'DELETE'])
       assert.equal(registeredRoute.requestBody, 'streaming')

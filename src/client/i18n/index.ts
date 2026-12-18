@@ -1,5 +1,5 @@
 /**
- * Bilingual locale helpers shared across all `@local/dsh-launchpad` client UI
+ * Bilingual locale helpers shared across all `@local/dsh-my-desktop` client UI
  * subsystems (desktop, widgets, spotlight composer, shortcuts, settings).
  */
 import { useMemo, useSyncExternalStore } from 'react'
@@ -7,19 +7,19 @@ import type { DshLocaleService, TranslateFn } from '../dsh-types.ts'
 import {
   EN_DICTIONARY,
   ZH_DICTIONARY,
-  type LaunchpadLocaleKey,
+  type MyDesktopLocaleKey,
 } from './dictionaries.ts'
 
 export {
   EN_DICTIONARY,
-  LAUNCHPAD_DICTIONARIES,
+  MY_DESKTOP_DICTIONARIES,
   ZH_DICTIONARY,
-  type LaunchpadLocaleKey,
+  type MyDesktopLocaleKey,
 } from './dictionaries.ts'
 
-/** Typed Launchpad translation function accepting any registered locale key. */
-export type LaunchpadTranslateFn = (
-  key: LaunchpadLocaleKey,
+/** Typed MyDesktop translation function accepting any registered locale key. */
+export type MyDesktopTranslateFn = (
+  key: MyDesktopLocaleKey,
   params?: Record<string, string | number>,
 ) => string
 
@@ -44,7 +44,7 @@ export function isChineseLocale(localeId: string | undefined): boolean {
  * Create a local fallback translator when DSH's slot `t` prop is unavailable
  * (e.g., standalone drawers, portals, or unit tests).
  */
-export function createFallbackTranslate(localeId?: string): LaunchpadTranslateFn {
+export function createFallbackTranslate(localeId?: string): MyDesktopTranslateFn {
   const dict: Record<string, string> = isChineseLocale(localeId) ? ZH_DICTIONARY : EN_DICTIONARY
   return (key, params) => {
     const raw = dict[key] ?? EN_DICTIONARY[key] ?? key
@@ -54,12 +54,12 @@ export function createFallbackTranslate(localeId?: string): LaunchpadTranslateFn
 
 /**
  * Wrap an optional DSH slot `t` function so missing keys or absent `t` always
- * resolve cleanly against Launchpad's built-in dictionaries.
+ * resolve cleanly against MyDesktop's built-in dictionaries.
  */
-export function createLaunchpadTranslator(
+export function createMyDesktopTranslator(
   slotT: TranslateFn | undefined,
   localeId?: string,
-): LaunchpadTranslateFn {
+): MyDesktopTranslateFn {
   const fallback = createFallbackTranslate(localeId)
   if (!slotT) return fallback
   return (key, params) => {
@@ -75,10 +75,10 @@ export function createLaunchpadTranslator(
  * React hook subscribing to `ctx.locale` and returning `{ localeId, isZh, t }`.
  * Re-renders whenever the user switches DSH language in Settings.
  */
-export function useLaunchpadLocale(
+export function useMyDesktopLocale(
   localeService: DshLocaleService | undefined,
   slotT?: TranslateFn,
-): { readonly localeId: string; readonly isZh: boolean; readonly t: LaunchpadTranslateFn } {
+): { readonly localeId: string; readonly isZh: boolean; readonly t: MyDesktopTranslateFn } {
   const snapshot = useSyncExternalStore(
     (onStoreChange) => (localeService ? localeService.subscribe(onStoreChange) : () => {}),
     () => localeService?.getSnapshot().active ?? (typeof navigator !== 'undefined' ? navigator.language : 'en'),
@@ -86,7 +86,7 @@ export function useLaunchpadLocale(
   )
   const isZh = isChineseLocale(snapshot)
   const t = useMemo(
-    () => createLaunchpadTranslator(slotT, snapshot),
+    () => createMyDesktopTranslator(slotT, snapshot),
     [slotT, snapshot],
   )
   return { localeId: snapshot, isZh, t }

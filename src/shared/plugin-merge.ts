@@ -1,9 +1,9 @@
 /**
  * Pure dual-source plugin discovery merger and layout reconciliation engine
- * for `@local/dsh-launchpad`.
+ * for `@local/dsh-my-desktop`.
  *
  * Classifies plugins into three deterministic categories:
- * - Class A: Registered in `sidebar.panellist` (excluding `launchpad`), visible by default.
+ * - Class A: Registered in `sidebar.panellist` (excluding `my-desktop`), visible by default.
  * - Class B: Enabled bundle with config/settings UI or client module not in A, visible by default.
  * - Class C: Pure background/backend enabled bundle, hidden by default unless opted in.
  */
@@ -11,7 +11,7 @@
 import {
   CANONICAL_GRID_COLS,
   CANONICAL_GRID_ROWS,
-  LAUNCHPAD_PANEL_ID,
+  MY_DESKTOP_PANEL_ID,
 } from './types.ts'
 import type {
   AppCategory,
@@ -37,7 +37,7 @@ export const DEFAULT_VISIBILITY_CONFIG: VisibilityConfig = {
   shownBackgroundIds: [],
 }
 
-const DEFAULT_EXCLUDED_PACKAGES: readonly string[] = ['@local/dsh-launchpad']
+const DEFAULT_EXCLUDED_PACKAGES: readonly string[] = ['@local/dsh-my-desktop']
 
 /**
  * Construct the canonical Class A desktop item ID for a sidebar panel.
@@ -136,14 +136,14 @@ export function classifyPluginSource(
  *
  * @param panels - Live entries collected from `sidebar.panellist`.
  * @param bundles - Bundle metadata collected from `pluginManager.listBundles()`.
- * @param excludePanelIds - Panel IDs excluded from the desktop (defaults to `['launchpad']`).
- * @param excludePackageNames - Package names excluded from the desktop (defaults to `['@local/dsh-launchpad']`).
+ * @param excludePanelIds - Panel IDs excluded from the desktop (defaults to `['my-desktop']`).
+ * @param excludePackageNames - Package names excluded from the desktop (defaults to `['@local/dsh-my-desktop']`).
  * @returns Deterministically ordered list of discovered desktop apps.
  */
 export function mergePluginSources(
   panels: readonly SidebarPanelSource[],
   bundles: readonly BundleSource[],
-  excludePanelIds: readonly string[] = [LAUNCHPAD_PANEL_ID],
+  excludePanelIds: readonly string[] = [MY_DESKTOP_PANEL_ID],
   excludePackageNames: readonly string[] = DEFAULT_EXCLUDED_PACKAGES,
 ): DiscoveredApp[] {
   const excludedPanels = new Set(excludePanelIds)
@@ -446,7 +446,7 @@ export function getVisibleApps(
  * @param savedLayout - Persisted canonical layout.
  * @param discoveredApps - Live merged apps from `mergePluginSources`.
  * @param visibility - User visibility preferences.
- * @param registeredWidgetIds - Optional set/list of live `launchpad.widget` IDs; when supplied, widgets not in this set are pruned.
+ * @param registeredWidgetIds - Optional set/list of live `my-desktop.widget` IDs; when supplied, widgets not in this set are pruned.
  * @param cols - Canonical column count (defaults to `5`).
  * @param rows - Canonical row count (defaults to `4`).
  * @returns Reconciled `DesktopLayoutV1`.

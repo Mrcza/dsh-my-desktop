@@ -1,12 +1,12 @@
 /**
- * Built-in boutique Workspace Pulse dashboard widget (`launchpad:workspace-pulse`).
+ * Built-in boutique Workspace Pulse dashboard widget (`my-desktop:workspace-pulse`).
  *
  * Covers `2x1`, `2x2`, `3x2`, `4x2`, and `4x3` (exercising the full large-dashboard
  * grid size!) showing active workspaces, live running session count, installed
  * plugin/app count, quick-launch workspace pills, and a New Chat CTA.
  */
 import React, { useMemo } from 'react'
-import type { LaunchpadWidgetMeta, LaunchpadWidgetOwnerProps } from '../../shared/types.ts'
+import type { MyDesktopWidgetMeta, MyDesktopWidgetOwnerProps } from '../../shared/types.ts'
 import type {
   DshGlobalStandardProps,
   DshLayoutService,
@@ -16,13 +16,13 @@ import type {
   DshWorkspaceSnapshot,
   TranslateFn,
 } from '../dsh-types.ts'
-import { useLaunchpadLocale, type LaunchpadTranslateFn } from '../i18n/index.ts'
+import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
 import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
 
-export const WORKSPACE_PULSE_WIDGET_ID = 'launchpad:workspace-pulse' as const
+export const WORKSPACE_PULSE_WIDGET_ID = 'my-desktop:workspace-pulse' as const
 
 export interface BuiltinWorkspacePulseWidgetProps
-  extends LaunchpadWidgetOwnerProps,
+  extends MyDesktopWidgetOwnerProps,
     DshGlobalStandardProps {
   readonly t?: TranslateFn
   readonly localeService?: DshLocaleService
@@ -57,12 +57,12 @@ function basenameOfPath(path: string): string {
 }
 
 /**
- * Create the metadata registration object for `launchpad:workspace-pulse`.
+ * Create the metadata registration object for `my-desktop:workspace-pulse`.
  */
-export function createWorkspacePulseWidgetMeta(t: LaunchpadTranslateFn): LaunchpadWidgetMeta {
+export function createWorkspacePulseWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: WORKSPACE_PULSE_WIDGET_ID,
-    pluginName: '@local/dsh-launchpad',
+    pluginName: '@local/dsh-my-desktop',
     title: () => t('widget.pulse.title'),
     description: () => t('widget.pulse.description'),
     sizes: ['2x1', '2x2', '3x2', '4x2', '4x3'],
@@ -94,7 +94,7 @@ export function WorkspacePulseWidget({
   getInstalledAppCount,
   onStartNewChat,
 }: BuiltinWorkspacePulseWidgetProps): React.ReactElement {
-  const { t, localeId } = useLaunchpadLocale(localeService, slotT)
+  const { t, localeId } = useMyDesktopLocale(localeService, slotT)
   const useSessionsHook = useSessions ?? useFallbackSessions
   const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
   const sessionsState = useSessionsHook((s) => s)

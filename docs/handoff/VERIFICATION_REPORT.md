@@ -1,8 +1,8 @@
-# `@local/dsh-launchpad` — Verification Report & Evidence Ledger
+# `@local/dsh-my-desktop` — Verification Report & Evidence Ledger
 
 > **Status:** `PASS — DELIVERABLE` — final closing round
 > **Verified At:** `2026-12-17 22:23` (Asia/Shanghai; Node `v26.13.1`, pnpm `11.28.5`, DSH Web `0.3.0-rc.4-0b7b58b`, Playwright Chromium `1217`)
-> **Baseline checkpoint:** `510635f` `feat(launchpad): 提交应用桌面插件初稿` (117 files; only `plugins/launchpad` + `launchpad-handoff`)
+> **Baseline checkpoint:** `510635f` `feat(my-desktop): 提交应用桌面插件初稿` (117 files; only `plugins/my-desktop` + `my-desktop-handoff`)
 > **Fix commits:** `da94d32` → `21aa75c` → `b6fbb5b` → `7d89d26` → `bc37bc3` → `0cfc74d` (E2E evidence) → docs commit
 > **Strict policy:** every count, ratio, screenshot and command result below comes from an executed run. Earlier `rc.2 / 71/71` statements are historical only and are superseded by this report.
 
@@ -17,7 +17,7 @@
 | esbuild bundles | `pnpm run build` | **PASS** | `dist/host.js` 24,651 B; `dist/client.js` 535,307 B (+ source maps) |
 | Host repo cleanliness | `git -C /Users/brucechen/Desktop/deepseek-harness status --short` | **PASS** | 0 lines |
 | `plugins/ai-reader` isolation | `git status --porcelain -- plugins/ai-reader` | **PASS** | unchanged 77 entries, never staged / stashed / reset / checked out |
-| Runtime storage | `ls plugins/launchpad/runtime` | **PASS** | empty after final E2E (wallpaper removed by scenario h6) |
+| Runtime storage | `ls plugins/my-desktop/runtime` | **PASS** | empty after final E2E (wallpaper removed by scenario h6) |
 | Real-browser E2E | `node docs/handoff/run-browser-e2e.mjs` | **PASS** | **92/92 checks**, **0 unexpected console errors** (+4 expected from the deliberate widget-crash test), **0 page errors**, **0 failed requests**, exit 0 |
 | Current web profile | `pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-my-desktop` | **INSTALLED** | see §7; 3090 listener PID unchanged (92412) |
 
@@ -60,9 +60,9 @@ Every item below has a unit test or a real-browser regression.
 ### 2.3 E2E harness alignment with rc.4
 
 - **`shot()` now waits for visual stability**: `document.fonts.ready` (bounded), all running document animations (bounded 600 ms) and an extra 450 ms calm window before `page.screenshot()`. The old "visible → immediate capture" could catch 220–260 ms entry transitions (which previously looked transparent).
-- **`b2-class-b-opens-plugin-destination`** was rewritten against the real rc.4 destination. rc.4 changed the plugin-manager copy and no longer resolves `@deepseek-ai/dsh-base` into a package detail (`detailName: null`); `openBundle()` opens the real Plugins panel. The check now requires: Launchpad unmounted, `[data-plugin-panel]`, `[data-plugin-bar]`, header title `插件` (or Plugins), and `已安装`/`installed` copy. Final detail: `{lpGone:true, panel:true, headerBar:true, title:"插件", detailName:null}`.
+- **`b2-class-b-opens-plugin-destination`** was rewritten against the real rc.4 destination. rc.4 changed the plugin-manager copy and no longer resolves `@deepseek-ai/dsh-base` into a package detail (`detailName: null`); `openBundle()` opens the real Plugins panel. The check now requires: MyDesktop unmounted, `[data-plugin-panel]`, `[data-plugin-bar]`, header title `插件` (or Plugins), and `已安装`/`installed` copy. Final detail: `{lpGone:true, panel:true, headerBar:true, title:"插件", detailName:null}`.
 - Baseline rerun on rc.4 confirmed **70/71** with only this stale assertion failing; after the fix the suite was extended to 92 checks.
-- The crash-injection test produces **4 expected console errors** (matched by the explicit `E2E_INJECTED_CLOCK_CRASH` / `[dsh-launchpad] widget "launchpad:clock" crashed` patterns). They are recorded as `expectedConsoleErrors`; `unexpectedConsoleErrors`, page errors and failed requests must all be zero. Exit code now also fails on any failed request.
+- The crash-injection test produces **4 expected console errors** (matched by the explicit `E2E_INJECTED_CLOCK_CRASH` / `[dsh-my-desktop] widget "my-desktop:clock" crashed` patterns). They are recorded as `expectedConsoleErrors`; `unexpectedConsoleErrors`, page errors and failed requests must all be zero. Exit code now also fails on any failed request.
 - Reloads are preceded by `prepareReload()` (`waitForLoadState('networkidle')` + calm window) to avoid aborting an in-flight `POST /api/credentials/describe` probe; final run has 0 failed requests.
 - Fixed noisy drag targets: `c1-drag-reorder` now drops onto an empty cell (dropping onto another app's centre is a merge intent and commits nothing before the 350 ms dwell).
 
@@ -89,7 +89,7 @@ Every item below has a unit test or a real-browser regression.
 | `v` | widget overflow, settings drawer viewport/focus restore, manager modal viewport, clock size fit, unified date format, clock-seconds/menu gap, ⋯ 44 px, touch-action, workspace name, light/dark AA contrast (`v1–v6`, `v4a–v4e`) |
 | `w` | deliberate widget throw → fallback → Retry recovery → second throw → Remove → undo → reload recovery (`w1–w5`) |
 | `k` | layout persistence across reload |
-| `j` | CLI uninstall → restart → native sidebar restored, zero launchpad styles/entries/roots |
+| `j` | CLI uninstall → restart → native sidebar restored, zero my-desktop styles/entries/roots |
 
 **Key numbers:** `v4b` seconds right 702 / ⋯ face left 714 (no overlap); `v4c` button 44×44; `v4d` card `touch-action:none`, button `manipulation`; `a3c` 3/3 distinct icons; `h7` light min 4.72 (会话 label); `h8` dark min 5.73 (工作区 label); `w1–w5` all pass (fallback text `小组件加载异常` + title + Retry/Remove); `b2` detail `{lpGone:true,panel:true,headerBar:true,title:"插件"}`.
 
@@ -108,13 +108,13 @@ All PNGs were freshly regenerated by the final run after the `shot()` settle gat
 ## 5. Honest Limitations / Residual Risk
 
 1. **Chromium headless only.** The suite runs macOS Chromium 1217 headless (1440×900 down to 640×820). Physical iPadOS Safari / touch / pen hardware was not tested; `touch-action` is verified via computed styles and the drag engine via mouse Pointer Events. The 0 ms post-pointerup click-suppression disarm relies on the browser dispatching the trailing click in the same input turn (verified in Chromium; not hardware-verified).
-2. **Deliberate widget crash is injected** by temporarily replacing `Date.prototype.getHours` so the clock render throws; the 4 resulting console errors are explicitly expected and matched, then filtered. DSH's SlotErrorBoundary permanently abdicates the crashed slot entry for its lifetime; Retry falls back to rendering the component directly inside Launchpad's boundary (verified `w2`), and reload re-registers the slot (verified `w5`). No page errors occurred.
+2. **Deliberate widget crash is injected** by temporarily replacing `Date.prototype.getHours` so the clock render throws; the 4 resulting console errors are explicitly expected and matched, then filtered. DSH's SlotErrorBoundary permanently abdicates the crashed slot entry for its lifetime; Retry falls back to rendering the component directly inside MyDesktop's boundary (verified `w2`), and reload re-registers the slot (verified `w5`). No page errors occurred.
 3. **Shortcut rollback edge cases.** If a compensating shortcut edit itself fails, the failure is reported via `rollbackFailures` + `console.warn` and the ledger is restored to its pre-call value (so that one command can stay unbound without a ledger entry). Dispose restoration is fire-and-forget (best-effort) and may not flush a late ledger update after plugin unload. These are documented trade-offs, not observed in tests.
 4. **Contrast audit method.** `h7`/`h8` use real screenshot pixels with a luminance-quantile background estimate (25% for dark text, 75% for light text) on one synthetic saturated wallpaper; they are a conservative regression guard, not a full axe/WCAG audit from an external tool. Normal light/dark computed-style audits `v5`/`v6` still pass.
 5. **Story semantics.** On rc.4, clicking `bundle:@deepseek-ai/dsh-base` opens the Plugins panel list (no `[data-plugin-detail]` detail resolves for this built-in bundle); `b2` asserts that real destination. If a future rc.5 restores a detail view, the assertion accepts either detail name or installed-list copy.
 6. **Folder raw-index** is covered by unit tests with unresolved children; the E2E folder reorder uses fully resolved children. The direct drag-to-blank click regression is covered in E2E `c1b`.
 7. **Current web profile** contains many unrelated plugins (e.g. `dsh-better-sidebar`). The isolated rc.4 E2E uses only the base bundles; integration with the full current profile was verified at the CLI/profile level and will render after the user refreshes/restarts (see §7). I did not terminate the running 3090 process.
-8. **Host method union**: `/api/launchpad/wallpaper` uses `DELETE`; DSH runtime accepts it (live E2E `h6` passes) but the public TS union omits `DELETE` (watchlist item 8 in `NEXT_STEPS.md`).
+8. **Host method union**: `/api/my-desktop/wallpaper` uses `DELETE`; DSH runtime accepts it (live E2E `h6` passes) but the public TS union omits `DELETE` (watchlist item 8 in `NEXT_STEPS.md`).
 
 ---
 
@@ -132,10 +132,10 @@ Exit 0 requires: 92/92 browser checks, zero **unexpected** console errors (the 4
 
 ## 7. Current Web Profile — Installed, Rollback Verified
 
-- **Before:** `~/.dsh/profiles/web/package.json`, `cordis.patch.yml`, `cordis.yml`, `pnpm-lock.yaml` contained 0 occurrences of `dsh-launchpad`.
-- **Install:** `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-my-desktop` → added `@local/dsh-launchpad` (`link:`) to dependencies and to `dsh.profile.bundles`.
-- **Rollback test:** `pnpm dsh plugin --profile web remove @local/dsh-launchpad` → `package.json` was **byte-identical** to the pre-install snapshot (`diff` empty), 0 occurrences in the profile files, sidebar uninstall E2E `j1/j2` confirms zero residual styles/entries/roots. pnpm leaves a stale symlink `node_modules/@local/dsh-launchpad` after removal (not referenced by package.json/lockfile; harmless; `pnpm prune` would clear it).
-- **Final state:** plugin re-added via the same command; `package.json` has `"@local/dsh-launchpad": "link:/Users/brucechen/dsh-my-desktop"` and lists it in `dsh.profile.bundles`. The running 3090 listener stayed PID 92412 throughout — the running process was not restarted or killed.
-- **User action needed:** refresh `http://127.0.0.1:3090`. If the sidebar does not show the「桌面 / Launchpad」entry after refresh, restart the DSH Web process that owns port 3090 and reload the page. (Its startup profile is now the installed web profile.)
+- **Before:** `~/.dsh/profiles/web/package.json`, `cordis.patch.yml`, `cordis.yml`, `pnpm-lock.yaml` contained 0 occurrences of `dsh-my-desktop`.
+- **Install:** `cd /Users/brucechen/Desktop/deepseek-harness && pnpm dsh plugin --profile web add link:/Users/brucechen/dsh-my-desktop` → added `@local/dsh-my-desktop` (`link:`) to dependencies and to `dsh.profile.bundles`.
+- **Rollback test:** `pnpm dsh plugin --profile web remove @local/dsh-my-desktop` → `package.json` was **byte-identical** to the pre-install snapshot (`diff` empty), 0 occurrences in the profile files, sidebar uninstall E2E `j1/j2` confirms zero residual styles/entries/roots. pnpm leaves a stale symlink `node_modules/@local/dsh-my-desktop` after removal (not referenced by package.json/lockfile; harmless; `pnpm prune` would clear it).
+- **Final state:** plugin re-added via the same command; `package.json` has `"@local/dsh-my-desktop": "link:/Users/brucechen/dsh-my-desktop"` and lists it in `dsh.profile.bundles`. The running 3090 listener stayed PID 92412 throughout — the running process was not restarted or killed.
+- **User action needed:** refresh `http://127.0.0.1:3090`. If the sidebar does not show the「桌面 / MyDesktop」entry after refresh, restart the DSH Web process that owns port 3090 and reload the page. (Its startup profile is now the installed web profile.)
 
-**Unrelated warning observed during install (pre-existing):** `@deepseek-ai/dsh-feishu@0.3.0-rc.2` is incompatible with DSH 0.3.0-rc.4 and stays denied until an exemption is granted. This is not caused by Launchpad.
+**Unrelated warning observed during install (pre-existing):** `@deepseek-ai/dsh-feishu@0.3.0-rc.2` is incompatible with DSH 0.3.0-rc.4 and stays denied until an exemption is granted. This is not caused by MyDesktop.

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-launchpad — Modals, Folder Modal, Context Menu, Drawers,
+   @local/dsh-my-desktop — Modals, Folder Modal, Context Menu, Drawers,
    Widget Gallery, Settings Section, Wallpaper Controls, Shortcut Recorder &
    Desktop Manager Modal
    ========================================================================== */
@@ -16,6 +16,7 @@
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   display: flex;
+  -webkit-app-region: no-drag;
   animation: dsh-lp-fade-in 160ms ease;
 }
 
@@ -269,6 +270,7 @@
   box-shadow: var(--lp-glass-specular), var(--lp-shadow-lg);
   backdrop-filter: blur(28px) saturate(185%);
   -webkit-backdrop-filter: blur(28px) saturate(185%);
+  -webkit-app-region: no-drag;
   animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);
   transform-origin: top left;
 }
@@ -1277,6 +1279,7 @@
   color: var(--lp-ink-primary);
   font-size: 13px;
   font-weight: 500;
+  -webkit-app-region: no-drag;
   animation: dsh-lp-modal-in 180ms var(--lp-ease-spring);
 }
 
@@ -1352,6 +1355,9 @@
 .dsh-lp-manager-reset {
   padding-top: 12px;
   border-top: 1px solid var(--lp-glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .dsh-lp-manager-reset-row {
