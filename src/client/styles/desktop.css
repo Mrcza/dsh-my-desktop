@@ -769,16 +769,22 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   pointer-events: none;
 }
 
-.dsh-lp-root[data-compact='true'] .dsh-lp-footer {
-  gap: 10px;
-  padding: 8px 16px 18px;
+.dsh-lp-page-dots-slot {
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .dsh-lp-page-dots {
   display: inline-flex;
   align-items: center;
   gap: 0;
+  height: 32px;
   padding: 3px 8px;
+  box-sizing: border-box;
   border-radius: var(--lp-radius-pill);
   corner-shape: round;
   background: var(--lp-glass-bg);

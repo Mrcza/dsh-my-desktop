@@ -1224,29 +1224,34 @@ export function MyDesktopView({
 
       {/* Bottom fixed stack: Page Dots + Spotlight Chat Pill */}
       <footer className="dsh-lp-footer">
-        {pageCount > 1 && (
-          <div
-            className="dsh-lp-page-dots"
-            role="tablist"
-            aria-label={t('desktop.page.dotsAria')}
-          >
-            {projectedPages.map((projectedPage, index) => (
-              <button
-                key={projectedPage.key}
-                type="button"
-                role="tab"
-                className="dsh-lp-page-dot"
-                aria-selected={index === safePageIndex}
-                aria-controls={`dsh-lp-page-${projectedPage.key}`}
-                tabIndex={index === safePageIndex ? 0 : -1}
-                aria-label={t('desktop.page.label', { n: index + 1 })}
-                onClick={() => {
-                  goToDisplayPage(index)
-                }}
-              />
-            ))}
-          </div>
-        )}
+        <div
+          className="dsh-lp-page-dots-slot"
+          aria-hidden={pageCount <= 1 ? 'true' : undefined}
+        >
+          {pageCount > 1 && (
+            <div
+              className="dsh-lp-page-dots"
+              role="tablist"
+              aria-label={t('desktop.page.dotsAria')}
+            >
+              {projectedPages.map((projectedPage, index) => (
+                <button
+                  key={projectedPage.key}
+                  type="button"
+                  role="tab"
+                  className="dsh-lp-page-dot"
+                  aria-selected={index === safePageIndex}
+                  aria-controls={`dsh-lp-page-${projectedPage.key}`}
+                  tabIndex={index === safePageIndex ? 0 : -1}
+                  aria-label={t('desktop.page.label', { n: index + 1 })}
+                  onClick={() => {
+                    goToDisplayPage(index)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
 
         {renderSpotlight && (
           <div className="dsh-lp-spotlight-slot">

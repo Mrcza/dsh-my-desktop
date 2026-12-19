@@ -371,8 +371,16 @@ test('iPadOS icon label typography, wallpaper shadow, and footer/Spotlight verti
   const footerBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-footer \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(footerBlock, /gap:\s*14px;/u)
   assert.match(footerBlock, /padding:\s*10px 20px 24px;/u)
+  assert.doesNotMatch(desktopCss, /\.dsh-lp-root\[data-compact='true'\]\s+\.dsh-lp-footer\b/u)
+
+  const dotsSlotBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-page-dots-slot \{([^}]*)\}/u)?.[1] ?? ''
+  assert.match(dotsSlotBlock, /height:\s*32px;/u)
 
   const dockBlock = spotlightCss.match(/(?:^|\n)\.dsh-lp-spotlight-dock \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(dockBlock, /padding:\s*0 16px;/u)
+
+  const pillBlock = spotlightCss.match(/(?:^|\n)\.dsh-lp-spotlight-pill \{([^}]*)\}/u)?.[1] ?? ''
+  assert.match(pillBlock, /width:\s*min\(420px,\s*100%\);/u)
+  assert.match(pillBlock, /height:\s*44px;/u)
 })
 
