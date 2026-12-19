@@ -3,19 +3,21 @@
  *
  * Renders one placed `WidgetDesktopItem` via DSH's `my-desktop.widget` list slot,
  * wraps it in a per-instance `WidgetErrorBoundary` (with crash & retry state
- * strictly isolated by `item.itemId`), forwards `t` on direct retry/fallback
- * mounts, and provides a context menu for resizing, per-widget style options
- * (such as Clock Digital/Analog dial), and removal.
+ * strictly isolated by `item.itemId`), forwards `t`, `isPreview: false`,
+ * sanitized `config`, and `updateConfig` to the widget, and provides a context
+ * menu for resizing, generic Protocol v2 declarative settings, opening the
+ * owning plugin, and removal.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  CLOCK_STYLES,
   MY_DESKTOP_WIDGET_SLOT,
   WIDGET_SIZE_SPANS,
-  type ClockStyle,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
+  type ResolvedWidgetSettingField,
+  type WidgetConfigPatch,
+  type WidgetConfigValue,
   type WidgetDesktopItem,
   type WidgetSize,
 } from '../../shared/types.ts'
@@ -27,10 +29,8 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
-import { CLOCK_WIDGET_ID } from './ClockWidget.tsx'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
-import { resolveClockStyle } from './widget-helpers.ts'
-import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
+import { resolveWidgetConfig, type MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetCardProps {
   readonly item: WidgetDesktopItem
@@ -48,10 +48,7 @@ export interface WidgetCardProps {
   readonly getLayout?: () => DshLayoutService | undefined
   readonly getPluginNavigation?: () => DshPluginNavigationService | undefined
   readonly onResize: (itemId: string, size: WidgetSize) => void
-  readonly onUpdateConfig?: (
-    itemId: string,
-    patch: Readonly<Record<string, string | number | boolean | null | undefined>>,
-  ) => void
+  readonly onUpdateConfig?: (itemId: string, patch: WidgetConfigPatch) => void
   readonly onRemove: (itemId: string) => void
   /** Optional pointerdown hook forwarded from `DesktopGrid` drag engine. */
   readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
@@ -118,6 +115,142 @@ function MissingWidgetCard({
       </div>
     </div>
   )
+}
+
+/**
+ * Generic Protocol v2 declarative setting control rendered inside the widget `⋯` menu.
+ */
+function WidgetMenuSettingField({
+  field,
+  value,
+  onChange,
+}: {
+  readonly field: ResolvedWidgetSettingField
+  readonly value: WidgetConfigValue
+  readonly onChange: (next: WidgetConfigValue) => void
+}): React.ReactElement {
+  switch (field.type) {
+    case 'segmented': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <div className="dsh-lp-widget-menu-setting-block">
+          <div className="dsh-lp-widget-menu-section-title">{field.label}</div>
+          <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={field.label}>
+            {field.options.map((opt) => {
+              const active = opt.value === current
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    if (!active) {
+                      onChange(opt.value)
+                    }
+                  }}
+                >
+                  <span>{opt.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    case 'select': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-widget-menu-setting-row">
+          <span className="dsh-lp-widget-menu-setting-label">{field.label}</span>
+          <select
+            className="dsh-lp-widget-menu-select"
+            value={current}
+            aria-label={field.label}
+            onChange={(event) => {
+              onChange(event.target.value)
+            }}
+          >
+            {field.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+
+    case 'toggle': {
+      const checked = typeof value === 'boolean' ? value : field.defaultValue
+      return (
+        <div className="dsh-lp-widget-menu-setting-row">
+          <span className="dsh-lp-widget-menu-setting-label">{field.label}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={field.label}
+            className={`dsh-lp-widget-menu-switch${checked ? ' is-checked' : ''}`}
+            onClick={() => {
+              onChange(!checked)
+            }}
+          >
+            <span className="dsh-lp-widget-menu-switch-thumb" aria-hidden="true" />
+          </button>
+        </div>
+      )
+    }
+
+    case 'number': {
+      const current = typeof value === 'number' && Number.isFinite(value) ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-widget-menu-setting-row">
+          <span className="dsh-lp-widget-menu-setting-label">{field.label}</span>
+          <span className="dsh-lp-widget-menu-number-wrap">
+            <input
+              type="number"
+              className="dsh-lp-widget-menu-input is-number"
+              aria-label={field.label}
+              value={current}
+              min={field.min}
+              max={field.max}
+              step={field.step}
+              onChange={(event) => {
+                const parsed = Number(event.target.value)
+                if (Number.isFinite(parsed)) {
+                  onChange(parsed)
+                }
+              }}
+            />
+            {field.unit && <span className="dsh-lp-widget-menu-unit">{field.unit}</span>}
+          </span>
+        </label>
+      )
+    }
+
+    case 'text': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-widget-menu-setting-block is-text">
+          <span className="dsh-lp-widget-menu-section-title">{field.label}</span>
+          <input
+            type="text"
+            className="dsh-lp-widget-menu-input"
+            aria-label={field.label}
+            value={current}
+            maxLength={field.maxLength}
+            placeholder={field.placeholder}
+            onChange={(event) => {
+              onChange(event.target.value.slice(0, field.maxLength))
+            }}
+          />
+        </label>
+      )
+    }
+  }
 }
 
 /**
@@ -189,6 +322,19 @@ function WidgetCardInner({
     meta?.panelId || (meta?.pluginName && meta.pluginName !== '@local/dsh-my-desktop'),
   )
 
+  const effectiveConfig = useMemo(
+    () => resolveWidgetConfig(meta, item.config),
+    [meta, item.config],
+  )
+  const hasEffectiveConfig = Object.keys(effectiveConfig).length > 0
+
+  const handleUpdateConfig = useCallback(
+    (patch: WidgetConfigPatch): void => {
+      onUpdateConfig?.(item.itemId, patch)
+    },
+    [onUpdateConfig, item.itemId],
+  )
+
   const ownerProps = useMemo<MyDesktopWidgetOwnerProps>(
     () => ({
       itemId: item.itemId,
@@ -196,10 +342,23 @@ function WidgetCardInner({
       cols,
       rows,
       colorScheme,
-      ...(item.config ? { config: item.config } : {}),
+      isPreview: false,
+      ...(hasEffectiveConfig ? { config: effectiveConfig } : {}),
+      ...(onUpdateConfig ? { updateConfig: handleUpdateConfig } : {}),
       openApp,
     }),
-    [item.itemId, item.size, item.config, cols, rows, colorScheme, openApp],
+    [
+      item.itemId,
+      item.size,
+      cols,
+      rows,
+      colorScheme,
+      hasEffectiveConfig,
+      effectiveConfig,
+      onUpdateConfig,
+      handleUpdateConfig,
+      openApp,
+    ],
   )
 
   const handleRetry = useCallback((): void => {
@@ -217,17 +376,19 @@ function WidgetCardInner({
     onRemove(item.itemId)
   }, [onRemove, item.itemId])
 
-  const isClockWidget = item.widgetId === CLOCK_WIDGET_ID
-  const activeClockStyle: ClockStyle = resolveClockStyle(item.config)
+  const settingFields = meta?.settings ?? []
+  const hasDeclarativeSettings = settingFields.length > 0 && onUpdateConfig !== undefined
 
   const openMenuAt = useCallback(
     (clientX: number, clientY: number): void => {
       if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
         menuReturnFocusRef.current = document.activeElement
       }
-      setMenuPos(clampMenuCoords(clientX, clientY, 224, isClockWidget ? 308 : 240))
+      const menuWidth = hasDeclarativeSettings ? 248 : 224
+      const estimatedHeight = Math.min(480, 232 + settingFields.length * 56)
+      setMenuPos(clampMenuCoords(clientX, clientY, menuWidth, estimatedHeight))
     },
-    [isClockWidget],
+    [hasDeclarativeSettings, settingFields.length],
   )
 
   const handleContextMenu = useCallback(
@@ -244,9 +405,10 @@ function WidgetCardInner({
       event.preventDefault()
       event.stopPropagation()
       const rect = event.currentTarget.getBoundingClientRect()
-      openMenuAt(rect.right - 216, rect.bottom + 6)
+      const menuWidth = hasDeclarativeSettings ? 240 : 216
+      openMenuAt(rect.right - menuWidth, rect.bottom + 6)
     },
-    [openMenuAt],
+    [openMenuAt, hasDeclarativeSettings],
   )
 
   useEffect(() => {
@@ -334,7 +496,9 @@ function WidgetCardInner({
               cols: ownerProps.cols,
               rows: ownerProps.rows,
               colorScheme: ownerProps.colorScheme,
+              isPreview: false,
               ...(ownerProps.config ? { config: ownerProps.config } : {}),
+              ...(ownerProps.updateConfig ? { updateConfig: ownerProps.updateConfig } : {}),
               openApp: ownerProps.openApp,
             },
             {
@@ -431,7 +595,7 @@ function WidgetCardInner({
             />
             <div
               ref={menuRef}
-              className="dsh-lp-widget-menu"
+              className={`dsh-lp-widget-menu${hasDeclarativeSettings ? ' has-settings' : ''}`}
               role="menu"
               aria-label={widgetTitle}
               data-color-scheme={colorScheme}
@@ -465,39 +629,20 @@ function WidgetCardInner({
                 })}
               </div>
 
-              {isClockWidget && onUpdateConfig && (
+              {hasDeclarativeSettings && (
                 <>
                   <div className="dsh-lp-widget-menu-divider" role="separator" />
-                  <div className="dsh-lp-widget-menu-section-title">{t('widget.clock.styleLabel')}</div>
-                  <div
-                    className="dsh-lp-widget-menu-sizes"
-                    role="group"
-                    aria-label={t('widget.clock.styleLabel')}
-                  >
-                    {CLOCK_STYLES.map((candidate) => {
-                      const active = candidate === activeClockStyle
-                      return (
-                        <button
-                          key={candidate}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={active}
-                          className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
-                          onClick={() => {
-                            setMenuPos(null)
-                            if (!active) {
-                              onUpdateConfig(item.itemId, { clockStyle: candidate })
-                            }
-                          }}
-                        >
-                          <span>
-                            {candidate === 'analog'
-                              ? t('widget.clock.styleAnalog')
-                              : t('widget.clock.styleDigital')}
-                          </span>
-                        </button>
-                      )
-                    })}
+                  <div className="dsh-lp-widget-menu-settings">
+                    {settingFields.map((field) => (
+                      <WidgetMenuSettingField
+                        key={field.key}
+                        field={field}
+                        value={effectiveConfig[field.key] ?? field.defaultValue}
+                        onChange={(nextValue) => {
+                          handleUpdateConfig({ [field.key]: nextValue })
+                        }}
+                      />
+                    ))}
                   </div>
                 </>
               )}

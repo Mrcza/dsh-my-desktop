@@ -39,7 +39,11 @@ import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 export const ECOSYS_CSS: string = MY_DESKTOP_STYLE_MODULES.widgets
 
 export {
+  MAX_WIDGET_SETTINGS_FIELDS,
+  MAX_WIDGET_TEXT_LENGTH,
   createMyDesktopWidgetRegistry,
+  resolveWidgetConfig,
+  sanitizeWidgetSettings,
   type MyDesktopWidgetRegistryHandle,
   type WidgetSlotCrashRecord,
 } from './widget-registry.ts'

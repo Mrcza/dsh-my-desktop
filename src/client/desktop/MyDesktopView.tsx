@@ -95,6 +95,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly open: boolean
     readonly onClose: () => void
     readonly currentPageIndex: number
+    readonly discoveredApps: readonly DiscoveredApp[]
     readonly colorScheme: 'light' | 'dark'
     readonly glassStyle: GlassStylePreset
   }) => React.ReactNode
@@ -1777,6 +1778,7 @@ export function MyDesktopView({
           setGalleryOpen(false)
         },
         currentPageIndex: activeCanonicalPageIndex,
+        discoveredApps,
         colorScheme,
         glassStyle,
       })}

@@ -4,33 +4,35 @@
  * Mounts via `createPortal(..., document.body)` so `.dsh-lp-root`'s
  * `isolation: isolate` never clips it, dismisses cleanly on backdrop
  * `onPointerDown` (`target === currentTarget`), supports full keyboard
- * ArrowLeft / ArrowRight navigation across size chips, and renders a
- * proportionally scaled, safely isolated live visual preview of every widget
- * at the currently selected size (plus Digital / Analog style preview for Clock).
+ * ArrowLeft / ArrowRight navigation across size chips, renders a proportionally
+ * scaled, safely isolated live visual preview of every widget (`isPreview: true`),
+ * and automatically builds Apple-styled controls for any widget declaring
+ * Protocol v2 `settings`.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  CLOCK_STYLES,
   WIDGET_SIZE_SPANS,
-  type ClockStyle,
+  type DiscoveredApp,
   type GlassStylePreset,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
+  type ResolvedWidgetSettingField,
   type WidgetConfigMap,
+  type WidgetConfigValue,
   type WidgetSize,
 } from '../../shared/types.ts'
 import type { DshGlobalStandardProps, TranslateFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
-import { CLOCK_WIDGET_ID } from './ClockWidget.tsx'
 import { computeWidgetPreviewGeometry } from './widget-helpers.ts'
-import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
+import { resolveWidgetConfig, type MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetGalleryDrawerProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly registry: MyDesktopWidgetRegistryHandle
+  readonly discoveredApps?: readonly DiscoveredApp[]
   readonly onAddWidget: (
     widgetId: string,
     size: WidgetSize,
@@ -47,6 +49,7 @@ export interface WidgetGalleryDrawerProps {
 interface WidgetGroup {
   readonly key: string
   readonly label: string
+  readonly iconUrl?: string
   readonly builtin: boolean
   readonly widgets: readonly ResolvedMyDesktopWidget[]
 }
@@ -137,6 +140,150 @@ function formatPluginGroupLabel(pluginName: string | undefined, fallback: string
   return stripped || pluginName
 }
 
+function serializeConfigKey(config: WidgetConfigMap | undefined): string {
+  if (!config) return ''
+  const entries = Object.entries(config).sort(([a], [b]) => a.localeCompare(b))
+  return entries.map(([k, v]) => `${k}=${String(v)}`).join('&')
+}
+
+/**
+ * Generic Protocol v2 declarative setting control rendered in the Widget Gallery.
+ */
+function GallerySettingFieldRow({
+  field,
+  value,
+  onChange,
+}: {
+  readonly field: ResolvedWidgetSettingField
+  readonly value: WidgetConfigValue
+  readonly onChange: (next: WidgetConfigValue) => void
+}): React.ReactElement {
+  switch (field.type) {
+    case 'segmented': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <div className="dsh-lp-gallery-setting-block">
+          <div className="dsh-lp-gallery-setting-label">{field.label}</div>
+          <div
+            className="dsh-lp-gallery-style-row"
+            role="radiogroup"
+            aria-label={field.label}
+          >
+            {field.options.map((opt) => {
+              const active = opt.value === current
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`dsh-lp-gallery-style-pill${active ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    onChange(opt.value)
+                  }}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    case 'select': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-gallery-setting-row">
+          <span className="dsh-lp-gallery-setting-label">{field.label}</span>
+          <select
+            className="dsh-lp-gallery-select"
+            value={current}
+            aria-label={field.label}
+            onChange={(event) => {
+              onChange(event.target.value)
+            }}
+          >
+            {field.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+
+    case 'toggle': {
+      const checked = typeof value === 'boolean' ? value : field.defaultValue
+      return (
+        <div className="dsh-lp-gallery-setting-row">
+          <span className="dsh-lp-gallery-setting-label">{field.label}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={field.label}
+            className={`dsh-lp-gallery-switch${checked ? ' is-checked' : ''}`}
+            onClick={() => {
+              onChange(!checked)
+            }}
+          >
+            <span className="dsh-lp-gallery-switch-thumb" aria-hidden="true" />
+          </button>
+        </div>
+      )
+    }
+
+    case 'number': {
+      const current = typeof value === 'number' && Number.isFinite(value) ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-gallery-setting-row">
+          <span className="dsh-lp-gallery-setting-label">{field.label}</span>
+          <span className="dsh-lp-gallery-number-wrap">
+            <input
+              type="number"
+              className="dsh-lp-gallery-input is-number"
+              aria-label={field.label}
+              value={current}
+              min={field.min}
+              max={field.max}
+              step={field.step}
+              onChange={(event) => {
+                const parsed = Number(event.target.value)
+                if (Number.isFinite(parsed)) {
+                  onChange(parsed)
+                }
+              }}
+            />
+            {field.unit && <span className="dsh-lp-gallery-input-unit">{field.unit}</span>}
+          </span>
+        </label>
+      )
+    }
+
+    case 'text': {
+      const current = typeof value === 'string' ? value : field.defaultValue
+      return (
+        <label className="dsh-lp-gallery-setting-row is-text">
+          <span className="dsh-lp-gallery-setting-label">{field.label}</span>
+          <input
+            type="text"
+            className="dsh-lp-gallery-input"
+            aria-label={field.label}
+            value={current}
+            maxLength={field.maxLength}
+            placeholder={field.placeholder}
+            onChange={(event) => {
+              onChange(event.target.value.slice(0, field.maxLength))
+            }}
+          />
+        </label>
+      )
+    }
+  }
+}
+
 /**
  * Proportionally scaled, non-interactive live visual preview of a widget inside
  * the Widget Gallery card.
@@ -164,7 +311,7 @@ function WidgetLivePreviewStage({
   const slotEntry = registry.getSlotEntry(widget.id)
   const PreviewComp =
     slotEntry && isPreviewComponentFn(slotEntry.component) ? slotEntry.component : null
-  const resetKey = `${widget.id}:${size}:${config?.clockStyle ?? ''}`
+  const resetKey = `${widget.id}:${size}:${serializeConfigKey(config)}`
 
   return (
     <div
@@ -210,6 +357,7 @@ function WidgetLivePreviewStage({
                     cols={geom.cols}
                     rows={geom.rows}
                     colorScheme={colorScheme}
+                    isPreview={true}
                     {...(config ? { config } : {})}
                     openApp={NOOP}
                     t={forwardedTranslate}
@@ -229,12 +377,14 @@ function WidgetLivePreviewStage({
 }
 
 /**
- * Frosted glass drawer for browsing live widget previews and placing widgets.
+ * Frosted glass drawer for browsing live widget previews, configuring
+ * declarative widget settings, and placing widgets onto the desktop.
  */
 export function WidgetGalleryDrawer({
   open,
   onClose,
   registry,
+  discoveredApps,
   onAddWidget,
   standardProps,
   slotT,
@@ -256,7 +406,9 @@ export function WidgetGalleryDrawer({
   const [selectedSizeByWidget, setSelectedSizeByWidget] = useState<
     Readonly<Record<string, WidgetSize>>
   >({})
-  const [selectedClockStyle, setSelectedClockStyle] = useState<ClockStyle>('digital')
+  const [draftConfigByWidget, setDraftConfigByWidget] = useState<
+    Readonly<Record<string, WidgetConfigMap>>
+  >({})
   const drawerRef = useRef<HTMLElement | null>(null)
   const sizeChipRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   useFocusTrap(open, drawerRef)
@@ -275,6 +427,17 @@ export function WidgetGalleryDrawer({
       document.removeEventListener('keydown', onKeyDown, true)
     }
   }, [open, onClose])
+
+  const appMetaByPackage = useMemo(() => {
+    const map = new Map<string, DiscoveredApp>()
+    if (!discoveredApps) return map
+    for (const app of discoveredApps) {
+      if (app.packageName && !map.has(app.packageName)) {
+        map.set(app.packageName, app)
+      }
+    }
+    return map
+  }, [discoveredApps])
 
   const groups = useMemo<readonly WidgetGroup[]>(() => {
     const builtinList: ResolvedMyDesktopWidget[] = []
@@ -305,23 +468,38 @@ export function WidgetGalleryDrawer({
     }
 
     for (const [pluginKey, items] of byPlugin.entries()) {
+      const matchedApp = pluginKey !== '__third_party__' ? appMetaByPackage.get(pluginKey) : undefined
       result.push({
         key: pluginKey,
         label:
           pluginKey === '__third_party__'
             ? t('widget.gallery.thirdPartyGroup')
-            : formatPluginGroupLabel(pluginKey, t('widget.gallery.thirdPartyGroup')),
+            : (matchedApp?.title ?? formatPluginGroupLabel(pluginKey, t('widget.gallery.thirdPartyGroup'))),
+        ...(matchedApp?.iconUrl ? { iconUrl: matchedApp.iconUrl } : {}),
         builtin: false,
         widgets: items,
       })
     }
 
     return result
-  }, [widgets, t])
+  }, [widgets, appMetaByPackage, t])
 
   const forwardedTranslate: TranslateFn = useMemo(
     () => slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params)),
     [slotT, t],
+  )
+
+  const updateDraftField = useCallback(
+    (widgetId: string, key: string, value: WidgetConfigValue): void => {
+      setDraftConfigByWidget((prev) => ({
+        ...prev,
+        [widgetId]: {
+          ...prev[widgetId],
+          [key]: value,
+        },
+      }))
+    },
+    [],
   )
 
   if (!open) return null
@@ -403,7 +581,17 @@ export function WidgetGalleryDrawer({
             groups.map((group) => (
               <section key={group.key} className="dsh-lp-gallery-group">
                 <h3 className="dsh-lp-gallery-group-title">
-                  <span>{group.label}</span>
+                  <span className="dsh-lp-gallery-group-name">
+                    {group.iconUrl && (
+                      <img
+                        src={group.iconUrl}
+                        alt=""
+                        className="dsh-lp-gallery-group-icon"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{group.label}</span>
+                  </span>
                   <span className="dsh-lp-gallery-group-count">{group.widgets.length}</span>
                 </h3>
                 <div className="dsh-lp-gallery-cards">
@@ -413,10 +601,9 @@ export function WidgetGalleryDrawer({
                       chosen !== undefined && widget.sizes.includes(chosen)
                         ? chosen
                         : widget.defaultSize
-                    const isClock = widget.id === CLOCK_WIDGET_ID
-                    const previewConfig: WidgetConfigMap | undefined = isClock
-                      ? { clockStyle: selectedClockStyle }
-                      : undefined
+                    const resolvedConfig = resolveWidgetConfig(widget, draftConfigByWidget[widget.id])
+                    const previewConfig: WidgetConfigMap | undefined =
+                      Object.keys(resolvedConfig).length > 0 ? resolvedConfig : undefined
 
                     return (
                       <article key={widget.id} className="dsh-lp-gallery-card">
@@ -449,31 +636,18 @@ export function WidgetGalleryDrawer({
                           t={t}
                         />
 
-                        {isClock && (
-                          <div
-                            className="dsh-lp-gallery-style-row"
-                            role="radiogroup"
-                            aria-label={t('widget.clock.styleLabel')}
-                          >
-                            {CLOCK_STYLES.map((candidate) => {
-                              const active = candidate === selectedClockStyle
-                              return (
-                                <button
-                                  key={candidate}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={active}
-                                  className={`dsh-lp-gallery-style-pill${active ? ' is-selected' : ''}`}
-                                  onClick={() => {
-                                    setSelectedClockStyle(candidate)
-                                  }}
-                                >
-                                  {candidate === 'analog'
-                                    ? t('widget.clock.styleAnalog')
-                                    : t('widget.clock.styleDigital')}
-                                </button>
-                              )
-                            })}
+                        {widget.settings.length > 0 && (
+                          <div className="dsh-lp-gallery-settings">
+                            {widget.settings.map((field) => (
+                              <GallerySettingFieldRow
+                                key={field.key}
+                                field={field}
+                                value={resolvedConfig[field.key] ?? field.defaultValue}
+                                onChange={(nextValue) => {
+                                  updateDraftField(widget.id, field.key, nextValue)
+                                }}
+                              />
+                            ))}
                           </div>
                         )}
 

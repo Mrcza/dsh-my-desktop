@@ -156,8 +156,14 @@ export const CLOCK_STYLES = ['digital', 'analog'] as const
 /** Built-in Clock widget style (`'digital'` modern numerals or `'analog'` Apple dial). */
 export type ClockStyle = (typeof CLOCK_STYLES)[number]
 
+/** JSON-safe primitive value stored in a widget instance's `config`. */
+export type WidgetConfigValue = string | number | boolean
+
 /** Lightweight per-widget-instance configuration map persisted inside `layoutJson`. */
-export type WidgetConfigMap = Readonly<Record<string, string | number | boolean>>
+export type WidgetConfigMap = Readonly<Record<string, WidgetConfigValue>>
+
+/** Incremental patch accepted by `updateConfig` (`null`/`undefined` deletes the key). */
+export type WidgetConfigPatch = Readonly<Record<string, WidgetConfigValue | null | undefined>>
 
 /** Multi-cell widget instance placed on a desktop page. */
 export interface WidgetDesktopItem {
@@ -643,20 +649,121 @@ export interface MyDesktopWarmCacheV1 {
 // Open widget ecosystem protocol (`my-desktop.widget` + `myDesktopWidgets`)
 // ---------------------------------------------------------------------------
 
+/** Dynamic text label supporting reactive localization thunks. */
+export type WidgetDynamicLabel = string | (() => string)
+
+/** Option item for `segmented` or `select` widget setting fields. */
+export interface WidgetSettingOption {
+  readonly value: string
+  readonly label: WidgetDynamicLabel
+}
+
+/** Resolved, localized option item rendered in Gallery / Card menus. */
+export interface ResolvedWidgetSettingOption {
+  readonly value: string
+  readonly label: string
+}
+
+/** Declarative setting field schema (Widget Protocol v2, max 6 per widget). */
+export type WidgetSettingField =
+  | {
+      readonly key: string
+      readonly type: 'segmented'
+      readonly label: WidgetDynamicLabel
+      readonly defaultValue: string
+      readonly options: readonly WidgetSettingOption[]
+    }
+  | {
+      readonly key: string
+      readonly type: 'select'
+      readonly label: WidgetDynamicLabel
+      readonly defaultValue: string
+      readonly options: readonly WidgetSettingOption[] | (() => readonly WidgetSettingOption[])
+    }
+  | {
+      readonly key: string
+      readonly type: 'toggle'
+      readonly label: WidgetDynamicLabel
+      readonly defaultValue: boolean
+    }
+  | {
+      readonly key: string
+      readonly type: 'number'
+      readonly label: WidgetDynamicLabel
+      readonly defaultValue: number
+      readonly min?: number
+      readonly max?: number
+      readonly step?: number
+      readonly unit?: string
+    }
+  | {
+      readonly key: string
+      readonly type: 'text'
+      readonly label: WidgetDynamicLabel
+      readonly defaultValue: string
+      readonly placeholder?: WidgetDynamicLabel
+      readonly maxLength?: number
+    }
+
+/** Sanitized, localized setting field ready for rendering in Gallery and Card menus. */
+export type ResolvedWidgetSettingField =
+  | {
+      readonly key: string
+      readonly type: 'segmented'
+      readonly label: string
+      readonly defaultValue: string
+      readonly options: readonly ResolvedWidgetSettingOption[]
+    }
+  | {
+      readonly key: string
+      readonly type: 'select'
+      readonly label: string
+      readonly defaultValue: string
+      readonly options: readonly ResolvedWidgetSettingOption[]
+    }
+  | {
+      readonly key: string
+      readonly type: 'toggle'
+      readonly label: string
+      readonly defaultValue: boolean
+    }
+  | {
+      readonly key: string
+      readonly type: 'number'
+      readonly label: string
+      readonly defaultValue: number
+      readonly min?: number
+      readonly max?: number
+      readonly step?: number
+      readonly unit?: string
+    }
+  | {
+      readonly key: string
+      readonly type: 'text'
+      readonly label: string
+      readonly defaultValue: string
+      readonly placeholder?: string
+      readonly maxLength: number
+    }
+
 /** Optional metadata registered via `ctx.get('myDesktopWidgets')?.registerMeta(...)`. */
 export interface MyDesktopWidgetMeta {
   /** Must match the `id` registered in slot `my-desktop.widget`. */
   readonly id: string
-  /** Owning npm package name (used for "Open Owning Plugin" fallback). */
+  /** Owning npm package name (used for "Open Owning Plugin" fallback & gallery grouping). */
   readonly pluginName?: string
   /** Optional `main` panel ID opened by `openApp()`. */
   readonly panelId?: string
-  readonly title: string | (() => string)
-  readonly description?: string | (() => string)
+  readonly title: WidgetDynamicLabel
+  readonly description?: WidgetDynamicLabel
   /** Supported widget grid sizes; invalid or empty lists degrade to `['2x2']`. */
   readonly sizes: readonly WidgetSize[]
   /** Preferred initial size; defaults to `sizes[0]`. */
   readonly defaultSize?: WidgetSize
+  /** Optional declarative settings rendered automatically in Gallery & Card menus (max 6). */
+  readonly settings?: readonly WidgetSettingField[]
+  /** Optional default config map; merged with `settings[].defaultValue`. */
+  readonly defaultConfig?: WidgetConfigMap
 }
 
 /** Resolved, localized widget descriptor shown in the gallery and desktop cards. */
@@ -668,6 +775,10 @@ export interface ResolvedMyDesktopWidget {
   readonly description?: string
   readonly sizes: readonly WidgetSize[]
   readonly defaultSize: WidgetSize
+  /** Sanitized, localized declarative settings (empty array for v1 / no-settings widgets). */
+  readonly settings: readonly ResolvedWidgetSettingField[]
+  /** Default config synthesized from `defaultConfig` + `settings[].defaultValue`. */
+  readonly defaultConfig: WidgetConfigMap
   /** True when discovered purely from `my-desktop.widget` slot registration without explicit metadata. */
   readonly fromSlotFallback: boolean
 }
@@ -684,10 +795,14 @@ export interface MyDesktopWidgetOwnerProps {
   readonly colorScheme: 'light' | 'dark'
   /** Navigate to the widget's owning plugin panel or bundle settings page. */
   readonly openApp: () => void
-  /** Stable desktop instance ID for multi-instance widgets (omitted in gallery previews). */
+  /** True when rendered inside the Widget Gallery live preview stage. */
+  readonly isPreview?: boolean
+  /** Stable desktop instance ID for multi-instance widgets (`preview:<id>` in gallery). */
   readonly itemId?: string
-  /** Optional per-instance widget configuration (e.g., `{ clockStyle: 'analog' }`). */
+  /** Sanitized per-instance widget configuration merged with defaults. */
   readonly config?: WidgetConfigMap
+  /** Persisted incremental config updater (provided on live desktop, omitted in preview). */
+  readonly updateConfig?: (patch: WidgetConfigPatch) => void
 }
 
 /** Public Cordis service interface exposed as `ctx.reflect.provide('myDesktopWidgets', ...)`. */

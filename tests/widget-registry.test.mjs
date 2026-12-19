@@ -7,7 +7,13 @@ import { MY_DESKTOP_WIDGET_SLOT } from '../src/shared/types.ts'
 import { parseLayoutJson, serializeLayoutJson } from '../src/shared/persistence.ts'
 import { resolveWorkspaceDisplayTitle } from '../src/shared/workspace-name.ts'
 import { EN_DICTIONARY, ZH_DICTIONARY } from '../src/client/i18n/dictionaries.ts'
-import { createMyDesktopWidgetRegistry } from '../src/client/widgets/widget-registry.ts'
+import {
+  MAX_WIDGET_SETTINGS_FIELDS,
+  MAX_WIDGET_TEXT_LENGTH,
+  createMyDesktopWidgetRegistry,
+  resolveWidgetConfig,
+  sanitizeWidgetSettings,
+} from '../src/client/widgets/widget-registry.ts'
 import {
   computeAnalogHandAngles,
   computeMsUntilNextMinute,
@@ -300,4 +306,205 @@ test('Phase 4A source & localization invariants', async () => {
     'utf8',
   )
   assert.ok(pulseSrc.includes('useSyncExternalStore'))
+})
+
+test('Protocol v2: sanitizeWidgetSettings validates all 5 field types, caps at 6, and isolates throws', () => {
+  const fields = sanitizeWidgetSettings([
+    {
+      key: 'mode',
+      type: 'segmented',
+      label: () => '显示模式',
+      defaultValue: 'missing-option',
+      options: [
+        { value: 'compact', label: () => '紧凑' },
+        { value: 'full', label: '完整' },
+        { value: 'compact', label: '重复值应去重' },
+      ],
+    },
+    {
+      key: 'disk',
+      type: 'select',
+      label: () => {
+        throw new Error('broken label thunk')
+      },
+      defaultValue: 'nvme0',
+      options: () => [
+        { value: 'nvme0', label: 'Macintosh HD' },
+        { value: 'disk2', label: () => 'External SSD' },
+      ],
+    },
+    {
+      key: 'showTemp',
+      type: 'toggle',
+      label: '显示温度',
+      defaultValue: true,
+    },
+    {
+      key: 'warnAt',
+      type: 'number',
+      label: '告警阈值',
+      defaultValue: 150,
+      min: 50,
+      max: 95,
+      step: 5,
+      unit: '%',
+    },
+    {
+      key: 'note',
+      type: 'text',
+      label: '备注',
+      defaultValue: 'x'.repeat(200),
+      placeholder: () => '输入备注',
+      maxLength: 120,
+    },
+    // Invalid key (starts with digit) -> dropped
+    { key: '1bad', type: 'toggle', label: 'Bad Key', defaultValue: false },
+    // Duplicate key -> dropped
+    { key: 'mode', type: 'toggle', label: 'Dup Key', defaultValue: true },
+    // Throwing options() -> dropped
+    {
+      key: 'brokenSelect',
+      type: 'select',
+      label: 'Broken',
+      defaultValue: 'a',
+      options: () => {
+        throw new Error('options boom')
+      },
+    },
+    // Empty options -> dropped
+    { key: 'emptySeg', type: 'segmented', label: 'Empty', defaultValue: 'a', options: [] },
+    // 6th valid field -> kept
+    { key: 'sixth', type: 'toggle', label: 'Sixth', defaultValue: false },
+    // 7th valid field -> capped out
+    { key: 'seventh', type: 'toggle', label: 'Seventh', defaultValue: true },
+  ])
+
+  assert.equal(fields.length, MAX_WIDGET_SETTINGS_FIELDS)
+  assert.deepEqual(
+    fields.map((f) => f.key),
+    ['mode', 'disk', 'showTemp', 'warnAt', 'note', 'sixth'],
+  )
+
+  // segmented: fallback to first option + dedup options
+  assert.equal(fields[0].type, 'segmented')
+  assert.equal(fields[0].defaultValue, 'compact')
+  assert.equal(fields[0].options.length, 2)
+
+  // select: label thunk throws -> falls back to key; dynamic options evaluated
+  assert.equal(fields[1].type, 'select')
+  assert.equal(fields[1].label, 'disk')
+  assert.equal(fields[1].options.length, 2)
+
+  // number: defaultValue clamped to [min, max]
+  assert.equal(fields[3].type, 'number')
+  assert.equal(fields[3].defaultValue, 95)
+  assert.equal(fields[3].unit, '%')
+
+  // text: maxLength clamped to MAX_WIDGET_TEXT_LENGTH and defaultValue sliced
+  assert.equal(fields[4].type, 'text')
+  assert.equal(fields[4].maxLength, MAX_WIDGET_TEXT_LENGTH)
+  assert.equal(fields[4].defaultValue.length, MAX_WIDGET_TEXT_LENGTH)
+  assert.equal(fields[4].placeholder, '输入备注')
+})
+
+test('Protocol v2: resolveWidgetConfig merges defaults, clamps numbers, and preserves v1 keys', () => {
+  const harness = createMockRegistryContext()
+  const registry = createMyDesktopWidgetRegistry(harness.ctx)
+
+  registry.registerMeta({
+    id: 'demo:disk',
+    pluginName: '@local/dsh-disk-monitor',
+    title: '磁盘状态',
+    sizes: ['2x1', '2x2'],
+    defaultConfig: { legacyFlag: 'v1-keep', warnAt: 80 },
+    settings: [
+      {
+        key: 'unit',
+        type: 'segmented',
+        label: '单位',
+        defaultValue: 'gb',
+        options: [
+          { value: 'gb', label: 'GB' },
+          { value: 'tb', label: 'TB' },
+        ],
+      },
+      {
+        key: 'warnAt',
+        type: 'number',
+        label: '阈值',
+        defaultValue: 85,
+        min: 50,
+        max: 95,
+      },
+      {
+        key: 'showTemp',
+        type: 'toggle',
+        label: '温度',
+        defaultValue: true,
+      },
+      {
+        key: 'label',
+        type: 'text',
+        label: '标签',
+        defaultValue: 'Main',
+        maxLength: 6,
+      },
+    ],
+  })
+
+  harness.addSlot({
+    options: { name: MY_DESKTOP_WIDGET_SLOT, id: 'demo:disk', label: 'Disk' },
+    component: () => null,
+    module: '@local/dsh-disk-monitor',
+  })
+
+  const meta = registry.getMeta('demo:disk')
+  assert.ok(meta)
+  assert.equal(meta.settings.length, 4)
+  assert.deepEqual(meta.defaultConfig, {
+    legacyFlag: 'v1-keep',
+    unit: 'gb',
+    warnAt: 80,
+    showTemp: true,
+    label: 'Main',
+  })
+
+  const resolved = resolveWidgetConfig(meta, {
+    unit: 'invalid-unit',
+    warnAt: 20,
+    showTemp: 'not-bool',
+    label: 'ABCDEFGHIJ',
+    customV1Key: 42,
+  })
+  assert.deepEqual(resolved, {
+    legacyFlag: 'v1-keep',
+    unit: 'gb',
+    warnAt: 50,
+    showTemp: true,
+    label: 'ABCDEF',
+    customV1Key: 42,
+  })
+
+  registry.dispose()
+})
+
+test('Protocol v2: Gallery & Card have zero ClockWidget hardcoding and pass isPreview/updateConfig', async () => {
+  const gallerySrc = await readFile(
+    resolve(ROOT, 'src/client/widgets/WidgetGalleryDrawer.tsx'),
+    'utf8',
+  )
+  assert.ok(!gallerySrc.includes('CLOCK_WIDGET_ID'), 'WidgetGalleryDrawer must not hardcode CLOCK_WIDGET_ID')
+  assert.ok(gallerySrc.includes('isPreview={true}'), 'WidgetGalleryDrawer must pass isPreview={true}')
+  assert.ok(gallerySrc.includes('resolveWidgetConfig'), 'WidgetGalleryDrawer must resolve declarative config')
+  assert.ok(gallerySrc.includes('GallerySettingFieldRow'), 'WidgetGalleryDrawer must render generic settings')
+
+  const cardSrc = await readFile(resolve(ROOT, 'src/client/widgets/WidgetCard.tsx'), 'utf8')
+  assert.ok(!cardSrc.includes('CLOCK_WIDGET_ID'), 'WidgetCard must not hardcode CLOCK_WIDGET_ID')
+  assert.ok(cardSrc.includes('isPreview: false'), 'WidgetCard must pass isPreview: false')
+  assert.ok(cardSrc.includes('updateConfig: handleUpdateConfig'), 'WidgetCard must pass updateConfig')
+  assert.ok(cardSrc.includes('WidgetMenuSettingField'), 'WidgetCard must render generic menu settings')
+
+  const clockSrc = await readFile(resolve(ROOT, 'src/client/widgets/ClockWidget.tsx'), 'utf8')
+  assert.ok(clockSrc.includes("key: 'clockStyle'"), 'ClockWidget must declare clockStyle via Protocol v2 settings')
+  assert.ok(clockSrc.includes('!isPreview'), 'ClockWidget must pause timers in gallery preview mode')
 })

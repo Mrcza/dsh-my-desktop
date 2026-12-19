@@ -504,12 +504,14 @@ function MyDesktopMainBridge({
       open,
       onClose,
       currentPageIndex,
+      discoveredApps,
       colorScheme,
       glassStyle,
     }: {
       readonly open: boolean
       readonly onClose: () => void
       readonly currentPageIndex: number
+      readonly discoveredApps: readonly DiscoveredApp[]
       readonly colorScheme: 'light' | 'dark'
       readonly glassStyle: GlassStylePreset
     }): React.ReactNode => (
@@ -517,6 +519,7 @@ function MyDesktopMainBridge({
         open={open}
         onClose={onClose}
         registry={widgetRegistry}
+        discoveredApps={discoveredApps}
         standardProps={standardProps}
         slotT={slotProps.t}
         colorScheme={colorScheme}

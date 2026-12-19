@@ -217,6 +217,18 @@ export function createClockWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetM
     description: () => t('widget.clock.description'),
     sizes: ['1x2', '2x1', '2x2'],
     defaultSize: '2x2',
+    settings: [
+      {
+        key: 'clockStyle',
+        type: 'segmented',
+        label: () => t('widget.clock.styleLabel'),
+        defaultValue: 'digital',
+        options: [
+          { value: 'digital', label: () => t('widget.clock.styleDigital') },
+          { value: 'analog', label: () => t('widget.clock.styleAnalog') },
+        ],
+      },
+    ],
   }
 }
 
@@ -236,6 +248,7 @@ export function ClockWidget({
   cols,
   rows,
   colorScheme,
+  isPreview = false,
   config,
   usePanelInfo,
   t: slotT,
@@ -269,7 +282,7 @@ export function ClockWidget({
     }
   }, [])
 
-  const timerActive = isDesktopActive && docVisible
+  const timerActive = !isPreview && isDesktopActive && docVisible
 
   useEffect(() => {
     if (!timerActive) return undefined

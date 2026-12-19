@@ -126,6 +126,8 @@ pnpm dsh web
 
 ## 第三方插件接入小组件（零耦合 SDK 示例）
 
+> 完整协议规范（含声明式设置项 Schema、Apple iPadOS 18 视觉与安全区规范、必要/可选清单与宿主升级清单）见 [`docs/WIDGET_PROTOCOL.md`](docs/WIDGET_PROTOCOL.md)。
+
 任何第三方 DSH 插件无需在 `package.json` 中依赖 `@local/dsh-my-desktop` 即可暴露桌面小组件。未安装 MyDesktop 时完全静默无报错；安装后自动出现在桌面右上角「`+` 添加小组件」画廊中。
 
 ```tsx
