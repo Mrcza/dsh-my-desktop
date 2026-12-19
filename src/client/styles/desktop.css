@@ -1595,51 +1595,36 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
 }
 
 .dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-squircle,
-.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-folder-squircle {
+.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-folder-squircle,
+.dsh-lp-grid-cell[data-edit-mode='true'] .dsh-lp-tile:hover .dsh-lp-folder-squircle {
   transform: none;
 }
 
-/* Subtle asynchronous iPadOS micro-wobble (strictly disabled under reduced-motion) */
+/* iOS / iPadOS SpringBoard dual-axis asynchronous jiggle (rotation + independent 2D micro-drift).
+   Per-item CSS variables (--lp-jiggle-*) are injected deterministically from each item's ID
+   and footprint; :nth-child fallbacks match specificity cleanly if variables are absent. */
 .dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell,
 .dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) > .dsh-lp-tile,
 .dsh-lp-folder-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell {
-  animation: dsh-lp-jiggle 290ms ease-in-out infinite alternate;
-  transform-origin: 50% 42%;
-  will-change: transform;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) > .dsh-lp-tile,
-.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell {
-  animation-duration: 315ms;
-  animation-delay: -90ms;
-  animation-direction: alternate-reverse;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) > .dsh-lp-tile,
-.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell {
-  animation-duration: 275ms;
-  animation-delay: -165ms;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) > .dsh-lp-tile {
-  animation-duration: 305ms;
-  animation-delay: -220ms;
-  animation-direction: alternate-reverse;
+  animation-name: dsh-lp-jiggle, dsh-lp-jiggle-drift;
+  animation-duration: var(--lp-jiggle-rot-dur, 134ms), var(--lp-jiggle-pos-dur, 172ms);
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: var(--lp-jiggle-rot-dir, alternate), var(--lp-jiggle-pos-dir, alternate-reverse);
+  animation-delay: var(--lp-jiggle-rot-delay, 0ms), var(--lp-jiggle-pos-delay, -45ms);
+  transform-origin: var(--lp-jiggle-origin, 50% 40%);
+  will-change: transform, rotate, translate;
 }
 
 .dsh-lp-grid-cell-widget[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-widget-jiggle-wrap {
-  animation: dsh-lp-jiggle-widget 340ms ease-in-out infinite alternate;
-  transform-origin: 50% 50%;
-  will-change: transform;
-}
-
-.dsh-lp-grid-cell-widget[data-edit-mode='true']:nth-child(2n) .dsh-lp-widget-jiggle-wrap {
-  animation-duration: 365ms;
-  animation-delay: -140ms;
-  animation-direction: alternate-reverse;
+  animation-name: dsh-lp-jiggle-widget, dsh-lp-jiggle-drift;
+  animation-duration: var(--lp-jiggle-rot-dur, 152ms), var(--lp-jiggle-pos-dur, 192ms);
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: var(--lp-jiggle-rot-dir, alternate), var(--lp-jiggle-pos-dir, alternate-reverse);
+  animation-delay: var(--lp-jiggle-rot-delay, -35ms), var(--lp-jiggle-pos-delay, -95ms);
+  transform-origin: var(--lp-jiggle-origin, 50% 50%);
+  will-change: transform, rotate, translate;
 }
 
 /* Apple-style translucent circular '-' corner badge */
@@ -1816,13 +1801,18 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 }
 
 @keyframes dsh-lp-jiggle {
-  0% { transform: rotate(-1.35deg) translate3d(-0.4px, 0.35px, 0); }
-  100% { transform: rotate(1.35deg) translate3d(0.4px, -0.35px, 0); }
+  0% { rotate: calc(var(--lp-jiggle-deg, 2deg) * -1); }
+  100% { rotate: var(--lp-jiggle-deg, 2deg); }
 }
 
 @keyframes dsh-lp-jiggle-widget {
-  0% { transform: rotate(-0.55deg) translate3d(-0.3px, 0.25px, 0); }
-  100% { transform: rotate(0.55deg) translate3d(0.3px, -0.25px, 0); }
+  0% { rotate: calc(var(--lp-jiggle-deg, 0.85deg) * -1); }
+  100% { rotate: var(--lp-jiggle-deg, 0.85deg); }
+}
+
+@keyframes dsh-lp-jiggle-drift {
+  0% { translate: calc(var(--lp-jiggle-tx, 0.65px) * -1) var(--lp-jiggle-ty, 0.55px) 0; }
+  100% { translate: var(--lp-jiggle-tx, 0.65px) calc(var(--lp-jiggle-ty, 0.55px) * -1) 0; }
 }
 
 @keyframes dsh-lp-badge-in {
@@ -1842,6 +1832,8 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap {
     animation: none !important;
     transform: none !important;
+    rotate: none !important;
+    translate: none !important;
   }
 }
 

@@ -149,6 +149,171 @@ export function isBlankDesktopTarget(target: EventTarget | null): boolean {
   return target.closest('.dsh-lp-stage, .dsh-lp-grid, .dsh-lp-page-slide') !== null
 }
 
+export interface JiggleMotionProfile {
+  /** Rotation half-cycle duration in ms (used with `infinite alternate`). */
+  readonly rotDurationMs: number
+  /** Negative rotation animation delay in ms for immediate phase desynchronization. */
+  readonly rotDelayMs: number
+  readonly rotDirection: 'alternate' | 'alternate-reverse'
+  /** Rotation amplitude in degrees (±deg). */
+  readonly angleDeg: number
+  /** Independent 2D micro-drift half-cycle duration in ms. */
+  readonly posDurationMs: number
+  /** Negative drift animation delay in ms. */
+  readonly posDelayMs: number
+  readonly posDirection: 'alternate' | 'alternate-reverse'
+  /** Horizontal micro-drift amplitude in px (signed for diagonal diversity). */
+  readonly translateXPx: number
+  /** Vertical micro-drift amplitude in px (signed for diagonal diversity). */
+  readonly translateYPx: number
+  /** Subtle per-item transform-origin around visual center. */
+  readonly origin: string
+}
+
+function hashJiggleSeed(input: string): number {
+  // 32-bit FNV-1a + Murmur finalizer for well-distributed deterministic randomness
+  let h = 2166136261 >>> 0
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 16777619) >>> 0
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 2246822507) >>> 0
+  h ^= h >>> 13
+  h = Math.imul(h, 3266489909) >>> 0
+  h ^= h >>> 16
+  return h >>> 0
+}
+
+function nextUnit(seed: number, salt: number): number {
+  const mixed = hashJiggleSeed(`${seed}:${salt}`)
+  return (mixed & 0xffffff) / 0x1000000
+}
+
+function lerp(min: number, max: number, t: number): number {
+  return min + (max - min) * t
+}
+
+/**
+ * Compute an iOS / iPadOS SpringBoard-style per-item jiggle profile.
+ *
+ * Mirrors Apple's dual-animation approach (`transform.rotation` + independent
+ * `position` micro-drift with incommensurate periods and randomized phase
+ * offsets) while scaling angular amplitude down for wider/larger widgets so
+ * corner displacement feels physically balanced across 1×1 icons and 2×1/2×2/4×2 widgets.
+ */
+export function computeJiggleMotionProfile(
+  itemId: string,
+  kind: 'app' | 'folder' | 'widget' = 'app',
+  colSpan: number = 1,
+  rowSpan: number = 1,
+): JiggleMotionProfile {
+  const seed = hashJiggleSeed(itemId || 'item')
+  const uRotDur = nextUnit(seed, 1)
+  const uRotDelay = nextUnit(seed, 2)
+  const uRotDir = nextUnit(seed, 3)
+  const uAngle = nextUnit(seed, 4)
+  const uPosDur = nextUnit(seed, 5)
+  const uPosDelay = nextUnit(seed, 6)
+  const uPosDir = nextUnit(seed, 7)
+  const uTx = nextUnit(seed, 8)
+  const uTy = nextUnit(seed, 9)
+  const uSignX = nextUnit(seed, 10)
+  const uSignY = nextUnit(seed, 11)
+  const uOriginX = nextUnit(seed, 12)
+  const uOriginY = nextUnit(seed, 13)
+
+  const area = Math.max(1, colSpan * rowSpan)
+  const maxSpan = Math.max(1, colSpan, rowSpan)
+
+  let rotMin = 122
+  let rotMax = 146
+  let angleMin = 1.75
+  let angleMax = 2.25
+  let driftMin = 0.45
+  let driftMax = 0.9
+  let originYMin = 37
+  let originYMax = 43
+
+  if (kind === 'widget') {
+    originYMin = 47
+    originYMax = 53
+    if (area >= 6 || maxSpan >= 4) {
+      // Large widgets (e.g. 4×2, 4×4): heavier inertia, subtler rotation angle
+      rotMin = 146
+      rotMax = 172
+      angleMin = 0.48
+      angleMax = 0.66
+      driftMin = 0.4
+      driftMax = 0.72
+    } else if (area >= 4) {
+      // Square medium widgets (e.g. 2×2)
+      rotMin = 138
+      rotMax = 164
+      angleMin = 0.78
+      angleMax = 1.02
+      driftMin = 0.45
+      driftMax = 0.78
+    } else {
+      // Compact widgets (e.g. 2×1)
+      rotMin = 132
+      rotMax = 156
+      angleMin = 0.95
+      angleMax = 1.22
+      driftMin = 0.45
+      driftMax = 0.82
+    }
+  }
+
+  const rotDurationMs = Math.round(lerp(rotMin, rotMax, uRotDur))
+  // Keep position drift period incommensurate with rotation period so modules
+  // continuously drift in and out of phase like real iOS SpringBoard icons.
+  const posDurationMs = Math.round(rotDurationMs + lerp(26, 54, uPosDur))
+  const rotDelayMs = -Math.round(lerp(8, rotDurationMs * 2, uRotDelay))
+  const posDelayMs = -Math.round(lerp(12, posDurationMs * 2, uPosDelay))
+  const angleDeg = Number(lerp(angleMin, angleMax, uAngle).toFixed(2))
+  const signX = uSignX < 0.5 ? -1 : 1
+  const signY = uSignY < 0.5 ? -1 : 1
+  const translateXPx = Number((lerp(driftMin, driftMax, uTx) * signX).toFixed(2))
+  const translateYPx = Number((lerp(driftMin, driftMax, uTy) * signY).toFixed(2))
+  const originX = Math.round(lerp(46, 54, uOriginX))
+  const originY = Math.round(lerp(originYMin, originYMax, uOriginY))
+
+  return {
+    rotDurationMs,
+    rotDelayMs,
+    rotDirection: uRotDir < 0.5 ? 'alternate' : 'alternate-reverse',
+    angleDeg,
+    posDurationMs,
+    posDelayMs,
+    posDirection: uPosDir < 0.5 ? 'alternate' : 'alternate-reverse',
+    translateXPx,
+    translateYPx,
+    origin: `${originX}% ${originY}%`,
+  }
+}
+
+/**
+ * Convert a `JiggleMotionProfile` into CSS custom properties applied on a
+ * grid cell or folder cell during Jiggle Edit Mode.
+ */
+export function buildJiggleCssVars(
+  profile: JiggleMotionProfile,
+): Record<string, string> {
+  return {
+    '--lp-jiggle-rot-dur': `${profile.rotDurationMs}ms`,
+    '--lp-jiggle-rot-delay': `${profile.rotDelayMs}ms`,
+    '--lp-jiggle-rot-dir': profile.rotDirection,
+    '--lp-jiggle-deg': `${profile.angleDeg}deg`,
+    '--lp-jiggle-pos-dur': `${profile.posDurationMs}ms`,
+    '--lp-jiggle-pos-delay': `${profile.posDelayMs}ms`,
+    '--lp-jiggle-pos-dir': profile.posDirection,
+    '--lp-jiggle-tx': `${profile.translateXPx}px`,
+    '--lp-jiggle-ty': `${profile.translateYPx}px`,
+    '--lp-jiggle-origin': profile.origin,
+  }
+}
+
 /**
  * Detect whether the user prefers reduced motion.
  */

@@ -9,8 +9,10 @@ import {
   FLIP_REFLOW_DURATION_MS,
   FOLDER_CLOSE_DURATION_MS,
   GHOST_SETTLE_DURATION_MS,
+  buildJiggleCssVars,
   computeFlipDeltas,
   computeFolderTransformOrigin,
+  computeJiggleMotionProfile,
   resolveWidgetGhostSummary,
   shouldActivateAppInMode,
 } from '../src/client/desktop/motion-state.ts'
@@ -116,6 +118,7 @@ test('CSS and component contracts: no double-dimming, iPadOS folder 34px, round 
 
   const desktopCss = read('src/client/styles/desktop.css')
   assert.match(desktopCss, /@keyframes dsh-lp-jiggle\b/)
+  assert.match(desktopCss, /@keyframes dsh-lp-jiggle-drift\b/)
   assert.match(desktopCss, /\.dsh-lp-jiggle-remove-btn\b/)
   assert.match(desktopCss, /\.dsh-lp-toolbar-done-btn\b/)
   assert.match(desktopCss, /\.dsh-lp-widget-drag-ghost\b/)
@@ -123,6 +126,32 @@ test('CSS and component contracts: no double-dimming, iPadOS folder 34px, round 
     desktopCss,
     /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?dsh-lp-tile-shell[\s\S]*?animation:\s*none\s*!important;/,
   )
+})
+
+test('computeJiggleMotionProfile delivers iOS-speed asynchronous per-item motion and scales widget angles', () => {
+  const appProfiles = ['app:search', 'app:git', 'app:sidebar', 'app:skills', 'app:dev', 'app:auth'].map((id) =>
+    computeJiggleMotionProfile(id, 'app', 1, 1),
+  )
+  for (const p of appProfiles) {
+    assert.ok(p.rotDurationMs >= 122 && p.rotDurationMs <= 146)
+    assert.ok(p.posDurationMs - p.rotDurationMs >= 26)
+    assert.ok(p.rotDelayMs < 0 && p.posDelayMs < 0)
+    assert.ok(p.angleDeg >= 1.75 && p.angleDeg <= 2.25)
+  }
+  const uniqueDelays = new Set(appProfiles.map((p) => `${p.rotDurationMs}:${p.rotDelayMs}:${p.rotDirection}`))
+  assert.ok(uniqueDelays.size >= 5, 'distinct app icons must not share identical jiggle phases')
+
+  const widget2x1 = computeJiggleMotionProfile('widget:digital-clock', 'widget', 2, 1)
+  const widget2x2 = computeJiggleMotionProfile('widget:analog-clock', 'widget', 2, 2)
+  const widget4x2 = computeJiggleMotionProfile('widget:approvals', 'widget', 4, 2)
+  assert.ok(widget4x2.angleDeg < widget2x2.angleDeg && widget2x2.angleDeg < appProfiles[0].angleDeg)
+  assert.ok(widget2x1.rotDurationMs >= 132 && widget2x1.rotDurationMs <= 156)
+  assert.ok(widget4x2.rotDurationMs >= 146 && widget4x2.rotDurationMs <= 172)
+
+  const vars = buildJiggleCssVars(appProfiles[0])
+  assert.match(vars['--lp-jiggle-rot-dur'], /^\d+ms$/)
+  assert.match(vars['--lp-jiggle-rot-delay'], /^-\d+ms$/)
+  assert.match(vars['--lp-jiggle-deg'], /deg$/)
 })
 
 test('i18n dictionaries include edit mode toolbar and aria labels in zh and en', () => {

@@ -5503,6 +5503,115 @@ function isBlankDesktopTarget(target) {
   }
   return target.closest(".dsh-lp-stage, .dsh-lp-grid, .dsh-lp-page-slide") !== null;
 }
+function hashJiggleSeed(input) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+function nextUnit(seed, salt) {
+  const mixed = hashJiggleSeed(`${seed}:${salt}`);
+  return (mixed & 16777215) / 16777216;
+}
+function lerp(min, max, t) {
+  return min + (max - min) * t;
+}
+function computeJiggleMotionProfile(itemId, kind = "app", colSpan = 1, rowSpan = 1) {
+  const seed = hashJiggleSeed(itemId || "item");
+  const uRotDur = nextUnit(seed, 1);
+  const uRotDelay = nextUnit(seed, 2);
+  const uRotDir = nextUnit(seed, 3);
+  const uAngle = nextUnit(seed, 4);
+  const uPosDur = nextUnit(seed, 5);
+  const uPosDelay = nextUnit(seed, 6);
+  const uPosDir = nextUnit(seed, 7);
+  const uTx = nextUnit(seed, 8);
+  const uTy = nextUnit(seed, 9);
+  const uSignX = nextUnit(seed, 10);
+  const uSignY = nextUnit(seed, 11);
+  const uOriginX = nextUnit(seed, 12);
+  const uOriginY = nextUnit(seed, 13);
+  const area = Math.max(1, colSpan * rowSpan);
+  const maxSpan = Math.max(1, colSpan, rowSpan);
+  let rotMin = 122;
+  let rotMax = 146;
+  let angleMin = 1.75;
+  let angleMax = 2.25;
+  let driftMin = 0.45;
+  let driftMax = 0.9;
+  let originYMin = 37;
+  let originYMax = 43;
+  if (kind === "widget") {
+    originYMin = 47;
+    originYMax = 53;
+    if (area >= 6 || maxSpan >= 4) {
+      rotMin = 146;
+      rotMax = 172;
+      angleMin = 0.48;
+      angleMax = 0.66;
+      driftMin = 0.4;
+      driftMax = 0.72;
+    } else if (area >= 4) {
+      rotMin = 138;
+      rotMax = 164;
+      angleMin = 0.78;
+      angleMax = 1.02;
+      driftMin = 0.45;
+      driftMax = 0.78;
+    } else {
+      rotMin = 132;
+      rotMax = 156;
+      angleMin = 0.95;
+      angleMax = 1.22;
+      driftMin = 0.45;
+      driftMax = 0.82;
+    }
+  }
+  const rotDurationMs = Math.round(lerp(rotMin, rotMax, uRotDur));
+  const posDurationMs = Math.round(rotDurationMs + lerp(26, 54, uPosDur));
+  const rotDelayMs = -Math.round(lerp(8, rotDurationMs * 2, uRotDelay));
+  const posDelayMs = -Math.round(lerp(12, posDurationMs * 2, uPosDelay));
+  const angleDeg = Number(lerp(angleMin, angleMax, uAngle).toFixed(2));
+  const signX = uSignX < 0.5 ? -1 : 1;
+  const signY = uSignY < 0.5 ? -1 : 1;
+  const translateXPx = Number((lerp(driftMin, driftMax, uTx) * signX).toFixed(2));
+  const translateYPx = Number((lerp(driftMin, driftMax, uTy) * signY).toFixed(2));
+  const originX = Math.round(lerp(46, 54, uOriginX));
+  const originY = Math.round(lerp(originYMin, originYMax, uOriginY));
+  return {
+    rotDurationMs,
+    rotDelayMs,
+    rotDirection: uRotDir < 0.5 ? "alternate" : "alternate-reverse",
+    angleDeg,
+    posDurationMs,
+    posDelayMs,
+    posDirection: uPosDir < 0.5 ? "alternate" : "alternate-reverse",
+    translateXPx,
+    translateYPx,
+    origin: `${originX}% ${originY}%`
+  };
+}
+function buildJiggleCssVars(profile) {
+  return {
+    "--lp-jiggle-rot-dur": `${profile.rotDurationMs}ms`,
+    "--lp-jiggle-rot-delay": `${profile.rotDelayMs}ms`,
+    "--lp-jiggle-rot-dir": profile.rotDirection,
+    "--lp-jiggle-deg": `${profile.angleDeg}deg`,
+    "--lp-jiggle-pos-dur": `${profile.posDurationMs}ms`,
+    "--lp-jiggle-pos-delay": `${profile.posDelayMs}ms`,
+    "--lp-jiggle-pos-dir": profile.posDirection,
+    "--lp-jiggle-tx": `${profile.translateXPx}px`,
+    "--lp-jiggle-ty": `${profile.translateYPx}px`,
+    "--lp-jiggle-origin": profile.origin
+  };
+}
 function prefersReducedMotion() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -6656,7 +6765,10 @@ function DesktopGridInner({
         const isMergeTarget = activeDrag?.armedMerge?.targetId === item.itemId && activeDrag.currentPageIndex === pageIndex;
         const cellStyle = {
           gridColumn: `${col + 1} / span ${colSpan}`,
-          gridRow: `${row + 1} / span ${rowSpan}`
+          gridRow: `${row + 1} / span ${rowSpan}`,
+          ...editMode ? buildJiggleCssVars(
+            computeJiggleMotionProfile(item.itemId, item.kind, colSpan, rowSpan)
+          ) : void 0
         };
         if (item.kind === "app") {
           const app = appsById.get(item.itemId);
@@ -7497,6 +7609,9 @@ function FolderModal({
                                 "data-drag-origin": isBeingDragged ? "true" : void 0,
                                 "data-drag-settling": isSettling ? "true" : void 0,
                                 "data-edit-mode": editMode ? "true" : void 0,
+                                style: editMode ? buildJiggleCssVars(
+                                  computeJiggleMotionProfile(app.itemId, "app", 1, 1)
+                                ) : void 0,
                                 children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
                                   AppIconTile,
                                   {
@@ -11935,51 +12050,36 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
 }
 
 .dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-squircle,
-.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-folder-squircle {
+.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-folder-squircle,
+.dsh-lp-grid-cell[data-edit-mode='true'] .dsh-lp-tile:hover .dsh-lp-folder-squircle {
   transform: none;
 }
 
-/* Subtle asynchronous iPadOS micro-wobble (strictly disabled under reduced-motion) */
+/* iOS / iPadOS SpringBoard dual-axis asynchronous jiggle (rotation + independent 2D micro-drift).
+   Per-item CSS variables (--lp-jiggle-*) are injected deterministically from each item's ID
+   and footprint; :nth-child fallbacks match specificity cleanly if variables are absent. */
 .dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell,
 .dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) > .dsh-lp-tile,
 .dsh-lp-folder-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell {
-  animation: dsh-lp-jiggle 290ms ease-in-out infinite alternate;
-  transform-origin: 50% 42%;
-  will-change: transform;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) > .dsh-lp-tile,
-.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell {
-  animation-duration: 315ms;
-  animation-delay: -90ms;
-  animation-direction: alternate-reverse;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) > .dsh-lp-tile,
-.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell {
-  animation-duration: 275ms;
-  animation-delay: -165ms;
-}
-
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) .dsh-lp-tile-shell,
-.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) > .dsh-lp-tile {
-  animation-duration: 305ms;
-  animation-delay: -220ms;
-  animation-direction: alternate-reverse;
+  animation-name: dsh-lp-jiggle, dsh-lp-jiggle-drift;
+  animation-duration: var(--lp-jiggle-rot-dur, 134ms), var(--lp-jiggle-pos-dur, 172ms);
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: var(--lp-jiggle-rot-dir, alternate), var(--lp-jiggle-pos-dir, alternate-reverse);
+  animation-delay: var(--lp-jiggle-rot-delay, 0ms), var(--lp-jiggle-pos-delay, -45ms);
+  transform-origin: var(--lp-jiggle-origin, 50% 40%);
+  will-change: transform, rotate, translate;
 }
 
 .dsh-lp-grid-cell-widget[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-widget-jiggle-wrap {
-  animation: dsh-lp-jiggle-widget 340ms ease-in-out infinite alternate;
-  transform-origin: 50% 50%;
-  will-change: transform;
-}
-
-.dsh-lp-grid-cell-widget[data-edit-mode='true']:nth-child(2n) .dsh-lp-widget-jiggle-wrap {
-  animation-duration: 365ms;
-  animation-delay: -140ms;
-  animation-direction: alternate-reverse;
+  animation-name: dsh-lp-jiggle-widget, dsh-lp-jiggle-drift;
+  animation-duration: var(--lp-jiggle-rot-dur, 152ms), var(--lp-jiggle-pos-dur, 192ms);
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: var(--lp-jiggle-rot-dir, alternate), var(--lp-jiggle-pos-dir, alternate-reverse);
+  animation-delay: var(--lp-jiggle-rot-delay, -35ms), var(--lp-jiggle-pos-delay, -95ms);
+  transform-origin: var(--lp-jiggle-origin, 50% 50%);
+  will-change: transform, rotate, translate;
 }
 
 /* Apple-style translucent circular '-' corner badge */
@@ -12156,13 +12256,18 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 }
 
 @keyframes dsh-lp-jiggle {
-  0% { transform: rotate(-1.35deg) translate3d(-0.4px, 0.35px, 0); }
-  100% { transform: rotate(1.35deg) translate3d(0.4px, -0.35px, 0); }
+  0% { rotate: calc(var(--lp-jiggle-deg, 2deg) * -1); }
+  100% { rotate: var(--lp-jiggle-deg, 2deg); }
 }
 
 @keyframes dsh-lp-jiggle-widget {
-  0% { transform: rotate(-0.55deg) translate3d(-0.3px, 0.25px, 0); }
-  100% { transform: rotate(0.55deg) translate3d(0.3px, -0.25px, 0); }
+  0% { rotate: calc(var(--lp-jiggle-deg, 0.85deg) * -1); }
+  100% { rotate: var(--lp-jiggle-deg, 0.85deg); }
+}
+
+@keyframes dsh-lp-jiggle-drift {
+  0% { translate: calc(var(--lp-jiggle-tx, 0.65px) * -1) var(--lp-jiggle-ty, 0.55px) 0; }
+  100% { translate: var(--lp-jiggle-tx, 0.65px) calc(var(--lp-jiggle-ty, 0.55px) * -1) 0; }
 }
 
 @keyframes dsh-lp-badge-in {
@@ -12182,6 +12287,8 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap {
     animation: none !important;
     transform: none !important;
+    rotate: none !important;
+    translate: none !important;
   }
 }
 

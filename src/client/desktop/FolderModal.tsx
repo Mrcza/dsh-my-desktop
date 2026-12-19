@@ -37,8 +37,10 @@ import {
   FLIP_REFLOW_DURATION_MS,
   FOLDER_CLOSE_DURATION_MS,
   GHOST_SETTLE_DURATION_MS,
+  buildJiggleCssVars,
   computeFlipDeltas,
   computeFolderTransformOrigin,
+  computeJiggleMotionProfile,
   prefersReducedMotion,
   type Point2D,
 } from './motion-state.ts'
@@ -739,6 +741,13 @@ export function FolderModal({
                   data-drag-origin={isBeingDragged ? 'true' : undefined}
                   data-drag-settling={isSettling ? 'true' : undefined}
                   data-edit-mode={editMode ? 'true' : undefined}
+                  style={
+                    editMode
+                      ? (buildJiggleCssVars(
+                          computeJiggleMotionProfile(app.itemId, 'app', 1, 1),
+                        ) as React.CSSProperties)
+                      : undefined
+                  }
                 >
                   <AppIconTile
                     app={app}

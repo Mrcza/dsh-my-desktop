@@ -28,7 +28,9 @@ import { FolderTile } from './FolderTile.tsx'
 import {
   FLIP_EASING,
   FLIP_REFLOW_DURATION_MS,
+  buildJiggleCssVars,
   computeFlipDeltas,
+  computeJiggleMotionProfile,
   prefersReducedMotion,
   resolveWidgetGhostSummary,
   type Point2D,
@@ -381,6 +383,11 @@ function DesktopGridInner({
         const cellStyle: React.CSSProperties = {
           gridColumn: `${col + 1} / span ${colSpan}`,
           gridRow: `${row + 1} / span ${rowSpan}`,
+          ...(editMode
+            ? buildJiggleCssVars(
+                computeJiggleMotionProfile(item.itemId, item.kind, colSpan, rowSpan),
+              )
+            : undefined),
         }
 
         if (item.kind === 'app') {
