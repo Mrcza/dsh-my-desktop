@@ -1,22 +1,25 @@
 /**
- * Frosted glass Folder expansion modal (`backdrop-filter: blur(28px) saturate(180%)`).
+ * iPadOS-style Frosted Glass Folder expansion modal.
  *
  * Capabilities:
- * - Click-to-edit inline folder title (Enter / blur saves, Esc cancels edit)
- * - 3×3 responsive app grid (scrollable when > 9 apps)
- * - Internal Pointer Events drag-and-drop reorder
- * - Seamless drag-outside handoff (>300ms outside modal bounds closes modal and
- *   transfers control directly into `useDesktopDrag`'s live desktop drag)
- * - Context menu on child apps including "Move out of folder"
+ * - Centered large inline-editable folder title positioned outside, directly above
+ *   the translucent frosted container (classic iPadOS composition)
+ * - Spring expand/collapse anchored via `transform-origin` to the clicked folder tile center
+ * - Smooth 3×3 responsive app grid with FLIP spring reflow during internal reorder
+ * - 180ms spring drop-settle ghost on internal release
+ * - Seamless drag-outside handoff (>300ms outside modal bounds closes modal immediately and
+ *   transfers measured ghost geometry & pointer offset into `useDesktopDrag`)
+ * - Jiggle Edit Mode support (circular `-` hide badge, click-to-launch suppressed)
  */
 import type React from 'react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   DiscoveredApp,
   FolderDesktopItem,
   IconOverridesMap,
 } from '../../shared/types.ts'
+import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
@@ -27,6 +30,16 @@ import {
   resolveFolderChildren,
   resolveReorderTargetIndex,
 } from './folder-child-index.ts'
+import {
+  FLIP_EASING,
+  FLIP_REFLOW_DURATION_MS,
+  FOLDER_CLOSE_DURATION_MS,
+  GHOST_SETTLE_DURATION_MS,
+  computeFlipDeltas,
+  computeFolderTransformOrigin,
+  prefersReducedMotion,
+  type Point2D,
+} from './motion-state.ts'
 import type { StartExtractedAppDragArgs } from './useDesktopDrag.ts'
 
 const DRAG_THRESHOLD_PX = 6
@@ -35,7 +48,9 @@ const DRAG_OUTSIDE_HANDOFF_MS = 300
 export interface FolderModalProps {
   readonly folder: FolderDesktopItem | null
   readonly folderPageIndex: number
+  readonly originPoint?: Point2D | null
   readonly autoFocusRename?: boolean
+  readonly editMode?: boolean
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
   readonly colorScheme: 'light' | 'dark'
@@ -45,6 +60,7 @@ export interface FolderModalProps {
   readonly onRename: (folderId: string, nextTitle: string) => void
   readonly onReorderChildren: (folderId: string, fromIndex: number, toIndex: number) => void
   readonly onActivateApp: (app: DiscoveredApp) => void
+  readonly onQuickHideApp?: (app: DiscoveredApp) => void
   readonly onAppContextMenu: (
     point: { readonly clientX: number; readonly clientY: number },
     app: DiscoveredApp,
@@ -59,16 +75,31 @@ interface InternalDragState {
   readonly currentIndex: number
   readonly offsetX: number
   readonly offsetY: number
+  readonly ghostWidth: number
+  readonly ghostHeight: number
   readonly leaving: boolean
 }
 
+interface InternalSettleState {
+  readonly appId: string
+  readonly ghostWidth: number
+  readonly ghostHeight: number
+  readonly fromX: number
+  readonly fromY: number
+  readonly toX: number
+  readonly toY: number
+  readonly settling: boolean
+}
+
 /**
- * Portaled spring-animated frosted folder modal.
+ * Portaled spring-animated iPadOS frosted folder modal.
  */
 export function FolderModal({
   folder,
   folderPageIndex,
+  originPoint = null,
   autoFocusRename = false,
+  editMode = false,
   appsById,
   overrides,
   colorScheme,
@@ -78,10 +109,12 @@ export function FolderModal({
   onRename,
   onReorderChildren,
   onActivateApp,
+  onQuickHideApp,
   onAppContextMenu,
   onHandoffToDesktopDrag,
 }: FolderModalProps): React.ReactElement | null {
   const titleId = useId()
+  const shellRef = useRef<HTMLDivElement | null>(null)
   const modalCardRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
@@ -89,7 +122,10 @@ export function FolderModal({
 
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
+  const [closing, setClosing] = useState(false)
+  const [transformOrigin, setTransformOrigin] = useState('50% 50%')
   const [internalDrag, setInternalDrag] = useState<InternalDragState | null>(null)
+  const [settlingGhost, setSettlingGhost] = useState<InternalSettleState | null>(null)
 
   const folderRef = useRef(folder)
   folderRef.current = folder
@@ -102,31 +138,154 @@ export function FolderModal({
     startY: number
     offsetX: number
     offsetY: number
+    ghostWidth: number
+    ghostHeight: number
   } | null>(null)
   const outsideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settleRafRef = useRef<number | null>(null)
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const clickSuppressionRef = useRef<ClickSuppression | null>(null)
   const clickSuppression =
     clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression())
   const windowCleanupRef = useRef<(() => void) | null>(null)
   const rafRef = useRef<number | null>(null)
-  useFocusTrap(folder !== null, modalCardRef)
+
+  // FLIP refs for 3×3 child grid reorder
+  const childNodesRef = useRef<Map<string, HTMLDivElement>>(new Map())
+  const prevChildRectsRef = useRef<Map<string, { readonly left: number; readonly top: number }>>(
+    new Map(),
+  )
+  const flipTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+  const flipRafRef = useRef<number | null>(null)
+
+  useFocusTrap(folder !== null && !closing, shellRef)
 
   const folderId = folder?.itemId ?? null
   const folderTitle = folder?.title ?? ''
+  const childrenSignature = folder ? folder.children.join('|') : ''
+
+  const clearSettle = useCallback((): void => {
+    if (settleTimerRef.current !== null) {
+      clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    if (settleRafRef.current !== null) {
+      cancelAnimationFrame(settleRafRef.current)
+      settleRafRef.current = null
+    }
+    setSettlingGhost(null)
+  }, [])
+
+  const clearCloseTimer = useCallback((): void => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const requestClose = useCallback(
+    (immediate = false): void => {
+      if (!folderRef.current) return
+      clearCloseTimer()
+      clearSettle()
+      if (immediate || prefersReducedMotion()) {
+        setClosing(false)
+        onClose()
+        return
+      }
+      setClosing(true)
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null
+        setClosing(false)
+        onClose()
+      }, FOLDER_CLOSE_DURATION_MS)
+    },
+    [clearCloseTimer, clearSettle, onClose],
+  )
 
   useEffect(() => {
+    clearCloseTimer()
+    setClosing(false)
+    prevChildRectsRef.current = new Map()
     if (!folderId) {
       setEditingTitle(false)
+      setTransformOrigin('50% 50%')
       return
     }
     setTitleDraft(folderTitle)
-    if (autoFocusRename) {
-      setEditingTitle(true)
-    } else {
-      setEditingTitle(false)
+    setEditingTitle(autoFocusRename)
+  }, [folderId, folderTitle, autoFocusRename, clearCloseTimer])
+
+  // Compute transform-origin relative to the centered folder shell so open & close
+  // spring-scale directly from/to the clicked folder tile.
+  useLayoutEffect(() => {
+    if (!folderId) return
+    const shellEl = shellRef.current
+    if (!shellEl) return
+    const rect = shellEl.getBoundingClientRect()
+    setTransformOrigin(computeFolderTransformOrigin(originPoint, rect))
+  }, [folderId, originPoint])
+
+  // Lightweight FLIP spring reflow for the 3×3 folder child grid.
+  useLayoutEffect(() => {
+    if (!folderId) {
+      prevChildRectsRef.current = new Map()
+      return
     }
-  }, [folderId, folderTitle, autoFocusRename])
+    const nextRects = new Map<string, { readonly left: number; readonly top: number }>()
+    for (const [id, el] of childNodesRef.current) {
+      if (!el.isConnected) continue
+      const rect = el.getBoundingClientRect()
+      nextRects.set(id, { left: rect.left, top: rect.top })
+    }
+
+    if (prevChildRectsRef.current.size > 0 && !prefersReducedMotion()) {
+      const excludeIds = new Set<string>()
+      if (internalDrag?.appId) excludeIds.add(internalDrag.appId)
+      if (settlingGhost?.appId) excludeIds.add(settlingGhost.appId)
+
+      const deltas = computeFlipDeltas(prevChildRectsRef.current, nextRects, excludeIds)
+      if (deltas.size > 0) {
+        const animatedNodes: Array<{ readonly id: string; readonly el: HTMLDivElement }> = []
+        for (const [id, { dx, dy }] of deltas) {
+          const el = childNodesRef.current.get(id)
+          if (!el || !el.isConnected) continue
+          const existingTimer = flipTimersRef.current.get(id)
+          if (existingTimer !== undefined) {
+            clearTimeout(existingTimer)
+            flipTimersRef.current.delete(id)
+          }
+          el.style.transition = 'none'
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
+          animatedNodes.push({ id, el })
+        }
+
+        if (animatedNodes.length > 0) {
+          void gridRef.current?.offsetHeight
+          if (flipRafRef.current !== null) cancelAnimationFrame(flipRafRef.current)
+          flipRafRef.current = requestAnimationFrame(() => {
+            flipRafRef.current = null
+            for (const { id, el } of animatedNodes) {
+              if (!el.isConnected) continue
+              el.style.transition = `transform ${FLIP_REFLOW_DURATION_MS}ms ${FLIP_EASING}`
+              el.style.transform = ''
+              const timer = setTimeout(() => {
+                flipTimersRef.current.delete(id)
+                if (el.isConnected) {
+                  el.style.transition = ''
+                }
+              }, FLIP_REFLOW_DURATION_MS + 40)
+              flipTimersRef.current.set(id, timer)
+            }
+          })
+        }
+      }
+    }
+
+    prevChildRectsRef.current = nextRects
+  }, [folderId, childrenSignature, internalDrag?.appId, settlingGhost?.appId])
 
   useEffect(() => {
     if (!editingTitle) return
@@ -162,9 +321,19 @@ export function FolderModal({
   useEffect(() => {
     return () => {
       stopInternalDrag()
+      clearSettle()
+      clearCloseTimer()
       clickSuppression.reset()
+      if (flipRafRef.current !== null) {
+        cancelAnimationFrame(flipRafRef.current)
+        flipRafRef.current = null
+      }
+      for (const timer of flipTimersRef.current.values()) {
+        clearTimeout(timer)
+      }
+      flipTimersRef.current.clear()
     }
-  }, [stopInternalDrag, clickSuppression])
+  }, [stopInternalDrag, clearSettle, clearCloseTimer, clickSuppression])
 
   useEffect(() => {
     if (!folder) return
@@ -185,13 +354,13 @@ export function FolderModal({
       }
       event.preventDefault()
       event.stopPropagation()
-      onClose()
+      requestClose()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [folder, editingTitle, onClose, stopInternalDrag])
+  }, [folder, editingTitle, requestClose, stopInternalDrag])
 
   const commitTitle = (): void => {
     if (!folder) return
@@ -242,9 +411,12 @@ export function FolderModal({
     appId: string,
     rawIndex: number,
   ): void => {
-    if (event.button !== 0 || editingTitle || !folder) return
+    if (event.button !== 0 || editingTitle || closing || !folder) return
     if (dragRef.current || pendingRef.current) return
+    clearSettle()
     const rect = event.currentTarget.getBoundingClientRect()
+    const ghostWidth = Math.max(72, Math.round(rect.width))
+    const ghostHeight = Math.max(72, Math.round(rect.height))
     pendingRef.current = {
       pointerId: event.pointerId,
       appId,
@@ -253,8 +425,9 @@ export function FolderModal({
       startY: event.clientY,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
+      ghostWidth,
+      ghostHeight,
     }
-    // Fresh press starts a new interaction; never inherit a stale suppression.
     clickSuppression.reset()
 
     const onMove = (moveEvent: PointerEvent): void => {
@@ -272,6 +445,8 @@ export function FolderModal({
           currentIndex: pending.index,
           offsetX: pending.offsetX,
           offsetY: pending.offsetY,
+          ghostWidth: pending.ghostWidth,
+          ghostHeight: pending.ghostHeight,
           leaving: false,
         }
         pendingRef.current = null
@@ -287,7 +462,7 @@ export function FolderModal({
       if (moveEvent.pointerId !== active.pointerId) return
       updateGhostPosition(moveEvent.clientX, moveEvent.clientY)
 
-      // Check whether pointer exited the modal card bounding box.
+      // Check whether pointer exited the frosted folder card bounding box.
       const cardRect = modalCardRef.current?.getBoundingClientRect()
       const isOutside =
         cardRect !== undefined &&
@@ -311,7 +486,7 @@ export function FolderModal({
             const pointer = lastPointerRef.current
             stopInternalDrag()
             clickSuppression.reset()
-            onClose()
+            requestClose(true)
             onHandoffToDesktopDrag({
               pointerId: liveDrag.pointerId,
               appId: liveDrag.appId,
@@ -319,6 +494,10 @@ export function FolderModal({
               originPageIndex: folderPageIndex,
               clientX: pointer.x,
               clientY: pointer.y,
+              offsetX: liveDrag.offsetX,
+              offsetY: liveDrag.offsetY,
+              ghostWidth: liveDrag.ghostWidth,
+              ghostHeight: liveDrag.ghostHeight,
             })
           }, DRAG_OUTSIDE_HANDOFF_MS)
         }
@@ -353,8 +532,9 @@ export function FolderModal({
       }
     }
 
-    const onEnd = (event: Event): void => {
-      const pointerId = 'pointerId' in event ? (event as PointerEvent).pointerId : undefined
+    const onEnd = (endEvent: Event): void => {
+      const pointerId =
+        'pointerId' in endEvent ? (endEvent as PointerEvent).pointerId : undefined
       const active = dragRef.current
       const pending = pendingRef.current
       if (pointerId !== undefined) {
@@ -362,10 +542,52 @@ export function FolderModal({
         if (!active && pending && pointerId !== pending.pointerId) return
       }
       const wasDragging = active !== null
+      const fromX = active ? lastPointerRef.current.x - active.offsetX : 0
+      const fromY = active ? lastPointerRef.current.y - active.offsetY : 0
+
       stopInternalDrag()
-      if (wasDragging && event.type === 'pointerup') {
+
+      if (wasDragging && endEvent.type === 'pointerup') {
         clickSuppression.expireAfterPointerUp()
-      } else if (event.type !== 'pointerup') {
+        if (active && !prefersReducedMotion()) {
+          clearSettle()
+          setSettlingGhost({
+            appId: active.appId,
+            ghostWidth: active.ghostWidth,
+            ghostHeight: active.ghostHeight,
+            fromX,
+            fromY,
+            toX: fromX,
+            toY: fromY,
+            settling: false,
+          })
+          settleRafRef.current = requestAnimationFrame(() => {
+            settleRafRef.current = null
+            const tile = gridRef.current?.querySelector<HTMLElement>(
+              `[data-lp-item-id="${CSS.escape(active.appId)}"]`,
+            )
+            const targetRect = tile?.getBoundingClientRect()
+            if (!targetRect || targetRect.width <= 0 || targetRect.height <= 0) {
+              setSettlingGhost(null)
+              return
+            }
+            setSettlingGhost((prev) =>
+              prev && prev.appId === active.appId
+                ? {
+                    ...prev,
+                    toX: targetRect.left,
+                    toY: targetRect.top,
+                    settling: true,
+                  }
+                : prev,
+            )
+            settleTimerRef.current = setTimeout(() => {
+              settleTimerRef.current = null
+              setSettlingGhost(null)
+            }, GHOST_SETTLE_DURATION_MS + 20)
+          })
+        }
+      } else if (endEvent.type !== 'pointerup') {
         clickSuppression.reset()
       }
     }
@@ -386,33 +608,42 @@ export function FolderModal({
 
   if (!folder || typeof document === 'undefined') return null
 
-  // Resolved children keep their original `folder.children` index; unresolved
-  // ids are hidden from the grid but still occupy their raw slot.
   const childApps = resolveFolderChildren(folder.children, appsById)
+  const ghostAppId = internalDrag?.appId ?? settlingGhost?.appId ?? null
+  const ghostApp = ghostAppId ? appsById.get(ghostAppId) : undefined
+  const ghostDisplayTitle = ghostApp
+    ? resolveIconDisplayTitle(ghostApp.itemId, ghostApp.title, overrides)
+    : ''
 
-  const draggedApp = internalDrag ? appsById.get(internalDrag.appId) : undefined
+  const registerChildRef = (appId: string) => (el: HTMLDivElement | null): void => {
+    if (el) childNodesRef.current.set(appId, el)
+    else childNodesRef.current.delete(appId)
+  }
 
   return createPortal(
     <div
       className="dsh-lp-modal-backdrop is-folder"
       data-color-scheme={colorScheme}
+      data-closing={closing ? 'true' : undefined}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) {
           if (editingTitle) commitTitle()
-          onClose()
+          requestClose()
         }
       }}
     >
       <div
-        ref={modalCardRef}
+        ref={shellRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="dsh-lp-folder-modal"
+        className="dsh-lp-folder-shell"
         data-color-scheme={colorScheme}
-        data-drag-leaving={internalDrag?.leaving ? 'true' : undefined}
+        data-closing={closing ? 'true' : undefined}
+        style={{ transformOrigin }}
       >
-        <div className="dsh-lp-folder-header">
+        {/* Classic iPadOS centered editable folder title directly above the frosted card */}
+        <div className="dsh-lp-folder-title-area">
           {editingTitle ? (
             <input
               ref={titleInputRef}
@@ -447,14 +678,25 @@ export function FolderModal({
               {folder.title}
             </button>
           )}
+        </div>
+
+        {/* Translucent rounded 3×3 liquid glass container */}
+        <div
+          ref={modalCardRef}
+          className="dsh-lp-folder-modal"
+          data-color-scheme={colorScheme}
+          data-drag-leaving={internalDrag?.leaving ? 'true' : undefined}
+        >
           <button
             type="button"
             className="dsh-lp-folder-close"
             aria-label={t('folder.close')}
             title={t('folder.close')}
-            onClick={onClose}
+            onClick={() => {
+              requestClose()
+            }}
           >
-            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
               <path
                 d="M4 4l8 8M12 4l-8 8"
                 stroke="currentColor"
@@ -463,47 +705,55 @@ export function FolderModal({
               />
             </svg>
           </button>
-        </div>
 
-        <div ref={gridRef} className="dsh-lp-folder-grid">
-          {childApps.map(({ app, rawIndex }) => {
-            const isBeingDragged = internalDrag?.appId === app.itemId
-            return (
-              <div
-                key={app.itemId}
-                data-lp-folder-child-index={rawIndex}
-                style={{
-                  opacity: isBeingDragged ? 0.25 : 1,
-                  transform: isBeingDragged ? 'scale(0.94)' : undefined,
-                  transition: 'opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <AppIconTile
-                  app={app}
-                  overrides={overrides}
-                  renderFactorySlot={renderFactorySlot}
-                  onActivate={(clicked) => {
-                    // Consume the single trailing click of the drag just ended.
-                    if (clickSuppression.consume()) return
-                    onClose()
-                    onActivateApp(clicked)
-                  }}
-                  onContextMenu={(event, target) => {
-                    onAppContextMenu(event, target, folder.itemId)
-                  }}
-                  onPointerDown={(event) => {
-                    handleChildPointerDown(event, app.itemId, rawIndex)
-                  }}
-                />
-              </div>
-            )
-          })}
+          <div
+            ref={gridRef}
+            className="dsh-lp-folder-grid"
+            data-edit-mode={editMode ? 'true' : undefined}
+          >
+            {childApps.map(({ app, rawIndex }) => {
+              const isBeingDragged = internalDrag?.appId === app.itemId
+              const isSettling = settlingGhost?.appId === app.itemId
+              const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
+              return (
+                <div
+                  key={app.itemId}
+                  ref={registerChildRef(app.itemId)}
+                  className="dsh-lp-folder-cell"
+                  data-lp-folder-child-index={rawIndex}
+                  data-drag-origin={isBeingDragged ? 'true' : undefined}
+                  data-drag-settling={isSettling ? 'true' : undefined}
+                  data-edit-mode={editMode ? 'true' : undefined}
+                >
+                  <AppIconTile
+                    app={app}
+                    overrides={overrides}
+                    renderFactorySlot={renderFactorySlot}
+                    editMode={editMode}
+                    removeAriaLabel={t('desktop.editMode.hideAppAria', { name: displayTitle })}
+                    onActivate={(clicked) => {
+                      if (clickSuppression.consume()) return
+                      requestClose(true)
+                      onActivateApp(clicked)
+                    }}
+                    onQuickRemove={onQuickHideApp}
+                    onContextMenu={(point, target) => {
+                      onAppContextMenu(point, target, folder.itemId)
+                    }}
+                    onPointerDown={(event) => {
+                      handleChildPointerDown(event, app.itemId, rawIndex)
+                    }}
+                  />
+                </div>
+              )
+            })}
+          </div>
         </div>
 
         <p className="dsh-lp-folder-hint">{t('folder.dragOutHint')}</p>
       </div>
 
-      {internalDrag && draggedApp && (
+      {internalDrag && ghostApp && (
         <div
           ref={ghostRef}
           className="dsh-lp-drag-ghost"
@@ -512,12 +762,40 @@ export function FolderModal({
             transform: `translate3d(${lastPointerRef.current.x - internalDrag.offsetX}px, ${lastPointerRef.current.y - internalDrag.offsetY}px, 0) scale(1.06)`,
           }}
         >
-          <AppIconVisual
-            app={draggedApp}
-            overrides={overrides}
-            renderFactorySlot={renderFactorySlot}
-            variant="full"
-          />
+          <div className="dsh-lp-tile" style={{ width: internalDrag.ghostWidth }}>
+            <AppIconVisual
+              app={ghostApp}
+              overrides={overrides}
+              renderFactorySlot={renderFactorySlot}
+              variant="full"
+            />
+            <span className="dsh-lp-tile-label">{ghostDisplayTitle}</span>
+          </div>
+        </div>
+      )}
+
+      {!internalDrag && settlingGhost && ghostApp && (
+        <div
+          className="dsh-lp-drag-ghost is-settling"
+          data-color-scheme={colorScheme}
+          style={{
+            transform: settlingGhost.settling
+              ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)`
+              : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,
+            transition: settlingGhost.settling
+              ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
+              : 'none',
+          }}
+        >
+          <div className="dsh-lp-tile" style={{ width: settlingGhost.ghostWidth }}>
+            <AppIconVisual
+              app={ghostApp}
+              overrides={overrides}
+              renderFactorySlot={renderFactorySlot}
+              variant="full"
+            />
+            <span className="dsh-lp-tile-label">{ghostDisplayTitle}</span>
+          </div>
         </div>
       )}
     </div>,

@@ -445,6 +445,11 @@ function MyDesktopMainBridge({
     [state.visibility, state.autoAlign, store, t],
   )
 
+  const resolveWidgetTitle = useCallback(
+    (widgetId: string): string | undefined => widgetRegistry.getMeta(widgetId)?.title,
+    [widgetRegistry],
+  )
+
   return (
     <MyDesktopView
       {...slotProps}
@@ -452,6 +457,7 @@ function MyDesktopMainBridge({
       store={store}
       pluginManagerBridge={pluginManagerBridge}
       renderWidgetItem={renderWidgetItem}
+      resolveWidgetTitle={resolveWidgetTitle}
       renderSpotlight={renderSpotlight}
       renderWidgetGallery={renderWidgetGallery}
       renderSettingsDrawer={renderSettingsDrawer}

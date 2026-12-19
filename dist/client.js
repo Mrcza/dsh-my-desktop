@@ -88,8 +88,12 @@ var ZH_DICTIONARY = {
   "desktop.ariaLabel": "\u5E94\u7528\u684C\u9762",
   "desktop.toolbarAria": "\u684C\u9762\u5DE5\u5177\u680F",
   "desktop.toolbar.addWidget": "\u6DFB\u52A0\u5C0F\u7EC4\u4EF6",
+  "desktop.toolbar.edit": "\u6574\u7406\u684C\u9762",
+  "desktop.toolbar.done": "\u5B8C\u6210",
   "desktop.toolbar.manage": "\u7BA1\u7406\u684C\u9762",
   "desktop.toolbar.settings": "\u684C\u9762\u8BBE\u7F6E",
+  "desktop.editMode.hideAppAria": "\u9690\u85CF\u300C{name}\u300D",
+  "desktop.editMode.removeWidgetAria": "\u79FB\u9664\u5C0F\u7EC4\u4EF6\u300C{name}\u300D",
   "desktop.page.label": "\u7B2C {n} \u9875",
   "desktop.page.dotsAria": "\u684C\u9762\u9875\u9762\u5BFC\u822A",
   "desktop.page.prev": "\u4E0A\u4E00\u9875",
@@ -295,8 +299,12 @@ var EN_DICTIONARY = {
   "desktop.ariaLabel": "MyDesktop",
   "desktop.toolbarAria": "Desktop toolbar",
   "desktop.toolbar.addWidget": "Add widget",
+  "desktop.toolbar.edit": "Edit desktop",
+  "desktop.toolbar.done": "Done",
   "desktop.toolbar.manage": "Manage desktop",
   "desktop.toolbar.settings": "Desktop settings",
+  "desktop.editMode.hideAppAria": "Hide {name}",
+  "desktop.editMode.removeWidgetAria": "Remove widget {name}",
   "desktop.page.label": "Page {n}",
   "desktop.page.dotsAria": "Desktop page navigation",
   "desktop.page.prev": "Previous page",
@@ -4651,6 +4659,87 @@ function createPluginManagerBridge(ctx) {
 
 // src/client/desktop/AppIconTile.tsx
 var import_react4 = require("react");
+
+// src/client/desktop/motion-state.ts
+var GHOST_SETTLE_DURATION_MS = 180;
+var FLIP_REFLOW_DURATION_MS = 260;
+var FLIP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+var FOLDER_CLOSE_DURATION_MS = 190;
+var BLANK_LONG_PRESS_MS = 500;
+var BLANK_LONG_PRESS_MOVE_TOLERANCE_PX = 6;
+function computeFlipDeltas(prevRects, nextRects, excludeIds, minDeltaPx = 0.5) {
+  const deltas = /* @__PURE__ */ new Map();
+  for (const [id, next] of nextRects) {
+    if (excludeIds?.has(id)) continue;
+    const prev = prevRects.get(id);
+    if (!prev) continue;
+    const dx = prev.left - next.left;
+    const dy = prev.top - next.top;
+    if (Math.abs(dx) >= minDeltaPx || Math.abs(dy) >= minDeltaPx) {
+      deltas.set(id, { dx, dy });
+    }
+  }
+  return deltas;
+}
+function computeFolderTransformOrigin(originPoint, containerRect) {
+  if (!originPoint || !containerRect || containerRect.width <= 0 || containerRect.height <= 0) {
+    return "50% 50%";
+  }
+  const rawX = originPoint.x - containerRect.left;
+  const rawY = originPoint.y - containerRect.top;
+  const minX = -containerRect.width * 1.25;
+  const maxX = containerRect.width * 2.25;
+  const minY = -containerRect.height * 1.25;
+  const maxY = containerRect.height * 2.25;
+  const clampedX = Math.round(Math.max(minX, Math.min(maxX, rawX)));
+  const clampedY = Math.round(Math.max(minY, Math.min(maxY, rawY)));
+  return `${clampedX}px ${clampedY}px`;
+}
+function resolveWidgetGhostSummary(widgetId, size, resolvedTitle) {
+  const span = WIDGET_SIZE_SPANS[size] ?? { cols: 2, rows: 2 };
+  const sizeLabel = `${span.cols}\xD7${span.rows}`;
+  const trimmed = resolvedTitle?.trim();
+  if (trimmed && trimmed.length > 0 && trimmed !== widgetId) {
+    return {
+      title: trimmed,
+      sizeLabel,
+      cols: span.cols,
+      rows: span.rows
+    };
+  }
+  const slug = widgetId.includes(":") ? widgetId.split(":").pop() ?? widgetId : widgetId;
+  const humanized = slug.replace(/[-_]+/g, " ").trim().replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+  return {
+    title: humanized || "Widget",
+    sizeLabel,
+    cols: span.cols,
+    rows: span.rows
+  };
+}
+function shouldActivateAppInMode(editMode, suppressClick) {
+  return !editMode && !suppressClick;
+}
+function isBlankDesktopTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(
+    '.dsh-lp-tile, .dsh-lp-widget-card, .dsh-lp-jiggle-remove-btn, .dsh-lp-toolbar, .dsh-lp-footer, .dsh-lp-toast, .dsh-lp-empty, button, a, input, textarea, select, [role="menu"], [role="dialog"]'
+  ) !== null) {
+    return false;
+  }
+  return target.closest(".dsh-lp-stage, .dsh-lp-grid, .dsh-lp-page-slide") !== null;
+}
+function prefersReducedMotion() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+// src/client/desktop/AppIconTile.tsx
 var import_jsx_runtime2 = require("react/jsx-runtime");
 function buildAppMonogram(title) {
   const cleaned = title.trim();
@@ -4736,9 +4825,12 @@ function AppIconTile({
   overrides,
   renderFactorySlot,
   compact = false,
+  editMode = false,
+  removeAriaLabel,
   isMergeTarget = false,
   mergeHintLabel,
   onActivate,
+  onQuickRemove,
   onContextMenu,
   onPointerDown
 }) {
@@ -4773,110 +4865,133 @@ function AppIconTile({
     },
     []
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
-    "button",
-    {
-      type: "button",
-      className: "dsh-lp-tile",
-      "data-lp-drop-target": "true",
-      "data-lp-item-id": app.itemId,
-      "data-lp-item-kind": "app",
-      "data-merge-target": isMergeTarget ? "true" : void 0,
-      "aria-label": displayTitle,
-      title: app.description ? `${displayTitle} \u2014 ${app.description}` : displayTitle,
-      onClick: () => {
-        if (longPressFiredRef.current) {
-          longPressFiredRef.current = false;
-          clearLongPressReset();
-          return;
-        }
-        onActivate(app);
-      },
-      onContextMenu: (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onContextMenu({ clientX: event.clientX, clientY: event.clientY }, app);
-      },
-      onKeyDown: (event) => {
-        if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dsh-lp-tile-shell", "data-edit-mode": editMode ? "true" : void 0, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+      "button",
+      {
+        type: "button",
+        className: "dsh-lp-tile",
+        "data-lp-drop-target": "true",
+        "data-lp-item-id": app.itemId,
+        "data-lp-item-kind": "app",
+        "data-merge-target": isMergeTarget ? "true" : void 0,
+        "data-edit-mode": editMode ? "true" : void 0,
+        "aria-label": displayTitle,
+        title: app.description ? `${displayTitle} \u2014 ${app.description}` : displayTitle,
+        onClick: () => {
+          if (longPressFiredRef.current) {
+            longPressFiredRef.current = false;
+            clearLongPressReset();
+            return;
+          }
+          if (!shouldActivateAppInMode(editMode, false)) return;
+          onActivate(app);
+        },
+        onContextMenu: (event) => {
           event.preventDefault();
           event.stopPropagation();
-          const rect = event.currentTarget.getBoundingClientRect();
-          onContextMenu(
-            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-            app
-          );
-        }
-      },
-      onPointerDown: (event) => {
-        clearLongPressReset();
-        longPressFiredRef.current = false;
-        onPointerDown?.(event);
-        if (event.pointerType === "mouse") return;
-        clearLongPress();
-        const rect = event.currentTarget.getBoundingClientRect();
-        pressOriginRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          pointerId: event.pointerId
-        };
-        longPressTimerRef.current = window.setTimeout(() => {
-          longPressTimerRef.current = null;
-          if (!pressOriginRef.current) return;
-          longPressFiredRef.current = true;
-          onContextMenu(
-            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-            app
-          );
-        }, 500);
-      },
-      onPointerMove: (event) => {
-        const origin = pressOriginRef.current;
-        if (!origin || origin.pointerId !== event.pointerId) return;
-        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
-          clearLongPress();
-        }
-      },
-      onPointerUp: () => {
-        if (longPressTimerRef.current !== null) {
-          window.clearTimeout(longPressTimerRef.current);
-          longPressTimerRef.current = null;
-        }
-        pressOriginRef.current = null;
-        if (longPressFiredRef.current) {
+          onContextMenu({ clientX: event.clientX, clientY: event.clientY }, app);
+        },
+        onKeyDown: (event) => {
+          if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+            event.preventDefault();
+            event.stopPropagation();
+            const rect = event.currentTarget.getBoundingClientRect();
+            onContextMenu(
+              { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+              app
+            );
+          }
+        },
+        onPointerDown: (event) => {
           clearLongPressReset();
-          longPressResetTimerRef.current = window.setTimeout(() => {
-            longPressResetTimerRef.current = null;
-            longPressFiredRef.current = false;
-          }, 0);
-        }
-      },
-      onPointerCancel: () => {
-        clearLongPress();
-        clearLongPressReset();
-        longPressFiredRef.current = false;
-      },
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "dsh-lp-squircle-wrap", children: [
-          isMergeTarget && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-ring", "aria-hidden": "true" }),
-            mergeHintLabel && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-badge", "aria-hidden": "true", children: mergeHintLabel })
+          longPressFiredRef.current = false;
+          onPointerDown?.(event);
+          if (editMode || event.pointerType === "mouse") return;
+          clearLongPress();
+          const rect = event.currentTarget.getBoundingClientRect();
+          pressOriginRef.current = {
+            x: event.clientX,
+            y: event.clientY,
+            pointerId: event.pointerId
+          };
+          longPressTimerRef.current = window.setTimeout(() => {
+            longPressTimerRef.current = null;
+            if (!pressOriginRef.current) return;
+            longPressFiredRef.current = true;
+            onContextMenu(
+              { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+              app
+            );
+          }, 500);
+        },
+        onPointerMove: (event) => {
+          const origin = pressOriginRef.current;
+          if (!origin || origin.pointerId !== event.pointerId) return;
+          if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
+            clearLongPress();
+          }
+        },
+        onPointerUp: () => {
+          if (longPressTimerRef.current !== null) {
+            window.clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+          }
+          pressOriginRef.current = null;
+          if (longPressFiredRef.current) {
+            clearLongPressReset();
+            longPressResetTimerRef.current = window.setTimeout(() => {
+              longPressResetTimerRef.current = null;
+              longPressFiredRef.current = false;
+            }, 0);
+          }
+        },
+        onPointerCancel: () => {
+          clearLongPress();
+          clearLongPressReset();
+          longPressFiredRef.current = false;
+        },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "dsh-lp-squircle-wrap", children: [
+            isMergeTarget && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-ring", "aria-hidden": "true" }),
+              mergeHintLabel && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-merge-badge", "aria-hidden": "true", children: mergeHintLabel })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              AppIconVisual,
+              {
+                app,
+                overrides,
+                renderFactorySlot,
+                variant: "full",
+                compact
+              }
+            )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-            AppIconVisual,
-            {
-              app,
-              overrides,
-              renderFactorySlot,
-              variant: "full",
-              compact
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-tile-label", children: displayTitle })
-      ]
-    }
-  );
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-tile-label", children: displayTitle })
+        ]
+      }
+    ),
+    editMode && onQuickRemove && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      "button",
+      {
+        type: "button",
+        className: "dsh-lp-jiggle-remove-btn",
+        "data-no-drag": "true",
+        "aria-label": removeAriaLabel ?? displayTitle,
+        title: removeAriaLabel ?? displayTitle,
+        onPointerDown: (event) => {
+          event.stopPropagation();
+        },
+        onClick: (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onQuickRemove(app);
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dsh-lp-jiggle-remove-minus", "aria-hidden": "true" })
+      }
+    )
+  ] });
 }
 
 // src/client/desktop/BackgroundLayer.tsx
@@ -5277,13 +5392,16 @@ function FolderTile({
       "data-lp-item-kind": "folder",
       "data-merge-target": isMergeTarget ? "true" : void 0,
       "aria-label": ariaLabel,
-      onClick: () => {
+      onClick: (event) => {
         if (longPressFiredRef.current) {
           longPressFiredRef.current = false;
           clearLongPressReset();
           return;
         }
-        onOpen(folder);
+        const squircle = event.currentTarget.querySelector('[data-lp-squircle="true"]') ?? event.currentTarget;
+        const rect = squircle.getBoundingClientRect();
+        const originPoint = rect.width > 0 && rect.height > 0 ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : void 0;
+        onOpen(folder, originPoint);
       },
       onContextMenu: (event) => {
         event.preventDefault();
@@ -5392,12 +5510,16 @@ function DesktopGrid({
   appsById,
   overrides,
   activeDrag,
+  settlingItemId = null,
+  editMode = false,
   t,
   renderFactorySlot,
   renderWidgetItem,
+  resolveWidgetTitle,
   setGridElementRef,
   onActivateApp,
   onOpenFolder,
+  onQuickHideApp,
   onAppContextMenu,
   onFolderContextMenu,
   onItemPointerDown,
@@ -5409,22 +5531,114 @@ function DesktopGrid({
     [projectedPage, page, cols, rows]
   );
   const compact = cols <= 3;
+  const gridNodeRef = (0, import_react8.useRef)(null);
+  const cellNodesRef = (0, import_react8.useRef)(/* @__PURE__ */ new Map());
+  const prevRectsRef = (0, import_react8.useRef)(/* @__PURE__ */ new Map());
+  const prevContextRef = (0, import_react8.useRef)({
+    pageIndex,
+    cols: projected.cols,
+    rows: projected.rows
+  });
+  const flipCleanupTimersRef = (0, import_react8.useRef)(/* @__PURE__ */ new Map());
+  const flipRafRef = (0, import_react8.useRef)(null);
+  const layoutSignature = (0, import_react8.useMemo)(
+    () => projected.items.map((p) => `${p.item.itemId}:${p.col},${p.row},${p.colSpan}x${p.rowSpan}`).join("|"),
+    [projected.items]
+  );
+  const draggedItemId = activeDrag?.item.itemId ?? null;
+  (0, import_react8.useLayoutEffect)(() => {
+    const nextRects = /* @__PURE__ */ new Map();
+    for (const [id, el] of cellNodesRef.current) {
+      if (!el.isConnected) continue;
+      const rect = el.getBoundingClientRect();
+      nextRects.set(id, { left: rect.left, top: rect.top });
+    }
+    const prevCtx = prevContextRef.current;
+    const sameGridContext = prevCtx.pageIndex === pageIndex && prevCtx.cols === projected.cols && prevCtx.rows === projected.rows;
+    if (sameGridContext && prevRectsRef.current.size > 0 && !prefersReducedMotion()) {
+      const excludeIds = /* @__PURE__ */ new Set();
+      if (draggedItemId) excludeIds.add(draggedItemId);
+      if (settlingItemId) excludeIds.add(settlingItemId);
+      const deltas = computeFlipDeltas(prevRectsRef.current, nextRects, excludeIds);
+      if (deltas.size > 0) {
+        const animatedNodes = [];
+        for (const [id, { dx, dy }] of deltas) {
+          const el = cellNodesRef.current.get(id);
+          if (!el || !el.isConnected) continue;
+          const existingTimer = flipCleanupTimersRef.current.get(id);
+          if (existingTimer !== void 0) {
+            clearTimeout(existingTimer);
+            flipCleanupTimersRef.current.delete(id);
+          }
+          el.style.transition = "none";
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+          animatedNodes.push({ id, el });
+        }
+        if (animatedNodes.length > 0) {
+          void gridNodeRef.current?.offsetHeight;
+          if (flipRafRef.current !== null) {
+            cancelAnimationFrame(flipRafRef.current);
+          }
+          flipRafRef.current = requestAnimationFrame(() => {
+            flipRafRef.current = null;
+            for (const { id, el } of animatedNodes) {
+              if (!el.isConnected) continue;
+              el.style.transition = `transform ${FLIP_REFLOW_DURATION_MS}ms ${FLIP_EASING}`;
+              el.style.transform = "";
+              const timer = setTimeout(() => {
+                flipCleanupTimersRef.current.delete(id);
+                if (el.isConnected) {
+                  el.style.transition = "";
+                }
+              }, FLIP_REFLOW_DURATION_MS + 40);
+              flipCleanupTimersRef.current.set(id, timer);
+            }
+          });
+        }
+      }
+    }
+    prevRectsRef.current = nextRects;
+    prevContextRef.current = {
+      pageIndex,
+      cols: projected.cols,
+      rows: projected.rows
+    };
+  }, [layoutSignature, pageIndex, projected.cols, projected.rows, draggedItemId, settlingItemId]);
+  (0, import_react8.useLayoutEffect)(() => {
+    return () => {
+      if (flipRafRef.current !== null) {
+        cancelAnimationFrame(flipRafRef.current);
+        flipRafRef.current = null;
+      }
+      for (const timer of flipCleanupTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      flipCleanupTimersRef.current.clear();
+    };
+  }, []);
   const gridStyle = {
     "--dsh-lp-cols": projected.cols,
     "--dsh-lp-rows": projectedPage ? projected.rows : Math.max(rows, projected.rows)
+  };
+  const registerCellRef = (itemId) => (el) => {
+    if (el) cellNodesRef.current.set(itemId, el);
+    else cellNodesRef.current.delete(itemId);
   };
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
     "div",
     {
       ref: (el) => {
+        gridNodeRef.current = el;
         setGridElementRef(pageIndex, el);
       },
       className: "dsh-lp-grid",
       "data-lp-page-index": pageIndex,
+      "data-edit-mode": editMode ? "true" : void 0,
       style: gridStyle,
       children: projected.items.map((placed) => {
         const { item, col, row, colSpan, rowSpan } = placed;
         const isDraggedOrigin = activeDrag?.item.itemId === item.itemId;
+        const isSettling = settlingItemId === item.itemId;
         const isMergeTarget = activeDrag?.armedMerge?.targetId === item.itemId && activeDrag.currentPageIndex === pageIndex;
         const cellStyle = {
           gridColumn: `${col + 1} / span ${colSpan}`,
@@ -5433,11 +5647,15 @@ function DesktopGrid({
         if (item.kind === "app") {
           const app = appsById.get(item.itemId);
           if (!app) return null;
+          const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides);
           return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "div",
             {
+              ref: registerCellRef(item.itemId),
               className: "dsh-lp-grid-cell",
               "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+              "data-drag-settling": isSettling ? "true" : void 0,
+              "data-edit-mode": editMode ? "true" : void 0,
               style: cellStyle,
               children: [
                 isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
@@ -5448,9 +5666,12 @@ function DesktopGrid({
                     overrides,
                     renderFactorySlot,
                     compact,
+                    editMode,
+                    removeAriaLabel: t("desktop.editMode.hideAppAria", { name: displayTitle }),
                     isMergeTarget,
                     mergeHintLabel: isMergeTarget ? t("folder.mergePreview") : void 0,
                     onActivate: onActivateApp,
+                    onQuickRemove: onQuickHideApp,
                     onContextMenu: onAppContextMenu,
                     onPointerDown: (event) => {
                       onItemPointerDown(event, item, pageIndex);
@@ -5466,8 +5687,11 @@ function DesktopGrid({
           return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "div",
             {
+              ref: registerCellRef(item.itemId),
               className: "dsh-lp-grid-cell",
               "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+              "data-drag-settling": isSettling ? "true" : void 0,
+              "data-edit-mode": editMode ? "true" : void 0,
               style: cellStyle,
               children: [
                 isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
@@ -5493,11 +5717,19 @@ function DesktopGrid({
             item.itemId
           );
         }
+        const widgetSummary = resolveWidgetGhostSummary(
+          item.widgetId,
+          item.size,
+          resolveWidgetTitle?.(item.widgetId)
+        );
         return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
           "div",
           {
+            ref: registerCellRef(item.itemId),
             className: "dsh-lp-grid-cell dsh-lp-grid-cell-widget",
             "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+            "data-drag-settling": isSettling ? "true" : void 0,
+            "data-edit-mode": editMode ? "true" : void 0,
             "data-lp-item-id": item.itemId,
             "data-lp-item-kind": "widget",
             style: cellStyle,
@@ -5506,15 +5738,36 @@ function DesktopGrid({
             },
             children: [
               isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
-              renderWidgetItem ? renderWidgetItem({
-                item,
-                colSpan,
-                rowSpan,
-                colorScheme,
-                isDragging: isDraggedOrigin,
-                onResizeWidget,
-                onRemoveWidget
-              }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-widget-surface", style: { padding: 14 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 13, fontWeight: 600 }, children: item.widgetId }) })
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dsh-lp-widget-jiggle-wrap", "data-edit-mode": editMode ? "true" : void 0, children: [
+                renderWidgetItem ? renderWidgetItem({
+                  item,
+                  colSpan,
+                  rowSpan,
+                  colorScheme,
+                  isDragging: isDraggedOrigin,
+                  onResizeWidget,
+                  onRemoveWidget
+                }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-widget-surface", style: { padding: 14 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 13, fontWeight: 600 }, children: widgetSummary.title }) }),
+                editMode && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dsh-lp-jiggle-remove-btn is-widget",
+                    "data-no-drag": "true",
+                    "aria-label": t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
+                    title: t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
+                    onPointerDown: (event) => {
+                      event.stopPropagation();
+                    },
+                    onClick: (event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onRemoveWidget(item.itemId, widgetSummary.title);
+                    },
+                    children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dsh-lp-jiggle-remove-minus", "aria-hidden": "true" })
+                  }
+                )
+              ] })
             ]
           },
           item.itemId
@@ -5698,7 +5951,9 @@ var DRAG_OUTSIDE_HANDOFF_MS = 300;
 function FolderModal({
   folder,
   folderPageIndex,
+  originPoint = null,
   autoFocusRename = false,
+  editMode = false,
   appsById,
   overrides,
   colorScheme,
@@ -5708,42 +5963,153 @@ function FolderModal({
   onRename,
   onReorderChildren,
   onActivateApp,
+  onQuickHideApp,
   onAppContextMenu,
   onHandoffToDesktopDrag
 }) {
   const titleId = (0, import_react10.useId)();
+  const shellRef = (0, import_react10.useRef)(null);
   const modalCardRef = (0, import_react10.useRef)(null);
   const gridRef = (0, import_react10.useRef)(null);
   const titleInputRef = (0, import_react10.useRef)(null);
   const ghostRef = (0, import_react10.useRef)(null);
   const [editingTitle, setEditingTitle] = (0, import_react10.useState)(false);
   const [titleDraft, setTitleDraft] = (0, import_react10.useState)("");
+  const [closing, setClosing] = (0, import_react10.useState)(false);
+  const [transformOrigin, setTransformOrigin] = (0, import_react10.useState)("50% 50%");
   const [internalDrag, setInternalDrag] = (0, import_react10.useState)(null);
+  const [settlingGhost, setSettlingGhost] = (0, import_react10.useState)(null);
   const folderRef = (0, import_react10.useRef)(folder);
   folderRef.current = folder;
   const dragRef = (0, import_react10.useRef)(null);
   const pendingRef = (0, import_react10.useRef)(null);
   const outsideTimerRef = (0, import_react10.useRef)(null);
+  const closeTimerRef = (0, import_react10.useRef)(null);
+  const settleTimerRef = (0, import_react10.useRef)(null);
+  const settleRafRef = (0, import_react10.useRef)(null);
   const lastPointerRef = (0, import_react10.useRef)({ x: 0, y: 0 });
   const clickSuppressionRef = (0, import_react10.useRef)(null);
   const clickSuppression = clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression());
   const windowCleanupRef = (0, import_react10.useRef)(null);
   const rafRef = (0, import_react10.useRef)(null);
-  useFocusTrap(folder !== null, modalCardRef);
+  const childNodesRef = (0, import_react10.useRef)(/* @__PURE__ */ new Map());
+  const prevChildRectsRef = (0, import_react10.useRef)(
+    /* @__PURE__ */ new Map()
+  );
+  const flipTimersRef = (0, import_react10.useRef)(/* @__PURE__ */ new Map());
+  const flipRafRef = (0, import_react10.useRef)(null);
+  useFocusTrap(folder !== null && !closing, shellRef);
   const folderId = folder?.itemId ?? null;
   const folderTitle = folder?.title ?? "";
+  const childrenSignature = folder ? folder.children.join("|") : "";
+  const clearSettle = (0, import_react10.useCallback)(() => {
+    if (settleTimerRef.current !== null) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (settleRafRef.current !== null) {
+      cancelAnimationFrame(settleRafRef.current);
+      settleRafRef.current = null;
+    }
+    setSettlingGhost(null);
+  }, []);
+  const clearCloseTimer = (0, import_react10.useCallback)(() => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+  const requestClose = (0, import_react10.useCallback)(
+    (immediate = false) => {
+      if (!folderRef.current) return;
+      clearCloseTimer();
+      clearSettle();
+      if (immediate || prefersReducedMotion()) {
+        setClosing(false);
+        onClose();
+        return;
+      }
+      setClosing(true);
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        setClosing(false);
+        onClose();
+      }, FOLDER_CLOSE_DURATION_MS);
+    },
+    [clearCloseTimer, clearSettle, onClose]
+  );
   (0, import_react10.useEffect)(() => {
+    clearCloseTimer();
+    setClosing(false);
+    prevChildRectsRef.current = /* @__PURE__ */ new Map();
     if (!folderId) {
       setEditingTitle(false);
+      setTransformOrigin("50% 50%");
       return;
     }
     setTitleDraft(folderTitle);
-    if (autoFocusRename) {
-      setEditingTitle(true);
-    } else {
-      setEditingTitle(false);
+    setEditingTitle(autoFocusRename);
+  }, [folderId, folderTitle, autoFocusRename, clearCloseTimer]);
+  (0, import_react10.useLayoutEffect)(() => {
+    if (!folderId) return;
+    const shellEl = shellRef.current;
+    if (!shellEl) return;
+    const rect = shellEl.getBoundingClientRect();
+    setTransformOrigin(computeFolderTransformOrigin(originPoint, rect));
+  }, [folderId, originPoint]);
+  (0, import_react10.useLayoutEffect)(() => {
+    if (!folderId) {
+      prevChildRectsRef.current = /* @__PURE__ */ new Map();
+      return;
     }
-  }, [folderId, folderTitle, autoFocusRename]);
+    const nextRects = /* @__PURE__ */ new Map();
+    for (const [id, el] of childNodesRef.current) {
+      if (!el.isConnected) continue;
+      const rect = el.getBoundingClientRect();
+      nextRects.set(id, { left: rect.left, top: rect.top });
+    }
+    if (prevChildRectsRef.current.size > 0 && !prefersReducedMotion()) {
+      const excludeIds = /* @__PURE__ */ new Set();
+      if (internalDrag?.appId) excludeIds.add(internalDrag.appId);
+      if (settlingGhost?.appId) excludeIds.add(settlingGhost.appId);
+      const deltas = computeFlipDeltas(prevChildRectsRef.current, nextRects, excludeIds);
+      if (deltas.size > 0) {
+        const animatedNodes = [];
+        for (const [id, { dx, dy }] of deltas) {
+          const el = childNodesRef.current.get(id);
+          if (!el || !el.isConnected) continue;
+          const existingTimer = flipTimersRef.current.get(id);
+          if (existingTimer !== void 0) {
+            clearTimeout(existingTimer);
+            flipTimersRef.current.delete(id);
+          }
+          el.style.transition = "none";
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+          animatedNodes.push({ id, el });
+        }
+        if (animatedNodes.length > 0) {
+          void gridRef.current?.offsetHeight;
+          if (flipRafRef.current !== null) cancelAnimationFrame(flipRafRef.current);
+          flipRafRef.current = requestAnimationFrame(() => {
+            flipRafRef.current = null;
+            for (const { id, el } of animatedNodes) {
+              if (!el.isConnected) continue;
+              el.style.transition = `transform ${FLIP_REFLOW_DURATION_MS}ms ${FLIP_EASING}`;
+              el.style.transform = "";
+              const timer = setTimeout(() => {
+                flipTimersRef.current.delete(id);
+                if (el.isConnected) {
+                  el.style.transition = "";
+                }
+              }, FLIP_REFLOW_DURATION_MS + 40);
+              flipTimersRef.current.set(id, timer);
+            }
+          });
+        }
+      }
+    }
+    prevChildRectsRef.current = nextRects;
+  }, [folderId, childrenSignature, internalDrag?.appId, settlingGhost?.appId]);
   (0, import_react10.useEffect)(() => {
     if (!editingTitle) return;
     const timer = setTimeout(() => {
@@ -5775,9 +6141,19 @@ function FolderModal({
   (0, import_react10.useEffect)(() => {
     return () => {
       stopInternalDrag();
+      clearSettle();
+      clearCloseTimer();
       clickSuppression.reset();
+      if (flipRafRef.current !== null) {
+        cancelAnimationFrame(flipRafRef.current);
+        flipRafRef.current = null;
+      }
+      for (const timer of flipTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      flipTimersRef.current.clear();
     };
-  }, [stopInternalDrag, clickSuppression]);
+  }, [stopInternalDrag, clearSettle, clearCloseTimer, clickSuppression]);
   (0, import_react10.useEffect)(() => {
     if (!folder) return;
     const onKeyDown = (event) => {
@@ -5797,13 +6173,13 @@ function FolderModal({
       }
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      requestClose();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [folder, editingTitle, onClose, stopInternalDrag]);
+  }, [folder, editingTitle, requestClose, stopInternalDrag]);
   const commitTitle = () => {
     if (!folder) return;
     const trimmed = titleDraft.trim();
@@ -5841,9 +6217,12 @@ function FolderModal({
     return null;
   }, []);
   const handleChildPointerDown = (event, appId, rawIndex) => {
-    if (event.button !== 0 || editingTitle || !folder) return;
+    if (event.button !== 0 || editingTitle || closing || !folder) return;
     if (dragRef.current || pendingRef.current) return;
+    clearSettle();
     const rect = event.currentTarget.getBoundingClientRect();
+    const ghostWidth = Math.max(72, Math.round(rect.width));
+    const ghostHeight = Math.max(72, Math.round(rect.height));
     pendingRef.current = {
       pointerId: event.pointerId,
       appId,
@@ -5851,7 +6230,9 @@ function FolderModal({
       startX: event.clientX,
       startY: event.clientY,
       offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top
+      offsetY: event.clientY - rect.top,
+      ghostWidth,
+      ghostHeight
     };
     clickSuppression.reset();
     const onMove = (moveEvent) => {
@@ -5868,6 +6249,8 @@ function FolderModal({
           currentIndex: pending.index,
           offsetX: pending.offsetX,
           offsetY: pending.offsetY,
+          ghostWidth: pending.ghostWidth,
+          ghostHeight: pending.ghostHeight,
           leaving: false
         };
         pendingRef.current = null;
@@ -5898,14 +6281,18 @@ function FolderModal({
             const pointer = lastPointerRef.current;
             stopInternalDrag();
             clickSuppression.reset();
-            onClose();
+            requestClose(true);
             onHandoffToDesktopDrag({
               pointerId: liveDrag.pointerId,
               appId: liveDrag.appId,
               sourceFolderId: liveFolder2.itemId,
               originPageIndex: folderPageIndex,
               clientX: pointer.x,
-              clientY: pointer.y
+              clientY: pointer.y,
+              offsetX: liveDrag.offsetX,
+              offsetY: liveDrag.offsetY,
+              ghostWidth: liveDrag.ghostWidth,
+              ghostHeight: liveDrag.ghostHeight
             });
           }, DRAG_OUTSIDE_HANDOFF_MS);
         }
@@ -5935,8 +6322,8 @@ function FolderModal({
         setInternalDrag(moved);
       }
     };
-    const onEnd = (event2) => {
-      const pointerId = "pointerId" in event2 ? event2.pointerId : void 0;
+    const onEnd = (endEvent) => {
+      const pointerId = "pointerId" in endEvent ? endEvent.pointerId : void 0;
       const active = dragRef.current;
       const pending = pendingRef.current;
       if (pointerId !== void 0) {
@@ -5944,10 +6331,48 @@ function FolderModal({
         if (!active && pending && pointerId !== pending.pointerId) return;
       }
       const wasDragging = active !== null;
+      const fromX = active ? lastPointerRef.current.x - active.offsetX : 0;
+      const fromY = active ? lastPointerRef.current.y - active.offsetY : 0;
       stopInternalDrag();
-      if (wasDragging && event2.type === "pointerup") {
+      if (wasDragging && endEvent.type === "pointerup") {
         clickSuppression.expireAfterPointerUp();
-      } else if (event2.type !== "pointerup") {
+        if (active && !prefersReducedMotion()) {
+          clearSettle();
+          setSettlingGhost({
+            appId: active.appId,
+            ghostWidth: active.ghostWidth,
+            ghostHeight: active.ghostHeight,
+            fromX,
+            fromY,
+            toX: fromX,
+            toY: fromY,
+            settling: false
+          });
+          settleRafRef.current = requestAnimationFrame(() => {
+            settleRafRef.current = null;
+            const tile = gridRef.current?.querySelector(
+              `[data-lp-item-id="${CSS.escape(active.appId)}"]`
+            );
+            const targetRect = tile?.getBoundingClientRect();
+            if (!targetRect || targetRect.width <= 0 || targetRect.height <= 0) {
+              setSettlingGhost(null);
+              return;
+            }
+            setSettlingGhost(
+              (prev) => prev && prev.appId === active.appId ? {
+                ...prev,
+                toX: targetRect.left,
+                toY: targetRect.top,
+                settling: true
+              } : prev
+            );
+            settleTimerRef.current = setTimeout(() => {
+              settleTimerRef.current = null;
+              setSettlingGhost(null);
+            }, GHOST_SETTLE_DURATION_MS + 20);
+          });
+        }
+      } else if (endEvent.type !== "pointerup") {
         clickSuppression.reset();
       }
     };
@@ -5966,126 +6391,158 @@ function FolderModal({
   };
   if (!folder || typeof document === "undefined") return null;
   const childApps = resolveFolderChildren(folder.children, appsById);
-  const draggedApp = internalDrag ? appsById.get(internalDrag.appId) : void 0;
+  const ghostAppId = internalDrag?.appId ?? settlingGhost?.appId ?? null;
+  const ghostApp = ghostAppId ? appsById.get(ghostAppId) : void 0;
+  const ghostDisplayTitle = ghostApp ? resolveIconDisplayTitle(ghostApp.itemId, ghostApp.title, overrides) : "";
+  const registerChildRef = (appId) => (el) => {
+    if (el) childNodesRef.current.set(appId, el);
+    else childNodesRef.current.delete(appId);
+  };
   return (0, import_react_dom2.createPortal)(
     /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
       "div",
       {
         className: "dsh-lp-modal-backdrop is-folder",
         "data-color-scheme": colorScheme,
+        "data-closing": closing ? "true" : void 0,
         onPointerDown: (event) => {
           if (event.target === event.currentTarget) {
             if (editingTitle) commitTitle();
-            onClose();
+            requestClose();
           }
         },
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
             "div",
             {
-              ref: modalCardRef,
+              ref: shellRef,
               role: "dialog",
               "aria-modal": "true",
               "aria-labelledby": titleId,
-              className: "dsh-lp-folder-modal",
+              className: "dsh-lp-folder-shell",
               "data-color-scheme": colorScheme,
-              "data-drag-leaving": internalDrag?.leaving ? "true" : void 0,
+              "data-closing": closing ? "true" : void 0,
+              style: { transformOrigin },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dsh-lp-folder-header", children: [
-                  editingTitle ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                    "input",
-                    {
-                      ref: titleInputRef,
-                      id: titleId,
-                      type: "text",
-                      className: "dsh-lp-folder-title-input",
-                      "aria-label": t("folder.renameAria"),
-                      maxLength: 80,
-                      value: titleDraft,
-                      onChange: (event) => {
-                        setTitleDraft(event.target.value);
-                      },
-                      onBlur: commitTitle,
-                      onKeyDown: (event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          commitTitle();
-                        }
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "dsh-lp-folder-title-area", children: editingTitle ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  "input",
+                  {
+                    ref: titleInputRef,
+                    id: titleId,
+                    type: "text",
+                    className: "dsh-lp-folder-title-input",
+                    "aria-label": t("folder.renameAria"),
+                    maxLength: 80,
+                    value: titleDraft,
+                    onChange: (event) => {
+                      setTitleDraft(event.target.value);
+                    },
+                    onBlur: commitTitle,
+                    onKeyDown: (event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        commitTitle();
                       }
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                    "button",
-                    {
-                      id: titleId,
-                      type: "button",
-                      className: "dsh-lp-folder-title-btn",
-                      title: t("folder.renameHint"),
-                      onClick: () => {
-                        setTitleDraft(folder.title);
-                        setEditingTitle(true);
-                      },
-                      children: folder.title
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                    "button",
-                    {
-                      type: "button",
-                      className: "dsh-lp-folder-close",
-                      "aria-label": t("folder.close"),
-                      title: t("folder.close"),
-                      onClick: onClose,
-                      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                        "path",
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  "button",
+                  {
+                    id: titleId,
+                    type: "button",
+                    className: "dsh-lp-folder-title-btn",
+                    title: t("folder.renameHint"),
+                    onClick: () => {
+                      setTitleDraft(folder.title);
+                      setEditingTitle(true);
+                    },
+                    children: folder.title
+                  }
+                ) }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+                  "div",
+                  {
+                    ref: modalCardRef,
+                    className: "dsh-lp-folder-modal",
+                    "data-color-scheme": colorScheme,
+                    "data-drag-leaving": internalDrag?.leaving ? "true" : void 0,
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                        "button",
                         {
-                          d: "M4 4l8 8M12 4l-8 8",
-                          stroke: "currentColor",
-                          strokeWidth: "1.6",
-                          strokeLinecap: "round"
+                          type: "button",
+                          className: "dsh-lp-folder-close",
+                          "aria-label": t("folder.close"),
+                          title: t("folder.close"),
+                          onClick: () => {
+                            requestClose();
+                          },
+                          children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("svg", { viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                            "path",
+                            {
+                              d: "M4 4l8 8M12 4l-8 8",
+                              stroke: "currentColor",
+                              strokeWidth: "1.6",
+                              strokeLinecap: "round"
+                            }
+                          ) })
                         }
-                      ) })
-                    }
-                  )
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { ref: gridRef, className: "dsh-lp-folder-grid", children: childApps.map(({ app, rawIndex }) => {
-                  const isBeingDragged = internalDrag?.appId === app.itemId;
-                  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                    "div",
-                    {
-                      "data-lp-folder-child-index": rawIndex,
-                      style: {
-                        opacity: isBeingDragged ? 0.25 : 1,
-                        transform: isBeingDragged ? "scale(0.94)" : void 0,
-                        transition: "opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)"
-                      },
-                      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                        AppIconTile,
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                        "div",
                         {
-                          app,
-                          overrides,
-                          renderFactorySlot,
-                          onActivate: (clicked) => {
-                            if (clickSuppression.consume()) return;
-                            onClose();
-                            onActivateApp(clicked);
-                          },
-                          onContextMenu: (event, target) => {
-                            onAppContextMenu(event, target, folder.itemId);
-                          },
-                          onPointerDown: (event) => {
-                            handleChildPointerDown(event, app.itemId, rawIndex);
-                          }
+                          ref: gridRef,
+                          className: "dsh-lp-folder-grid",
+                          "data-edit-mode": editMode ? "true" : void 0,
+                          children: childApps.map(({ app, rawIndex }) => {
+                            const isBeingDragged = internalDrag?.appId === app.itemId;
+                            const isSettling = settlingGhost?.appId === app.itemId;
+                            const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides);
+                            return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                              "div",
+                              {
+                                ref: registerChildRef(app.itemId),
+                                className: "dsh-lp-folder-cell",
+                                "data-lp-folder-child-index": rawIndex,
+                                "data-drag-origin": isBeingDragged ? "true" : void 0,
+                                "data-drag-settling": isSettling ? "true" : void 0,
+                                "data-edit-mode": editMode ? "true" : void 0,
+                                children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                                  AppIconTile,
+                                  {
+                                    app,
+                                    overrides,
+                                    renderFactorySlot,
+                                    editMode,
+                                    removeAriaLabel: t("desktop.editMode.hideAppAria", { name: displayTitle }),
+                                    onActivate: (clicked) => {
+                                      if (clickSuppression.consume()) return;
+                                      requestClose(true);
+                                      onActivateApp(clicked);
+                                    },
+                                    onQuickRemove: onQuickHideApp,
+                                    onContextMenu: (point, target) => {
+                                      onAppContextMenu(point, target, folder.itemId);
+                                    },
+                                    onPointerDown: (event) => {
+                                      handleChildPointerDown(event, app.itemId, rawIndex);
+                                    }
+                                  }
+                                )
+                              },
+                              app.itemId
+                            );
+                          })
                         }
                       )
-                    },
-                    app.itemId
-                  );
-                }) }),
+                    ]
+                  }
+                ),
                 /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { className: "dsh-lp-folder-hint", children: t("folder.dragOutHint") })
               ]
             }
           ),
-          internalDrag && draggedApp && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+          internalDrag && ghostApp && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
             "div",
             {
               ref: ghostRef,
@@ -6094,15 +6551,41 @@ function FolderModal({
               style: {
                 transform: `translate3d(${lastPointerRef.current.x - internalDrag.offsetX}px, ${lastPointerRef.current.y - internalDrag.offsetY}px, 0) scale(1.06)`
               },
-              children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-                AppIconVisual,
-                {
-                  app: draggedApp,
-                  overrides,
-                  renderFactorySlot,
-                  variant: "full"
-                }
-              )
+              children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dsh-lp-tile", style: { width: internalDrag.ghostWidth }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  AppIconVisual,
+                  {
+                    app: ghostApp,
+                    overrides,
+                    renderFactorySlot,
+                    variant: "full"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dsh-lp-tile-label", children: ghostDisplayTitle })
+              ] })
+            }
+          ),
+          !internalDrag && settlingGhost && ghostApp && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+            "div",
+            {
+              className: "dsh-lp-drag-ghost is-settling",
+              "data-color-scheme": colorScheme,
+              style: {
+                transform: settlingGhost.settling ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)` : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,
+                transition: settlingGhost.settling ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease` : "none"
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "dsh-lp-tile", style: { width: settlingGhost.ghostWidth }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+                  AppIconVisual,
+                  {
+                    app: ghostApp,
+                    overrides,
+                    renderFactorySlot,
+                    variant: "full"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "dsh-lp-tile-label", children: ghostDisplayTitle })
+              ] })
             }
           )
         ]
@@ -6436,6 +6919,7 @@ function useDesktopDrag(options) {
   optionsRef.current = options;
   const ghostRef = (0, import_react12.useRef)(null);
   const [activeDrag, setActiveDrag] = (0, import_react12.useState)(null);
+  const [settlingGhost, setSettlingGhost] = (0, import_react12.useState)(null);
   const [previewLayout, setPreviewLayout] = (0, import_react12.useState)(null);
   const pendingRef = (0, import_react12.useRef)(null);
   const activeRef = (0, import_react12.useRef)(null);
@@ -6448,8 +6932,21 @@ function useDesktopDrag(options) {
   const edgeTimerRef = (0, import_react12.useRef)(null);
   const edgeDirectionRef = (0, import_react12.useRef)(null);
   const rafRef = (0, import_react12.useRef)(null);
+  const settleTimerRef = (0, import_react12.useRef)(null);
+  const settleRafRef = (0, import_react12.useRef)(null);
   const ghostCoordsRef = (0, import_react12.useRef)({ x: 0, y: 0 });
   const lastPointerRef = (0, import_react12.useRef)({ x: 0, y: 0 });
+  const clearSettle = (0, import_react12.useCallback)(() => {
+    if (settleTimerRef.current !== null) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (settleRafRef.current !== null) {
+      cancelAnimationFrame(settleRafRef.current);
+      settleRafRef.current = null;
+    }
+    setSettlingGhost(null);
+  }, []);
   const clearTimers = (0, import_react12.useCallback)(() => {
     if (mergeTimerRef.current !== null) {
       clearTimeout(mergeTimerRef.current);
@@ -6494,6 +6991,7 @@ function useDesktopDrag(options) {
     (restorePage) => {
       activeCleanupRef.current?.();
       clearTimers();
+      clearSettle();
       const current = activeRef.current;
       pendingRef.current = null;
       activeRef.current = null;
@@ -6511,7 +7009,7 @@ function useDesktopDrag(options) {
         optionsRef.current.onPageChange(safeIdx);
       }
     },
-    [clearTimers, clickSuppression]
+    [clearSettle, clearTimers, clickSuppression]
   );
   const cancelDrag = (0, import_react12.useCallback)(() => {
     resetAllDragState(true);
@@ -6924,14 +7422,59 @@ function useDesktopDrag(options) {
     }
     const pruned = pruneEmptyTrailingPages(committed);
     const clampedPage = Math.max(0, Math.min(active.canonicalPageIndex, pruned.pages.length - 1));
+    const wasMerged = active.armedMerge !== null && mergeTargetStillOnPage && active.item.kind === "app";
+    const fromX = lastPointerRef.current.x - active.offsetX;
+    const fromY = lastPointerRef.current.y - active.offsetY;
+    const settledItem = active.item;
+    const settledWidth = active.ghostWidth;
+    const settledHeight = active.ghostHeight;
+    const targetDisplayPage = active.currentPageIndex;
     activeRef.current = null;
     previewRef.current = null;
     setActiveDrag(null);
     setPreviewLayout(null);
     optionsRef.current.onCommitLayout(pruned, clampedPage);
+    if (!wasMerged && !prefersReducedMotion()) {
+      clearSettle();
+      setSettlingGhost({
+        item: settledItem,
+        ghostWidth: settledWidth,
+        ghostHeight: settledHeight,
+        fromX,
+        fromY,
+        toX: fromX,
+        toY: fromY,
+        settling: false
+      });
+      settleRafRef.current = requestAnimationFrame(() => {
+        settleRafRef.current = null;
+        const gridEl = optionsRef.current.getActiveGridElement(targetDisplayPage);
+        const escapedId = CSS.escape(settledItem.itemId);
+        const landedNode = gridEl?.querySelector(`[data-lp-item-id="${escapedId}"]`) ?? document.querySelector(`[data-lp-item-id="${escapedId}"]`);
+        const rect = landedNode?.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) {
+          setSettlingGhost(null);
+          return;
+        }
+        const targetX = rect.left;
+        const targetY = rect.top;
+        setSettlingGhost(
+          (prev) => prev && prev.item.itemId === settledItem.itemId ? {
+            ...prev,
+            toX: targetX,
+            toY: targetY,
+            settling: true
+          } : prev
+        );
+        settleTimerRef.current = setTimeout(() => {
+          settleTimerRef.current = null;
+          setSettlingGhost(null);
+        }, GHOST_SETTLE_DURATION_MS + 20);
+      });
+    }
     scheduleSuppressClickExpiry();
     return true;
-  }, [clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry]);
+  }, [clearSettle, clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry]);
   const bindWindowListeners = (0, import_react12.useCallback)(() => {
     const onMove = (event) => {
       handlePointerMove(event);
@@ -6983,15 +7526,17 @@ function useDesktopDrag(options) {
     return () => {
       activeCleanupRef.current?.();
       clearTimers();
+      clearSettle();
       clickSuppression.reset();
     };
-  }, [clearTimers, clickSuppression]);
+  }, [clearSettle, clearTimers, clickSuppression]);
   const onItemPointerDown = (0, import_react12.useCallback)(
     (event, item, pageIndex) => {
       if (optionsRef.current.disabled) return;
       if (event.button !== 0) return;
       if (activeRef.current || pendingRef.current) return;
       if (item.kind === "widget" && isInteractiveWidgetControl(event.target)) return;
+      clearSettle();
       resetClickSuppression();
       const rect = event.currentTarget.getBoundingClientRect();
       pendingRef.current = {
@@ -7007,15 +7552,18 @@ function useDesktopDrag(options) {
       };
       bindWindowListeners();
     },
-    [bindWindowListeners, resetClickSuppression]
+    [bindWindowListeners, clearSettle, resetClickSuppression]
   );
   const startExtractedAppDrag = (0, import_react12.useCallback)(
     (args) => {
+      clearSettle();
       resetClickSuppression();
       lastPointerRef.current = { x: args.clientX, y: args.clientY };
       baseLayoutRef.current = optionsRef.current.layout;
       const ghostWidth = args.ghostWidth ?? 96;
       const ghostHeight = args.ghostHeight ?? 100;
+      const offsetX = args.offsetX ?? ghostWidth / 2;
+      const offsetY = args.offsetY ?? ghostHeight / 2;
       const item = {
         kind: "app",
         itemId: args.appId,
@@ -7059,8 +7607,8 @@ function useDesktopDrag(options) {
         targetRow: canonicalTarget.row,
         pointerX: args.clientX,
         pointerY: args.clientY,
-        offsetX: ghostWidth / 2,
-        offsetY: ghostHeight / 2,
+        offsetX,
+        offsetY,
         ghostWidth,
         ghostHeight,
         mergeCandidate: null,
@@ -7076,10 +7624,18 @@ function useDesktopDrag(options) {
       refreshPreview(started);
       bindWindowListeners();
     },
-    [bindWindowListeners, markSuppressClick, refreshPreview, resetClickSuppression, scheduleGhostTransform]
+    [
+      bindWindowListeners,
+      clearSettle,
+      markSuppressClick,
+      refreshPreview,
+      resetClickSuppression,
+      scheduleGhostTransform
+    ]
   );
   return {
     activeDrag,
+    settlingGhost,
     displayLayout: previewLayout ?? options.layout,
     ghostRef,
     onItemPointerDown,
@@ -7142,6 +7698,21 @@ function ToolbarManageIcon() {
     /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M9.5 13.75h7.25", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round" })
   ] });
 }
+function ToolbarEditIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("svg", { width: "18", height: "18", viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      "path",
+      {
+        d: "M13.5 3.75a1.85 1.85 0 0 1 2.62 2.62L8.4 14.1l-3.65.9.9-3.65 7.85-7.6Z",
+        stroke: "currentColor",
+        strokeWidth: "1.35",
+        strokeLinecap: "round",
+        strokeLinejoin: "round"
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M11.8 5.45 14.42 8.07", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round" })
+  ] });
+}
 function ToolbarSettingsIcon() {
   return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("svg", { width: "18", height: "18", viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true", children: [
     /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M3.25 6.5h3.5M10.75 6.5h6", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round" }),
@@ -7159,6 +7730,7 @@ function MyDesktopView({
   usePanelInfo,
   renderFactorySlot,
   renderWidgetItem,
+  resolveWidgetTitle,
   renderSpotlight,
   renderWidgetGallery,
   renderSettingsDrawer,
@@ -7209,6 +7781,7 @@ function MyDesktopView({
     },
     [onOpenManager]
   );
+  const [editMode, setEditMode] = (0, import_react13.useState)(false);
   const [openFolderState, setOpenFolderState] = (0, import_react13.useState)(null);
   const [contextMenu, setContextMenu] = (0, import_react13.useState)(null);
   const closeContextMenu = (0, import_react13.useCallback)(() => {
@@ -7222,6 +7795,10 @@ function MyDesktopView({
   const stageRef = (0, import_react13.useRef)(null);
   const gridRefs = (0, import_react13.useRef)(/* @__PURE__ */ new Map());
   const lastWheelFlipRef = (0, import_react13.useRef)(0);
+  const blankPressTimerRef = (0, import_react13.useRef)(null);
+  const blankPressOriginRef = (0, import_react13.useRef)(null);
+  const suppressBlankClickRef = (0, import_react13.useRef)(false);
+  const suppressBlankResetTimerRef = (0, import_react13.useRef)(null);
   const canonicalRows = getCanonicalGridRows(state.maxColumns);
   const [gridDims, setGridDims] = (0, import_react13.useState)({
     cols: state.maxColumns,
@@ -7366,6 +7943,22 @@ function MyDesktopView({
   const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? displayPageIndex;
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)));
   const activeCanonicalPageIndex = projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex;
+  const clearBlankLongPress = (0, import_react13.useCallback)(() => {
+    if (blankPressTimerRef.current !== null) {
+      clearTimeout(blankPressTimerRef.current);
+      blankPressTimerRef.current = null;
+    }
+    blankPressOriginRef.current = null;
+  }, []);
+  (0, import_react13.useEffect)(() => {
+    return () => {
+      clearBlankLongPress();
+      if (suppressBlankResetTimerRef.current !== null) {
+        clearTimeout(suppressBlankResetTimerRef.current);
+        suppressBlankResetTimerRef.current = null;
+      }
+    };
+  }, [clearBlankLongPress]);
   (0, import_react13.useEffect)(() => {
     if (!isDesktopActive || overlayActive || contextMenu !== null || drag.activeDrag !== null) {
       return;
@@ -7373,10 +7966,16 @@ function MyDesktopView({
     const onKeyDown = (event) => {
       if (event.defaultPrevented || event.isComposing) return;
       if (isEditableElement(document.activeElement)) return;
+      if (event.key === "Escape" && editMode) {
+        event.preventDefault();
+        setEditMode(false);
+        return;
+      }
       const isSlash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
       const isCmdK = (event.key === "k" || event.key === "K") && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
       if (renderSpotlight && (isSlash || isCmdK)) {
         event.preventDefault();
+        setEditMode(false);
         setSpotlightExpanded(true);
         return;
       }
@@ -7398,6 +7997,7 @@ function MyDesktopView({
     overlayActive,
     contextMenu,
     drag.activeDrag,
+    editMode,
     renderSpotlight,
     safePageIndex,
     pageCount,
@@ -7439,16 +8039,32 @@ function MyDesktopView({
   );
   const handleActivateApp = (0, import_react13.useCallback)(
     (app) => {
-      if (drag.shouldSuppressClick()) return;
+      if (!shouldActivateAppInMode(editMode, drag.shouldSuppressClick())) return;
       openAppTarget(app);
     },
-    [drag, openAppTarget]
+    [drag, editMode, openAppTarget]
+  );
+  const handleQuickHideApp = (0, import_react13.useCallback)(
+    (app) => {
+      const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides);
+      store.hideApp(
+        app.itemId,
+        t("toast.undo"),
+        t("toast.appHidden", { name: displayTitle }),
+        { defaultVisible: app.defaultVisible }
+      );
+    },
+    [state.iconOverrides, store, t]
   );
   const handleOpenFolder = (0, import_react13.useCallback)(
-    (folder) => {
+    (folder, originPoint) => {
       if (drag.shouldSuppressClick()) return;
       setContextMenu(null);
-      setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false });
+      setOpenFolderState({
+        folderId: folder.itemId,
+        autoFocusRename: false,
+        originPoint: originPoint ?? null
+      });
     },
     [drag]
   );
@@ -7644,7 +8260,11 @@ function MyDesktopView({
           id: "open-folder",
           label: t("menu.openFolder"),
           onSelect: () => {
-            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false });
+            setOpenFolderState({
+              folderId: folder.itemId,
+              autoFocusRename: false,
+              originPoint: { x: point.clientX, y: point.clientY }
+            });
           }
         },
         {
@@ -7652,7 +8272,11 @@ function MyDesktopView({
           id: "rename-folder",
           label: t("menu.renameFolder"),
           onSelect: () => {
-            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: true });
+            setOpenFolderState({
+              folderId: folder.itemId,
+              autoFocusRename: true,
+              originPoint: { x: point.clientX, y: point.clientY }
+            });
           }
         }
       ];
@@ -7804,6 +8428,7 @@ function MyDesktopView({
     setGalleryOpen(false);
     setSettingsOpen(false);
     setSpotlightExpanded(false);
+    setEditMode(false);
     setManagerOpen(next);
   };
   const toggleSettings = () => {
@@ -7811,19 +8436,77 @@ function MyDesktopView({
     setGalleryOpen(false);
     setManagerOpen(false);
     setSpotlightExpanded(false);
+    setEditMode(false);
     setSettingsOpen(next);
   };
-  const renderDragGhost = () => {
-    const active = drag.activeDrag;
-    if (!active || typeof document === "undefined") return null;
-    const initialX = active.pointerX - active.offsetX;
-    const initialY = active.pointerY - active.offsetY;
-    let inner = null;
-    if (active.item.kind === "app") {
-      const app = appsById.get(active.item.itemId);
+  const toggleEditMode = () => {
+    setGalleryOpen(false);
+    setManagerOpen(false);
+    setSettingsOpen(false);
+    setSpotlightExpanded(false);
+    setContextMenu(null);
+    setEditMode((prev) => !prev);
+  };
+  const handleStagePointerDown = (0, import_react13.useCallback)(
+    (event) => {
+      clearBlankLongPress();
+      if (overlayActive || editMode || event.button !== 0) return;
+      if (!isBlankDesktopTarget(event.target)) return;
+      blankPressOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerId: event.pointerId
+      };
+      blankPressTimerRef.current = setTimeout(() => {
+        blankPressTimerRef.current = null;
+        if (!blankPressOriginRef.current) return;
+        blankPressOriginRef.current = null;
+        suppressBlankClickRef.current = true;
+        setEditMode(true);
+      }, BLANK_LONG_PRESS_MS);
+    },
+    [clearBlankLongPress, editMode, overlayActive]
+  );
+  const handleStagePointerMove = (0, import_react13.useCallback)(
+    (event) => {
+      const origin = blankPressOriginRef.current;
+      if (!origin || origin.pointerId !== event.pointerId) return;
+      if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > BLANK_LONG_PRESS_MOVE_TOLERANCE_PX) {
+        clearBlankLongPress();
+      }
+    },
+    [clearBlankLongPress]
+  );
+  const handleStagePointerEnd = (0, import_react13.useCallback)(() => {
+    clearBlankLongPress();
+    if (suppressBlankClickRef.current) {
+      if (suppressBlankResetTimerRef.current !== null) {
+        clearTimeout(suppressBlankResetTimerRef.current);
+      }
+      suppressBlankResetTimerRef.current = setTimeout(() => {
+        suppressBlankResetTimerRef.current = null;
+        suppressBlankClickRef.current = false;
+      }, 0);
+    }
+  }, [clearBlankLongPress]);
+  const handleStageClick = (0, import_react13.useCallback)(
+    (event) => {
+      if (!editMode || overlayActive || drag.activeDrag !== null) return;
+      if (!isBlankDesktopTarget(event.target)) return;
+      if (suppressBlankClickRef.current) {
+        suppressBlankClickRef.current = false;
+        return;
+      }
+      setEditMode(false);
+    },
+    [drag.activeDrag, editMode, overlayActive]
+  );
+  const renderGhostInner = (item, ghostWidth, ghostHeight) => {
+    if (item.kind === "app") {
+      const app = appsById.get(item.itemId);
       if (!app) return null;
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides);
-      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: active.ghostWidth }, children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: ghostWidth }, children: [
         /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           AppIconVisual,
           {
@@ -7836,10 +8519,10 @@ function MyDesktopView({
         ),
         /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-tile-label", children: displayTitle })
       ] });
-    } else if (active.item.kind === "folder") {
-      const folder = active.item;
-      const previewApps = folder.children.map((cid) => appsById.get(cid)).filter((a) => a !== void 0).slice(0, 4);
-      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: active.ghostWidth }, children: [
+    }
+    if (item.kind === "folder") {
+      const previewApps = item.children.map((cid) => appsById.get(cid)).filter((a) => a !== void 0).slice(0, 4);
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-tile", style: { width: ghostWidth }, children: [
         /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-folder-squircle", children: previewApps.map((childApp) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           AppIconVisual,
           {
@@ -7850,41 +8533,83 @@ function MyDesktopView({
           },
           childApp.itemId
         )) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-tile-label", children: folder.title })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-tile-label", children: item.title })
       ] });
-    } else {
-      inner = /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-        "div",
-        {
-          className: "dsh-lp-widget-surface",
-          style: {
-            width: Math.min(active.ghostWidth, 340),
-            height: Math.min(active.ghostHeight, 220),
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: 0.92
-          },
-          children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { fontSize: 13, fontWeight: 600 }, children: active.item.widgetId })
-        }
+    }
+    const summary = resolveWidgetGhostSummary(
+      item.widgetId,
+      item.size,
+      resolveWidgetTitle?.(item.widgetId)
+    );
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+      "div",
+      {
+        className: "dsh-lp-widget-drag-ghost",
+        style: {
+          width: Math.max(164, Math.min(ghostWidth, 340)),
+          height: Math.max(112, Math.min(ghostHeight, 224))
+        },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-widget-drag-ghost-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-dot", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-title", children: summary.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-badge", children: summary.sizeLabel })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-widget-drag-ghost-preview", "aria-hidden": "true", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-bar is-wide" }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-bar is-mid" }),
+            summary.rows >= 2 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dsh-lp-widget-drag-ghost-bar is-short" })
+          ] })
+        ]
+      }
+    );
+  };
+  const renderDragGhost = () => {
+    if (typeof document === "undefined") return null;
+    const active = drag.activeDrag;
+    if (active) {
+      const inner = renderGhostInner(active.item, active.ghostWidth, active.ghostHeight);
+      if (!inner) return null;
+      const initialX = active.pointerX - active.offsetX;
+      const initialY = active.pointerY - active.offsetY;
+      return (0, import_react_dom4.createPortal)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          "div",
+          {
+            ref: drag.ghostRef,
+            className: "dsh-lp-drag-ghost",
+            "data-color-scheme": colorScheme,
+            "data-merge-armed": active.armedMerge !== null ? "true" : void 0,
+            style: {
+              transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`
+            },
+            children: inner
+          }
+        ),
+        document.body
       );
     }
-    return (0, import_react_dom4.createPortal)(
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-        "div",
-        {
-          ref: drag.ghostRef,
-          className: "dsh-lp-drag-ghost",
-          "data-color-scheme": colorScheme,
-          "data-merge-armed": active.armedMerge !== null ? "true" : void 0,
-          style: {
-            transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`
-          },
-          children: inner
-        }
-      ),
-      document.body
-    );
+    const settling = drag.settlingGhost;
+    if (settling) {
+      const inner = renderGhostInner(settling.item, settling.ghostWidth, settling.ghostHeight);
+      if (!inner) return null;
+      return (0, import_react_dom4.createPortal)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          "div",
+          {
+            className: "dsh-lp-drag-ghost is-settling",
+            "data-color-scheme": colorScheme,
+            style: {
+              transform: settling.settling ? `translate3d(${settling.toX}px, ${settling.toY}px, 0) scale(1)` : `translate3d(${settling.fromX}px, ${settling.fromY}px, 0) scale(1.06)`,
+              transition: settling.settling ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease` : "none"
+            },
+            children: inner
+          }
+        ),
+        document.body
+      );
+    }
+    return null;
   };
   const canShowRightEdgeZone = (() => {
     const active = drag.activeDrag;
@@ -7927,44 +8652,75 @@ function MyDesktopView({
             onWallpaperAnalysisChange: setWallpaperAnalysis
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("header", { className: "dsh-lp-header", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dsh-lp-toolbar", role: "toolbar", "aria-label": t("desktop.toolbarAria"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            "button",
-            {
-              type: "button",
-              className: "dsh-lp-toolbar-btn",
-              "aria-label": t("desktop.toolbar.addWidget"),
-              "aria-expanded": galleryOpen,
-              title: t("desktop.toolbar.addWidget"),
-              onClick: toggleGallery,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarPlusIcon, {})
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            "button",
-            {
-              type: "button",
-              className: "dsh-lp-toolbar-btn",
-              "aria-label": t("desktop.toolbar.manage"),
-              "aria-expanded": managerOpen,
-              title: t("desktop.toolbar.manage"),
-              onClick: toggleManager,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarManageIcon, {})
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            "button",
-            {
-              type: "button",
-              className: "dsh-lp-toolbar-btn",
-              "aria-label": t("desktop.toolbar.settings"),
-              "aria-expanded": settingsOpen,
-              title: t("desktop.toolbar.settings"),
-              onClick: toggleSettings,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarSettingsIcon, {})
-            }
-          )
-        ] }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("header", { className: "dsh-lp-header", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          "div",
+          {
+            className: "dsh-lp-toolbar",
+            "data-edit-mode": editMode ? "true" : void 0,
+            role: "toolbar",
+            "aria-label": t("desktop.toolbarAria"),
+            children: editMode ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "dsh-lp-toolbar-done-btn",
+                onClick: () => {
+                  setEditMode(false);
+                },
+                children: t("desktop.toolbar.done")
+              }
+            ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-toolbar-btn",
+                  "aria-label": t("desktop.toolbar.edit"),
+                  "aria-pressed": editMode,
+                  title: t("desktop.toolbar.edit"),
+                  onClick: toggleEditMode,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarEditIcon, {})
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-toolbar-btn",
+                  "aria-label": t("desktop.toolbar.addWidget"),
+                  "aria-expanded": galleryOpen,
+                  title: t("desktop.toolbar.addWidget"),
+                  onClick: toggleGallery,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarPlusIcon, {})
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-toolbar-btn",
+                  "aria-label": t("desktop.toolbar.manage"),
+                  "aria-expanded": managerOpen,
+                  title: t("desktop.toolbar.manage"),
+                  onClick: toggleManager,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarManageIcon, {})
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "dsh-lp-toolbar-btn",
+                  "aria-label": t("desktop.toolbar.settings"),
+                  "aria-expanded": settingsOpen,
+                  title: t("desktop.toolbar.settings"),
+                  onClick: toggleSettings,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ToolbarSettingsIcon, {})
+                }
+              )
+            ] })
+          }
+        ) }),
         state.toast && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
           "div",
           {
@@ -7992,6 +8748,12 @@ function MyDesktopView({
             ref: stageRef,
             className: "dsh-lp-stage",
             "data-dimmed": spotlightExpanded ? "true" : void 0,
+            "data-edit-mode": editMode ? "true" : void 0,
+            onPointerDown: handleStagePointerDown,
+            onPointerMove: handleStagePointerMove,
+            onPointerUp: handleStagePointerEnd,
+            onPointerCancel: handleStagePointerEnd,
+            onClick: handleStageClick,
             children: [
               drag.activeDrag && safePageIndex > 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "div",
@@ -8064,12 +8826,16 @@ function MyDesktopView({
                             appsById,
                             overrides: state.iconOverrides,
                             activeDrag: drag.activeDrag,
+                            settlingItemId: drag.settlingGhost?.item.itemId ?? null,
+                            editMode,
                             t,
                             renderFactorySlot,
                             renderWidgetItem,
+                            resolveWidgetTitle,
                             setGridElementRef,
                             onActivateApp: handleActivateApp,
                             onOpenFolder: handleOpenFolder,
+                            onQuickHideApp: handleQuickHideApp,
                             onAppContextMenu: openAppContextMenu,
                             onFolderContextMenu: openFolderContextMenu,
                             onItemPointerDown: drag.onItemPointerDown,
@@ -8139,7 +8905,9 @@ function MyDesktopView({
           {
             folder: openFolderLocated?.folder ?? null,
             folderPageIndex: safePageIndex,
+            originPoint: openFolderState?.originPoint ?? null,
             autoFocusRename: openFolderState?.autoFocusRename ?? false,
+            editMode,
             appsById,
             overrides: state.iconOverrides,
             colorScheme,
@@ -8155,6 +8923,7 @@ function MyDesktopView({
               store.updateLayout((cur) => reorderFolderChildren(cur, folderId, fromIdx, toIdx));
             },
             onActivateApp: openAppTarget,
+            onQuickHideApp: handleQuickHideApp,
             onAppContextMenu: (event, app, folderId) => {
               openAppContextMenu(event, app, folderId);
             },
@@ -8223,16 +8992,16 @@ function MyDesktopView({
 var tokens_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Phase 1 Single Design Token Source (`tokens.css`)\n   Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.\n   Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).\n   ========================================================================== */\n\n.dsh-lp-root,\n.dsh-lp-modal-backdrop,\n.dsh-lp-drawer-backdrop,\n.dsh-lp-context-menu-backdrop,\n.dsh-lp-context-menu,\n.dsh-lp-drag-ghost,\n.dsh-lp-spotlight-dock,\n.dsh-lp-spotlight-backdrop,\n.dsh-lp-widget-card,\n.dsh-lp-widget-menu-backdrop,\n.dsh-lp-widget-menu,\n.dsh-lp-settings,\n.dsh-lp-settings-slot-host,\n.dsh-lp-shortcut-card,\n.dsh-lp-wp-controls {\n  /* ---- Typography ---- */\n  --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;\n\n  /* ---- Motion & Spring Curves ---- */\n  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);\n  --lp-ease-snappy: cubic-bezier(0.2, 0.88, 0.32, 1.06);\n  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n\n  /* ---- Radii ---- */\n  --lp-radius-xs: 8px;\n  --lp-radius-sm: 10px;\n  --lp-radius-md: 14px;\n  --lp-radius-lg: 20px;\n  --lp-radius-xl: 24px;\n  --lp-radius-pill: 999px;\n\n  /* ---- Widget Card Squircle & Concentric Geometry ---- */\n  --lp-widget-radius: 24px;\n  --lp-widget-radius-squircle: 44px;\n  --lp-widget-padding: 16px;\n  --lp-widget-inner-radius: 12px;\n  --lp-widget-inner-radius-squircle: 20px;\n\n  /* ---- Complete Z-Index Ladder (Single Source of Truth) ---- */\n  --lp-z-bg: 0;\n  --lp-z-stage: 10;\n  --lp-z-header: 20;\n  --lp-z-footer: 25;\n  --lp-z-edge-zone: 30;\n  --lp-z-toast: 60;\n  --lp-z-spotlight: 80;\n  --lp-z-folder: 90;\n  --lp-z-drawer: 100;\n  --lp-z-modal: 110;\n  --lp-z-conflict-modal: 120;\n  --lp-z-context-menu: 130;\n  --lp-z-drag-ghost: 140;\n\n  /* ---- Semantic & Accent Colors (Light) ---- */\n  --lp-accent: var(--dsw-alias-state-business-primary, #2563eb);\n  --lp-accent-soft: rgba(37, 99, 235, 0.12);\n  --lp-accent-ink: #ffffff;\n  --lp-wallpaper-accent: var(--lp-accent);\n  --lp-live: #10b981;\n  --lp-danger: var(--dsw-alias-state-error-primary, #dc2626);\n  --lp-danger-soft: rgba(220, 38, 38, 0.11);\n  --lp-warn: #d97706;\n  --lp-warn-soft: rgba(217, 119, 6, 0.13);\n  --lp-success: var(--dsw-alias-state-success-primary, #059669);\n  --lp-success-soft: rgba(5, 150, 105, 0.12);\n\n  /* ---- Ink Tokens (Light) ---- */\n  --lp-ink-primary: var(--dsw-alias-label-primary, #111827);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #4b5563);\n  /* Keep muted/caption copy legible (>= 4.5:1) over translucent glass. */\n  --lp-ink-muted: var(--dsw-alias-label-secondary, #525965);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-tile-label-shadow: none;\n  --lp-widget-ink-shadow: none;\n\n  /* ---- Surface & Glass Material Tokens (Light Preset \u2014 Clean Elevated Canvas) ---- */\n  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);\n  --lp-glass-bg: rgba(255, 255, 255, 0.86);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.94);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.04);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.075);\n  --lp-glass-border: rgba(15, 23, 42, 0.075);\n  --lp-glass-border-strong: rgba(15, 23, 42, 0.14);\n  --lp-glass-blur: blur(24px) saturate(175%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.90),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.03);\n\n  /* ---- Shadows (Light) ---- */\n  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);\n  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);\n  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.20), 0 8px 24px -6px rgba(15, 23, 42, 0.09);\n  --lp-shadow-card: 0 6px 22px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);\n  --lp-shadow-float: 0 24px 64px -10px rgba(15, 23, 42, 0.20), 0 6px 18px rgba(15, 23, 42, 0.08);\n  --lp-icon-shadow: 0 2px 5px rgba(15, 23, 42, 0.10), 0 6px 14px -4px rgba(15, 23, 42, 0.14);\n  --lp-icon-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.12), 0 12px 24px -6px rgba(15, 23, 42, 0.18);\n  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);\n\n  /* ---- Desktop Grid Geometry (5-col iPadOS Standard) ---- */\n  --lp-icon-size: 68px;\n  --lp-cell-width: 100px;\n  --lp-cell-height: 112px;\n  --lp-grid-col-gap: 44px;\n  --lp-grid-row-gap: 22px;\n  --lp-cell-inset-x: calc((var(--lp-cell-width) - var(--lp-icon-size)) / 2);\n  --lp-widget-pad-top: 6px;\n  --lp-widget-pad-bottom: 22px;\n\n  /* ---- Desktop Specifics ---- */\n  --lp-folder-glass: rgba(255, 255, 255, 0.54);\n  --lp-folder-border: rgba(255, 255, 255, 0.68);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.22);\n  --lp-dot-active: rgba(15, 23, 42, 0.78);\n  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);\n  --lp-backdrop: rgba(15, 23, 42, 0.28);\n  --lp-blur-px: 0px;\n}\n\n/* ---- Dark Theme Tokens ---- */\nbody[data-ds-dark-theme] .dsh-lp-root,\nbody[data-ds-dark-theme] .dsh-lp-modal-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-drawer-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-context-menu,\nbody[data-ds-dark-theme] .dsh-lp-drag-ghost,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-dock,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-widget-card,\nbody[data-ds-dark-theme] .dsh-lp-widget-menu,\nbody[data-ds-dark-theme] .dsh-lp-settings,\nbody[data-ds-dark-theme] .dsh-lp-settings-slot-host,\nbody[data-ds-dark-theme] .dsh-lp-shortcut-card,\nbody[data-ds-dark-theme] .dsh-lp-wp-controls,\n.dsh-lp-root[data-color-scheme='dark'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'],\n.dsh-lp-drawer-backdrop[data-color-scheme='dark'],\n.dsh-lp-context-menu[data-color-scheme='dark'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'],\n.dsh-lp-spotlight-dock[data-color-scheme='dark'],\n.dsh-lp-spotlight-backdrop[data-color-scheme='dark'],\n.dsh-lp-widget-card[data-color-scheme='dark'],\n.dsh-lp-widget-menu[data-color-scheme='dark'],\n.dsh-lp-settings[data-color-scheme='dark'],\n.dsh-lp-settings-slot-host[data-color-scheme='dark'],\n.dsh-lp-shortcut-card[data-color-scheme='dark'],\n.dsh-lp-wp-controls[data-color-scheme='dark'] {\n  --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);\n  --lp-accent-soft: rgba(91, 140, 255, 0.18);\n  --lp-live: #34d399;\n  --lp-danger: #f87171;\n  --lp-danger-soft: rgba(248, 113, 113, 0.15);\n  --lp-warn: #fbbf24;\n  --lp-warn-soft: rgba(251, 191, 36, 0.16);\n  --lp-success: #34d399;\n  --lp-success-soft: rgba(52, 211, 153, 0.16);\n\n  --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);\n  --lp-ink-muted: var(--dsw-alias-label-tertiary, #94a3b8);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-widget-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);\n\n  --lp-surface-base: var(--dsw-alias-bg-base, #151618);\n  --lp-glass-bg: rgba(34, 38, 48, 0.78);\n  --lp-glass-bg-strong: rgba(28, 31, 40, 0.90);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.065);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.11);\n  --lp-glass-border: rgba(255, 255, 255, 0.095);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.18);\n  --lp-glass-blur: blur(26px) saturate(180%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.13),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.26);\n\n  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.14);\n  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.42), 0 4px 14px -2px rgba(0, 0, 0, 0.24);\n  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.58), 0 10px 26px -6px rgba(0, 0, 0, 0.32);\n  --lp-shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.34), 0 1px 4px rgba(0, 0, 0, 0.18);\n  --lp-shadow-float: 0 28px 72px -10px rgba(0, 0, 0, 0.60), 0 8px 24px rgba(0, 0, 0, 0.34);\n  --lp-icon-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 18px -4px rgba(0, 0, 0, 0.36);\n  --lp-icon-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.34), 0 14px 26px -6px rgba(0, 0, 0, 0.44);\n  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);\n\n  --lp-folder-glass: rgba(255, 255, 255, 0.14);\n  --lp-folder-border: rgba(255, 255, 255, 0.22);\n  --lp-dot-inactive: rgba(255, 255, 255, 0.30);\n  --lp-dot-active: rgba(255, 255, 255, 0.94);\n  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);\n  --lp-backdrop: rgba(0, 0, 0, 0.50);\n}\n\n/* ==========================================================================\n   Wallpaper Mode \u2014 Apple iPadOS 18 / visionOS Liquid Frosted Glass Optics\n   Translucent optical glass (0.56 light / 0.46 dark) + deep blur/saturation\n   refraction + 1px top specular inner rim + airy hairline border.\n   ========================================================================== */\n\n.dsh-lp-root.dsh-lp-on-wallpaper {\n  --lp-tile-label-color: #ffffff;\n  --lp-tile-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.30);\n  --lp-dot-active: rgba(15, 23, 42, 0.86);\n\n  /* Light Liquid Frosted Glass */\n  --lp-glass-bg: rgba(255, 255, 255, 0.56);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.76);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.045);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.085);\n  --lp-glass-border: rgba(255, 255, 255, 0.48);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.68);\n  --lp-glass-blur: blur(32px) saturate(190%) brightness(1.04);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.78),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06);\n  --lp-shadow-card:\n    0 14px 36px -10px rgba(15, 23, 42, 0.20),\n    0 2px 8px rgba(15, 23, 42, 0.07);\n  --lp-widget-ink-shadow: 0 1px 0 rgba(255, 255, 255, 0.30);\n\n  --lp-ink-primary: #0f172a;\n  --lp-ink-secondary: rgba(15, 23, 42, 0.74);\n  --lp-ink-muted: rgba(15, 23, 42, 0.58);\n}\n\n.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'] {\n  --lp-dot-inactive: rgba(255, 255, 255, 0.38);\n  --lp-dot-active: #ffffff;\n\n  /* Dark Liquid Frosted Glass */\n  --lp-glass-bg: rgba(30, 34, 46, 0.46);\n  --lp-glass-bg-strong: rgba(28, 32, 44, 0.74);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.07);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.13);\n  --lp-glass-border: rgba(255, 255, 255, 0.14);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.24);\n  --lp-glass-blur: blur(34px) saturate(195%) brightness(1.08);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.30);\n  --lp-shadow-card:\n    0 18px 42px -10px rgba(0, 0, 0, 0.48),\n    0 2px 10px rgba(0, 0, 0, 0.22);\n  --lp-widget-ink-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);\n\n  --lp-ink-primary: #f8fafc;\n  --lp-ink-secondary: rgba(241, 245, 249, 0.80);\n  --lp-ink-muted: rgba(203, 213, 225, 0.70);\n}\n\n/* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */\n.dsh-lp-root.dsh-lp-on-wallpaper[data-wallpaper-tone='light-photo'][data-wallpaper-low-scrim='true'] {\n  --lp-tile-label-shadow:\n    0 1px 2px rgba(10, 16, 28, 0.54),\n    0 2px 10px rgba(10, 16, 28, 0.34);\n}\n\n.dsh-lp-root[data-cols='8'] {\n  --lp-icon-size: 64px;\n  --lp-cell-width: 94px;\n  --lp-cell-height: 104px;\n  --lp-grid-col-gap: 36px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='7'] {\n  --lp-icon-size: 64px;\n  --lp-cell-width: 96px;\n  --lp-cell-height: 106px;\n  --lp-grid-col-gap: 38px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='4'] {\n  --lp-cell-width: 98px;\n  --lp-cell-height: 108px;\n  --lp-grid-col-gap: 36px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='3'],\n.dsh-lp-root[data-compact='true'] {\n  --lp-icon-size: 58px;\n  --lp-cell-width: 88px;\n  --lp-cell-height: 98px;\n  --lp-grid-col-gap: 30px;\n  --lp-grid-row-gap: 16px;\n}\n\n.dsh-lp-sr-only {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n";
 
 // src/client/styles/desktop.css
-var desktop_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Desktop Canvas, Wallpaper, Grid, Icons & Shared Primitives\n   ========================================================================== */\n\n.dsh-lp-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: hidden;\n  background-color: var(--lp-surface-base);\n  color: var(--lp-ink-primary);\n  user-select: none;\n  -webkit-user-select: none;\n  -webkit-app-region: drag;\n  font-family: var(--lp-font);\n  isolation: isolate;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\n/* ==========================================================================\n   Background & Local Wallpaper Layer\n   ========================================================================== */\n\n.dsh-lp-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: var(--lp-z-bg);\n  overflow: hidden;\n  pointer-events: none;\n}\n\n.dsh-lp-preset-minimal {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(\n    180deg,\n    var(--lp-surface-base) 0%,\n    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink-primary)) 100%\n  );\n}\n\n.dsh-lp-preset-glow {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),\n    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),\n    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),\n    var(--lp-surface-base);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-preset-glow,\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-glow {\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),\n    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),\n    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),\n    var(--lp-surface-base);\n}\n\n.dsh-lp-preset-dotgrid {\n  position: absolute;\n  inset: 0;\n  background-color: var(--lp-surface-base);\n  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);\n  background-size: 24px 24px;\n  background-position: center center;\n}\n\n.dsh-lp-wallpaper-canvas {\n  position: absolute;\n  inset: calc(-2.5 * var(--lp-blur-px, 0px));\n  will-change: opacity, filter;\n  transition:\n    opacity 380ms var(--lp-ease-out),\n    filter 180ms ease;\n}\n\n.dsh-lp-wallpaper-canvas.is-previous {\n  z-index: 0;\n}\n\n.dsh-lp-wallpaper-canvas.is-current {\n  z-index: 1;\n}\n\n.dsh-lp-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  background-color: #000000;\n  transition: opacity 220ms ease;\n}\n\n/* Subtle atmospheric edge & lower-region vignette activated automatically on\n   bright snow/sky photographs when user scrim is low, protecting white desktop\n   labels without muddying the photograph. */\n.dsh-lp-wallpaper-vignette {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  opacity: 0;\n  background:\n    linear-gradient(\n      180deg,\n      rgba(10, 16, 28, 0.14) 0%,\n      rgba(10, 16, 28, 0.02) 24%,\n      rgba(10, 16, 28, 0.04) 44%,\n      rgba(10, 16, 28, 0.18) 68%,\n      rgba(10, 16, 28, 0.34) 86%,\n      rgba(10, 16, 28, 0.42) 100%\n    ),\n    radial-gradient(\n      120% 95% at 50% 42%,\n      transparent 54%,\n      rgba(10, 16, 28, 0.22) 100%\n    );\n  transition: opacity 320ms var(--lp-ease-out);\n}\n\n.dsh-lp-wallpaper-vignette[data-active='true'] {\n  opacity: 1;\n}\n\n/* ==========================================================================\n   Top Titlebar-Aligned Toolbar (Frameless on Canvas, Liquid Glass on Wallpaper)\n   ========================================================================== */\n\n.dsh-lp-header {\n  position: relative;\n  z-index: var(--lp-z-header);\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 8px;\n  /* Sit on the exact same top titlebar row (top: 10px) as DSH's [data-shell-leading] controls */\n  padding-top: 10px;\n  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 16px);\n  padding-right: 16px;\n  padding-bottom: 4px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-header {\n  padding-top: 10px;\n}\n\n/* Default non-wallpaper mode: frameless 28\xD728 native-matched icon row\n   mirroring DSH's top-left sidebar toggle & new-chat buttons. */\n.dsh-lp-toolbar {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 0;\n  border-radius: var(--dsw-radius-sm, 6px);\n  border: 1px solid transparent;\n  background: transparent;\n  box-shadow: none;\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;\n}\n\n.dsh-lp-toolbar-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border: none;\n  border-radius: var(--dsw-radius-sm, 6px);\n  background: transparent;\n  color: var(--dsw-alias-label-secondary, var(--lp-ink-secondary));\n  cursor: pointer;\n  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--lp-ease-spring);\n}\n\n.dsh-lp-toolbar-btn:hover {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-glass-bg-hover));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-toolbar-btn[data-active='true'] {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-accent-soft));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn:active {\n  transform: scale(0.93);\n}\n\n.dsh-lp-toolbar-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n/* Wallpaper mode: upgrade to a compact Apple liquid frosted glass capsule\n   harmonized with the top-left [data-shell-leading] glass capsule. */\n.dsh-lp-on-wallpaper .dsh-lp-toolbar {\n  gap: 4px;\n  height: 34px;\n  padding: 2px 3px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border-color: var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {\n  width: 28px;\n  height: 28px;\n  border-radius: 50%;\n  corner-shape: round;\n  color: #1e293b;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn svg {\n  color: inherit;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.45);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.62);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn {\n  color: #f1f5f9;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.14);\n  color: #ffffff;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.2);\n  color: #ffffff;\n}\n\n/* ==========================================================================\n   Main Carousel Stage & Responsive Grid\n   ========================================================================== */\n\n.dsh-lp-stage {\n  position: relative;\n  z-index: var(--lp-z-stage);\n  flex: 1 1 auto;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  overflow: hidden;\n  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;\n}\n\n.dsh-lp-stage[data-dimmed='true'] {\n  transform: scale(0.985);\n  opacity: 0.42;\n  filter: blur(2.5px);\n  pointer-events: none;\n}\n\n.dsh-lp-carousel-viewport {\n  position: relative;\n  width: 100%;\n  flex: 1 1 auto;\n  min-height: 0;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n}\n\n.dsh-lp-carousel-track {\n  display: flex;\n  width: 100%;\n  height: 100%;\n  will-change: transform;\n  transition: transform 400ms var(--lp-ease-spring);\n}\n\n.dsh-lp-page-slide {\n  flex: 0 0 100%;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 10px 44px 16px;\n  box-sizing: border-box;\n  overflow: hidden;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-page-slide {\n  padding: 8px 20px 14px;\n}\n\n.dsh-lp-grid {\n  --dsh-lp-cols: 5;\n  --dsh-lp-rows: 4;\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(var(--dsh-lp-cols), minmax(0, var(--lp-cell-width)));\n  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(0, var(--lp-cell-height)));\n  column-gap: var(--lp-grid-col-gap);\n  row-gap: var(--lp-grid-row-gap);\n  width: fit-content;\n  max-width: 100%;\n  height: fit-content;\n  max-height: 100%;\n  box-sizing: border-box;\n  align-items: stretch;\n  justify-items: stretch;\n}\n\n.dsh-lp-grid-cell {\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  min-width: 0;\n  min-height: 0;\n  padding-top: 2px;\n  box-sizing: border-box;\n  transition: transform 240ms var(--lp-ease-spring), opacity 180ms ease;\n}\n\n.dsh-lp-grid-cell-widget {\n  align-items: stretch;\n  justify-content: stretch;\n  /* Horizontal inset matches 1x1 icon squircle edges (`(cellWidth - iconSize) / 2`);\n     top matches icon squircle top (`cell 2px + tile 4px = 6px`) and bottom balances 2x2 to ~1:1. */\n  padding: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n  box-sizing: border-box;\n}\n\n.dsh-lp-grid-cell[data-drag-origin='true'] {\n  opacity: 0.24;\n  transform: scale(0.95);\n}\n\n.dsh-lp-placeholder-outline {\n  position: absolute;\n  inset: 4px 10px 6px;\n  border-radius: var(--lp-widget-radius);\n  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 45%, transparent);\n  background: color-mix(in srgb, var(--lp-accent) 6%, transparent);\n  pointer-events: none;\n}\n\n.dsh-lp-grid-cell-widget .dsh-lp-placeholder-outline {\n  inset: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n}\n\n/* ==========================================================================\n   App Icon Tile & iPadOS Continuous-Curve Squircle\n   ========================================================================== */\n\n.dsh-lp-tile {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: flex-start;\n  gap: 7px;\n  width: 100%;\n  max-width: var(--lp-cell-width);\n  padding: 4px 2px;\n  border: none;\n  border-radius: 18px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  outline: none;\n  transition: transform 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile {\n  gap: 5px;\n}\n\n.dsh-lp-tile:focus-visible .dsh-lp-squircle,\n.dsh-lp-tile:focus-visible .dsh-lp-folder-squircle {\n  outline: 2.5px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-squircle-wrap {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-squircle {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  overflow: hidden;\n  color: #ffffff;\n  box-shadow:\n    inset 0 0.5px 0 rgba(255, 255, 255, 0.38),\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),\n    var(--lp-icon-shadow);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);\n  will-change: transform;\n}\n\n.dsh-lp-squircle::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  corner-shape: inherit;\n  background: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 42%\n  );\n  pointer-events: none;\n}\n\n.dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, #ffffff 0%, #f4f6f9 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(15, 23, 42, 0.08),\n    var(--lp-icon-shadow);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-squircle[data-custom-icon='true'],\nbody[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, rgba(48, 52, 64, 0.94) 0%, rgba(34, 37, 46, 0.94) 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),\n    var(--lp-icon-shadow);\n}\n\n.dsh-lp-squircle-custom-img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-custom-img[data-padded='true'] {\n  width: 72%;\n  height: 72%;\n  object-fit: contain;\n}\n\n.dsh-lp-squircle-glyph {\n  position: relative;\n  z-index: 1;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: #ffffff;\n  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.10));\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-glyph svg[stroke]:not([stroke='none']),\n.dsh-lp-squircle-glyph svg [stroke]:not([stroke='none']) {\n  stroke-width: 1.85;\n}\n\n.dsh-lp-squircle-monogram {\n  position: relative;\n  z-index: 1;\n  font-family: 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', system-ui, sans-serif;\n  font-size: 25px;\n  font-weight: 600;\n  letter-spacing: -0.03em;\n  line-height: 1;\n  color: #ffffff;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-squircle-monogram {\n  font-size: 22px;\n}\n\n@media (hover: hover) {\n  .dsh-lp-tile:hover .dsh-lp-squircle,\n  .dsh-lp-tile:hover .dsh-lp-folder-squircle {\n    transform: translateY(-1.5px) scale(1.03);\n    box-shadow:\n      inset 0 0.5px 0 rgba(255, 255, 255, 0.42),\n      inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),\n      var(--lp-icon-shadow-hover);\n  }\n}\n\n.dsh-lp-tile:active .dsh-lp-squircle,\n.dsh-lp-tile:active .dsh-lp-folder-squircle {\n  transform: scale(0.95);\n}\n\n.dsh-lp-tile-label {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  line-clamp: 2;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 100%;\n  padding: 0 2px;\n  box-sizing: border-box;\n  font-size: 12px;\n  font-weight: 500;\n  line-height: 1.25;\n  letter-spacing: -0.01em;\n  text-align: center;\n  color: var(--lp-tile-label-color);\n  text-shadow: var(--lp-tile-label-shadow);\n  word-break: break-word;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile-label {\n  font-size: 11.5px;\n  line-height: 1.24;\n  letter-spacing: -0.01em;\n}\n\n/* ==========================================================================\n   Folder Tile (Live 2\xD72 Miniature Grid) & Merge Halo\n   ========================================================================== */\n\n.dsh-lp-folder-squircle {\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  grid-template-rows: repeat(2, 1fr);\n  gap: 4px;\n  padding: 7px;\n  box-sizing: border-box;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  background: var(--lp-folder-glass);\n  border: 1px solid var(--lp-folder-border);\n  box-shadow:\n    inset 0 1px 0.75px rgba(255, 255, 255, 0.44),\n    var(--lp-icon-shadow);\n  backdrop-filter: blur(20px) saturate(180%);\n  -webkit-backdrop-filter: blur(20px) saturate(180%);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {\n  background: rgba(255, 255, 255, 0.34);\n  border-color: rgba(255, 255, 255, 0.48);\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-folder-squircle {\n  background: rgba(26, 29, 38, 0.44);\n  border-color: rgba(255, 255, 255, 0.22);\n}\n\n.dsh-lp-mini-squircle {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  height: 100%;\n  border-radius: 24%;\n  overflow: hidden;\n  color: #ffffff;\n  font-size: 9px;\n  font-weight: 700;\n  box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);\n}\n\n.dsh-lp-mini-squircle img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}\n\n.dsh-lp-merge-ring {\n  position: absolute;\n  inset: -9px;\n  border-radius: 26%;\n  background: rgba(255, 255, 255, 0.26);\n  border: 2px solid color-mix(in srgb, var(--lp-accent) 76%, #ffffff);\n  box-shadow:\n    0 0 0 6px color-mix(in srgb, var(--lp-accent) 18%, transparent),\n    inset 0 1px 1px rgba(255, 255, 255, 0.65);\n  backdrop-filter: blur(14px) saturate(170%);\n  -webkit-backdrop-filter: blur(14px) saturate(170%);\n  pointer-events: none;\n  animation: dsh-lp-merge-pop 220ms var(--lp-ease-spring) forwards;\n}\n\n/* CSS Borders Level 4: corner-shape: squircle pulls curvature inward, requiring\n   ~1.841x border-radius compensation to match iOS continuous-corner fullness. */\n@supports (corner-shape: squircle) {\n  .dsh-lp-squircle,\n  .dsh-lp-folder-squircle {\n    corner-shape: squircle;\n    border-radius: 41.2%; /* 22.37% * 1.841 \u2248 41.2% */\n  }\n\n  .dsh-lp-mini-squircle {\n    corner-shape: squircle;\n    border-radius: 44%; /* 24% * 1.841 \u2248 44.2% */\n  }\n\n  .dsh-lp-merge-ring {\n    corner-shape: squircle;\n    border-radius: 47.9%; /* 26% * 1.841 \u2248 47.9% */\n  }\n}\n\n.dsh-lp-merge-badge {\n  position: absolute;\n  top: -32px;\n  left: 50%;\n  transform: translateX(-50%);\n  padding: 3px 10px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  white-space: nowrap;\n  font-size: 11px;\n  font-weight: 600;\n  color: #ffffff;\n  background: rgba(20, 24, 34, 0.86);\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);\n  pointer-events: none;\n  z-index: 5;\n  animation: dsh-lp-fade-in 140ms ease;\n}\n\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-squircle,\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-folder-squircle {\n  transform: scale(0.9);\n}\n\n/* ==========================================================================\n   Edge-Drag Page Flip Hotzones & Drag Ghost\n   ========================================================================== */\n\n.dsh-lp-edge-zone {\n  position: absolute;\n  top: 72px;\n  bottom: 108px;\n  width: 48px;\n  z-index: var(--lp-z-edge-zone);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, background-color 180ms ease;\n}\n\n.dsh-lp-edge-zone-left {\n  left: 0;\n  border-radius: 0 20px 20px 0;\n}\n\n.dsh-lp-edge-zone-right {\n  right: 0;\n  border-radius: 20px 0 0 20px;\n}\n\n.dsh-lp-edge-zone[data-visible='true'] {\n  opacity: 0.65;\n}\n\n.dsh-lp-edge-zone[data-armed='true'] {\n  opacity: 1;\n  background: color-mix(in srgb, var(--lp-accent) 16%, var(--lp-glass-bg));\n  backdrop-filter: blur(12px);\n  -webkit-backdrop-filter: blur(12px);\n  box-shadow: var(--lp-shadow-sm);\n}\n\n.dsh-lp-edge-pill {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  color: var(--lp-ink-primary);\n  font-size: 10px;\n  font-weight: 600;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-edge-pill {\n  color: #ffffff;\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);\n}\n\n.dsh-lp-drag-ghost {\n  position: fixed;\n  top: 0;\n  left: 0;\n  z-index: var(--lp-z-drag-ghost);\n  pointer-events: none;\n  will-change: transform;\n  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));\n}\n\n.dsh-lp-drag-ghost .dsh-lp-squircle,\n.dsh-lp-drag-ghost .dsh-lp-folder-squircle {\n  box-shadow:\n    inset 0 1px 1px rgba(255, 255, 255, 0.5),\n    var(--lp-icon-shadow-drag);\n}\n\n.dsh-lp-drag-ghost[data-merge-armed='true'] .dsh-lp-tile-label {\n  opacity: 0;\n}\n\n/* ==========================================================================\n   Bottom Fixed Dock: Page Dots + Spotlight Slot\n   ========================================================================== */\n\n.dsh-lp-footer {\n  position: relative;\n  z-index: var(--lp-z-footer);\n  flex: none;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 14px;\n  padding: 10px 20px 24px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-page-dots-slot {\n  height: 32px;\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n}\n\n.dsh-lp-page-dots {\n  display: inline-flex;\n  align-items: center;\n  gap: 0;\n  height: 32px;\n  padding: 3px 8px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-page-dot {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-page-dot::before {\n  content: '';\n  display: block;\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-dot-inactive);\n  transition: width 240ms var(--lp-ease-spring), background-color 180ms ease, transform 140ms ease;\n}\n\n.dsh-lp-page-dot:hover::before {\n  transform: scale(1.22);\n}\n\n.dsh-lp-page-dot[aria-selected='true']::before {\n  width: 20px;\n  background: var(--lp-dot-active);\n}\n\n.dsh-lp-page-dot:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-spotlight-slot {\n  width: 100%;\n  display: flex;\n  justify-content: center;\n  pointer-events: auto;\n}\n\n/* ==========================================================================\n   Empty State & Shared Widget Surface Fallback\n   ========================================================================== */\n\n.dsh-lp-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  padding: 28px 32px;\n  max-width: 380px;\n  text-align: center;\n  border-radius: var(--lp-radius-xl);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-empty-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-empty-desc {\n  margin: 0;\n  font-size: 13px;\n  line-height: 1.5;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-widget-surface {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  border-radius: var(--lp-widget-radius);\n  overflow: hidden;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-card);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  box-sizing: border-box;\n  -webkit-app-region: no-drag;\n  transition: transform 220ms var(--lp-ease-spring), box-shadow 220ms ease, border-color 180ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-placeholder-outline,\n  .dsh-lp-widget-surface {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n/* ==========================================================================\n   Unified Interactive Primitives (Buttons, Close, Switches, Segmented, Toast)\n   ========================================================================== */\n\n.dsh-lp-pill-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid transparent;\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;\n}\n\n.dsh-lp-pill-btn:active:not(:disabled) {\n  transform: scale(0.97);\n}\n\n.dsh-lp-pill-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n.dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-pill-btn--xs {\n  padding: 4px 10px;\n  font-size: 11.5px;\n  line-height: 16px;\n}\n\n.dsh-lp-pill-btn--primary {\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.26);\n}\n\n.dsh-lp-pill-btn--primary:hover:not(:disabled) {\n  filter: brightness(1.07);\n}\n\n.dsh-lp-pill-btn--subtle {\n  background: var(--lp-glass-bg-subtle);\n  border-color: var(--lp-glass-border);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--subtle:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-pill-btn--subtle.is-recording {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-pill-btn--ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-pill-btn--ghost:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--danger {\n  background: var(--lp-danger-soft);\n  border-color: transparent;\n  color: var(--lp-danger);\n}\n\n.dsh-lp-pill-btn--danger:hover:not(:disabled) {\n  background: rgba(220, 38, 38, 0.2);\n}\n\n.dsh-lp-pill-btn--danger-solid {\n  background: var(--lp-danger);\n  color: #ffffff;\n}\n\n.dsh-lp-pill-btn--danger-solid:hover:not(:disabled) {\n  filter: brightness(1.06);\n}\n\n.dsh-lp-icon-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-icon-close-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-icon-close-btn:active {\n  transform: scale(0.94);\n}\n\n.dsh-lp-icon-close-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  width: 42px;\n  height: 24px;\n  padding: 2px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-border-strong);\n  cursor: pointer;\n  flex: none;\n  transition: background 180ms ease;\n}\n\n.dsh-lp-switch.is-on {\n  background: var(--lp-accent);\n}\n\n.dsh-lp-switch.is-disabled {\n  opacity: 0.6;\n}\n\n.dsh-lp-switch:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch-thumb {\n  width: 20px;\n  height: 20px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: #ffffff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);\n  transform: translateX(0);\n  transition: transform 200ms var(--lp-ease-spring);\n}\n\n.dsh-lp-switch.is-on .dsh-lp-switch-thumb {\n  transform: translateX(18px);\n}\n\n.dsh-lp-segmented {\n  display: inline-grid;\n  grid-auto-flow: column;\n  grid-auto-columns: 1fr;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 12px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  width: 100%;\n  box-sizing: border-box;\n}\n\n.dsh-lp-segmented-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border: none;\n  border-radius: 9px;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-segmented-btn:hover:not(.is-active) {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-segmented-btn.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.dsh-lp-inline-notice {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 9px 12px;\n  border-radius: 12px;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n}\n\n.dsh-lp-inline-notice.is-error {\n  background: var(--lp-danger-soft);\n  color: var(--lp-danger);\n  border: 1px solid rgba(220, 38, 38, 0.22);\n}\n\n.dsh-lp-inline-notice.is-warn {\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n  border: 1px solid rgba(217, 119, 6, 0.25);\n}\n\n.dsh-lp-inline-notice.is-success {\n  background: var(--lp-success-soft);\n  color: var(--lp-success);\n  border: 1px solid rgba(5, 150, 105, 0.24);\n}\n\n.dsh-lp-inline-notice.is-info {\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  border: 1px solid rgba(37, 99, 235, 0.24);\n}\n\n/* In-Desktop Floating Toast / Undo Banner */\n.dsh-lp-toast {\n  position: absolute;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 16px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: var(--lp-z-toast);\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(460px, 88vw);\n  padding: 8px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  font-size: 13px;\n  font-weight: 500;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-toast-in 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-settings-slot-host {\n  position: relative;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast[data-tone='danger'],\n.dsh-lp-toast.is-danger {\n  border-color: color-mix(in srgb, var(--lp-danger) 36%, transparent);\n}\n\n.dsh-lp-toast[data-tone='success'],\n.dsh-lp-toast.is-success {\n  border-color: color-mix(in srgb, var(--lp-success) 36%, transparent);\n}\n\n.dsh-lp-toast-text {\n  min-width: 0;\n  line-height: 1.35;\n}\n\n.dsh-lp-toast-undo {\n  padding: 3px 10px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 650;\n  cursor: pointer;\n}\n\n.dsh-lp-toast-undo:hover {\n  background: color-mix(in srgb, var(--lp-accent) 24%, transparent);\n}\n\n.dsh-lp-toast-dismiss {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  padding: 0;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 15px;\n  line-height: 1;\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-toast-dismiss:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast-dismiss:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ==========================================================================\n   Shared Keyframes\n   ========================================================================== */\n\n@keyframes dsh-lp-merge-pop {\n  from { opacity: 0; transform: scale(0.84); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n@keyframes dsh-lp-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes dsh-lp-spring-in {\n  from { opacity: 0; transform: scale(0.88) translateY(8px); }\n  to { opacity: 1; transform: scale(1) translateY(0); }\n}\n\n@keyframes dsh-lp-toast-in {\n  from { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }\n  to { opacity: 1; transform: translate(-50%, 0) scale(1); }\n}\n\n@keyframes dsh-lp-pulse-ring {\n  0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28); }\n  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.08); }\n}\n\n@keyframes dsh-lp-drawer-in {\n  from { transform: translate3d(28px, 0, 0); opacity: 0; }\n  to { transform: translate3d(0, 0, 0); opacity: 1; }\n}\n\n@keyframes dsh-lp-modal-in {\n  from { transform: scale(0.95) translateY(8px); opacity: 0; }\n  to { transform: scale(1) translateY(0); opacity: 1; }\n}\n";
+var desktop_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Desktop Canvas, Wallpaper, Grid, Icons & Shared Primitives\n   ========================================================================== */\n\n.dsh-lp-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: hidden;\n  background-color: var(--lp-surface-base);\n  color: var(--lp-ink-primary);\n  user-select: none;\n  -webkit-user-select: none;\n  -webkit-app-region: drag;\n  font-family: var(--lp-font);\n  isolation: isolate;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\n/* ==========================================================================\n   Background & Local Wallpaper Layer\n   ========================================================================== */\n\n.dsh-lp-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: var(--lp-z-bg);\n  overflow: hidden;\n  pointer-events: none;\n}\n\n.dsh-lp-preset-minimal {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(\n    180deg,\n    var(--lp-surface-base) 0%,\n    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink-primary)) 100%\n  );\n}\n\n.dsh-lp-preset-glow {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),\n    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),\n    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),\n    var(--lp-surface-base);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-preset-glow,\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-glow {\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),\n    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),\n    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),\n    var(--lp-surface-base);\n}\n\n.dsh-lp-preset-dotgrid {\n  position: absolute;\n  inset: 0;\n  background-color: var(--lp-surface-base);\n  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);\n  background-size: 24px 24px;\n  background-position: center center;\n}\n\n.dsh-lp-wallpaper-canvas {\n  position: absolute;\n  inset: calc(-2.5 * var(--lp-blur-px, 0px));\n  will-change: opacity, filter;\n  transition:\n    opacity 380ms var(--lp-ease-out),\n    filter 180ms ease;\n}\n\n.dsh-lp-wallpaper-canvas.is-previous {\n  z-index: 0;\n}\n\n.dsh-lp-wallpaper-canvas.is-current {\n  z-index: 1;\n}\n\n.dsh-lp-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  background-color: #000000;\n  transition: opacity 220ms ease;\n}\n\n/* Subtle atmospheric edge & lower-region vignette activated automatically on\n   bright snow/sky photographs when user scrim is low, protecting white desktop\n   labels without muddying the photograph. */\n.dsh-lp-wallpaper-vignette {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  opacity: 0;\n  background:\n    linear-gradient(\n      180deg,\n      rgba(10, 16, 28, 0.14) 0%,\n      rgba(10, 16, 28, 0.02) 24%,\n      rgba(10, 16, 28, 0.04) 44%,\n      rgba(10, 16, 28, 0.18) 68%,\n      rgba(10, 16, 28, 0.34) 86%,\n      rgba(10, 16, 28, 0.42) 100%\n    ),\n    radial-gradient(\n      120% 95% at 50% 42%,\n      transparent 54%,\n      rgba(10, 16, 28, 0.22) 100%\n    );\n  transition: opacity 320ms var(--lp-ease-out);\n}\n\n.dsh-lp-wallpaper-vignette[data-active='true'] {\n  opacity: 1;\n}\n\n/* ==========================================================================\n   Top Titlebar-Aligned Toolbar (Frameless on Canvas, Liquid Glass on Wallpaper)\n   ========================================================================== */\n\n.dsh-lp-header {\n  position: relative;\n  z-index: var(--lp-z-header);\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 8px;\n  /* Sit on the exact same top titlebar row (top: 10px) as DSH's [data-shell-leading] controls */\n  padding-top: 10px;\n  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 16px);\n  padding-right: 16px;\n  padding-bottom: 4px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-header {\n  padding-top: 10px;\n}\n\n/* Default non-wallpaper mode: frameless 28\xD728 native-matched icon row\n   mirroring DSH's top-left sidebar toggle & new-chat buttons. */\n.dsh-lp-toolbar {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 0;\n  border-radius: var(--dsw-radius-sm, 6px);\n  border: 1px solid transparent;\n  background: transparent;\n  box-shadow: none;\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;\n}\n\n.dsh-lp-toolbar-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border: none;\n  border-radius: var(--dsw-radius-sm, 6px);\n  background: transparent;\n  color: var(--dsw-alias-label-secondary, var(--lp-ink-secondary));\n  cursor: pointer;\n  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--lp-ease-spring);\n}\n\n.dsh-lp-toolbar-btn:hover {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-glass-bg-hover));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-toolbar-btn[data-active='true'] {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-accent-soft));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn:active {\n  transform: scale(0.93);\n}\n\n.dsh-lp-toolbar-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n/* Wallpaper mode: upgrade to a compact Apple liquid frosted glass capsule\n   harmonized with the top-left [data-shell-leading] glass capsule. */\n.dsh-lp-on-wallpaper .dsh-lp-toolbar {\n  gap: 4px;\n  height: 34px;\n  padding: 2px 3px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border-color: var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {\n  width: 28px;\n  height: 28px;\n  border-radius: 50%;\n  corner-shape: round;\n  color: #1e293b;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn svg {\n  color: inherit;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.45);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.62);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn {\n  color: #f1f5f9;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.14);\n  color: #ffffff;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.2);\n  color: #ffffff;\n}\n\n/* ==========================================================================\n   Main Carousel Stage & Responsive Grid\n   ========================================================================== */\n\n.dsh-lp-stage {\n  position: relative;\n  z-index: var(--lp-z-stage);\n  flex: 1 1 auto;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  overflow: hidden;\n  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;\n}\n\n.dsh-lp-stage[data-dimmed='true'] {\n  transform: scale(0.985);\n  opacity: 0.42;\n  filter: blur(2.5px);\n  pointer-events: none;\n}\n\n.dsh-lp-carousel-viewport {\n  position: relative;\n  width: 100%;\n  flex: 1 1 auto;\n  min-height: 0;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n}\n\n.dsh-lp-carousel-track {\n  display: flex;\n  width: 100%;\n  height: 100%;\n  will-change: transform;\n  transition: transform 400ms var(--lp-ease-spring);\n}\n\n.dsh-lp-page-slide {\n  flex: 0 0 100%;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 10px 44px 16px;\n  box-sizing: border-box;\n  overflow: hidden;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-page-slide {\n  padding: 8px 20px 14px;\n}\n\n.dsh-lp-grid {\n  --dsh-lp-cols: 5;\n  --dsh-lp-rows: 4;\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(var(--dsh-lp-cols), minmax(0, var(--lp-cell-width)));\n  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(0, var(--lp-cell-height)));\n  column-gap: var(--lp-grid-col-gap);\n  row-gap: var(--lp-grid-row-gap);\n  width: fit-content;\n  max-width: 100%;\n  height: fit-content;\n  max-height: 100%;\n  box-sizing: border-box;\n  align-items: stretch;\n  justify-items: stretch;\n}\n\n.dsh-lp-grid-cell {\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  min-width: 0;\n  min-height: 0;\n  padding-top: 2px;\n  box-sizing: border-box;\n  transition: transform 240ms var(--lp-ease-spring), opacity 180ms ease;\n}\n\n.dsh-lp-grid-cell-widget {\n  align-items: stretch;\n  justify-content: stretch;\n  /* Horizontal inset matches 1x1 icon squircle edges (`(cellWidth - iconSize) / 2`);\n     top matches icon squircle top (`cell 2px + tile 4px = 6px`) and bottom balances 2x2 to ~1:1. */\n  padding: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n  box-sizing: border-box;\n}\n\n.dsh-lp-grid-cell[data-drag-origin='true'] {\n  opacity: 0.24;\n  transform: scale(0.95);\n}\n\n.dsh-lp-grid-cell[data-drag-settling='true'] {\n  opacity: 0 !important;\n  pointer-events: none;\n}\n\n.dsh-lp-placeholder-outline {\n  position: absolute;\n  inset: 4px 10px 6px;\n  border-radius: var(--lp-widget-radius);\n  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 45%, transparent);\n  background: color-mix(in srgb, var(--lp-accent) 6%, transparent);\n  pointer-events: none;\n}\n\n.dsh-lp-grid-cell-widget .dsh-lp-placeholder-outline {\n  inset: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n}\n\n/* ==========================================================================\n   App Icon Tile & iPadOS Continuous-Curve Squircle\n   ========================================================================== */\n\n.dsh-lp-tile {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: flex-start;\n  gap: 7px;\n  width: 100%;\n  max-width: var(--lp-cell-width);\n  padding: 4px 2px;\n  border: none;\n  border-radius: 18px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  outline: none;\n  transition: transform 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile {\n  gap: 5px;\n}\n\n.dsh-lp-tile:focus-visible .dsh-lp-squircle,\n.dsh-lp-tile:focus-visible .dsh-lp-folder-squircle {\n  outline: 2.5px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-squircle-wrap {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-squircle {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  overflow: hidden;\n  color: #ffffff;\n  box-shadow:\n    inset 0 0.5px 0 rgba(255, 255, 255, 0.38),\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),\n    var(--lp-icon-shadow);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);\n  will-change: transform;\n}\n\n.dsh-lp-squircle::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  corner-shape: inherit;\n  background: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 42%\n  );\n  pointer-events: none;\n}\n\n.dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, #ffffff 0%, #f4f6f9 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(15, 23, 42, 0.08),\n    var(--lp-icon-shadow);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-squircle[data-custom-icon='true'],\nbody[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, rgba(48, 52, 64, 0.94) 0%, rgba(34, 37, 46, 0.94) 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),\n    var(--lp-icon-shadow);\n}\n\n.dsh-lp-squircle-custom-img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-custom-img[data-padded='true'] {\n  width: 72%;\n  height: 72%;\n  object-fit: contain;\n}\n\n.dsh-lp-squircle-glyph {\n  position: relative;\n  z-index: 1;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: #ffffff;\n  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.10));\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-glyph svg[stroke]:not([stroke='none']),\n.dsh-lp-squircle-glyph svg [stroke]:not([stroke='none']) {\n  stroke-width: 1.85;\n}\n\n.dsh-lp-squircle-monogram {\n  position: relative;\n  z-index: 1;\n  font-family: 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', system-ui, sans-serif;\n  font-size: 25px;\n  font-weight: 600;\n  letter-spacing: -0.03em;\n  line-height: 1;\n  color: #ffffff;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-squircle-monogram {\n  font-size: 22px;\n}\n\n@media (hover: hover) {\n  .dsh-lp-tile:hover .dsh-lp-squircle,\n  .dsh-lp-tile:hover .dsh-lp-folder-squircle {\n    transform: translateY(-1.5px) scale(1.03);\n    box-shadow:\n      inset 0 0.5px 0 rgba(255, 255, 255, 0.42),\n      inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),\n      var(--lp-icon-shadow-hover);\n  }\n}\n\n.dsh-lp-tile:active .dsh-lp-squircle,\n.dsh-lp-tile:active .dsh-lp-folder-squircle {\n  transform: scale(0.95);\n}\n\n.dsh-lp-tile-label {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  line-clamp: 2;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 100%;\n  padding: 0 2px;\n  box-sizing: border-box;\n  font-size: 12px;\n  font-weight: 500;\n  line-height: 1.25;\n  letter-spacing: -0.01em;\n  text-align: center;\n  color: var(--lp-tile-label-color);\n  text-shadow: var(--lp-tile-label-shadow);\n  word-break: break-word;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile-label {\n  font-size: 11.5px;\n  line-height: 1.24;\n  letter-spacing: -0.01em;\n}\n\n/* ==========================================================================\n   Folder Tile (Live 2\xD72 Miniature Grid) & Merge Halo\n   ========================================================================== */\n\n.dsh-lp-folder-squircle {\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  grid-template-rows: repeat(2, 1fr);\n  gap: 4px;\n  padding: 7px;\n  box-sizing: border-box;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  background: var(--lp-folder-glass);\n  border: 1px solid var(--lp-folder-border);\n  box-shadow:\n    inset 0 1px 0.75px rgba(255, 255, 255, 0.44),\n    var(--lp-icon-shadow);\n  backdrop-filter: blur(20px) saturate(180%);\n  -webkit-backdrop-filter: blur(20px) saturate(180%);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {\n  background: rgba(255, 255, 255, 0.34);\n  border-color: rgba(255, 255, 255, 0.48);\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-folder-squircle {\n  background: rgba(26, 29, 38, 0.44);\n  border-color: rgba(255, 255, 255, 0.22);\n}\n\n.dsh-lp-mini-squircle {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  height: 100%;\n  border-radius: 24%;\n  overflow: hidden;\n  color: #ffffff;\n  font-size: 9px;\n  font-weight: 700;\n  box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);\n}\n\n.dsh-lp-mini-squircle img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}\n\n.dsh-lp-merge-ring {\n  position: absolute;\n  inset: -9px;\n  border-radius: 26%;\n  background: rgba(255, 255, 255, 0.26);\n  border: 2px solid color-mix(in srgb, var(--lp-accent) 76%, #ffffff);\n  box-shadow:\n    0 0 0 6px color-mix(in srgb, var(--lp-accent) 18%, transparent),\n    inset 0 1px 1px rgba(255, 255, 255, 0.65);\n  backdrop-filter: blur(14px) saturate(170%);\n  -webkit-backdrop-filter: blur(14px) saturate(170%);\n  pointer-events: none;\n  animation: dsh-lp-merge-pop 220ms var(--lp-ease-spring) forwards;\n}\n\n/* CSS Borders Level 4: corner-shape: squircle pulls curvature inward, requiring\n   ~1.841x border-radius compensation to match iOS continuous-corner fullness. */\n@supports (corner-shape: squircle) {\n  .dsh-lp-squircle,\n  .dsh-lp-folder-squircle {\n    corner-shape: squircle;\n    border-radius: 41.2%; /* 22.37% * 1.841 \u2248 41.2% */\n  }\n\n  .dsh-lp-mini-squircle {\n    corner-shape: squircle;\n    border-radius: 44%; /* 24% * 1.841 \u2248 44.2% */\n  }\n\n  .dsh-lp-merge-ring {\n    corner-shape: squircle;\n    border-radius: 47.9%; /* 26% * 1.841 \u2248 47.9% */\n  }\n}\n\n.dsh-lp-merge-badge {\n  position: absolute;\n  top: -32px;\n  left: 50%;\n  transform: translateX(-50%);\n  padding: 3px 10px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  white-space: nowrap;\n  font-size: 11px;\n  font-weight: 600;\n  color: #ffffff;\n  background: rgba(20, 24, 34, 0.86);\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);\n  pointer-events: none;\n  z-index: 5;\n  animation: dsh-lp-fade-in 140ms ease;\n}\n\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-squircle,\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-folder-squircle {\n  transform: scale(0.9);\n}\n\n/* ==========================================================================\n   Edge-Drag Page Flip Hotzones & Drag Ghost\n   ========================================================================== */\n\n.dsh-lp-edge-zone {\n  position: absolute;\n  top: 72px;\n  bottom: 108px;\n  width: 48px;\n  z-index: var(--lp-z-edge-zone);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, background-color 180ms ease;\n}\n\n.dsh-lp-edge-zone-left {\n  left: 0;\n  border-radius: 0 20px 20px 0;\n}\n\n.dsh-lp-edge-zone-right {\n  right: 0;\n  border-radius: 20px 0 0 20px;\n}\n\n.dsh-lp-edge-zone[data-visible='true'] {\n  opacity: 0.65;\n}\n\n.dsh-lp-edge-zone[data-armed='true'] {\n  opacity: 1;\n  background: color-mix(in srgb, var(--lp-accent) 16%, var(--lp-glass-bg));\n  backdrop-filter: blur(12px);\n  -webkit-backdrop-filter: blur(12px);\n  box-shadow: var(--lp-shadow-sm);\n}\n\n.dsh-lp-edge-pill {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  color: var(--lp-ink-primary);\n  font-size: 10px;\n  font-weight: 600;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-edge-pill {\n  color: #ffffff;\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);\n}\n\n.dsh-lp-drag-ghost {\n  position: fixed;\n  top: 0;\n  left: 0;\n  z-index: var(--lp-z-drag-ghost);\n  pointer-events: none;\n  will-change: transform;\n  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));\n}\n\n.dsh-lp-drag-ghost .dsh-lp-squircle,\n.dsh-lp-drag-ghost .dsh-lp-folder-squircle {\n  box-shadow:\n    inset 0 1px 1px rgba(255, 255, 255, 0.5),\n    var(--lp-icon-shadow-drag);\n}\n\n.dsh-lp-drag-ghost[data-merge-armed='true'] .dsh-lp-tile-label {\n  opacity: 0;\n}\n\n/* ==========================================================================\n   Bottom Fixed Dock: Page Dots + Spotlight Slot\n   ========================================================================== */\n\n.dsh-lp-footer {\n  position: relative;\n  z-index: var(--lp-z-footer);\n  flex: none;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 14px;\n  padding: 10px 20px 24px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-page-dots-slot {\n  height: 32px;\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n}\n\n.dsh-lp-page-dots {\n  display: inline-flex;\n  align-items: center;\n  gap: 0;\n  height: 32px;\n  padding: 3px 8px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-page-dot {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-page-dot::before {\n  content: '';\n  display: block;\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-dot-inactive);\n  transition: width 240ms var(--lp-ease-spring), background-color 180ms ease, transform 140ms ease;\n}\n\n.dsh-lp-page-dot:hover::before {\n  transform: scale(1.22);\n}\n\n.dsh-lp-page-dot[aria-selected='true']::before {\n  width: 20px;\n  background: var(--lp-dot-active);\n}\n\n.dsh-lp-page-dot:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-spotlight-slot {\n  width: 100%;\n  display: flex;\n  justify-content: center;\n  pointer-events: auto;\n}\n\n/* ==========================================================================\n   Empty State & Shared Widget Surface Fallback\n   ========================================================================== */\n\n.dsh-lp-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  padding: 28px 32px;\n  max-width: 380px;\n  text-align: center;\n  border-radius: var(--lp-radius-xl);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-empty-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-empty-desc {\n  margin: 0;\n  font-size: 13px;\n  line-height: 1.5;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-widget-surface {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  border-radius: var(--lp-widget-radius);\n  overflow: hidden;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-card);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  box-sizing: border-box;\n  -webkit-app-region: no-drag;\n  transition: transform 220ms var(--lp-ease-spring), box-shadow 220ms ease, border-color 180ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-placeholder-outline,\n  .dsh-lp-widget-surface {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n/* ==========================================================================\n   Unified Interactive Primitives (Buttons, Close, Switches, Segmented, Toast)\n   ========================================================================== */\n\n.dsh-lp-pill-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid transparent;\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;\n}\n\n.dsh-lp-pill-btn:active:not(:disabled) {\n  transform: scale(0.97);\n}\n\n.dsh-lp-pill-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n.dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-pill-btn--xs {\n  padding: 4px 10px;\n  font-size: 11.5px;\n  line-height: 16px;\n}\n\n.dsh-lp-pill-btn--primary {\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.26);\n}\n\n.dsh-lp-pill-btn--primary:hover:not(:disabled) {\n  filter: brightness(1.07);\n}\n\n.dsh-lp-pill-btn--subtle {\n  background: var(--lp-glass-bg-subtle);\n  border-color: var(--lp-glass-border);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--subtle:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-pill-btn--subtle.is-recording {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-pill-btn--ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-pill-btn--ghost:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--danger {\n  background: var(--lp-danger-soft);\n  border-color: transparent;\n  color: var(--lp-danger);\n}\n\n.dsh-lp-pill-btn--danger:hover:not(:disabled) {\n  background: rgba(220, 38, 38, 0.2);\n}\n\n.dsh-lp-pill-btn--danger-solid {\n  background: var(--lp-danger);\n  color: #ffffff;\n}\n\n.dsh-lp-pill-btn--danger-solid:hover:not(:disabled) {\n  filter: brightness(1.06);\n}\n\n.dsh-lp-icon-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-icon-close-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-icon-close-btn:active {\n  transform: scale(0.94);\n}\n\n.dsh-lp-icon-close-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  width: 42px;\n  height: 24px;\n  padding: 2px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-border-strong);\n  cursor: pointer;\n  flex: none;\n  transition: background 180ms ease;\n}\n\n.dsh-lp-switch.is-on {\n  background: var(--lp-accent);\n}\n\n.dsh-lp-switch.is-disabled {\n  opacity: 0.6;\n}\n\n.dsh-lp-switch:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch-thumb {\n  width: 20px;\n  height: 20px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: #ffffff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);\n  transform: translateX(0);\n  transition: transform 200ms var(--lp-ease-spring);\n}\n\n.dsh-lp-switch.is-on .dsh-lp-switch-thumb {\n  transform: translateX(18px);\n}\n\n.dsh-lp-segmented {\n  display: inline-grid;\n  grid-auto-flow: column;\n  grid-auto-columns: 1fr;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 12px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  width: 100%;\n  box-sizing: border-box;\n}\n\n.dsh-lp-segmented-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border: none;\n  border-radius: 9px;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-segmented-btn:hover:not(.is-active) {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-segmented-btn.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.dsh-lp-inline-notice {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 9px 12px;\n  border-radius: 12px;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n}\n\n.dsh-lp-inline-notice.is-error {\n  background: var(--lp-danger-soft);\n  color: var(--lp-danger);\n  border: 1px solid rgba(220, 38, 38, 0.22);\n}\n\n.dsh-lp-inline-notice.is-warn {\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n  border: 1px solid rgba(217, 119, 6, 0.25);\n}\n\n.dsh-lp-inline-notice.is-success {\n  background: var(--lp-success-soft);\n  color: var(--lp-success);\n  border: 1px solid rgba(5, 150, 105, 0.24);\n}\n\n.dsh-lp-inline-notice.is-info {\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  border: 1px solid rgba(37, 99, 235, 0.24);\n}\n\n/* In-Desktop Floating Toast / Undo Banner */\n.dsh-lp-toast {\n  position: absolute;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 16px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: var(--lp-z-toast);\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(460px, 88vw);\n  padding: 8px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  font-size: 13px;\n  font-weight: 500;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-toast-in 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-settings-slot-host {\n  position: relative;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast[data-tone='danger'],\n.dsh-lp-toast.is-danger {\n  border-color: color-mix(in srgb, var(--lp-danger) 36%, transparent);\n}\n\n.dsh-lp-toast[data-tone='success'],\n.dsh-lp-toast.is-success {\n  border-color: color-mix(in srgb, var(--lp-success) 36%, transparent);\n}\n\n.dsh-lp-toast-text {\n  min-width: 0;\n  line-height: 1.35;\n}\n\n.dsh-lp-toast-undo {\n  padding: 3px 10px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 650;\n  cursor: pointer;\n}\n\n.dsh-lp-toast-undo:hover {\n  background: color-mix(in srgb, var(--lp-accent) 24%, transparent);\n}\n\n.dsh-lp-toast-dismiss {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  padding: 0;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 15px;\n  line-height: 1;\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-toast-dismiss:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast-dismiss:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ==========================================================================\n   Shared Keyframes\n   ========================================================================== */\n\n@keyframes dsh-lp-merge-pop {\n  from { opacity: 0; transform: scale(0.84); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n@keyframes dsh-lp-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes dsh-lp-spring-in {\n  from { opacity: 0; transform: scale(0.88) translateY(8px); }\n  to { opacity: 1; transform: scale(1) translateY(0); }\n}\n\n@keyframes dsh-lp-toast-in {\n  from { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }\n  to { opacity: 1; transform: translate(-50%, 0) scale(1); }\n}\n\n@keyframes dsh-lp-pulse-ring {\n  0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28); }\n  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.08); }\n}\n\n@keyframes dsh-lp-drawer-in {\n  from { transform: translate3d(28px, 0, 0); opacity: 0; }\n  to { transform: translate3d(0, 0, 0); opacity: 1; }\n}\n\n@keyframes dsh-lp-modal-in {\n  from { transform: scale(0.95) translateY(8px); opacity: 0; }\n  to { transform: scale(1) translateY(0); opacity: 1; }\n}\n\n/* ==========================================================================\n   iPadOS Jiggle Edit Mode, Done Capsule & Upgraded Widget Drag Ghost\n   ========================================================================== */\n\n.dsh-lp-toolbar[data-edit-mode='true'] {\n  padding: 0;\n  background: transparent;\n  border-color: transparent;\n  box-shadow: none;\n  backdrop-filter: none;\n  -webkit-backdrop-filter: none;\n}\n\n.dsh-lp-toolbar-done-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 30px;\n  padding: 0 15px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-strong);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: -0.01em;\n  cursor: pointer;\n  animation: dsh-lp-done-in 210ms var(--lp-ease-spring) both;\n  transition: background-color 150ms ease, transform 140ms var(--lp-ease-spring), box-shadow 150ms ease;\n}\n\n.dsh-lp-toolbar-done-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n}\n\n.dsh-lp-toolbar-done-btn:active {\n  transform: scale(0.95);\n}\n\n.dsh-lp-toolbar-done-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-done-btn {\n  background: rgba(255, 255, 255, 0.78);\n  border-color: rgba(255, 255, 255, 0.85);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-done-btn:hover {\n  background: rgba(255, 255, 255, 0.92);\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-done-btn {\n  background: rgba(30, 34, 46, 0.76);\n  border-color: rgba(255, 255, 255, 0.24);\n  color: #f8fafc;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-done-btn:hover {\n  background: rgba(42, 47, 62, 0.88);\n}\n\n.dsh-lp-tile-shell {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  width: 100%;\n  max-width: var(--lp-cell-width);\n}\n\n.dsh-lp-widget-jiggle-wrap {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n}\n\n.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-squircle,\n.dsh-lp-tile[data-edit-mode='true']:hover .dsh-lp-folder-squircle {\n  transform: none;\n}\n\n/* Subtle asynchronous iPadOS micro-wobble (strictly disabled under reduced-motion) */\n.dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell,\n.dsh-lp-grid-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) > .dsh-lp-tile,\n.dsh-lp-folder-cell[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-tile-shell {\n  animation: dsh-lp-jiggle 290ms ease-in-out infinite alternate;\n  transform-origin: 50% 42%;\n  will-change: transform;\n}\n\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell,\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(2n) > .dsh-lp-tile,\n.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(2n) .dsh-lp-tile-shell {\n  animation-duration: 315ms;\n  animation-delay: -90ms;\n  animation-direction: alternate-reverse;\n}\n\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell,\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(3n) > .dsh-lp-tile,\n.dsh-lp-folder-cell[data-edit-mode='true']:nth-child(3n) .dsh-lp-tile-shell {\n  animation-duration: 275ms;\n  animation-delay: -165ms;\n}\n\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) .dsh-lp-tile-shell,\n.dsh-lp-grid-cell[data-edit-mode='true']:nth-child(5n) > .dsh-lp-tile {\n  animation-duration: 305ms;\n  animation-delay: -220ms;\n  animation-direction: alternate-reverse;\n}\n\n.dsh-lp-grid-cell-widget[data-edit-mode='true']:not([data-drag-origin='true']):not([data-drag-settling='true']) .dsh-lp-widget-jiggle-wrap {\n  animation: dsh-lp-jiggle-widget 340ms ease-in-out infinite alternate;\n  transform-origin: 50% 50%;\n  will-change: transform;\n}\n\n.dsh-lp-grid-cell-widget[data-edit-mode='true']:nth-child(2n) .dsh-lp-widget-jiggle-wrap {\n  animation-duration: 365ms;\n  animation-delay: -140ms;\n  animation-direction: alternate-reverse;\n}\n\n/* Apple-style translucent circular '-' corner badge */\n.dsh-lp-jiggle-remove-btn {\n  position: absolute;\n  top: -3px;\n  left: calc(50% - var(--lp-icon-size) / 2 - 7px);\n  z-index: 6;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  padding: 0;\n  border-radius: 50%;\n  corner-shape: round;\n  border: 0.5px solid rgba(15, 23, 42, 0.14);\n  background: rgba(236, 239, 245, 0.92);\n  color: #334155;\n  box-shadow:\n    0 2px 6px rgba(0, 0, 0, 0.18),\n    inset 0 0.5px 0 rgba(255, 255, 255, 0.78);\n  backdrop-filter: blur(12px) saturate(160%);\n  -webkit-backdrop-filter: blur(12px) saturate(160%);\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-badge-in 180ms var(--lp-ease-spring) both;\n  transition: transform 140ms var(--lp-ease-spring), background-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-jiggle-remove-btn.is-widget {\n  top: -7px;\n  left: -7px;\n}\n\n.dsh-lp-jiggle-remove-btn:hover {\n  transform: scale(1.12);\n  background: rgba(255, 255, 255, 0.98);\n  color: #0f172a;\n}\n\n.dsh-lp-jiggle-remove-btn:active {\n  transform: scale(0.92);\n}\n\n.dsh-lp-jiggle-remove-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\nbody[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn,\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-jiggle-remove-btn,\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-jiggle-remove-btn {\n  background: rgba(66, 70, 82, 0.9);\n  border-color: rgba(255, 255, 255, 0.2);\n  color: #f8fafc;\n  box-shadow:\n    0 2px 7px rgba(0, 0, 0, 0.36),\n    inset 0 0.5px 0 rgba(255, 255, 255, 0.24);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-jiggle-remove-btn:hover,\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-jiggle-remove-btn:hover {\n  background: rgba(88, 94, 110, 0.96);\n}\n\n.dsh-lp-jiggle-remove-minus {\n  display: block;\n  width: 10px;\n  height: 1.85px;\n  border-radius: 2px;\n  background: currentColor;\n}\n\n/* Upgraded Frosted Glass Widget Drag Ghost */\n.dsh-lp-drag-ghost.is-settling {\n  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.14));\n}\n\n.dsh-lp-widget-drag-ghost {\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 15px 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow:\n    var(--lp-glass-specular),\n    0 20px 44px rgba(15, 23, 42, 0.22);\n  backdrop-filter: blur(28px) saturate(190%);\n  -webkit-backdrop-filter: blur(28px) saturate(190%);\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-drag-ghost {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-drag-ghost-head {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-drag-ghost-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n  flex: none;\n}\n\n.dsh-lp-widget-drag-ghost-title {\n  flex: 1;\n  min-width: 0;\n  font-size: 13px;\n  font-weight: 600;\n  letter-spacing: -0.01em;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-drag-ghost-badge {\n  flex: none;\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  color: var(--lp-ink-secondary);\n  font-size: 11px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-widget-drag-ghost-preview {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  opacity: 0.72;\n}\n\n.dsh-lp-widget-drag-ghost-bar {\n  display: block;\n  height: 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: color-mix(in srgb, var(--lp-ink-secondary) 16%, transparent);\n}\n\n.dsh-lp-widget-drag-ghost-bar.is-wide {\n  width: 78%;\n}\n\n.dsh-lp-widget-drag-ghost-bar.is-mid {\n  width: 56%;\n}\n\n.dsh-lp-widget-drag-ghost-bar.is-short {\n  width: 38%;\n}\n\n@keyframes dsh-lp-jiggle {\n  0% { transform: rotate(-1.35deg) translate3d(-0.4px, 0.35px, 0); }\n  100% { transform: rotate(1.35deg) translate3d(0.4px, -0.35px, 0); }\n}\n\n@keyframes dsh-lp-jiggle-widget {\n  0% { transform: rotate(-0.55deg) translate3d(-0.3px, 0.25px, 0); }\n  100% { transform: rotate(0.55deg) translate3d(0.3px, -0.25px, 0); }\n}\n\n@keyframes dsh-lp-badge-in {\n  from { opacity: 0; transform: scale(0.55); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n@keyframes dsh-lp-done-in {\n  from { opacity: 0; transform: scale(0.9) translateY(-2px); }\n  to { opacity: 1; transform: scale(1) translateY(0); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-lp-grid-cell[data-edit-mode='true'] .dsh-lp-tile-shell,\n  .dsh-lp-grid-cell[data-edit-mode='true'] > .dsh-lp-tile,\n  .dsh-lp-folder-cell[data-edit-mode='true'] .dsh-lp-tile-shell,\n  .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap {\n    animation: none !important;\n    transform: none !important;\n  }\n}\n";
 
 // src/client/styles/widgets.css
-var widgets_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Open Widget Ecosystem & Built-in Boutique Widgets\n   True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.\n   ========================================================================== */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  text-shadow: var(--lp-widget-ink-shadow);\n  overflow: hidden;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 200ms var(--lp-ease-spring),\n    box-shadow 200ms ease,\n    border-color 180ms ease,\n    background-color 200ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-card {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card.is-dragging {\n  opacity: 0.36;\n  transform: scale(0.98);\n}\n\n.dsh-lp-widget-card button,\n.dsh-lp-widget-card a,\n.dsh-lp-widget-card input,\n.dsh-lp-widget-card textarea,\n.dsh-lp-widget-card select,\n.dsh-lp-widget-card [data-no-drag='true'],\n.dsh-lp-widget-card [data-lp-widget-scroll='true'] {\n  touch-action: manipulation;\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 0;\n  right: 0;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  pointer-events: auto;\n  cursor: pointer;\n  transition: opacity 180ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn::before {\n  content: '';\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  width: 24px;\n  height: 24px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  z-index: 0;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn > svg {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'],\n.dsh-lp-widget-more-btn:hover,\n.dsh-lp-widget-more-btn:focus-visible {\n  opacity: 0.9;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 0.45;\n  }\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-more-btn:hover::before {\n  border-color: var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-more-btn:focus-visible {\n  outline: none;\n}\n\n.dsh-lp-widget-more-btn:focus-visible::before {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ErrorBoundary Crash Fallback */\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget Context Menu */\n.dsh-lp-widget-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover,\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* ==========================================================================\n   Built-in Widget 1: Clock & Date (`my-desktop:clock`)\n   ========================================================================== */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.30;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.22), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: nowrap;\n}\n\n.dsh-lp-clock-greeting {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  min-width: 0;\n  overflow: hidden;\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-seconds {\n  flex: none;\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  white-space: nowrap;\n  transition: opacity 160ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock-seconds {\n  opacity: 0;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock-header {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(38px, 4.4vw, 50px);\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.42;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: calc(100% - 12px);\n  margin: 0 auto;\n  height: 2.5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.68;\n}\n\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock--2x1 {\n  padding-right: 42px;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock--2x1 {\n    padding-right: 42px;\n  }\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 34px;\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n  text-align: right;\n}\n\n.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {\n  justify-content: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 {\n  padding: 10px 34px 10px 12px;\n  gap: 6px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-time-row {\n  font-size: 22px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-greeting-row {\n  font-size: 11px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-date,\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-weekday {\n  font-size: 10.5px;\n}\n\n/* ==========================================================================\n   Shared Widget Header & Built-in Widget 2: Recent Sessions\n   ========================================================================== */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex: none;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-head,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-head,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-widget-head {\n  padding-right: 28px;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-head {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 3px 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 4px 8px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  border: none;\n  border-radius: var(--lp-widget-inner-radius);\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-recent-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-recent-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-recent-empty-cta {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 5px 13px;\n  margin-top: 2px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent-empty-cta:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-empty-cta:active {\n  transform: scale(0.97);\n}\n\n.dsh-lp-recent-empty-cta:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty {\n  flex-direction: row;\n  justify-content: space-between;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-copy {\n  flex: 1;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-cta {\n  margin-top: 0;\n  padding: 4px 10px;\n  flex: none;\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* ==========================================================================\n   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)\n   ========================================================================== */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 16px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 48px 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse--2x1 .dsh-lp-pulse-kpi-val {\n  font-size: 18px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 11px 12px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  border: none;\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 22px;\n  line-height: 1.1;\n  font-weight: 650;\n  letter-spacing: -0.03em;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  opacity: 0.86;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: var(--lp-ink-muted);\n  opacity: 0.88;\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 11px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px 8px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: var(--lp-widget-inner-radius);\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-recent-row,\n  .dsh-lp-recent-empty-icon,\n  .dsh-lp-skeleton-bar,\n  .dsh-lp-pulse-kpi,\n  .dsh-lp-pulse-activity-row {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-inner-radius-squircle);\n  }\n\n  .dsh-lp-recent.is-compact .dsh-lp-recent-row {\n    corner-shape: squircle;\n    border-radius: 16px;\n  }\n}\n";
+var widgets_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Open Widget Ecosystem & Built-in Boutique Widgets\n   True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.\n   ========================================================================== */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  text-shadow: var(--lp-widget-ink-shadow);\n  overflow: hidden;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 200ms var(--lp-ease-spring),\n    box-shadow 200ms ease,\n    border-color 180ms ease,\n    background-color 200ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-card {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card button,\n.dsh-lp-widget-card a,\n.dsh-lp-widget-card input,\n.dsh-lp-widget-card textarea,\n.dsh-lp-widget-card select,\n.dsh-lp-widget-card [data-no-drag='true'],\n.dsh-lp-widget-card [data-lp-widget-scroll='true'] {\n  touch-action: manipulation;\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 0;\n  right: 0;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  pointer-events: auto;\n  cursor: pointer;\n  transition: opacity 180ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn::before {\n  content: '';\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  width: 24px;\n  height: 24px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  z-index: 0;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn > svg {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'],\n.dsh-lp-widget-more-btn:hover,\n.dsh-lp-widget-more-btn:focus-visible {\n  opacity: 0.9;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 0.45;\n  }\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-more-btn:hover::before {\n  border-color: var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-more-btn:focus-visible {\n  outline: none;\n}\n\n.dsh-lp-widget-more-btn:focus-visible::before {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ErrorBoundary Crash Fallback */\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget Context Menu */\n.dsh-lp-widget-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover,\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* ==========================================================================\n   Built-in Widget 1: Clock & Date (`my-desktop:clock`)\n   ========================================================================== */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.30;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.22), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: nowrap;\n}\n\n.dsh-lp-clock-greeting {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  min-width: 0;\n  overflow: hidden;\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-seconds {\n  flex: none;\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  white-space: nowrap;\n  transition: opacity 160ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock-seconds {\n  opacity: 0;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock-header {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(38px, 4.4vw, 50px);\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.42;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: calc(100% - 12px);\n  margin: 0 auto;\n  height: 2.5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.68;\n}\n\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock--2x1 {\n  padding-right: 42px;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock--2x1 {\n    padding-right: 42px;\n  }\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 34px;\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n  text-align: right;\n}\n\n.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {\n  justify-content: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 {\n  padding: 10px 34px 10px 12px;\n  gap: 6px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-time-row {\n  font-size: 22px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-greeting-row {\n  font-size: 11px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-date,\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-weekday {\n  font-size: 10.5px;\n}\n\n/* ==========================================================================\n   Shared Widget Header & Built-in Widget 2: Recent Sessions\n   ========================================================================== */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex: none;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-head,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-head,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-widget-head {\n  padding-right: 28px;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-head {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 3px 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 4px 8px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  border: none;\n  border-radius: var(--lp-widget-inner-radius);\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-recent-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-recent-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-recent-empty-cta {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 5px 13px;\n  margin-top: 2px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent-empty-cta:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-empty-cta:active {\n  transform: scale(0.97);\n}\n\n.dsh-lp-recent-empty-cta:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty {\n  flex-direction: row;\n  justify-content: space-between;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-copy {\n  flex: 1;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-cta {\n  margin-top: 0;\n  padding: 4px 10px;\n  flex: none;\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* ==========================================================================\n   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)\n   ========================================================================== */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 16px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 48px 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse--2x1 .dsh-lp-pulse-kpi-val {\n  font-size: 18px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 11px 12px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  border: none;\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 22px;\n  line-height: 1.1;\n  font-weight: 650;\n  letter-spacing: -0.03em;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  opacity: 0.86;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: var(--lp-ink-muted);\n  opacity: 0.88;\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 11px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px 8px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: var(--lp-widget-inner-radius);\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-recent-row,\n  .dsh-lp-recent-empty-icon,\n  .dsh-lp-skeleton-bar,\n  .dsh-lp-pulse-kpi,\n  .dsh-lp-pulse-activity-row {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-inner-radius-squircle);\n  }\n\n  .dsh-lp-recent.is-compact .dsh-lp-recent-row {\n    corner-shape: squircle;\n    border-radius: 16px;\n  }\n}\n";
 
 // src/client/styles/spotlight.css
 var spotlight_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Spotlight Pill & Borderless Liquid Glass Sheet\n   ========================================================================== */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 0 16px;\n  box-sizing: border-box;\n  pointer-events: auto;\n  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 100%);\n  height: 44px;\n  flex: none;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 220ms var(--lp-ease-spring),\n    background 180ms ease,\n    border-color 180ms ease,\n    box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay (borderless \u2014 no nested outer title bar) */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--lp-z-spotlight);\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  -webkit-app-region: no-drag;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  position: relative;\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(32px) saturate(190%);\n  -webkit-backdrop-filter: blur(32px) saturate(190%);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-ease-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-ease-spring);\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-spotlight-sheet {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n/* Lightweight floating top-right close control (replaces double-header bar) */\n.dsh-lp-spotlight-float-close {\n  position: absolute;\n  top: 12px;\n  right: 12px;\n  z-index: 4;\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 16px 14px 16px;\n  min-height: 156px;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 12px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n";
 
 // src/client/styles/overlays.css
-var overlays_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Modals, Folder Modal, Context Menu, Drawers,\n   Widget Gallery, Settings Section, Wallpaper Controls, Shortcut Recorder &\n   Desktop Manager Modal\n   ========================================================================== */\n\n/* ==========================================================================\n   Shared Backdrops, Unified Modal & Drawer Shells\n   ========================================================================== */\n\n.dsh-lp-drawer-backdrop,\n.dsh-lp-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  display: flex;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-fade-in 160ms ease;\n}\n\n.dsh-lp-drawer-backdrop {\n  z-index: var(--lp-z-drawer);\n  justify-content: flex-end;\n}\n\n.dsh-lp-modal-backdrop {\n  z-index: var(--lp-z-modal);\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  box-sizing: border-box;\n}\n\n.dsh-lp-modal-backdrop.is-folder {\n  z-index: var(--lp-z-folder);\n}\n\n.dsh-lp-modal-backdrop.is-conflict {\n  z-index: var(--lp-z-conflict-modal);\n}\n\n.dsh-lp-drawer {\n  width: min(440px, 94vw);\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  background: var(--lp-glass-bg-strong);\n  border-left: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  animation: dsh-lp-drawer-in 260ms var(--lp-ease-spring);\n}\n\n.dsh-lp-drawer-header,\n.dsh-lp-modal > .dsh-lp-modal-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-drawer-title-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-drawer-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-drawer-subtitle {\n  margin: 0;\n  font-size: 12.5px;\n  line-height: 18px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-drawer-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 24px;\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-modal {\n  position: relative;\n  width: min(520px, 94vw);\n  max-height: min(84vh, 680px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  animation: dsh-lp-modal-in 240ms var(--lp-ease-spring);\n}\n\n.dsh-lp-modal-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 650;\n  letter-spacing: -0.01em;\n  color: var(--lp-ink-primary);\n}\n\n/* ==========================================================================\n   Frosted Glass Folder Modal\n   ========================================================================== */\n\n.dsh-lp-folder-modal {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 18px;\n  width: min(410px, 92vw);\n  max-height: min(520px, 82vh);\n  padding: 24px 24px 20px;\n  box-sizing: border-box;\n  border-radius: 32px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-lg);\n  backdrop-filter: blur(30px) saturate(185%);\n  -webkit-backdrop-filter: blur(30px) saturate(185%);\n  color: var(--lp-ink-primary);\n  animation: dsh-lp-spring-in 260ms var(--lp-ease-spring);\n  transition: transform 220ms var(--lp-ease-spring), border-color 180ms ease;\n}\n\n.dsh-lp-folder-modal[data-drag-leaving='true'] {\n  transform: scale(0.96);\n  border-color: color-mix(in srgb, var(--lp-accent) 60%, transparent);\n}\n\n.dsh-lp-folder-header {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  min-height: 36px;\n  padding: 0 38px;\n  box-sizing: border-box;\n}\n\n.dsh-lp-folder-title-btn {\n  max-width: 100%;\n  padding: 4px 14px;\n  border: 1px solid transparent;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: -0.015em;\n  text-align: center;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: text;\n  transition: background-color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-folder-title-btn:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-folder-title-input {\n  width: 100%;\n  padding: 5px 12px;\n  border: 1.5px solid var(--lp-accent);\n  border-radius: 10px;\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n  text-align: center;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n.dsh-lp-folder-close {\n  position: absolute;\n  top: 50%;\n  right: 0;\n  transform: translateY(-50%);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 30px;\n  height: 30px;\n  padding: 0;\n  border: 1px solid var(--lp-glass-border);\n  border-radius: 50%;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  line-height: 1;\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-folder-close:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-folder-close:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-folder-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 14px 10px;\n  width: 100%;\n  padding: 6px 4px;\n  overflow-y: auto;\n  max-height: 360px;\n  box-sizing: border-box;\n  justify-items: center;\n}\n\n.dsh-lp-folder-hint {\n  margin: 0;\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n}\n\n/* ==========================================================================\n   Boutique Frosted Context Menu\n   ========================================================================== */\n\n.dsh-lp-context-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-context-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  min-width: 208px;\n  max-width: 272px;\n  padding: 6px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-lg);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);\n  transform-origin: top left;\n}\n\n@keyframes dsh-lp-menu-in {\n  from { opacity: 0; transform: scale(0.94); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n.dsh-lp-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  padding: 8px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background-color 110ms ease, color 110ms ease;\n}\n\n.dsh-lp-menu-item:hover:not(:disabled),\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-menu-item[data-danger='true'] {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-menu-item[data-danger='true']:hover:not(:disabled) {\n  background: var(--lp-danger-soft);\n}\n\n.dsh-lp-menu-item:disabled {\n  opacity: 0.44;\n  cursor: not-allowed;\n}\n\n.dsh-lp-menu-sep {\n  height: 1px;\n  margin: 5px 6px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-menu-section-label {\n  padding: 5px 10px 3px;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  letter-spacing: 0.02em;\n}\n\n.dsh-lp-menu-size-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 4px 8px 6px;\n}\n\n.dsh-lp-menu-size-chip {\n  padding: 4px 9px;\n  border: 1px solid var(--lp-glass-border);\n  border-radius: 8px;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-menu-size-chip:hover {\n  border-color: var(--lp-accent);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-menu-size-chip[data-active='true'] {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n/* ==========================================================================\n   Icon Customize Dialog (uses unified `.dsh-lp-modal`)\n   ========================================================================== */\n\n.dsh-lp-customize-modal {\n  width: min(440px, 92vw);\n  padding: 22px 24px;\n  gap: 18px;\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.dsh-lp-customize-modal > .dsh-lp-modal-header {\n  padding: 0;\n  border-bottom: none;\n  align-items: center;\n}\n\n.dsh-lp-customize-preview {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 10px;\n  padding: 18px;\n  border-radius: 18px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-field {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-group {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-label {\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-input {\n  width: 100%;\n  padding: 9px 12px;\n  box-sizing: border-box;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 13.5px;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n  transition: border-color 140ms ease, box-shadow 140ms ease;\n}\n\n.dsh-lp-input:focus {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-palette-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-palette-swatch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 38px;\n  height: 38px;\n  padding: 0;\n  border: 2px solid transparent;\n  border-radius: 50%;\n  corner-shape: round;\n  cursor: pointer;\n  transition: transform 160ms var(--lp-ease-spring), border-color 140ms ease, box-shadow 140ms ease;\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.14);\n}\n\n.dsh-lp-palette-swatch:hover {\n  transform: scale(1.1);\n}\n\n.dsh-lp-palette-swatch[aria-pressed='true'] {\n  border-color: var(--lp-ink-primary);\n  box-shadow: 0 0 0 2px var(--lp-glass-bg-strong), 0 0 0 4px var(--lp-accent);\n}\n\n.dsh-lp-palette-auto {\n  background: conic-gradient(from 30deg, #5b6cf9, #f59e0b, #10b981, #ef4444, #8b5cf6, #5b6cf9);\n  font-size: 10px;\n  font-weight: 700;\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\n}\n\n.dsh-lp-note {\n  margin: 0;\n  font-size: 12px;\n  line-height: 1.45;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-modal-actions {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding-top: 4px;\n}\n\n.dsh-lp-modal-actions-end {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-left: auto;\n}\n\n/* ==========================================================================\n   Widget Gallery Drawer\n   ========================================================================== */\n\n.dsh-lp-gallery-empty {\n  padding: 40px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-group-title {\n  margin: 0;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group-count {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  font-size: 10.5px;\n}\n\n.dsh-lp-gallery-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-card {\n  padding: 14px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-meta {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-gallery-card-title {\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-card-desc {\n  margin: 0;\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 7px;\n}\n\n.dsh-lp-gallery-size-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 5px 10px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-gallery-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-size-chip.is-selected {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-size-grid-badge {\n  display: inline-grid;\n  grid-template-columns: repeat(4, 4px);\n  grid-template-rows: repeat(3, 4px);\n  gap: 1.5px;\n}\n\n.dsh-lp-size-grid-cell {\n  width: 4px;\n  height: 4px;\n  border-radius: 1px;\n  background: currentColor;\n  opacity: 0.18;\n}\n\n.dsh-lp-size-grid-cell.is-filled {\n  opacity: 0.92;\n}\n\n/* ==========================================================================\n   Settings Section, Wallpaper Controls & Shortcut Recorder\n   ========================================================================== */\n\n.dsh-lp-settings {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  min-width: 0;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings.is-page {\n  max-width: 680px;\n  padding: 4px 0 28px;\n  gap: 20px;\n}\n\n.dsh-lp-settings.is-drawer {\n  height: 100%;\n  min-height: 0;\n}\n\n.dsh-lp-settings-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-header {\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-settings-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-settings-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings-subtitle {\n  margin: 3px 0 0;\n  font-size: 13px;\n  line-height: 19px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-body {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 26px;\n}\n\n.dsh-lp-settings-group {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-settings-group-title {\n  margin: 0;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-card {\n  padding: 14px 16px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-toggle-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n}\n\n.dsh-lp-toggle-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-toggle-title {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toggle-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-wp-controls {\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n}\n\n.dsh-lp-preset-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-preset-card {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  padding: 7px;\n  border-radius: 14px;\n  border: 1.5px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;\n}\n\n.dsh-lp-preset-card:hover {\n  border-color: var(--lp-glass-border-strong);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-card.is-active {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-thumb {\n  position: relative;\n  width: 100%;\n  height: 58px;\n  border-radius: 9px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: space-between;\n  padding: 9px 10px 7px;\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.16);\n}\n\n.dsh-lp-preset-thumb--minimal {\n  background: #f5f7fb;\n}\n\n.dsh-lp-preset-thumb--minimal[data-color-scheme='dark'] {\n  background: #14171f;\n}\n\n.dsh-lp-preset-thumb--glow {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.28), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(20, 184, 166, 0.22), transparent 56%),\n    #f6f8fc;\n}\n\n.dsh-lp-preset-thumb--glow[data-color-scheme='dark'] {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.34), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(45, 212, 191, 0.24), transparent 56%),\n    #11141c;\n}\n\n.dsh-lp-preset-thumb--dotgrid {\n  background-color: #f6f8fc;\n  background-image: radial-gradient(rgba(15, 23, 42, 0.18) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb--dotgrid[data-color-scheme='dark'] {\n  background-color: #13161e;\n  background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 10px);\n  gap: 5px;\n}\n\n.dsh-lp-preset-thumb-grid > span {\n  width: 10px;\n  height: 10px;\n  border-radius: 3px;\n  background: rgba(99, 102, 241, 0.45);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(2) { background: rgba(245, 158, 11, 0.55); }\n.dsh-lp-preset-thumb-grid > span:nth-child(3) { background: rgba(16, 185, 129, 0.55); }\n.dsh-lp-preset-thumb-grid > span:nth-child(4) { background: rgba(244, 63, 94, 0.52); }\n.dsh-lp-preset-thumb-grid > span:nth-child(5) { background: rgba(14, 165, 233, 0.52); }\n.dsh-lp-preset-thumb-grid > span:nth-child(6) { background: rgba(168, 85, 247, 0.52); }\n\n.dsh-lp-preset-thumb-pill {\n  width: 34px;\n  height: 5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: rgba(128, 128, 128, 0.35);\n}\n\n.dsh-lp-preset-name {\n  font-size: 12px;\n  font-weight: 500;\n  text-align: center;\n}\n\n.dsh-lp-wp-upload-block,\n.dsh-lp-wp-remove-confirm {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-wp-dropzone {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 12px 14px;\n  border-radius: 14px;\n  border: 1.5px dashed var(--lp-glass-border-strong);\n  background: transparent;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.dsh-lp-wp-dropzone.is-drag-over {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n}\n\n.dsh-lp-wp-thumb {\n  width: 82px;\n  height: 54px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border-strong);\n  flex: none;\n  overflow: hidden;\n}\n\n.dsh-lp-wp-dropzone-body {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-wp-dropzone-hint {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-wp-dropzone-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-wp-tuning {\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  padding-top: 4px;\n  border-top: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-fit-modes {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(0, 1fr));\n  gap: 6px;\n}\n\n.dsh-lp-fit-btn {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  padding: 8px 4px;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-fit-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-fit-btn.is-active {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-edge-colors {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-color-swatch {\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 2px solid var(--lp-glass-border-strong);\n  cursor: pointer;\n  transition: transform 120ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-color-swatch:hover {\n  transform: scale(1.08);\n}\n\n.dsh-lp-color-swatch.is-active {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 2px var(--lp-accent-soft);\n}\n\n.dsh-lp-color-picker-wrap {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 3px 9px 3px 5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  cursor: pointer;\n}\n\n.dsh-lp-color-input {\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  border: none;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-color-hex {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-slider-row {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.dsh-lp-slider-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n}\n\n.dsh-lp-slider-val {\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-range {\n  width: 100%;\n  accent-color: var(--lp-accent);\n  cursor: pointer;\n}\n\n/* Shortcut Recorder */\n.dsh-lp-shortcut-card {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-shortcut-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n  flex-wrap: wrap;\n}\n\n.dsh-lp-shortcut-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-shortcut-label {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-shortcut-desc {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-keycaps {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  flex: none;\n}\n\n.dsh-lp-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 24px;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 7px;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-strong);\n  box-shadow: 0 1px 0 var(--lp-glass-border-strong);\n  font-family: inherit;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-kbd-sep {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  border: none;\n  background: transparent;\n  padding: 0 1px;\n}\n\n.dsh-lp-shortcut-recording-pill {\n  padding: 5px 12px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  border: 1px solid var(--lp-accent);\n  color: var(--lp-accent);\n  font-size: 12px;\n  font-weight: 600;\n}\n\n.dsh-lp-shortcut-unassigned {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-shortcut-displaced-note {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-conflict-modal {\n  width: min(420px, 92vw);\n  padding: 20px 22px;\n  gap: 12px;\n}\n\n.dsh-lp-conflict-title {\n  margin: 0;\n  font-size: 15.5px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-conflict-body {\n  margin: 0;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-conflict-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 4px;\n}\n\n/* ==========================================================================\n   Desktop Manager Modal\n   ========================================================================== */\n\n.dsh-lp-manager-body {\n  padding: 16px 20px 20px;\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-panel {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-show-all {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 6px 12px;\n  flex: none;\n}\n\n.dsh-lp-manager-show-all-copy {\n  display: flex;\n  align-items: baseline;\n  gap: 8px;\n  min-width: 0;\n}\n\n.dsh-lp-manager-show-all-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-manager-show-all-meta {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-manager-divider {\n  height: 1px;\n  width: 100%;\n  background: var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-manager-list {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  overflow-y: auto;\n  max-height: 280px;\n  min-height: 96px;\n  padding-right: 2px;\n}\n\n.dsh-lp-manager-empty {\n  padding: 34px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-row {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 12px;\n  border-radius: 13px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-manager-row.is-disabled {\n  opacity: 0.56;\n}\n\n.dsh-lp-manager-row.is-disabled .dsh-lp-manager-avatar {\n  filter: grayscale(1);\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-row.is-disabled .dsh-lp-manager-row-title {\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-toast {\n  position: fixed;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 20px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: var(--lp-z-conflict-modal);\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(440px, 88vw);\n  padding: 9px 14px 9px 16px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-warn);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(24px) saturate(175%);\n  -webkit-backdrop-filter: blur(24px) saturate(175%);\n  color: var(--lp-ink-primary);\n  font-size: 13px;\n  font-weight: 500;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-modal-in 180ms var(--lp-ease-spring);\n}\n\n.dsh-lp-manager-toast-text {\n  line-height: 1.35;\n}\n\n.dsh-lp-manager-avatar {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: 22.37%;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 14px;\n  font-weight: 700;\n  overflow: hidden;\n  flex: none;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-modal {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n\n  .dsh-lp-manager-avatar {\n    corner-shape: squircle;\n    border-radius: 41.2%;\n  }\n}\n\n.dsh-lp-manager-avatar img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n\n.dsh-lp-manager-row-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-row-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-manager-row-meta {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-cat-badge {\n  padding: 1px 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-hover);\n  font-size: 10.5px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-cat-badge.is-disabled {\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-reset {\n  padding-top: 12px;\n  border-top: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-manager-reset-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n}\n\n.dsh-lp-manager-reset-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-manager-reset-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-manager-reset-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-confirm {\n  padding: 12px 14px;\n  border-radius: 14px;\n  background: var(--lp-danger-soft);\n  border: 1px solid rgba(220, 38, 38, 0.25);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-manager-confirm-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n/* ==========================================================================\n   Focus Visibility & Reduced Motion Compliance\n   ========================================================================== */\n\n.dsh-lp-segmented-btn:focus-visible,\n.dsh-lp-preset-card:focus-visible,\n.dsh-lp-fit-btn:focus-visible,\n.dsh-lp-color-swatch:focus-visible,\n.dsh-lp-gallery-size-chip:focus-visible,\n.dsh-lp-gallery-card .dsh-lp-pill-btn:focus-visible,\n.dsh-lp-shortcut-actions .dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-lp-root *,\n  .dsh-lp-modal-backdrop,\n  .dsh-lp-folder-modal,\n  .dsh-lp-modal,\n  .dsh-lp-drawer-backdrop,\n  .dsh-lp-drawer,\n  .dsh-lp-context-menu,\n  .dsh-lp-toast,\n  .dsh-lp-spotlight-dock,\n  .dsh-lp-spotlight-pill,\n  .dsh-lp-spotlight-backdrop,\n  .dsh-lp-spotlight-sheet,\n  .dsh-lp-widget-card,\n  .dsh-lp-switch,\n  .dsh-lp-switch-thumb,\n  .dsh-lp-pill-btn {\n    animation: none !important;\n    transition-duration: 0.01ms !important;\n  }\n\n  .dsh-lp-spotlight-sheet {\n    transform: none !important;\n  }\n}\n";
+var overlays_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Modals, Folder Modal, Context Menu, Drawers,\n   Widget Gallery, Settings Section, Wallpaper Controls, Shortcut Recorder &\n   Desktop Manager Modal\n   ========================================================================== */\n\n/* ==========================================================================\n   Shared Backdrops, Unified Modal & Drawer Shells\n   ========================================================================== */\n\n.dsh-lp-drawer-backdrop,\n.dsh-lp-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  display: flex;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-fade-in 160ms ease;\n}\n\n.dsh-lp-drawer-backdrop {\n  z-index: var(--lp-z-drawer);\n  justify-content: flex-end;\n}\n\n.dsh-lp-modal-backdrop {\n  z-index: var(--lp-z-modal);\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  box-sizing: border-box;\n}\n\n.dsh-lp-modal-backdrop.is-folder {\n  z-index: var(--lp-z-folder);\n  background: color-mix(in srgb, var(--lp-backdrop) 92%, rgba(10, 14, 24, 0.16));\n  backdrop-filter: blur(18px) saturate(145%);\n  -webkit-backdrop-filter: blur(18px) saturate(145%);\n}\n\n.dsh-lp-modal-backdrop.is-folder[data-closing='true'] {\n  animation: dsh-lp-fade-out 190ms ease forwards;\n}\n\n.dsh-lp-modal-backdrop.is-conflict {\n  z-index: var(--lp-z-conflict-modal);\n}\n\n.dsh-lp-drawer {\n  width: min(440px, 94vw);\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  background: var(--lp-glass-bg-strong);\n  border-left: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  animation: dsh-lp-drawer-in 260ms var(--lp-ease-spring);\n}\n\n.dsh-lp-drawer-header,\n.dsh-lp-modal > .dsh-lp-modal-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-drawer-title-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-drawer-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-drawer-subtitle {\n  margin: 0;\n  font-size: 12.5px;\n  line-height: 18px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-drawer-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 24px;\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-modal {\n  position: relative;\n  width: min(520px, 94vw);\n  max-height: min(84vh, 680px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(32px) saturate(185%);\n  -webkit-backdrop-filter: blur(32px) saturate(185%);\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  animation: dsh-lp-modal-in 240ms var(--lp-ease-spring);\n}\n\n.dsh-lp-modal-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 650;\n  letter-spacing: -0.01em;\n  color: var(--lp-ink-primary);\n}\n\n/* ==========================================================================\n   iPadOS Frosted Glass Folder Modal\n   ========================================================================== */\n\n.dsh-lp-folder-shell {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 16px;\n  max-width: min(440px, 92vw);\n  outline: none;\n  animation: dsh-lp-folder-open 280ms var(--lp-ease-spring) both;\n  will-change: transform, opacity;\n}\n\n.dsh-lp-folder-shell[data-closing='true'] {\n  animation: dsh-lp-folder-close 190ms cubic-bezier(0.32, 0, 0.67, 0) forwards;\n}\n\n.dsh-lp-folder-title-area {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: min(416px, 90vw);\n  min-height: 44px;\n}\n\n.dsh-lp-folder-title-btn {\n  max-width: 100%;\n  padding: 6px 18px;\n  border: 1px solid transparent;\n  border-radius: 14px;\n  background: transparent;\n  color: #ffffff;\n  text-shadow: 0 2px 14px rgba(15, 23, 42, 0.34);\n  font: inherit;\n  font-size: 28px;\n  font-weight: 600;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n  text-align: center;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: text;\n  transition: background-color 150ms ease, border-color 150ms ease;\n}\n\n.dsh-lp-folder-title-btn:hover {\n  background: rgba(255, 255, 255, 0.14);\n}\n\n.dsh-lp-folder-title-input {\n  width: min(320px, 84vw);\n  padding: 6px 16px;\n  border: 1.5px solid rgba(255, 255, 255, 0.55);\n  border-radius: 14px;\n  background: rgba(255, 255, 255, 0.2);\n  backdrop-filter: blur(20px) saturate(170%);\n  -webkit-backdrop-filter: blur(20px) saturate(170%);\n  color: #ffffff;\n  text-shadow: 0 1px 8px rgba(15, 23, 42, 0.26);\n  font: inherit;\n  font-size: 26px;\n  font-weight: 600;\n  letter-spacing: -0.02em;\n  text-align: center;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n.dsh-lp-folder-modal {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  width: min(416px, 92vw);\n  max-height: min(456px, 74vh);\n  padding: 26px 22px 22px;\n  box-sizing: border-box;\n  border-radius: 34px;\n  background: color-mix(in srgb, var(--lp-glass-bg) 88%, transparent);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow:\n    var(--lp-glass-specular),\n    0 24px 60px rgba(15, 23, 42, 0.28);\n  backdrop-filter: blur(34px) saturate(195%);\n  -webkit-backdrop-filter: blur(34px) saturate(195%);\n  color: var(--lp-ink-primary);\n  transition: transform 220ms var(--lp-ease-spring), border-color 180ms ease;\n}\n\n.dsh-lp-folder-modal[data-drag-leaving='true'] {\n  transform: scale(0.95);\n  border-color: color-mix(in srgb, var(--lp-accent) 62%, transparent);\n}\n\n.dsh-lp-folder-close {\n  position: absolute;\n  top: 12px;\n  right: 12px;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 26px;\n  height: 26px;\n  padding: 0;\n  border: 1px solid var(--lp-glass-border);\n  border-radius: 50%;\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  line-height: 1;\n  opacity: 0.72;\n  cursor: pointer;\n  transition: opacity 140ms ease, background-color 120ms ease, color 120ms ease, transform 120ms ease;\n}\n\n.dsh-lp-folder-close:hover {\n  opacity: 1;\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-folder-close:active {\n  transform: scale(0.93);\n}\n\n.dsh-lp-folder-close:focus-visible {\n  opacity: 1;\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-folder-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 16px 12px;\n  width: 100%;\n  padding: 6px 4px 2px;\n  overflow-y: auto;\n  max-height: 368px;\n  box-sizing: border-box;\n  justify-items: center;\n}\n\n.dsh-lp-folder-cell {\n  width: 100%;\n  display: flex;\n  justify-content: center;\n  transition: opacity 140ms ease, transform 180ms var(--lp-ease-spring);\n}\n\n.dsh-lp-folder-cell[data-drag-origin='true'] {\n  opacity: 0.24;\n  transform: scale(0.94);\n}\n\n.dsh-lp-folder-cell[data-drag-settling='true'] {\n  opacity: 0 !important;\n  pointer-events: none;\n}\n\n.dsh-lp-folder-hint {\n  margin: 0;\n  font-size: 12px;\n  font-weight: 500;\n  color: rgba(255, 255, 255, 0.78);\n  text-shadow: 0 1px 6px rgba(15, 23, 42, 0.34);\n}\n\n@keyframes dsh-lp-folder-open {\n  from {\n    opacity: 0;\n    transform: scale(0.32);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n\n@keyframes dsh-lp-folder-close {\n  from {\n    opacity: 1;\n    transform: scale(1);\n  }\n  to {\n    opacity: 0;\n    transform: scale(0.36);\n  }\n}\n\n@keyframes dsh-lp-fade-out {\n  from { opacity: 1; }\n  to { opacity: 0; }\n}\n\n/* ==========================================================================\n   Boutique Frosted Context Menu\n   ========================================================================== */\n\n.dsh-lp-context-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-context-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  min-width: 208px;\n  max-width: 272px;\n  padding: 6px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-lg);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);\n  transform-origin: top left;\n}\n\n@keyframes dsh-lp-menu-in {\n  from { opacity: 0; transform: scale(0.94); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n.dsh-lp-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  padding: 8px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background-color 110ms ease, color 110ms ease;\n}\n\n.dsh-lp-menu-item:hover:not(:disabled),\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-menu-item:focus-visible:not(:disabled) {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-menu-item[data-danger='true'] {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-menu-item[data-danger='true']:hover:not(:disabled) {\n  background: var(--lp-danger-soft);\n}\n\n.dsh-lp-menu-item:disabled {\n  opacity: 0.44;\n  cursor: not-allowed;\n}\n\n.dsh-lp-menu-sep {\n  height: 1px;\n  margin: 5px 6px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-menu-section-label {\n  padding: 5px 10px 3px;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  letter-spacing: 0.02em;\n}\n\n.dsh-lp-menu-size-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 4px 8px 6px;\n}\n\n.dsh-lp-menu-size-chip {\n  padding: 4px 9px;\n  border: 1px solid var(--lp-glass-border);\n  border-radius: 8px;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-menu-size-chip:hover {\n  border-color: var(--lp-accent);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-menu-size-chip[data-active='true'] {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n/* ==========================================================================\n   Icon Customize Dialog (uses unified `.dsh-lp-modal`)\n   ========================================================================== */\n\n.dsh-lp-customize-modal {\n  width: min(440px, 92vw);\n  padding: 22px 24px;\n  gap: 18px;\n  overflow-y: auto;\n  box-sizing: border-box;\n}\n\n.dsh-lp-customize-modal > .dsh-lp-modal-header {\n  padding: 0;\n  border-bottom: none;\n  align-items: center;\n}\n\n.dsh-lp-customize-preview {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 10px;\n  padding: 18px;\n  border-radius: 18px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-field {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-group {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-field-label {\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-input {\n  width: 100%;\n  padding: 9px 12px;\n  box-sizing: border-box;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 13.5px;\n  outline: none;\n  user-select: text;\n  -webkit-user-select: text;\n  transition: border-color 140ms ease, box-shadow 140ms ease;\n}\n\n.dsh-lp-input:focus {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-palette-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-palette-swatch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 38px;\n  height: 38px;\n  padding: 0;\n  border: 2px solid transparent;\n  border-radius: 50%;\n  corner-shape: round;\n  cursor: pointer;\n  transition: transform 160ms var(--lp-ease-spring), border-color 140ms ease, box-shadow 140ms ease;\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.14);\n}\n\n.dsh-lp-palette-swatch:hover {\n  transform: scale(1.1);\n}\n\n.dsh-lp-palette-swatch[aria-pressed='true'] {\n  border-color: var(--lp-ink-primary);\n  box-shadow: 0 0 0 2px var(--lp-glass-bg-strong), 0 0 0 4px var(--lp-accent);\n}\n\n.dsh-lp-palette-auto {\n  background: conic-gradient(from 30deg, #5b6cf9, #f59e0b, #10b981, #ef4444, #8b5cf6, #5b6cf9);\n  font-size: 10px;\n  font-weight: 700;\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\n}\n\n.dsh-lp-note {\n  margin: 0;\n  font-size: 12px;\n  line-height: 1.45;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-modal-actions {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding-top: 4px;\n}\n\n.dsh-lp-modal-actions-end {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-left: auto;\n}\n\n/* ==========================================================================\n   Widget Gallery Drawer\n   ========================================================================== */\n\n.dsh-lp-gallery-empty {\n  padding: 40px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-group-title {\n  margin: 0;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-group-count {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  font-size: 10.5px;\n}\n\n.dsh-lp-gallery-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n.dsh-lp-gallery-card {\n  padding: 14px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-head {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-gallery-card-meta {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-gallery-card-title {\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-card-desc {\n  margin: 0;\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-gallery-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 7px;\n}\n\n.dsh-lp-gallery-size-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 5px 10px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-gallery-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-gallery-size-chip.is-selected {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-size-grid-badge {\n  display: inline-grid;\n  grid-template-columns: repeat(4, 4px);\n  grid-template-rows: repeat(3, 4px);\n  gap: 1.5px;\n}\n\n.dsh-lp-size-grid-cell {\n  width: 4px;\n  height: 4px;\n  border-radius: 1px;\n  background: currentColor;\n  opacity: 0.18;\n}\n\n.dsh-lp-size-grid-cell.is-filled {\n  opacity: 0.92;\n}\n\n/* ==========================================================================\n   Settings Section, Wallpaper Controls & Shortcut Recorder\n   ========================================================================== */\n\n.dsh-lp-settings {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  min-width: 0;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings.is-page {\n  max-width: 680px;\n  padding: 4px 0 28px;\n  gap: 20px;\n}\n\n.dsh-lp-settings.is-drawer {\n  height: 100%;\n  min-height: 0;\n}\n\n.dsh-lp-settings-header {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-header {\n  padding: 18px 20px 14px;\n  border-bottom: 1px solid var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-settings-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-settings-title {\n  margin: 0;\n  font-size: 16px;\n  line-height: 22px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-settings-subtitle {\n  margin: 3px 0 0;\n  font-size: 13px;\n  line-height: 19px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-body {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n}\n\n.dsh-lp-settings.is-drawer .dsh-lp-settings-body {\n  flex: 1;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 16px 20px 26px;\n}\n\n.dsh-lp-settings-group {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-settings-group-title {\n  margin: 0;\n  font-size: 11.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-settings-card {\n  padding: 14px 16px;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-toggle-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n}\n\n.dsh-lp-toggle-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-toggle-title {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toggle-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-wp-controls {\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n}\n\n.dsh-lp-preset-grid {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.dsh-lp-preset-card {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  padding: 7px;\n  border-radius: 14px;\n  border: 1.5px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;\n}\n\n.dsh-lp-preset-card:hover {\n  border-color: var(--lp-glass-border-strong);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-card.is-active {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-preset-thumb {\n  position: relative;\n  width: 100%;\n  height: 58px;\n  border-radius: 9px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: space-between;\n  padding: 9px 10px 7px;\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.16);\n}\n\n.dsh-lp-preset-thumb--minimal {\n  background: #f5f7fb;\n}\n\n.dsh-lp-preset-thumb--minimal[data-color-scheme='dark'] {\n  background: #14171f;\n}\n\n.dsh-lp-preset-thumb--glow {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.28), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(20, 184, 166, 0.22), transparent 56%),\n    #f6f8fc;\n}\n\n.dsh-lp-preset-thumb--glow[data-color-scheme='dark'] {\n  background:\n    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.34), transparent 58%),\n    radial-gradient(circle at 80% 78%, rgba(45, 212, 191, 0.24), transparent 56%),\n    #11141c;\n}\n\n.dsh-lp-preset-thumb--dotgrid {\n  background-color: #f6f8fc;\n  background-image: radial-gradient(rgba(15, 23, 42, 0.18) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb--dotgrid[data-color-scheme='dark'] {\n  background-color: #13161e;\n  background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px);\n  background-size: 8px 8px;\n}\n\n.dsh-lp-preset-thumb-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 10px);\n  gap: 5px;\n}\n\n.dsh-lp-preset-thumb-grid > span {\n  width: 10px;\n  height: 10px;\n  border-radius: 3px;\n  background: rgba(99, 102, 241, 0.45);\n}\n\n.dsh-lp-preset-thumb-grid > span:nth-child(2) { background: rgba(245, 158, 11, 0.55); }\n.dsh-lp-preset-thumb-grid > span:nth-child(3) { background: rgba(16, 185, 129, 0.55); }\n.dsh-lp-preset-thumb-grid > span:nth-child(4) { background: rgba(244, 63, 94, 0.52); }\n.dsh-lp-preset-thumb-grid > span:nth-child(5) { background: rgba(14, 165, 233, 0.52); }\n.dsh-lp-preset-thumb-grid > span:nth-child(6) { background: rgba(168, 85, 247, 0.52); }\n\n.dsh-lp-preset-thumb-pill {\n  width: 34px;\n  height: 5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: rgba(128, 128, 128, 0.35);\n}\n\n.dsh-lp-preset-name {\n  font-size: 12px;\n  font-weight: 500;\n  text-align: center;\n}\n\n.dsh-lp-wp-upload-block,\n.dsh-lp-wp-remove-confirm {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-wp-dropzone {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 12px 14px;\n  border-radius: 14px;\n  border: 1.5px dashed var(--lp-glass-border-strong);\n  background: transparent;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.dsh-lp-wp-dropzone.is-drag-over {\n  border-color: var(--lp-accent);\n  background: var(--lp-accent-soft);\n}\n\n.dsh-lp-wp-thumb {\n  width: 82px;\n  height: 54px;\n  border-radius: 10px;\n  border: 1px solid var(--lp-glass-border-strong);\n  flex: none;\n  overflow: hidden;\n}\n\n.dsh-lp-wp-dropzone-body {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-wp-dropzone-hint {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-wp-dropzone-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-wp-tuning {\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  padding-top: 4px;\n  border-top: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-fit-modes {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(0, 1fr));\n  gap: 6px;\n}\n\n.dsh-lp-fit-btn {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  padding: 8px 4px;\n  border-radius: 11px;\n  border: 1px solid var(--lp-glass-border);\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-fit-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-fit-btn.is-active {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-edge-colors {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-color-swatch {\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 2px solid var(--lp-glass-border-strong);\n  cursor: pointer;\n  transition: transform 120ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-color-swatch:hover {\n  transform: scale(1.08);\n}\n\n.dsh-lp-color-swatch.is-active {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 2px var(--lp-accent-soft);\n}\n\n.dsh-lp-color-picker-wrap {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 3px 9px 3px 5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  cursor: pointer;\n}\n\n.dsh-lp-color-input {\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  border: none;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-color-hex {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-slider-row {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.dsh-lp-slider-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n}\n\n.dsh-lp-slider-val {\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-range {\n  width: 100%;\n  accent-color: var(--lp-accent);\n  cursor: pointer;\n}\n\n/* Shortcut Recorder */\n.dsh-lp-shortcut-card {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-shortcut-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n  flex-wrap: wrap;\n}\n\n.dsh-lp-shortcut-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-shortcut-label {\n  font-size: 13.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-shortcut-desc {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-keycaps {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  flex: none;\n}\n\n.dsh-lp-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 24px;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 7px;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-strong);\n  box-shadow: 0 1px 0 var(--lp-glass-border-strong);\n  font-family: inherit;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-kbd-sep {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  border: none;\n  background: transparent;\n  padding: 0 1px;\n}\n\n.dsh-lp-shortcut-recording-pill {\n  padding: 5px 12px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  border: 1px solid var(--lp-accent);\n  color: var(--lp-accent);\n  font-size: 12px;\n  font-weight: 600;\n}\n\n.dsh-lp-shortcut-unassigned {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-shortcut-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.dsh-lp-shortcut-displaced-note {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-conflict-modal {\n  width: min(420px, 92vw);\n  padding: 20px 22px;\n  gap: 12px;\n}\n\n.dsh-lp-conflict-title {\n  margin: 0;\n  font-size: 15.5px;\n  font-weight: 650;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-conflict-body {\n  margin: 0;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-conflict-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 4px;\n}\n\n/* ==========================================================================\n   Desktop Manager Modal\n   ========================================================================== */\n\n.dsh-lp-manager-body {\n  padding: 16px 20px 20px;\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-panel {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-show-all {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 6px 12px;\n  flex: none;\n}\n\n.dsh-lp-manager-show-all-copy {\n  display: flex;\n  align-items: baseline;\n  gap: 8px;\n  min-width: 0;\n}\n\n.dsh-lp-manager-show-all-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-manager-show-all-meta {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-manager-divider {\n  height: 1px;\n  width: 100%;\n  background: var(--lp-glass-border);\n  flex: none;\n}\n\n.dsh-lp-manager-list {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  overflow-y: auto;\n  max-height: 280px;\n  min-height: 96px;\n  padding-right: 2px;\n}\n\n.dsh-lp-manager-empty {\n  padding: 34px 16px;\n  text-align: center;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-row {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 12px;\n  border-radius: 13px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-manager-row.is-disabled {\n  opacity: 0.56;\n}\n\n.dsh-lp-manager-row.is-disabled .dsh-lp-manager-avatar {\n  filter: grayscale(1);\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-row.is-disabled .dsh-lp-manager-row-title {\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-toast {\n  position: fixed;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 20px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: var(--lp-z-conflict-modal);\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(440px, 88vw);\n  padding: 9px 14px 9px 16px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-warn);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(24px) saturate(175%);\n  -webkit-backdrop-filter: blur(24px) saturate(175%);\n  color: var(--lp-ink-primary);\n  font-size: 13px;\n  font-weight: 500;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-modal-in 180ms var(--lp-ease-spring);\n}\n\n.dsh-lp-manager-toast-text {\n  line-height: 1.35;\n}\n\n.dsh-lp-manager-avatar {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: 22.37%;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 14px;\n  font-weight: 700;\n  overflow: hidden;\n  flex: none;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-modal {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n\n  .dsh-lp-manager-avatar {\n    corner-shape: squircle;\n    border-radius: 41.2%;\n  }\n}\n\n.dsh-lp-manager-avatar img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n}\n\n.dsh-lp-manager-row-info {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-manager-row-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-manager-row-meta {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-cat-badge {\n  padding: 1px 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-hover);\n  font-size: 10.5px;\n  font-weight: 600;\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-cat-badge.is-disabled {\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-reset {\n  padding-top: 12px;\n  border-top: 1px solid var(--lp-glass-border);\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n\n.dsh-lp-manager-reset-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 14px;\n}\n\n.dsh-lp-manager-reset-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-manager-reset-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-manager-reset-desc {\n  font-size: 12px;\n  line-height: 17px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-manager-confirm {\n  padding: 12px 14px;\n  border-radius: 14px;\n  background: var(--lp-danger-soft);\n  border: 1px solid rgba(220, 38, 38, 0.25);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.dsh-lp-manager-confirm-actions {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n}\n\n/* ==========================================================================\n   Focus Visibility & Reduced Motion Compliance\n   ========================================================================== */\n\n.dsh-lp-segmented-btn:focus-visible,\n.dsh-lp-preset-card:focus-visible,\n.dsh-lp-fit-btn:focus-visible,\n.dsh-lp-color-swatch:focus-visible,\n.dsh-lp-gallery-size-chip:focus-visible,\n.dsh-lp-gallery-card .dsh-lp-pill-btn:focus-visible,\n.dsh-lp-shortcut-actions .dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .dsh-lp-root *,\n  .dsh-lp-modal-backdrop,\n  .dsh-lp-folder-shell,\n  .dsh-lp-folder-modal,\n  .dsh-lp-modal,\n  .dsh-lp-drawer-backdrop,\n  .dsh-lp-drawer,\n  .dsh-lp-context-menu,\n  .dsh-lp-toast,\n  .dsh-lp-spotlight-dock,\n  .dsh-lp-spotlight-pill,\n  .dsh-lp-spotlight-backdrop,\n  .dsh-lp-spotlight-sheet,\n  .dsh-lp-widget-card,\n  .dsh-lp-switch,\n  .dsh-lp-switch-thumb,\n  .dsh-lp-pill-btn {\n    animation: none !important;\n    transition-duration: 0.01ms !important;\n  }\n\n  .dsh-lp-spotlight-sheet {\n    transform: none !important;\n  }\n}\n";
 
 // src/client/styles/index.ts
 var DESKTOP_STYLE_MARKER = "desktop";
@@ -12778,6 +13547,10 @@ function MyDesktopMainBridge({
     ),
     [state.visibility, state.autoAlign, store, t]
   );
+  const resolveWidgetTitle = (0, import_react27.useCallback)(
+    (widgetId) => widgetRegistry.getMeta(widgetId)?.title,
+    [widgetRegistry]
+  );
   return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
     MyDesktopView,
     {
@@ -12786,6 +13559,7 @@ function MyDesktopMainBridge({
       store,
       pluginManagerBridge,
       renderWidgetItem,
+      resolveWidgetTitle,
       renderSpotlight,
       renderWidgetGallery,
       renderSettingsDrawer,

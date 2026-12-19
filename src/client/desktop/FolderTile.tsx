@@ -12,6 +12,7 @@ import type {
 } from '../../shared/types.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
+import type { Point2D } from './motion-state.ts'
 
 export interface FolderTileProps {
   readonly folder: FolderDesktopItem
@@ -21,7 +22,7 @@ export interface FolderTileProps {
   readonly isMergeTarget?: boolean
   readonly mergeHintLabel?: string
   readonly itemCountAria?: string
-  readonly onOpen: (folder: FolderDesktopItem) => void
+  readonly onOpen: (folder: FolderDesktopItem, originPoint?: Point2D) => void
   readonly onContextMenu: (
     point: { readonly clientX: number; readonly clientY: number },
     folder: FolderDesktopItem,
@@ -90,13 +91,21 @@ export function FolderTile({
       data-lp-item-kind="folder"
       data-merge-target={isMergeTarget ? 'true' : undefined}
       aria-label={ariaLabel}
-      onClick={() => {
+      onClick={(event) => {
         if (longPressFiredRef.current) {
           longPressFiredRef.current = false
           clearLongPressReset()
           return
         }
-        onOpen(folder)
+        const squircle =
+          event.currentTarget.querySelector<HTMLElement>('[data-lp-squircle="true"]') ??
+          event.currentTarget
+        const rect = squircle.getBoundingClientRect()
+        const originPoint: Point2D | undefined =
+          rect.width > 0 && rect.height > 0
+            ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+            : undefined
+        onOpen(folder, originPoint)
       }}
       onContextMenu={(event) => {
         event.preventDefault()

@@ -16,6 +16,7 @@ import {
   resolveIconPalette,
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
+import { shouldActivateAppInMode } from './motion-state.ts'
 
 /** Extract a balanced 1–2 glyph monogram from a localized plugin title. */
 export function buildAppMonogram(title: string): string {
@@ -130,9 +131,12 @@ export interface AppIconTileProps {
   readonly overrides?: IconOverridesMap
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly compact?: boolean
+  readonly editMode?: boolean
+  readonly removeAriaLabel?: string
   readonly isMergeTarget?: boolean
   readonly mergeHintLabel?: string
   readonly onActivate: (app: DiscoveredApp) => void
+  readonly onQuickRemove?: (app: DiscoveredApp) => void
   readonly onContextMenu: (
     point: { readonly clientX: number; readonly clientY: number },
     app: DiscoveredApp,
@@ -142,16 +146,20 @@ export interface AppIconTileProps {
 
 /**
  * Interactive desktop / folder app icon button with hover spring lift,
- * specular squircle rim, and optional animated folder-merge preview halo.
+ * specular squircle rim, optional animated folder-merge preview halo, and
+ * iPadOS Jiggle Edit Mode quick-hide badge.
  */
 export function AppIconTile({
   app,
   overrides,
   renderFactorySlot,
   compact = false,
+  editMode = false,
+  removeAriaLabel,
   isMergeTarget = false,
   mergeHintLabel,
   onActivate,
+  onQuickRemove,
   onContextMenu,
   onPointerDown,
 }: AppIconTileProps): React.ReactElement {
@@ -191,108 +199,132 @@ export function AppIconTile({
   )
 
   return (
-    <button
-      type="button"
-      className="dsh-lp-tile"
-      data-lp-drop-target="true"
-      data-lp-item-id={app.itemId}
-      data-lp-item-kind="app"
-      data-merge-target={isMergeTarget ? 'true' : undefined}
-      aria-label={displayTitle}
-      title={app.description ? `${displayTitle} — ${app.description}` : displayTitle}
-      onClick={() => {
-        if (longPressFiredRef.current) {
-          longPressFiredRef.current = false
-          clearLongPressReset()
-          return
-        }
-        onActivate(app)
-      }}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        onContextMenu({ clientX: event.clientX, clientY: event.clientY }, app)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    <div className="dsh-lp-tile-shell" data-edit-mode={editMode ? 'true' : undefined}>
+      <button
+        type="button"
+        className="dsh-lp-tile"
+        data-lp-drop-target="true"
+        data-lp-item-id={app.itemId}
+        data-lp-item-kind="app"
+        data-merge-target={isMergeTarget ? 'true' : undefined}
+        data-edit-mode={editMode ? 'true' : undefined}
+        aria-label={displayTitle}
+        title={app.description ? `${displayTitle} — ${app.description}` : displayTitle}
+        onClick={() => {
+          if (longPressFiredRef.current) {
+            longPressFiredRef.current = false
+            clearLongPressReset()
+            return
+          }
+          if (!shouldActivateAppInMode(editMode, false)) return
+          onActivate(app)
+        }}
+        onContextMenu={(event) => {
           event.preventDefault()
           event.stopPropagation()
-          const rect = event.currentTarget.getBoundingClientRect()
-          onContextMenu(
-            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-            app,
-          )
-        }
-      }}
-      onPointerDown={(event) => {
-        clearLongPressReset()
-        longPressFiredRef.current = false
-        onPointerDown?.(event)
-        if (event.pointerType === 'mouse') return
-        clearLongPress()
-        const rect = event.currentTarget.getBoundingClientRect()
-        pressOriginRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          pointerId: event.pointerId,
-        }
-        longPressTimerRef.current = window.setTimeout(() => {
-          longPressTimerRef.current = null
-          if (!pressOriginRef.current) return
-          longPressFiredRef.current = true
-          onContextMenu(
-            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-            app,
-          )
-        }, 500)
-      }}
-      onPointerMove={(event) => {
-        const origin = pressOriginRef.current
-        if (!origin || origin.pointerId !== event.pointerId) return
-        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
-          clearLongPress()
-        }
-      }}
-      onPointerUp={() => {
-        if (longPressTimerRef.current !== null) {
-          window.clearTimeout(longPressTimerRef.current)
-          longPressTimerRef.current = null
-        }
-        pressOriginRef.current = null
-        if (longPressFiredRef.current) {
+          onContextMenu({ clientX: event.clientX, clientY: event.clientY }, app)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault()
+            event.stopPropagation()
+            const rect = event.currentTarget.getBoundingClientRect()
+            onContextMenu(
+              { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+              app,
+            )
+          }
+        }}
+        onPointerDown={(event) => {
           clearLongPressReset()
-          longPressResetTimerRef.current = window.setTimeout(() => {
-            longPressResetTimerRef.current = null
-            longPressFiredRef.current = false
-          }, 0)
-        }
-      }}
-      onPointerCancel={() => {
-        clearLongPress()
-        clearLongPressReset()
-        longPressFiredRef.current = false
-      }}
-    >
-      <span className="dsh-lp-squircle-wrap">
-        {isMergeTarget && (
-          <>
-            <span className="dsh-lp-merge-ring" aria-hidden="true" />
-            {mergeHintLabel && (
-              <span className="dsh-lp-merge-badge" aria-hidden="true">
-                {mergeHintLabel}
-              </span>
-            )}
-          </>
-        )}
-        <AppIconVisual
-          app={app}
-          overrides={overrides}
-          renderFactorySlot={renderFactorySlot}
-          variant="full"
-          compact={compact}
-        />
-      </span>
-      <span className="dsh-lp-tile-label">{displayTitle}</span>
-    </button>
+          longPressFiredRef.current = false
+          onPointerDown?.(event)
+          if (editMode || event.pointerType === 'mouse') return
+          clearLongPress()
+          const rect = event.currentTarget.getBoundingClientRect()
+          pressOriginRef.current = {
+            x: event.clientX,
+            y: event.clientY,
+            pointerId: event.pointerId,
+          }
+          longPressTimerRef.current = window.setTimeout(() => {
+            longPressTimerRef.current = null
+            if (!pressOriginRef.current) return
+            longPressFiredRef.current = true
+            onContextMenu(
+              { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+              app,
+            )
+          }, 500)
+        }}
+        onPointerMove={(event) => {
+          const origin = pressOriginRef.current
+          if (!origin || origin.pointerId !== event.pointerId) return
+          if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
+            clearLongPress()
+          }
+        }}
+        onPointerUp={() => {
+          if (longPressTimerRef.current !== null) {
+            window.clearTimeout(longPressTimerRef.current)
+            longPressTimerRef.current = null
+          }
+          pressOriginRef.current = null
+          if (longPressFiredRef.current) {
+            clearLongPressReset()
+            longPressResetTimerRef.current = window.setTimeout(() => {
+              longPressResetTimerRef.current = null
+              longPressFiredRef.current = false
+            }, 0)
+          }
+        }}
+        onPointerCancel={() => {
+          clearLongPress()
+          clearLongPressReset()
+          longPressFiredRef.current = false
+        }}
+      >
+        <span className="dsh-lp-squircle-wrap">
+          {isMergeTarget && (
+            <>
+              <span className="dsh-lp-merge-ring" aria-hidden="true" />
+              {mergeHintLabel && (
+                <span className="dsh-lp-merge-badge" aria-hidden="true">
+                  {mergeHintLabel}
+                </span>
+              )}
+            </>
+          )}
+          <AppIconVisual
+            app={app}
+            overrides={overrides}
+            renderFactorySlot={renderFactorySlot}
+            variant="full"
+            compact={compact}
+          />
+        </span>
+        <span className="dsh-lp-tile-label">{displayTitle}</span>
+      </button>
+
+      {editMode && onQuickRemove && (
+        <button
+          type="button"
+          className="dsh-lp-jiggle-remove-btn"
+          data-no-drag="true"
+          aria-label={removeAriaLabel ?? displayTitle}
+          title={removeAriaLabel ?? displayTitle}
+          onPointerDown={(event) => {
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onQuickRemove(app)
+          }}
+        >
+          <span className="dsh-lp-jiggle-remove-minus" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   )
 }

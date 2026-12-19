@@ -32,6 +32,7 @@ import {
   pruneEmptyTrailingPages,
 } from '../../shared/grid-layout.ts'
 import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
+import { GHOST_SETTLE_DURATION_MS, prefersReducedMotion } from './motion-state.ts'
 
 const DRAG_THRESHOLD_PX = 6
 const MERGE_HOVER_MS = 350
@@ -72,6 +73,17 @@ export interface ActiveDesktopDrag {
   readonly hasTempTrailingPage: boolean
 }
 
+export interface SettlingDesktopGhost {
+  readonly item: DesktopItem
+  readonly ghostWidth: number
+  readonly ghostHeight: number
+  readonly fromX: number
+  readonly fromY: number
+  readonly toX: number
+  readonly toY: number
+  readonly settling: boolean
+}
+
 export interface StartExtractedAppDragArgs {
   readonly pointerId: number
   readonly appId: string
@@ -79,6 +91,8 @@ export interface StartExtractedAppDragArgs {
   readonly originPageIndex: number
   readonly clientX: number
   readonly clientY: number
+  readonly offsetX?: number
+  readonly offsetY?: number
   readonly ghostWidth?: number
   readonly ghostHeight?: number
 }
@@ -100,6 +114,7 @@ export interface UseDesktopDragOptions {
 
 export interface UseDesktopDragResult {
   readonly activeDrag: ActiveDesktopDrag | null
+  readonly settlingGhost: SettlingDesktopGhost | null
   readonly displayLayout: DesktopLayoutV1
   readonly ghostRef: React.RefObject<HTMLDivElement | null>
   readonly onItemPointerDown: (
@@ -291,6 +306,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
   const ghostRef = useRef<HTMLDivElement | null>(null)
   const [activeDrag, setActiveDrag] = useState<ActiveDesktopDrag | null>(null)
+  const [settlingGhost, setSettlingGhost] = useState<SettlingDesktopGhost | null>(null)
   const [previewLayout, setPreviewLayout] = useState<DesktopLayoutV1 | null>(null)
 
   const pendingRef = useRef<PendingDragState | null>(null)
@@ -306,8 +322,22 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   const edgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const edgeDirectionRef = useRef<'left' | 'right' | null>(null)
   const rafRef = useRef<number | null>(null)
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settleRafRef = useRef<number | null>(null)
   const ghostCoordsRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+
+  const clearSettle = useCallback((): void => {
+    if (settleTimerRef.current !== null) {
+      clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    if (settleRafRef.current !== null) {
+      cancelAnimationFrame(settleRafRef.current)
+      settleRafRef.current = null
+    }
+    setSettlingGhost(null)
+  }, [])
 
   const clearTimers = useCallback((): void => {
     if (mergeTimerRef.current !== null) {
@@ -372,6 +402,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     (restorePage: boolean): void => {
       activeCleanupRef.current?.()
       clearTimers()
+      clearSettle()
       const current = activeRef.current
       pendingRef.current = null
       activeRef.current = null
@@ -389,7 +420,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         optionsRef.current.onPageChange(safeIdx)
       }
     },
-    [clearTimers, clickSuppression],
+    [clearSettle, clearTimers, clickSuppression],
   )
 
   const cancelDrag = useCallback((): void => {
@@ -873,17 +904,69 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
     const pruned = pruneEmptyTrailingPages(committed)
     const clampedPage = Math.max(0, Math.min(active.canonicalPageIndex, pruned.pages.length - 1))
+    const wasMerged =
+      active.armedMerge !== null && mergeTargetStillOnPage && active.item.kind === 'app'
+    const fromX = lastPointerRef.current.x - active.offsetX
+    const fromY = lastPointerRef.current.y - active.offsetY
+    const settledItem = active.item
+    const settledWidth = active.ghostWidth
+    const settledHeight = active.ghostHeight
+    const targetDisplayPage = active.currentPageIndex
 
     activeRef.current = null
     previewRef.current = null
     setActiveDrag(null)
     setPreviewLayout(null)
     optionsRef.current.onCommitLayout(pruned, clampedPage)
+
+    if (!wasMerged && !prefersReducedMotion()) {
+      clearSettle()
+      setSettlingGhost({
+        item: settledItem,
+        ghostWidth: settledWidth,
+        ghostHeight: settledHeight,
+        fromX,
+        fromY,
+        toX: fromX,
+        toY: fromY,
+        settling: false,
+      })
+      settleRafRef.current = requestAnimationFrame(() => {
+        settleRafRef.current = null
+        const gridEl = optionsRef.current.getActiveGridElement(targetDisplayPage)
+        const escapedId = CSS.escape(settledItem.itemId)
+        const landedNode =
+          gridEl?.querySelector<HTMLElement>(`[data-lp-item-id="${escapedId}"]`) ??
+          document.querySelector<HTMLElement>(`[data-lp-item-id="${escapedId}"]`)
+        const rect = landedNode?.getBoundingClientRect()
+        if (!rect || rect.width <= 0 || rect.height <= 0) {
+          setSettlingGhost(null)
+          return
+        }
+        const targetX = rect.left
+        const targetY = rect.top
+        setSettlingGhost((prev) =>
+          prev && prev.item.itemId === settledItem.itemId
+            ? {
+                ...prev,
+                toX: targetX,
+                toY: targetY,
+                settling: true,
+              }
+            : prev,
+        )
+        settleTimerRef.current = setTimeout(() => {
+          settleTimerRef.current = null
+          setSettlingGhost(null)
+        }, GHOST_SETTLE_DURATION_MS + 20)
+      })
+    }
+
     // No-op when the drag never armed suppression; otherwise disarms in the
     // next macrotask unless the trailing click consumes it first.
     scheduleSuppressClickExpiry()
     return true
-  }, [clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry])
+  }, [clearSettle, clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry])
 
   // Attach global pointer/key listeners whenever a pending or active drag exists.
   const bindWindowListeners = useCallback((): (() => void) => {
@@ -941,9 +1024,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     return () => {
       activeCleanupRef.current?.()
       clearTimers()
+      clearSettle()
       clickSuppression.reset()
     }
-  }, [clearTimers, clickSuppression])
+  }, [clearSettle, clearTimers, clickSuppression])
 
   const onItemPointerDown = useCallback(
     (
@@ -956,6 +1040,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       if (activeRef.current || pendingRef.current) return
       if (item.kind === 'widget' && isInteractiveWidgetControl(event.target)) return
 
+      clearSettle()
       resetClickSuppression()
       const rect = event.currentTarget.getBoundingClientRect()
       pendingRef.current = {
@@ -971,18 +1056,21 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       }
       bindWindowListeners()
     },
-    [bindWindowListeners, resetClickSuppression],
+    [bindWindowListeners, clearSettle, resetClickSuppression],
   )
 
   const startExtractedAppDrag = useCallback(
     (args: StartExtractedAppDragArgs): void => {
       // Do NOT guard on `optionsRef.current.disabled` here: FolderModal invokes this
       // in the same event tick as `onClose()`, before React commits `openFolderState = null`.
+      clearSettle()
       resetClickSuppression()
       lastPointerRef.current = { x: args.clientX, y: args.clientY }
       baseLayoutRef.current = optionsRef.current.layout
       const ghostWidth = args.ghostWidth ?? 96
       const ghostHeight = args.ghostHeight ?? 100
+      const offsetX = args.offsetX ?? ghostWidth / 2
+      const offsetY = args.offsetY ?? ghostHeight / 2
       const item: DesktopItem = {
         kind: 'app',
         itemId: args.appId,
@@ -1027,8 +1115,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         targetRow: canonicalTarget.row,
         pointerX: args.clientX,
         pointerY: args.clientY,
-        offsetX: ghostWidth / 2,
-        offsetY: ghostHeight / 2,
+        offsetX,
+        offsetY,
         ghostWidth,
         ghostHeight,
         mergeCandidate: null,
@@ -1044,11 +1132,19 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       refreshPreview(started)
       bindWindowListeners()
     },
-    [bindWindowListeners, markSuppressClick, refreshPreview, resetClickSuppression, scheduleGhostTransform],
+    [
+      bindWindowListeners,
+      clearSettle,
+      markSuppressClick,
+      refreshPreview,
+      resetClickSuppression,
+      scheduleGhostTransform,
+    ],
   )
 
   return {
     activeDrag,
+    settlingGhost,
     displayLayout: previewLayout ?? options.layout,
     ghostRef,
     onItemPointerDown,

@@ -50,6 +50,16 @@ import {
 import { DesktopGrid, type RenderWidgetItemArgs } from './DesktopGrid.tsx'
 import { FolderModal } from './FolderModal.tsx'
 import { IconCustomizeDialog } from './IconCustomizeDialog.tsx'
+import {
+  BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
+  BLANK_LONG_PRESS_MS,
+  FLIP_EASING,
+  GHOST_SETTLE_DURATION_MS,
+  isBlankDesktopTarget,
+  resolveWidgetGhostSummary,
+  shouldActivateAppInMode,
+  type Point2D,
+} from './motion-state.ts'
 import { useDesktopDrag } from './useDesktopDrag.ts'
 
 export type { RenderWidgetItemArgs } from './DesktopGrid.tsx'
@@ -61,6 +71,8 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
   readonly pluginManagerBridge?: PluginManagerBridge
   /** Optional widget card renderer provided by `ui-ecosys`. */
   readonly renderWidgetItem?: (args: RenderWidgetItemArgs) => React.ReactNode
+  /** Resolve localized widget display title for drag ghosts and accessibility labels. */
+  readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
   /** Optional bottom iOS Spotlight pill + native DSH composer slot. */
   readonly renderSpotlight?: (args: {
     readonly colorScheme: 'light' | 'dark'
@@ -159,6 +171,21 @@ function ToolbarManageIcon(): React.ReactElement {
   )
 }
 
+function ToolbarEditIcon(): React.ReactElement {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M13.5 3.75a1.85 1.85 0 0 1 2.62 2.62L8.4 14.1l-3.65.9.9-3.65 7.85-7.6Z"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M11.8 5.45 14.42 8.07" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function ToolbarSettingsIcon(): React.ReactElement {
   return (
     <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -182,6 +209,7 @@ export function MyDesktopView({
   usePanelInfo,
   renderFactorySlot,
   renderWidgetItem,
+  resolveWidgetTitle,
   renderSpotlight,
   renderWidgetGallery,
   renderSettingsDrawer,
@@ -240,9 +268,11 @@ export function MyDesktopView({
     [onOpenManager],
   )
 
+  const [editMode, setEditMode] = useState(false)
   const [openFolderState, setOpenFolderState] = useState<{
     readonly folderId: string
     readonly autoFocusRename: boolean
+    readonly originPoint: Point2D | null
   } | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const closeContextMenu = useCallback(() => {
@@ -257,6 +287,10 @@ export function MyDesktopView({
   const stageRef = useRef<HTMLDivElement | null>(null)
   const gridRefs = useRef<Map<number, HTMLDivElement | null>>(new Map())
   const lastWheelFlipRef = useRef(0)
+  const blankPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const blankPressOriginRef = useRef<{ readonly x: number; readonly y: number; readonly pointerId: number } | null>(null)
+  const suppressBlankClickRef = useRef(false)
+  const suppressBlankResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const canonicalRows = getCanonicalGridRows(state.maxColumns)
   const [gridDims, setGridDims] = useState<GridDimensions>({
@@ -438,7 +472,25 @@ export function MyDesktopView({
   const activeCanonicalPageIndex =
     projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
 
-  // Keyboard pagination (Left/Right) & Spotlight quick-open (`/` or `⌘K`) when desktop is active.
+  const clearBlankLongPress = useCallback((): void => {
+    if (blankPressTimerRef.current !== null) {
+      clearTimeout(blankPressTimerRef.current)
+      blankPressTimerRef.current = null
+    }
+    blankPressOriginRef.current = null
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      clearBlankLongPress()
+      if (suppressBlankResetTimerRef.current !== null) {
+        clearTimeout(suppressBlankResetTimerRef.current)
+        suppressBlankResetTimerRef.current = null
+      }
+    }
+  }, [clearBlankLongPress])
+
+  // Keyboard pagination (Left/Right), Edit Mode exit (`Esc`), & Spotlight quick-open (`/` or `⌘K`).
   useEffect(() => {
     if (!isDesktopActive || overlayActive || contextMenu !== null || drag.activeDrag !== null) {
       return
@@ -446,6 +498,11 @@ export function MyDesktopView({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing) return
       if (isEditableElement(document.activeElement)) return
+      if (event.key === 'Escape' && editMode) {
+        event.preventDefault()
+        setEditMode(false)
+        return
+      }
       const isSlash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
       const isCmdK =
         (event.key === 'k' || event.key === 'K') &&
@@ -454,6 +511,7 @@ export function MyDesktopView({
         !event.shiftKey
       if (renderSpotlight && (isSlash || isCmdK)) {
         event.preventDefault()
+        setEditMode(false)
         setSpotlightExpanded(true)
         return
       }
@@ -475,6 +533,7 @@ export function MyDesktopView({
     overlayActive,
     contextMenu,
     drag.activeDrag,
+    editMode,
     renderSpotlight,
     safePageIndex,
     pageCount,
@@ -521,17 +580,34 @@ export function MyDesktopView({
 
   const handleActivateApp = useCallback(
     (app: DiscoveredApp): void => {
-      if (drag.shouldSuppressClick()) return
+      if (!shouldActivateAppInMode(editMode, drag.shouldSuppressClick())) return
       openAppTarget(app)
     },
-    [drag, openAppTarget],
+    [drag, editMode, openAppTarget],
+  )
+
+  const handleQuickHideApp = useCallback(
+    (app: DiscoveredApp): void => {
+      const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
+      store.hideApp(
+        app.itemId,
+        t('toast.undo'),
+        t('toast.appHidden', { name: displayTitle }),
+        { defaultVisible: app.defaultVisible },
+      )
+    },
+    [state.iconOverrides, store, t],
   )
 
   const handleOpenFolder = useCallback(
-    (folder: FolderDesktopItem): void => {
+    (folder: FolderDesktopItem, originPoint?: Point2D): void => {
       if (drag.shouldSuppressClick()) return
       setContextMenu(null)
-      setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false })
+      setOpenFolderState({
+        folderId: folder.itemId,
+        autoFocusRename: false,
+        originPoint: originPoint ?? null,
+      })
     },
     [drag],
   )
@@ -750,7 +826,11 @@ export function MyDesktopView({
           id: 'open-folder',
           label: t('menu.openFolder'),
           onSelect: () => {
-            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: false })
+            setOpenFolderState({
+              folderId: folder.itemId,
+              autoFocusRename: false,
+              originPoint: { x: point.clientX, y: point.clientY },
+            })
           },
         },
         {
@@ -758,7 +838,11 @@ export function MyDesktopView({
           id: 'rename-folder',
           label: t('menu.renameFolder'),
           onSelect: () => {
-            setOpenFolderState({ folderId: folder.itemId, autoFocusRename: true })
+            setOpenFolderState({
+              folderId: folder.itemId,
+              autoFocusRename: true,
+              originPoint: { x: point.clientX, y: point.clientY },
+            })
           },
         },
       ]
@@ -927,6 +1011,7 @@ export function MyDesktopView({
     setGalleryOpen(false)
     setSettingsOpen(false)
     setSpotlightExpanded(false)
+    setEditMode(false)
     setManagerOpen(next)
   }
 
@@ -935,23 +1020,91 @@ export function MyDesktopView({
     setGalleryOpen(false)
     setManagerOpen(false)
     setSpotlightExpanded(false)
+    setEditMode(false)
     setSettingsOpen(next)
   }
 
-  const renderDragGhost = (): React.ReactElement | null => {
-    const active = drag.activeDrag
-    if (!active || typeof document === 'undefined') return null
+  const toggleEditMode = (): void => {
+    setGalleryOpen(false)
+    setManagerOpen(false)
+    setSettingsOpen(false)
+    setSpotlightExpanded(false)
+    setContextMenu(null)
+    setEditMode((prev) => !prev)
+  }
 
-    const initialX = active.pointerX - active.offsetX
-    const initialY = active.pointerY - active.offsetY
+  const handleStagePointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>): void => {
+      clearBlankLongPress()
+      if (overlayActive || editMode || event.button !== 0) return
+      if (!isBlankDesktopTarget(event.target)) return
+      blankPressOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerId: event.pointerId,
+      }
+      blankPressTimerRef.current = setTimeout(() => {
+        blankPressTimerRef.current = null
+        if (!blankPressOriginRef.current) return
+        blankPressOriginRef.current = null
+        suppressBlankClickRef.current = true
+        setEditMode(true)
+      }, BLANK_LONG_PRESS_MS)
+    },
+    [clearBlankLongPress, editMode, overlayActive],
+  )
 
-    let inner: React.ReactNode = null
-    if (active.item.kind === 'app') {
-      const app = appsById.get(active.item.itemId)
+  const handleStagePointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>): void => {
+      const origin = blankPressOriginRef.current
+      if (!origin || origin.pointerId !== event.pointerId) return
+      if (
+        Math.hypot(event.clientX - origin.x, event.clientY - origin.y) >
+        BLANK_LONG_PRESS_MOVE_TOLERANCE_PX
+      ) {
+        clearBlankLongPress()
+      }
+    },
+    [clearBlankLongPress],
+  )
+
+  const handleStagePointerEnd = useCallback((): void => {
+    clearBlankLongPress()
+    if (suppressBlankClickRef.current) {
+      if (suppressBlankResetTimerRef.current !== null) {
+        clearTimeout(suppressBlankResetTimerRef.current)
+      }
+      suppressBlankResetTimerRef.current = setTimeout(() => {
+        suppressBlankResetTimerRef.current = null
+        suppressBlankClickRef.current = false
+      }, 0)
+    }
+  }, [clearBlankLongPress])
+
+  const handleStageClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>): void => {
+      if (!editMode || overlayActive || drag.activeDrag !== null) return
+      if (!isBlankDesktopTarget(event.target)) return
+      if (suppressBlankClickRef.current) {
+        suppressBlankClickRef.current = false
+        return
+      }
+      setEditMode(false)
+    },
+    [drag.activeDrag, editMode, overlayActive],
+  )
+
+  const renderGhostInner = (
+    item: NonNullable<typeof drag.activeDrag>['item'],
+    ghostWidth: number,
+    ghostHeight: number,
+  ): React.ReactNode => {
+    if (item.kind === 'app') {
+      const app = appsById.get(item.itemId)
       if (!app) return null
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
-      inner = (
-        <div className="dsh-lp-tile" style={{ width: active.ghostWidth }}>
+      return (
+        <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
           <AppIconVisual
             app={app}
             overrides={state.iconOverrides}
@@ -962,14 +1115,14 @@ export function MyDesktopView({
           <span className="dsh-lp-tile-label">{displayTitle}</span>
         </div>
       )
-    } else if (active.item.kind === 'folder') {
-      const folder = active.item
-      const previewApps = folder.children
+    }
+    if (item.kind === 'folder') {
+      const previewApps = item.children
         .map((cid) => appsById.get(cid))
         .filter((a): a is DiscoveredApp => a !== undefined)
         .slice(0, 4)
-      inner = (
-        <div className="dsh-lp-tile" style={{ width: active.ghostWidth }}>
+      return (
+        <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
           <span className="dsh-lp-folder-squircle">
             {previewApps.map((childApp) => (
               <AppIconVisual
@@ -981,41 +1134,85 @@ export function MyDesktopView({
               />
             ))}
           </span>
-          <span className="dsh-lp-tile-label">{folder.title}</span>
-        </div>
-      )
-    } else {
-      inner = (
-        <div
-          className="dsh-lp-widget-surface"
-          style={{
-            width: Math.min(active.ghostWidth, 340),
-            height: Math.min(active.ghostHeight, 220),
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: 0.92,
-          }}
-        >
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{active.item.widgetId}</span>
+          <span className="dsh-lp-tile-label">{item.title}</span>
         </div>
       )
     }
-
-    return createPortal(
+    const summary = resolveWidgetGhostSummary(
+      item.widgetId,
+      item.size,
+      resolveWidgetTitle?.(item.widgetId),
+    )
+    return (
       <div
-        ref={drag.ghostRef}
-        className="dsh-lp-drag-ghost"
-        data-color-scheme={colorScheme}
-        data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
+        className="dsh-lp-widget-drag-ghost"
         style={{
-          transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
+          width: Math.max(164, Math.min(ghostWidth, 340)),
+          height: Math.max(112, Math.min(ghostHeight, 224)),
         }}
       >
-        {inner}
-      </div>,
-      document.body,
+        <div className="dsh-lp-widget-drag-ghost-head">
+          <span className="dsh-lp-widget-drag-ghost-dot" aria-hidden="true" />
+          <span className="dsh-lp-widget-drag-ghost-title">{summary.title}</span>
+          <span className="dsh-lp-widget-drag-ghost-badge">{summary.sizeLabel}</span>
+        </div>
+        <div className="dsh-lp-widget-drag-ghost-preview" aria-hidden="true">
+          <span className="dsh-lp-widget-drag-ghost-bar is-wide" />
+          <span className="dsh-lp-widget-drag-ghost-bar is-mid" />
+          {summary.rows >= 2 && <span className="dsh-lp-widget-drag-ghost-bar is-short" />}
+        </div>
+      </div>
     )
+  }
+
+  const renderDragGhost = (): React.ReactElement | null => {
+    if (typeof document === 'undefined') return null
+    const active = drag.activeDrag
+    if (active) {
+      const inner = renderGhostInner(active.item, active.ghostWidth, active.ghostHeight)
+      if (!inner) return null
+      const initialX = active.pointerX - active.offsetX
+      const initialY = active.pointerY - active.offsetY
+      return createPortal(
+        <div
+          ref={drag.ghostRef}
+          className="dsh-lp-drag-ghost"
+          data-color-scheme={colorScheme}
+          data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
+          style={{
+            transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
+          }}
+        >
+          {inner}
+        </div>,
+        document.body,
+      )
+    }
+
+    const settling = drag.settlingGhost
+    if (settling) {
+      const inner = renderGhostInner(settling.item, settling.ghostWidth, settling.ghostHeight)
+      if (!inner) return null
+      return createPortal(
+        <div
+          className="dsh-lp-drag-ghost is-settling"
+          data-color-scheme={colorScheme}
+          style={{
+            transform: settling.settling
+              ? `translate3d(${settling.toX}px, ${settling.toY}px, 0) scale(1)`
+              : `translate3d(${settling.fromX}px, ${settling.fromY}px, 0) scale(1.06)`,
+            transition: settling.settling
+              ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
+              : 'none',
+          }}
+        >
+          {inner}
+        </div>,
+        document.body,
+      )
+    }
+
+    return null
   }
 
   const canShowRightEdgeZone = ((): boolean => {
@@ -1072,37 +1269,66 @@ export function MyDesktopView({
 
       {/* Top safe-area minimal glass toolbar */}
       <header className="dsh-lp-header">
-        <div className="dsh-lp-toolbar" role="toolbar" aria-label={t('desktop.toolbarAria')}>
-          <button
-            type="button"
-            className="dsh-lp-toolbar-btn"
-            aria-label={t('desktop.toolbar.addWidget')}
-            aria-expanded={galleryOpen}
-            title={t('desktop.toolbar.addWidget')}
-            onClick={toggleGallery}
-          >
-            <ToolbarPlusIcon />
-          </button>
-          <button
-            type="button"
-            className="dsh-lp-toolbar-btn"
-            aria-label={t('desktop.toolbar.manage')}
-            aria-expanded={managerOpen}
-            title={t('desktop.toolbar.manage')}
-            onClick={toggleManager}
-          >
-            <ToolbarManageIcon />
-          </button>
-          <button
-            type="button"
-            className="dsh-lp-toolbar-btn"
-            aria-label={t('desktop.toolbar.settings')}
-            aria-expanded={settingsOpen}
-            title={t('desktop.toolbar.settings')}
-            onClick={toggleSettings}
-          >
-            <ToolbarSettingsIcon />
-          </button>
+        <div
+          className="dsh-lp-toolbar"
+          data-edit-mode={editMode ? 'true' : undefined}
+          role="toolbar"
+          aria-label={t('desktop.toolbarAria')}
+        >
+          {editMode ? (
+            <button
+              type="button"
+              className="dsh-lp-toolbar-done-btn"
+              onClick={() => {
+                setEditMode(false)
+              }}
+            >
+              {t('desktop.toolbar.done')}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="dsh-lp-toolbar-btn"
+                aria-label={t('desktop.toolbar.edit')}
+                aria-pressed={editMode}
+                title={t('desktop.toolbar.edit')}
+                onClick={toggleEditMode}
+              >
+                <ToolbarEditIcon />
+              </button>
+              <button
+                type="button"
+                className="dsh-lp-toolbar-btn"
+                aria-label={t('desktop.toolbar.addWidget')}
+                aria-expanded={galleryOpen}
+                title={t('desktop.toolbar.addWidget')}
+                onClick={toggleGallery}
+              >
+                <ToolbarPlusIcon />
+              </button>
+              <button
+                type="button"
+                className="dsh-lp-toolbar-btn"
+                aria-label={t('desktop.toolbar.manage')}
+                aria-expanded={managerOpen}
+                title={t('desktop.toolbar.manage')}
+                onClick={toggleManager}
+              >
+                <ToolbarManageIcon />
+              </button>
+              <button
+                type="button"
+                className="dsh-lp-toolbar-btn"
+                aria-label={t('desktop.toolbar.settings')}
+                aria-expanded={settingsOpen}
+                title={t('desktop.toolbar.settings')}
+                onClick={toggleSettings}
+              >
+                <ToolbarSettingsIcon />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -1132,6 +1358,12 @@ export function MyDesktopView({
         ref={stageRef}
         className="dsh-lp-stage"
         data-dimmed={spotlightExpanded ? 'true' : undefined}
+        data-edit-mode={editMode ? 'true' : undefined}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={handleStagePointerEnd}
+        onPointerCancel={handleStagePointerEnd}
+        onClick={handleStageClick}
       >
         {/* 48px Left/Right edge-drag flip zones */}
         {drag.activeDrag && safePageIndex > 0 && (
@@ -1212,12 +1444,16 @@ export function MyDesktopView({
                       appsById={appsById}
                       overrides={state.iconOverrides}
                       activeDrag={drag.activeDrag}
+                      settlingItemId={drag.settlingGhost?.item.itemId ?? null}
+                      editMode={editMode}
                       t={t}
                       renderFactorySlot={renderFactorySlot}
                       renderWidgetItem={renderWidgetItem}
+                      resolveWidgetTitle={resolveWidgetTitle}
                       setGridElementRef={setGridElementRef}
                       onActivateApp={handleActivateApp}
                       onOpenFolder={handleOpenFolder}
+                      onQuickHideApp={handleQuickHideApp}
                       onAppContextMenu={openAppContextMenu}
                       onFolderContextMenu={openFolderContextMenu}
                       onItemPointerDown={drag.onItemPointerDown}
@@ -1288,7 +1524,9 @@ export function MyDesktopView({
       <FolderModal
         folder={openFolderLocated?.folder ?? null}
         folderPageIndex={safePageIndex}
+        originPoint={openFolderState?.originPoint ?? null}
         autoFocusRename={openFolderState?.autoFocusRename ?? false}
+        editMode={editMode}
         appsById={appsById}
         overrides={state.iconOverrides}
         colorScheme={colorScheme}
@@ -1304,6 +1542,7 @@ export function MyDesktopView({
           store.updateLayout((cur) => reorderFolderChildren(cur, folderId, fromIdx, toIdx))
         }}
         onActivateApp={openAppTarget}
+        onQuickHideApp={handleQuickHideApp}
         onAppContextMenu={(event, app, folderId) => {
           openAppContextMenu(event, app, folderId)
         }}

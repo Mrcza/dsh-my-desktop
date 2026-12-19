@@ -39,11 +39,6 @@
   border-color: var(--lp-glass-border-strong);
 }
 
-.dsh-lp-widget-card.is-dragging {
-  opacity: 0.36;
-  transform: scale(0.98);
-}
-
 .dsh-lp-widget-card button,
 .dsh-lp-widget-card a,
 .dsh-lp-widget-card input,

@@ -1,10 +1,14 @@
 /**
  * Single desktop page 2D CSS Grid rendered from a viewport-bounded
  * `ProjectedLayoutPage` (or `projectPageForColumns` fallback) so responsive
- * narrow/short layouts never overwrite canonical 5×4 coordinates.
+ * narrow/short layouts never overwrite canonical coordinates.
+ *
+ * Includes lightweight FLIP spring reflow animation so surrounding icons and
+ * widgets glide smoothly into new positions during drag reorder and edit-mode
+ * compaction instead of snapping abruptly.
  */
 import type React from 'react'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type {
   DesktopItem,
   DesktopPage,
@@ -16,10 +20,19 @@ import type {
   WidgetSize,
 } from '../../shared/types.ts'
 import { projectPageForColumns } from '../../shared/grid-layout.ts'
+import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { AppIconTile } from './AppIconTile.tsx'
 import { FolderTile } from './FolderTile.tsx'
+import {
+  FLIP_EASING,
+  FLIP_REFLOW_DURATION_MS,
+  computeFlipDeltas,
+  prefersReducedMotion,
+  resolveWidgetGhostSummary,
+  type Point2D,
+} from './motion-state.ts'
 import type { ActiveDesktopDrag } from './useDesktopDrag.ts'
 
 export interface RenderWidgetItemArgs {
@@ -43,12 +56,16 @@ export interface DesktopGridProps {
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides: IconOverridesMap
   readonly activeDrag: ActiveDesktopDrag | null
+  readonly settlingItemId?: string | null
+  readonly editMode?: boolean
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly renderWidgetItem?: (args: RenderWidgetItemArgs) => React.ReactNode
+  readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
   readonly setGridElementRef: (pageIndex: number, el: HTMLDivElement | null) => void
   readonly onActivateApp: (app: DiscoveredApp) => void
-  readonly onOpenFolder: (folder: FolderDesktopItem) => void
+  readonly onOpenFolder: (folder: FolderDesktopItem, originPoint?: Point2D) => void
+  readonly onQuickHideApp?: (app: DiscoveredApp) => void
   readonly onAppContextMenu: (
     point: { readonly clientX: number; readonly clientY: number },
     app: DiscoveredApp,
@@ -79,12 +96,16 @@ export function DesktopGrid({
   appsById,
   overrides,
   activeDrag,
+  settlingItemId = null,
+  editMode = false,
   t,
   renderFactorySlot,
   renderWidgetItem,
+  resolveWidgetTitle,
   setGridElementRef,
   onActivateApp,
   onOpenFolder,
+  onQuickHideApp,
   onAppContextMenu,
   onFolderContextMenu,
   onItemPointerDown,
@@ -97,23 +118,133 @@ export function DesktopGrid({
   )
   const compact = cols <= 3
 
+  const gridNodeRef = useRef<HTMLDivElement | null>(null)
+  const cellNodesRef = useRef<Map<string, HTMLDivElement>>(new Map())
+  const prevRectsRef = useRef<Map<string, { readonly left: number; readonly top: number }>>(new Map())
+  const prevContextRef = useRef<{ readonly pageIndex: number; readonly cols: number; readonly rows: number }>({
+    pageIndex,
+    cols: projected.cols,
+    rows: projected.rows,
+  })
+  const flipCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+  const flipRafRef = useRef<number | null>(null)
+
+  const layoutSignature = useMemo(
+    () =>
+      projected.items
+        .map((p) => `${p.item.itemId}:${p.col},${p.row},${p.colSpan}x${p.rowSpan}`)
+        .join('|'),
+    [projected.items],
+  )
+
+  const draggedItemId = activeDrag?.item.itemId ?? null
+
+  useLayoutEffect(() => {
+    const nextRects = new Map<string, { readonly left: number; readonly top: number }>()
+    for (const [id, el] of cellNodesRef.current) {
+      if (!el.isConnected) continue
+      const rect = el.getBoundingClientRect()
+      nextRects.set(id, { left: rect.left, top: rect.top })
+    }
+
+    const prevCtx = prevContextRef.current
+    const sameGridContext =
+      prevCtx.pageIndex === pageIndex &&
+      prevCtx.cols === projected.cols &&
+      prevCtx.rows === projected.rows
+
+    if (sameGridContext && prevRectsRef.current.size > 0 && !prefersReducedMotion()) {
+      const excludeIds = new Set<string>()
+      if (draggedItemId) excludeIds.add(draggedItemId)
+      if (settlingItemId) excludeIds.add(settlingItemId)
+
+      const deltas = computeFlipDeltas(prevRectsRef.current, nextRects, excludeIds)
+      if (deltas.size > 0) {
+        const animatedNodes: Array<{ readonly id: string; readonly el: HTMLDivElement }> = []
+        for (const [id, { dx, dy }] of deltas) {
+          const el = cellNodesRef.current.get(id)
+          if (!el || !el.isConnected) continue
+          const existingTimer = flipCleanupTimersRef.current.get(id)
+          if (existingTimer !== undefined) {
+            clearTimeout(existingTimer)
+            flipCleanupTimersRef.current.delete(id)
+          }
+          el.style.transition = 'none'
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
+          animatedNodes.push({ id, el })
+        }
+
+        if (animatedNodes.length > 0) {
+          // Force a single synchronous reflow so the browser commits the inverted transform.
+          void gridNodeRef.current?.offsetHeight
+          if (flipRafRef.current !== null) {
+            cancelAnimationFrame(flipRafRef.current)
+          }
+          flipRafRef.current = requestAnimationFrame(() => {
+            flipRafRef.current = null
+            for (const { id, el } of animatedNodes) {
+              if (!el.isConnected) continue
+              el.style.transition = `transform ${FLIP_REFLOW_DURATION_MS}ms ${FLIP_EASING}`
+              el.style.transform = ''
+              const timer = setTimeout(() => {
+                flipCleanupTimersRef.current.delete(id)
+                if (el.isConnected) {
+                  el.style.transition = ''
+                }
+              }, FLIP_REFLOW_DURATION_MS + 40)
+              flipCleanupTimersRef.current.set(id, timer)
+            }
+          })
+        }
+      }
+    }
+
+    prevRectsRef.current = nextRects
+    prevContextRef.current = {
+      pageIndex,
+      cols: projected.cols,
+      rows: projected.rows,
+    }
+  }, [layoutSignature, pageIndex, projected.cols, projected.rows, draggedItemId, settlingItemId])
+
+  useLayoutEffect(() => {
+    return () => {
+      if (flipRafRef.current !== null) {
+        cancelAnimationFrame(flipRafRef.current)
+        flipRafRef.current = null
+      }
+      for (const timer of flipCleanupTimersRef.current.values()) {
+        clearTimeout(timer)
+      }
+      flipCleanupTimersRef.current.clear()
+    }
+  }, [])
+
   const gridStyle = {
     '--dsh-lp-cols': projected.cols,
     '--dsh-lp-rows': projectedPage ? projected.rows : Math.max(rows, projected.rows),
   } as React.CSSProperties
 
+  const registerCellRef = (itemId: string) => (el: HTMLDivElement | null): void => {
+    if (el) cellNodesRef.current.set(itemId, el)
+    else cellNodesRef.current.delete(itemId)
+  }
+
   return (
     <div
       ref={(el) => {
+        gridNodeRef.current = el
         setGridElementRef(pageIndex, el)
       }}
       className="dsh-lp-grid"
       data-lp-page-index={pageIndex}
+      data-edit-mode={editMode ? 'true' : undefined}
       style={gridStyle}
     >
       {projected.items.map((placed) => {
         const { item, col, row, colSpan, rowSpan } = placed
         const isDraggedOrigin = activeDrag?.item.itemId === item.itemId
+        const isSettling = settlingItemId === item.itemId
         const isMergeTarget =
           activeDrag?.armedMerge?.targetId === item.itemId &&
           activeDrag.currentPageIndex === pageIndex
@@ -126,11 +257,15 @@ export function DesktopGrid({
         if (item.kind === 'app') {
           const app = appsById.get(item.itemId)
           if (!app) return null
+          const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
           return (
             <div
               key={item.itemId}
+              ref={registerCellRef(item.itemId)}
               className="dsh-lp-grid-cell"
               data-drag-origin={isDraggedOrigin ? 'true' : undefined}
+              data-drag-settling={isSettling ? 'true' : undefined}
+              data-edit-mode={editMode ? 'true' : undefined}
               style={cellStyle}
             >
               {isDraggedOrigin && <div className="dsh-lp-placeholder-outline" aria-hidden="true" />}
@@ -139,9 +274,12 @@ export function DesktopGrid({
                 overrides={overrides}
                 renderFactorySlot={renderFactorySlot}
                 compact={compact}
+                editMode={editMode}
+                removeAriaLabel={t('desktop.editMode.hideAppAria', { name: displayTitle })}
                 isMergeTarget={isMergeTarget}
                 mergeHintLabel={isMergeTarget ? t('folder.mergePreview') : undefined}
                 onActivate={onActivateApp}
+                onQuickRemove={onQuickHideApp}
                 onContextMenu={onAppContextMenu}
                 onPointerDown={(event) => {
                   onItemPointerDown(event, item, pageIndex)
@@ -155,8 +293,11 @@ export function DesktopGrid({
           return (
             <div
               key={item.itemId}
+              ref={registerCellRef(item.itemId)}
               className="dsh-lp-grid-cell"
               data-drag-origin={isDraggedOrigin ? 'true' : undefined}
+              data-drag-settling={isSettling ? 'true' : undefined}
+              data-edit-mode={editMode ? 'true' : undefined}
               style={cellStyle}
             >
               {isDraggedOrigin && <div className="dsh-lp-placeholder-outline" aria-hidden="true" />}
@@ -179,11 +320,19 @@ export function DesktopGrid({
         }
 
         // Widget item
+        const widgetSummary = resolveWidgetGhostSummary(
+          item.widgetId,
+          item.size,
+          resolveWidgetTitle?.(item.widgetId),
+        )
         return (
           <div
             key={item.itemId}
+            ref={registerCellRef(item.itemId)}
             className="dsh-lp-grid-cell dsh-lp-grid-cell-widget"
             data-drag-origin={isDraggedOrigin ? 'true' : undefined}
+            data-drag-settling={isSettling ? 'true' : undefined}
+            data-edit-mode={editMode ? 'true' : undefined}
             data-lp-item-id={item.itemId}
             data-lp-item-kind="widget"
             style={cellStyle}
@@ -192,21 +341,42 @@ export function DesktopGrid({
             }}
           >
             {isDraggedOrigin && <div className="dsh-lp-placeholder-outline" aria-hidden="true" />}
-            {renderWidgetItem ? (
-              renderWidgetItem({
-                item,
-                colSpan,
-                rowSpan,
-                colorScheme,
-                isDragging: isDraggedOrigin,
-                onResizeWidget,
-                onRemoveWidget,
-              })
-            ) : (
-              <div className="dsh-lp-widget-surface" style={{ padding: 14 }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{item.widgetId}</div>
-              </div>
-            )}
+            <div className="dsh-lp-widget-jiggle-wrap" data-edit-mode={editMode ? 'true' : undefined}>
+              {renderWidgetItem ? (
+                renderWidgetItem({
+                  item,
+                  colSpan,
+                  rowSpan,
+                  colorScheme,
+                  isDragging: isDraggedOrigin,
+                  onResizeWidget,
+                  onRemoveWidget,
+                })
+              ) : (
+                <div className="dsh-lp-widget-surface" style={{ padding: 14 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{widgetSummary.title}</div>
+                </div>
+              )}
+              {editMode && (
+                <button
+                  type="button"
+                  className="dsh-lp-jiggle-remove-btn is-widget"
+                  data-no-drag="true"
+                  aria-label={t('desktop.editMode.removeWidgetAria', { name: widgetSummary.title })}
+                  title={t('desktop.editMode.removeWidgetAria', { name: widgetSummary.title })}
+                  onPointerDown={(event) => {
+                    event.stopPropagation()
+                  }}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onRemoveWidget(item.itemId, widgetSummary.title)
+                  }}
+                >
+                  <span className="dsh-lp-jiggle-remove-minus" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
         )
       })}
