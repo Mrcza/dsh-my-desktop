@@ -209,6 +209,8 @@ test('icon-palette exposes 10 distinct gradients, deterministic FNV-1a mapping, 
 test('persistence round-trips full Host Config and warm cache cleanly', () => {
   const snapshot = {
     openOnStartup: true,
+    maxColumns: 8,
+    autoAlign: false,
     layout: {
       version: 1,
       pages: [
@@ -349,4 +351,48 @@ test('persistence recovers gracefully without throwing on corrupted, partial, or
   assert.deepEqual(mixedDisplaced, [
     { commandId: 'good.cmd', wasModified: false, previousBinding: { code: 'KeyB', modifiers: ['control', 'shift'] } },
   ])
+})
+
+test('persistence preserves 8x5 placements (cols 6-7 and row 4) losslessly across 8 <-> 6 mode switches', () => {
+  const wideLayout = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+          { kind: 'app', itemId: 'panel:col7', col: 7, row: 0 },
+          { kind: 'app', itemId: 'panel:row4', col: 3, row: 4 },
+          { kind: 'app', itemId: 'panel:corner8x5', col: 7, row: 4 },
+          {
+            kind: 'widget',
+            itemId: 'widget:my-desktop:clock:row4',
+            widgetId: 'my-desktop:clock',
+            size: '2x2',
+            col: 6,
+            row: 3,
+          },
+        ],
+      },
+    ],
+  }
+
+  const hostConfig6 = {
+    maxColumns: 6,
+    layoutJson: serializeLayoutJson(wideLayout),
+  }
+  const parsedUnder6 = parseHostConfig(hostConfig6)
+  assert.equal(parsedUnder6.maxColumns, 6)
+  assert.deepEqual(parsedUnder6.layout, wideLayout)
+
+  // Switching back to 8-col retains exact 8x5 coordinates without clamping
+  const parsedUnder8 = parseHostConfig({
+    maxColumns: 8,
+    layoutJson: serializeLayoutJson(parsedUnder6.layout),
+  })
+  assert.equal(parsedUnder8.maxColumns, 8)
+  assert.deepEqual(parsedUnder8.layout, wideLayout)
+
+  // Invalid maxColumns falls back to 6
+  assert.equal(parseHostConfig({ maxColumns: 99 }).maxColumns, 6)
 })

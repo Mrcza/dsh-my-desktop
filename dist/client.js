@@ -58,6 +58,7 @@ var CANONICAL_GRID_COLS = 6;
 var MAX_GRID_COLS = 8;
 var MAX_GRID_COLUMNS_OPTIONS = [6, 8];
 var CANONICAL_GRID_ROWS = 4;
+var MAX_GRID_ROWS = 5;
 var GRID_BREAKPOINTS = {
   ultraWide8MinWidth: 1340,
   ultraWide7MinWidth: 1240,
@@ -275,7 +276,7 @@ var ZH_DICTIONARY = {
   "manager.restoreApp": "\u6062\u590D\u5230\u684C\u9762",
   "manager.showOnDesktop": "\u663E\u793A\u5728\u684C\u9762",
   "manager.compactSectionTitle": "\u81EA\u52A8\u5BF9\u9F50\u684C\u9762",
-  "manager.compactSectionDesc": "\u4FDD\u7559\u6587\u4EF6\u5939\u4E0E\u5C0F\u7EC4\u4EF6\uFF0C\u6309\u5F53\u524D\u987A\u5E8F\u7D27\u51D1\u524D\u79FB\u5E76\u6D88\u9664\u7A7A\u6D1E\u3002",
+  "manager.compactSectionDesc": "\u5F00\u542F\u540E\u59CB\u7EC8\u4FDD\u6301\u7D27\u51D1\u6392\u5217\uFF0C\u4FDD\u7559\u6587\u4EF6\u5939\u4E0E\u5C0F\u7EC4\u4EF6\u5E76\u81EA\u52A8\u6D88\u9664\u7A7A\u6D1E\u3002",
   "manager.compactButton": "\u81EA\u52A8\u5BF9\u9F50",
   "manager.resetSectionTitle": "\u91CD\u7F6E\u684C\u9762\u5E03\u5C40",
   "manager.resetSectionDesc": "\u89E3\u6563\u6240\u6709\u6587\u4EF6\u5939\u3001\u6E05\u7A7A\u5DF2\u653E\u7F6E\u7684\u5C0F\u7EC4\u4EF6\uFF0C\u5E76\u6309\u9ED8\u8BA4\u987A\u5E8F\u91CD\u65B0\u6392\u5217\u53EF\u89C1\u5E94\u7528\u3002",
@@ -482,7 +483,7 @@ var EN_DICTIONARY = {
   "manager.restoreApp": "Restore",
   "manager.showOnDesktop": "Show on desktop",
   "manager.compactSectionTitle": "Auto-align desktop",
-  "manager.compactSectionDesc": "Keep folders and widgets intact while closing empty gaps in reading order.",
+  "manager.compactSectionDesc": "Keep folders and widgets intact and automatically close empty gaps whenever the desktop changes.",
   "manager.compactButton": "Auto-align",
   "manager.resetSectionTitle": "Reset desktop layout",
   "manager.resetSectionDesc": "Dissolves all folders, clears placed widgets, and restores visible apps to default order.",
@@ -1370,6 +1371,9 @@ function normalizeItemForPlacement(item, col, row) {
     row
   };
 }
+function getCanonicalGridRows(maxCols = CANONICAL_GRID_COLS) {
+  return maxCols >= 8 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS;
+}
 function getGridDimensions(width, height, maxCols = CANONICAL_GRID_COLS) {
   const ceiling = maxCols >= 8 ? 8 : CANONICAL_GRID_COLS;
   let cols;
@@ -1387,14 +1391,14 @@ function getGridDimensions(width, height, maxCols = CANONICAL_GRID_COLS) {
     cols = CANONICAL_GRID_COLS;
   }
   if (height === void 0 || !Number.isFinite(height) || height <= 0) {
-    return { cols, rows: CANONICAL_GRID_ROWS };
+    return { cols, rows: cols >= 7 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS };
   }
   const isCompact = cols <= 3;
   const isMedium = cols === 4;
   const verticalPadding = isCompact ? 22 : 24;
   const rowGap = isCompact ? 16 : isMedium || cols >= 7 ? 20 : 22;
   const minRowHeight = isCompact ? 100 : isMedium ? 108 : cols >= 8 ? 104 : cols === 7 ? 106 : 112;
-  const maxRows = cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5;
+  const maxRows = cols >= 7 ? MAX_GRID_ROWS : cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5;
   const availableHeight = Math.max(0, height - verticalPadding);
   const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap));
   const rows = clampInt(fittedRows, 2, maxRows);
@@ -3105,14 +3109,7 @@ function safeJsonParse(raw) {
     return void 0;
   }
 }
-function clampCoord(value, max) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
-  const floored = Math.floor(value);
-  if (floored < 0) return 0;
-  if (floored > max) return max;
-  return floored;
-}
-function sanitizeColCoord(value, fallbackMax, absoluteMax) {
+function sanitizeGridCoord(value, fallbackMax, absoluteMax) {
   if (typeof value !== "number" || !Number.isFinite(value)) return 0;
   const floored = Math.floor(value);
   if (floored < 0) return 0;
@@ -3132,7 +3129,7 @@ function dedupeNonEmptyStrings(value) {
   }
   return result;
 }
-function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols) {
+function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols, fallbackRows) {
   if (!isPlainRecord(raw)) return null;
   const kind = raw.kind;
   const itemId = typeof raw.itemId === "string" ? raw.itemId.trim() : "";
@@ -3144,8 +3141,8 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols) {
     const app = {
       kind: "app",
       itemId,
-      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
-      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1)
+      col: sanitizeGridCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
+      row: sanitizeGridCoord(raw.row, fallbackRows - 1, MAX_GRID_ROWS - 1)
     };
     return app;
   }
@@ -3164,8 +3161,8 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols) {
       kind: "folder",
       itemId,
       title,
-      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
-      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
+      col: sanitizeGridCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
+      row: sanitizeGridCoord(raw.row, fallbackRows - 1, MAX_GRID_ROWS - 1),
       children: rawChildren
     };
     return folder;
@@ -3174,15 +3171,15 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols) {
     const widgetId = typeof raw.widgetId === "string" ? raw.widgetId.trim() : "";
     if (widgetId.length === 0) return null;
     const size = normalizeWidgetSize(raw.size);
-    const span = getItemSpan({ kind: "widget", size }, MAX_GRID_COLS, CANONICAL_GRID_ROWS);
+    const span = getItemSpan({ kind: "widget", size }, MAX_GRID_COLS, MAX_GRID_ROWS);
     seenItemIds.add(itemId);
     const widget = {
       kind: "widget",
       itemId,
       widgetId,
       size,
-      col: sanitizeColCoord(raw.col, Math.max(0, fallbackCols - span.cols), MAX_GRID_COLS - span.cols),
-      row: clampCoord(raw.row, CANONICAL_GRID_ROWS - span.rows)
+      col: sanitizeGridCoord(raw.col, Math.max(0, fallbackCols - span.cols), MAX_GRID_COLS - span.cols),
+      row: sanitizeGridCoord(raw.row, Math.max(0, fallbackRows - span.rows), MAX_GRID_ROWS - span.rows)
     };
     return widget;
   }
@@ -3192,6 +3189,7 @@ function sanitizeLayoutValue(value, fallbackCols = CANONICAL_GRID_COLS) {
   if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
     return createEmptyLayout("page-1");
   }
+  const fallbackRows = getCanonicalGridRows(fallbackCols);
   const seenItemIds = /* @__PURE__ */ new Set();
   const seenAppIds = /* @__PURE__ */ new Set();
   const pages = [];
@@ -3203,7 +3201,7 @@ function sanitizeLayoutValue(value, fallbackCols = CANONICAL_GRID_COLS) {
     seenPageIds.add(pageId);
     const items = [];
     for (const rawItem of rawPage.items) {
-      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds, fallbackCols);
+      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds, fallbackCols, fallbackRows);
       if (sanitized !== null) {
         items.push(sanitized);
       }
@@ -3216,10 +3214,11 @@ function sanitizeLayoutValue(value, fallbackCols = CANONICAL_GRID_COLS) {
   let layout = dissolveSingleChildFolders({ version: 1, pages });
   for (let i = 0; i < layout.pages.length; i += 1) {
     const page = layout.pages[i];
-    if (!page || !hasPageCollisions(page.items, MAX_GRID_COLS, CANONICAL_GRID_ROWS)) {
+    if (!page || !hasPageCollisions(page.items, MAX_GRID_COLS, MAX_GRID_ROWS)) {
       continue;
     }
-    const healCols = page.items.some((it) => it.col + getItemSpan(it, MAX_GRID_COLS, CANONICAL_GRID_ROWS).cols > fallbackCols) ? MAX_GRID_COLS : fallbackCols;
+    const healCols = page.items.some((it) => it.col + getItemSpan(it, MAX_GRID_COLS, MAX_GRID_ROWS).cols > fallbackCols) ? MAX_GRID_COLS : fallbackCols;
+    const healRows = page.items.some((it) => it.row + getItemSpan(it, MAX_GRID_COLS, MAX_GRID_ROWS).rows > fallbackRows) ? MAX_GRID_ROWS : fallbackRows;
     const itemsToPlace = [...page.items];
     const clearedPages = layout.pages.map((p, idx) => idx === i ? { id: p.id, items: [] } : p);
     layout = { version: 1, pages: clearedPages };
@@ -3231,7 +3230,7 @@ function sanitizeLayoutValue(value, fallbackCols = CANONICAL_GRID_COLS) {
         item.col,
         item.row,
         healCols,
-        CANONICAL_GRID_ROWS
+        healRows
       );
     }
   }
@@ -3313,6 +3312,7 @@ function createDefaultSnapshot() {
   return {
     openOnStartup: false,
     maxColumns: CANONICAL_GRID_COLS,
+    autoAlign: false,
     layout: createEmptyLayout("page-1"),
     background: { ...DEFAULT_BACKGROUND_CONFIG },
     iconOverrides: {},
@@ -3355,6 +3355,7 @@ function parseHostConfig(raw) {
   return {
     openOnStartup: typeof raw.openOnStartup === "boolean" ? raw.openOnStartup : false,
     maxColumns,
+    autoAlign: typeof raw.autoAlign === "boolean" ? raw.autoAlign : false,
     layout: sanitizeLayoutValue(safeJsonParse(raw.layoutJson), maxColumns),
     background: parseBackgroundJson(raw.backgroundJson),
     iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
@@ -3367,6 +3368,7 @@ function serializeSnapshotToHostConfig(snapshot) {
   return {
     openOnStartup: Boolean(snapshot.openOnStartup),
     maxColumns,
+    autoAlign: Boolean(snapshot.autoAlign),
     layoutJson: JSON.stringify(sanitizeLayoutValue(snapshot.layout, maxColumns)),
     backgroundJson: serializeBackgroundJson(snapshot.background),
     iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
@@ -3384,6 +3386,7 @@ function parseWarmCacheJson(raw) {
   const snapshot = {
     openOnStartup: typeof rawSnap.openOnStartup === "boolean" ? rawSnap.openOnStartup : false,
     maxColumns,
+    autoAlign: typeof rawSnap.autoAlign === "boolean" ? rawSnap.autoAlign : false,
     layout: sanitizeLayoutValue(rawSnap.layout, maxColumns),
     background: sanitizeBackgroundConfig(rawSnap.background),
     iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
@@ -3405,6 +3408,7 @@ function serializeWarmCache(snapshot, savedAt = Date.now()) {
     snapshot: {
       openOnStartup: Boolean(snapshot.openOnStartup),
       maxColumns,
+      autoAlign: Boolean(snapshot.autoAlign),
       layout: sanitizeLayoutValue(snapshot.layout, maxColumns),
       background: sanitizeBackgroundConfig(snapshot.background),
       iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
@@ -3454,6 +3458,7 @@ function extractConfigSnapshot(state) {
   return {
     openOnStartup: state.openOnStartup,
     maxColumns: state.maxColumns,
+    autoAlign: state.autoAlign,
     layout: state.layout,
     background: state.background,
     iconOverrides: state.iconOverrides,
@@ -3555,7 +3560,7 @@ function findContainingTopLevelItem(layout, itemId) {
   }
   return null;
 }
-function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = /* @__PURE__ */ new Set(), cols) {
+function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = /* @__PURE__ */ new Set(), cols, rows = getCanonicalGridRows(cols)) {
   const containing = findContainingTopLevelItem(previous, itemId);
   if (!containing) return current;
   if (containing.item.kind === "app") {
@@ -3567,7 +3572,7 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
       containing.item.col,
       containing.item.row,
       cols,
-      CANONICAL_GRID_ROWS
+      rows
     );
   }
   if (containing.item.kind !== "folder") return current;
@@ -3607,7 +3612,7 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
         prevFolder.col,
         prevFolder.row,
         cols,
-        CANONICAL_GRID_ROWS
+        rows
       )
     );
   }
@@ -3620,12 +3625,12 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
       prevFolder.col,
       prevFolder.row,
       cols,
-      CANONICAL_GRID_ROWS
+      rows
     )
   );
 }
 function hostConfigsEqual(a, b) {
-  return a.openOnStartup === b.openOnStartup && a.maxColumns === b.maxColumns && a.layoutJson === b.layoutJson && a.backgroundJson === b.backgroundJson && a.iconOverridesJson === b.iconOverridesJson && a.visibilityJson === b.visibilityJson && a.displacedShortcutsJson === b.displacedShortcutsJson;
+  return a.openOnStartup === b.openOnStartup && a.maxColumns === b.maxColumns && a.autoAlign === b.autoAlign && a.layoutJson === b.layoutJson && a.backgroundJson === b.backgroundJson && a.iconOverridesJson === b.iconOverridesJson && a.visibilityJson === b.visibilityJson && a.displacedShortcutsJson === b.displacedShortcutsJson;
 }
 function createMyDesktopStore(ctx, options) {
   const storage = options?.storage !== void 0 ? options.storage : getBrowserStorage();
@@ -3893,11 +3898,32 @@ function createMyDesktopStore(ctx, options) {
     setMaxColumns(value) {
       const next = sanitizeMaxColumns(value);
       if (state.maxColumns === next) return;
-      commitLocalChange({ maxColumns: next }, ["maxColumns"]);
+      if (state.autoAlign) {
+        const aligned = compactLayout(state.layout, next, getCanonicalGridRows(next));
+        commitLocalChange({ maxColumns: next, layout: aligned }, ["maxColumns", "layoutJson"]);
+      } else {
+        commitLocalChange({ maxColumns: next }, ["maxColumns"]);
+      }
+    },
+    setAutoAlign(value) {
+      const next = Boolean(value);
+      if (state.autoAlign === next) return;
+      if (next) {
+        const aligned = compactLayout(
+          state.layout,
+          state.maxColumns,
+          getCanonicalGridRows(state.maxColumns)
+        );
+        commitLocalChange({ autoAlign: true, layout: aligned }, ["autoAlign", "layoutJson"]);
+      } else {
+        commitLocalChange({ autoAlign: false }, ["autoAlign"]);
+      }
     },
     setLayout(nextLayout, nextPageIndex) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
+      const effectiveLayout = state.autoAlign ? compactLayout(nextLayout, state.maxColumns, canonicalRows) : nextLayout;
       const prevJson = serializeLayoutJson(state.layout);
-      const nextJson = serializeLayoutJson(nextLayout);
+      const nextJson = serializeLayoutJson(effectiveLayout);
       if (prevJson === nextJson) {
         if (nextPageIndex !== void 0) {
           store.setActivePageIndex(nextPageIndex);
@@ -3906,7 +3932,7 @@ function createMyDesktopStore(ctx, options) {
       }
       commitLocalChange(
         {
-          layout: nextLayout,
+          layout: effectiveLayout,
           ...nextPageIndex !== void 0 ? { activePageIndex: nextPageIndex } : {}
         },
         ["layoutJson"]
@@ -3917,6 +3943,7 @@ function createMyDesktopStore(ctx, options) {
       store.setLayout(nextLayout, nextPageIndex);
     },
     reconcileWithApps(apps, reconcileOpts) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true;
       if (!allowPruneAndPersist) {
         const presentAppIds = /* @__PURE__ */ new Set();
@@ -3948,26 +3975,28 @@ function createMyDesktopStore(ctx, options) {
             },
             void 0,
             state.maxColumns,
-            CANONICAL_GRID_ROWS
+            canonicalRows
           );
           added = true;
         }
         if (added) {
+          const effectiveLayout = state.autoAlign ? compactLayout(nextLayout, state.maxColumns, canonicalRows) : nextLayout;
           setState({
-            layout: nextLayout,
-            activePageIndex: clampPageIndex(state.activePageIndex, nextLayout)
+            layout: effectiveLayout,
+            activePageIndex: clampPageIndex(state.activePageIndex, effectiveLayout)
           });
         }
         return;
       }
-      const reconciled = reconcileLayout(
+      const rawReconciled = reconcileLayout(
         state.layout,
         apps,
         state.visibility,
         reconcileOpts?.registeredWidgetIds,
         state.maxColumns,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       );
+      const reconciled = state.autoAlign ? compactLayout(rawReconciled, state.maxColumns, canonicalRows) : rawReconciled;
       if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
         return;
       }
@@ -3976,7 +4005,11 @@ function createMyDesktopStore(ctx, options) {
     compactLayout(compactOptions) {
       const prevLayout = state.layout;
       const prevPageIndex = state.activePageIndex;
-      const nextLayout = compactLayout(prevLayout, state.maxColumns, CANONICAL_GRID_ROWS);
+      const nextLayout = compactLayout(
+        prevLayout,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns)
+      );
       if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
         if (compactOptions?.alreadyCompactText) {
           showToast({
@@ -4004,7 +4037,12 @@ function createMyDesktopStore(ctx, options) {
       return true;
     },
     resetLayout(apps) {
-      const fresh = resetLayoutToDefault(apps, state.visibility, state.maxColumns, CANONICAL_GRID_ROWS);
+      const fresh = resetLayoutToDefault(
+        apps,
+        state.visibility,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns)
+      );
       commitLocalChange({ layout: fresh, activePageIndex: 0 }, ["layoutJson"]);
     },
     hideApp(itemId, undoLabel, hiddenText, hideOptions) {
@@ -4017,7 +4055,12 @@ function createMyDesktopStore(ctx, options) {
         hiddenIds: nextHidden,
         shownBackgroundIds: nextShownBg
       };
-      const nextLayout = removeAppEverywhere(prevLayout, itemId);
+      const rawNextLayout = removeAppEverywhere(prevLayout, itemId);
+      const nextLayout = state.autoAlign ? compactLayout(
+        rawNextLayout,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns)
+      ) : rawNextLayout;
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ["layoutJson", "visibilityJson"]
@@ -4027,15 +4070,18 @@ function createMyDesktopStore(ctx, options) {
         tone: "neutral",
         undoLabel,
         onUndo: () => {
+          const undoRows = getCanonicalGridRows(state.maxColumns);
           const currentlyHidden = new Set(state.visibility.hiddenIds);
           currentlyHidden.delete(itemId);
-          const restoredLayout = restoreHiddenAppLayout(
+          const rawRestored = restoreHiddenAppLayout(
             state.layout,
             prevLayout,
             itemId,
             currentlyHidden,
-            state.maxColumns
+            state.maxColumns,
+            undoRows
           );
+          const restoredLayout = state.autoAlign ? compactLayout(rawRestored, state.maxColumns, undoRows) : rawRestored;
           const shownSet = new Set(state.visibility.shownBackgroundIds);
           if (prevVisibility.shownBackgroundIds.includes(itemId) || isNonDefaultVisible) {
             shownSet.add(itemId);
@@ -4055,11 +4101,12 @@ function createMyDesktopStore(ctx, options) {
     restoreApp(itemId) {
       const nextHidden = state.visibility.hiddenIds.filter((id) => id !== itemId);
       if (nextHidden.length === state.visibility.hiddenIds.length) return;
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const nextVisibility = {
         ...state.visibility,
         hiddenIds: nextHidden
       };
-      const nextLayout = isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
+      const rawNextLayout = isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
         state.layout,
         {
           kind: "app",
@@ -4069,8 +4116,9 @@ function createMyDesktopStore(ctx, options) {
         },
         void 0,
         state.maxColumns,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       );
+      const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ["layoutJson", "visibilityJson"]
@@ -4079,11 +4127,12 @@ function createMyDesktopStore(ctx, options) {
     setBackgroundPluginShown(itemId, shown) {
       const hasShown = state.visibility.shownBackgroundIds.includes(itemId);
       if (shown === hasShown && !state.visibility.hiddenIds.includes(itemId)) return;
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const nextVisibility = {
         hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
         shownBackgroundIds: shown ? hasShown ? state.visibility.shownBackgroundIds : [...state.visibility.shownBackgroundIds, itemId] : state.visibility.shownBackgroundIds.filter((id) => id !== itemId)
       };
-      const nextLayout = shown ? isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
+      const rawNextLayout = shown ? isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
         state.layout,
         {
           kind: "app",
@@ -4093,8 +4142,9 @@ function createMyDesktopStore(ctx, options) {
         },
         void 0,
         state.maxColumns,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       ) : removeAppEverywhere(state.layout, itemId);
+      const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ["layoutJson", "visibilityJson"]
@@ -4102,6 +4152,7 @@ function createMyDesktopStore(ctx, options) {
     },
     setAppsVisible(targetApps, shown) {
       if (targetApps.length === 0) return;
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const hiddenSet = new Set(state.visibility.hiddenIds);
       const shownBgSet = new Set(state.visibility.shownBackgroundIds);
       let nextLayout = state.layout;
@@ -4123,7 +4174,7 @@ function createMyDesktopStore(ctx, options) {
               },
               void 0,
               state.maxColumns,
-              CANONICAL_GRID_ROWS
+              canonicalRows
             );
           }
         } else {
@@ -4135,6 +4186,9 @@ function createMyDesktopStore(ctx, options) {
           }
           nextLayout = removeAppEverywhere(nextLayout, app.itemId);
         }
+      }
+      if (state.autoAlign) {
+        nextLayout = compactLayout(nextLayout, state.maxColumns, canonicalRows);
       }
       const nextHidden = [...hiddenSet];
       const nextShownBg = [...shownBgSet];
@@ -4164,6 +4218,7 @@ function createMyDesktopStore(ctx, options) {
       commitLocalChange({ iconOverrides: next }, ["iconOverridesJson"]);
     },
     addWidget(widgetId, size, pageIndex) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const itemId = `widget:${widgetId}:${generateInstanceUuid()}`;
       const widgetItem = {
         kind: "widget",
@@ -4174,13 +4229,14 @@ function createMyDesktopStore(ctx, options) {
         row: 0
       };
       const targetPage = pageIndex ?? state.activePageIndex;
-      const nextLayout = placeItemInFirstFreeSlot(
+      const rawNextLayout = placeItemInFirstFreeSlot(
         state.layout,
         widgetItem,
         targetPage,
         state.maxColumns,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       );
+      const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
       const placed = findItemLocation(nextLayout, itemId);
       commitLocalChange(
         {
@@ -4192,20 +4248,24 @@ function createMyDesktopStore(ctx, options) {
       return itemId;
     },
     resizeWidget(itemId, newSize) {
-      const nextLayout = resizeWidget(
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
+      const rawNextLayout = resizeWidget(
         state.layout,
         itemId,
         newSize,
         state.maxColumns,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       );
-      if (nextLayout === state.layout) return;
+      if (rawNextLayout === state.layout) return;
+      const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
       commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
     },
     removeWidget(itemId, undoLabel, removedText) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const prevLayout = state.layout;
       const prevLocation = findItemLocation(prevLayout, itemId);
-      const nextLayout = removeItemFromLayout(prevLayout, itemId);
+      const rawNextLayout = removeItemFromLayout(prevLayout, itemId);
+      const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
       if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return;
       commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
       showToast({
@@ -4213,18 +4273,20 @@ function createMyDesktopStore(ctx, options) {
         tone: "neutral",
         undoLabel,
         onUndo: () => {
+          const undoRows = getCanonicalGridRows(state.maxColumns);
           const current = state.layout;
           let restored = current;
           if (prevLocation && prevLocation.item.kind === "widget" && !findItemLocation(current, itemId)) {
-            restored = placeItemWithReflow(
+            const rawRestored = placeItemWithReflow(
               current,
               prevLocation.pageIndex,
               prevLocation.item,
               prevLocation.item.col,
               prevLocation.item.row,
               state.maxColumns,
-              CANONICAL_GRID_ROWS
+              undoRows
             );
+            restored = state.autoAlign ? compactLayout(rawRestored, state.maxColumns, undoRows) : rawRestored;
           }
           commitLocalChange({ layout: restored }, ["layoutJson"]);
           dismissToast();
@@ -6333,14 +6395,14 @@ function computeCellFromPoint(gridEl, clientX, clientY, visibleCols, visibleRows
     row: Math.max(0, Math.min(visibleRows - 1, rawRow))
   };
 }
-function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visibleCols, visibleRows, canonicalCols = CANONICAL_GRID_COLS) {
+function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visibleCols, visibleRows, canonicalCols = CANONICAL_GRID_COLS, canonicalRows = CANONICAL_GRID_ROWS) {
   const slice = projectedPages[displayPageIndex];
   const canonicalPageIndex = slice?.sourcePageIndex ?? Math.max(0, displayPageIndex);
-  if (visibleCols >= canonicalCols && visibleRows >= CANONICAL_GRID_ROWS) {
+  if (visibleCols >= canonicalCols && visibleRows >= canonicalRows) {
     return {
       canonicalPageIndex,
       col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
-      row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row))
+      row: Math.max(0, Math.min(canonicalRows - 1, cell.row))
     };
   }
   if (slice) {
@@ -6351,11 +6413,11 @@ function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visib
       return {
         canonicalPageIndex,
         col: Math.max(0, Math.min(canonicalCols - 1, occupant.item.col)),
-        row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, occupant.item.row))
+        row: Math.max(0, Math.min(canonicalRows - 1, occupant.item.row))
       };
     }
     const linearIdx = slice.subPageIndex * visibleCols * visibleRows + cell.row * visibleCols + cell.col;
-    const maxCanonicalSlot = canonicalCols * CANONICAL_GRID_ROWS - 1;
+    const maxCanonicalSlot = canonicalCols * canonicalRows - 1;
     const clamped = Math.max(0, Math.min(maxCanonicalSlot, linearIdx));
     return {
       canonicalPageIndex,
@@ -6366,7 +6428,7 @@ function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visib
   return {
     canonicalPageIndex,
     col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
-    row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row))
+    row: Math.max(0, Math.min(canonicalRows - 1, cell.row))
   };
 }
 function useDesktopDrag(options) {
@@ -6467,6 +6529,7 @@ function useDesktopDrag(options) {
   const refreshPreview = (0, import_react12.useCallback)(
     (drag) => {
       const canonicalCols = optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS;
+      const canonicalRows = optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS;
       const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage);
       if (drag.armedMerge !== null || drag.mergeCandidate !== null) {
         previewRef.current = workingBase;
@@ -6484,7 +6547,7 @@ function useDesktopDrag(options) {
             row: drag.targetRow
           },
           canonicalCols,
-          CANONICAL_GRID_ROWS
+          canonicalRows
         );
         previewRef.current = extractedPreview;
         setPreviewLayout(extractedPreview);
@@ -6497,7 +6560,7 @@ function useDesktopDrag(options) {
         drag.targetCol,
         drag.targetRow,
         canonicalCols,
-        CANONICAL_GRID_ROWS
+        canonicalRows
       );
       previewRef.current = nextPreview;
       setPreviewLayout(nextPreview);
@@ -6788,7 +6851,8 @@ function useDesktopDrag(options) {
         cell,
         optionsRef.current.visibleCols,
         optionsRef.current.visibleRows,
-        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
       );
       const live = activeRef.current;
       if (!live) return;
@@ -6845,7 +6909,7 @@ function useDesktopDrag(options) {
           row: active.targetRow
         },
         optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-        CANONICAL_GRID_ROWS
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
       );
     } else {
       committed = previewRef.current ?? computeDragPreview(
@@ -6855,7 +6919,7 @@ function useDesktopDrag(options) {
         active.targetCol,
         active.targetRow,
         optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-        CANONICAL_GRID_ROWS
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
       );
     }
     const pruned = pruneEmptyTrailingPages(committed);
@@ -6981,7 +7045,8 @@ function useDesktopDrag(options) {
         cell,
         optionsRef.current.visibleCols,
         optionsRef.current.visibleRows,
-        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
       );
       const started = {
         pointerId: args.pointerId,
@@ -7157,9 +7222,10 @@ function MyDesktopView({
   const stageRef = (0, import_react13.useRef)(null);
   const gridRefs = (0, import_react13.useRef)(/* @__PURE__ */ new Map());
   const lastWheelFlipRef = (0, import_react13.useRef)(0);
+  const canonicalRows = getCanonicalGridRows(state.maxColumns);
   const [gridDims, setGridDims] = (0, import_react13.useState)({
     cols: state.maxColumns,
-    rows: CANONICAL_GRID_ROWS
+    rows: canonicalRows
   });
   const [displayPageIndex, setDisplayPageIndex] = (0, import_react13.useState)(state.activePageIndex);
   (0, import_react13.useEffect)(() => {
@@ -7262,6 +7328,7 @@ function MyDesktopView({
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
     canonicalCols: state.maxColumns,
+    canonicalRows,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t("folder.defaultTitle"),
@@ -7435,6 +7502,7 @@ function MyDesktopView({
             id: "move-earlier",
             label: t("menu.moveEarlier"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => computeDragPreview(
                   cur,
@@ -7442,8 +7510,8 @@ function MyDesktopView({
                   location.pageIndex,
                   prev.col,
                   prev.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7455,6 +7523,7 @@ function MyDesktopView({
             id: "move-later",
             label: t("menu.moveLater"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => computeDragPreview(
                   cur,
@@ -7462,8 +7531,8 @@ function MyDesktopView({
                   location.pageIndex,
                   next.col,
                   next.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7475,14 +7544,15 @@ function MyDesktopView({
             id: "move-prev-page",
             label: t("menu.movePrevPage"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => moveItemAcrossPages(
                   cur,
                   app.itemId,
                   location.pageIndex - 1,
                   void 0,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7494,14 +7564,15 @@ function MyDesktopView({
             id: "move-next-page",
             label: t("menu.moveNextPage"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => moveItemAcrossPages(
                   cur,
                   app.itemId,
                   location.pageIndex + 1,
                   void 0,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7597,6 +7668,7 @@ function MyDesktopView({
             id: "move-earlier",
             label: t("menu.moveEarlier"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => computeDragPreview(
                   cur,
@@ -7604,8 +7676,8 @@ function MyDesktopView({
                   location.pageIndex,
                   prev.col,
                   prev.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7617,6 +7689,7 @@ function MyDesktopView({
             id: "move-later",
             label: t("menu.moveLater"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => computeDragPreview(
                   cur,
@@ -7624,8 +7697,8 @@ function MyDesktopView({
                   location.pageIndex,
                   next.col,
                   next.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7637,14 +7710,15 @@ function MyDesktopView({
             id: "move-prev-page",
             label: t("menu.movePrevPage"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => moveItemAcrossPages(
                   cur,
                   folder.itemId,
                   location.pageIndex - 1,
                   void 0,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -7656,14 +7730,15 @@ function MyDesktopView({
             id: "move-next-page",
             label: t("menu.moveNextPage"),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns;
               store.updateLayout(
                 (cur) => moveItemAcrossPages(
                   cur,
                   folder.itemId,
                   location.pageIndex + 1,
                   void 0,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS
+                  maxCols,
+                  getCanonicalGridRows(maxCols)
                 )
               );
             }
@@ -11834,8 +11909,9 @@ function DesktopManagerModal({
   onClose,
   apps,
   visibility,
+  autoAlign,
   onSetAppsVisible,
-  onCompactLayout,
+  onSetAutoAlign,
   onResetLayout,
   colorScheme = "dark",
   t
@@ -12090,12 +12166,14 @@ function DesktopManagerModal({
                       "button",
                       {
                         type: "button",
-                        className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle",
+                        role: "switch",
+                        "aria-checked": autoAlign,
+                        "aria-label": t("manager.compactSectionTitle"),
+                        className: `dsh-lp-switch${autoAlign ? " is-on" : ""}`,
                         onClick: () => {
-                          onCompactLayout();
-                          onClose();
+                          onSetAutoAlign(!autoAlign);
                         },
-                        children: t("manager.compactButton")
+                        children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
                       }
                     )
                   ] }),
@@ -12679,15 +12757,12 @@ function MyDesktopMainBridge({
         onClose,
         apps: discoveredApps,
         visibility: state.visibility,
+        autoAlign: state.autoAlign,
         onSetAppsVisible: (targetApps, shown) => {
           store.setAppsVisible(targetApps, shown);
         },
-        onCompactLayout: () => {
-          store.compactLayout({
-            undoLabel: t("toast.undo"),
-            compactedText: t("toast.layoutCompacted"),
-            alreadyCompactText: t("toast.layoutAlreadyCompact")
-          });
+        onSetAutoAlign: (enabled) => {
+          store.setAutoAlign(enabled);
         },
         onResetLayout: () => {
           store.resetLayout(discoveredApps);
@@ -12701,7 +12776,7 @@ function MyDesktopMainBridge({
         t
       }
     ),
-    [state.visibility, store, t]
+    [state.visibility, state.autoAlign, store, t]
   );
   return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
     MyDesktopView,

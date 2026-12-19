@@ -766,3 +766,103 @@ test('compactLayout on an already-compact layout skips writes and shows lightwei
   assert.equal(mutateCalls.length, mutateCountBefore, 'already-compact layout must not trigger Host writes')
   store.dispose()
 })
+
+test('setAutoAlign(true) compacts immediately and keeps layout continuously aligned on subsequent edits', async () => {
+  const { ctx, mutateCalls } = createMockCtx()
+  const store = createMyDesktopStore(ctx, { storage: null, debounceMs: 5 })
+
+  store.setLayout({
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 2, row: 0 },
+          { kind: 'app', itemId: 'panel:b', col: 4, row: 1 },
+          { kind: 'app', itemId: 'panel:c', col: 1, row: 2 },
+        ],
+      },
+    ],
+  })
+  assert.equal(store.getSnapshot().autoAlign, false)
+  assert.deepEqual(
+    store.getSnapshot().layout.pages[0]?.items.map((item) => [item.itemId, item.col, item.row]),
+    [
+      ['panel:a', 2, 0],
+      ['panel:b', 4, 1],
+      ['panel:c', 1, 2],
+    ],
+  )
+
+  // Enabling autoAlign immediately compacts and persists both autoAlign and layoutJson.
+  store.setAutoAlign(true)
+  assert.equal(store.getSnapshot().autoAlign, true)
+  assert.deepEqual(
+    store.getSnapshot().layout.pages[0]?.items.map((item) => [item.itemId, item.col, item.row]),
+    [
+      ['panel:a', 0, 0],
+      ['panel:b', 1, 0],
+      ['panel:c', 2, 0],
+    ],
+  )
+  await sleep(25)
+  const lastOps = mutateCalls[mutateCalls.length - 1] ?? []
+  const fields = lastOps.map((op) => op.path[0]).sort()
+  assert.deepEqual(fields, ['autoAlign', 'layoutJson'])
+
+  // Hiding the middle item automatically closes the gap without manual compact.
+  store.hideApp('panel:b', 'Undo', 'Hidden')
+  assert.deepEqual(
+    store.getSnapshot().layout.pages[0]?.items.map((item) => [item.itemId, item.col, item.row]),
+    [
+      ['panel:a', 0, 0],
+      ['panel:c', 1, 0],
+    ],
+  )
+
+  // Drag/drop or manual setLayout with gaps is automatically compacted while autoAlign is ON.
+  store.setLayout({
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+          { kind: 'app', itemId: 'panel:c', col: 3, row: 2 },
+        ],
+      },
+    ],
+  })
+  assert.deepEqual(
+    store.getSnapshot().layout.pages[0]?.items.map((item) => [item.itemId, item.col, item.row]),
+    [
+      ['panel:a', 0, 0],
+      ['panel:c', 1, 0],
+    ],
+  )
+
+  // Turning autoAlign OFF stops auto-compacting future edits.
+  store.setAutoAlign(false)
+  assert.equal(store.getSnapshot().autoAlign, false)
+  store.setLayout({
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+          { kind: 'app', itemId: 'panel:c', col: 3, row: 2 },
+        ],
+      },
+    ],
+  })
+  assert.deepEqual(
+    store.getSnapshot().layout.pages[0]?.items.map((item) => [item.itemId, item.col, item.row]),
+    [
+      ['panel:a', 0, 0],
+      ['panel:c', 3, 2],
+    ],
+  )
+
+  store.dispose()
+})

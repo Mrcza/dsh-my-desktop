@@ -12,6 +12,7 @@ import { CANONICAL_GRID_COLS, type MyDesktopHostConfig } from '../shared/types.t
 export const DEFAULT_MY_DESKTOP_HOST_CONFIG: MyDesktopHostConfig = {
   openOnStartup: false,
   maxColumns: CANONICAL_GRID_COLS,
+  autoAlign: false,
   layoutJson: '',
   backgroundJson: '',
   iconOverridesJson: '{}',
@@ -40,6 +41,11 @@ export function createMyDesktopConfigSchema(
       .union([schemastery.const(6), schemastery.const(8)] as const)
       .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns)
       .description('Maximum number of desktop columns shown on wide screens (6 or 8).')
+      .volatile(),
+    autoAlign: schemastery
+      .boolean()
+      .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.autoAlign)
+      .description('Automatically keep desktop items compacted and aligned whenever layout changes.')
       .volatile(),
     layoutJson: schemastery
       .string()

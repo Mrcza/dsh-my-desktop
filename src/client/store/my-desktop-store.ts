@@ -12,7 +12,6 @@
  */
 import { useSyncExternalStore } from 'react'
 import {
-  CANONICAL_GRID_ROWS,
   MY_DESKTOP_CACHE_KEY,
   MY_DESKTOP_NAMESPACE,
   type BackgroundConfig,
@@ -34,6 +33,7 @@ import {
   createDefaultSnapshot,
   findAppInFolders,
   findItemLocation,
+  getCanonicalGridRows,
   parseHostConfig,
   parseWarmCacheJson,
   placeItemInFirstFreeSlot,
@@ -69,6 +69,7 @@ export interface MyDesktopToastMessage {
 export interface MyDesktopStoreState {
   readonly openOnStartup: boolean
   readonly maxColumns: MaxGridColumns
+  readonly autoAlign: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
   readonly iconOverrides: IconOverridesMap
@@ -100,6 +101,7 @@ export interface MyDesktopStore {
 
   setOpenOnStartup(value: boolean): void
   setMaxColumns(value: MaxGridColumns): void
+  setAutoAlign(value: boolean): void
   setLayout(nextLayout: DesktopLayoutV1, nextPageIndex?: number): void
   updateLayout(
     updater: (current: DesktopLayoutV1) => DesktopLayoutV1,
@@ -180,6 +182,7 @@ function extractConfigSnapshot(state: MyDesktopStoreState): MyDesktopConfigSnaps
   return {
     openOnStartup: state.openOnStartup,
     maxColumns: state.maxColumns,
+    autoAlign: state.autoAlign,
     layout: state.layout,
     background: state.background,
     iconOverrides: state.iconOverrides,
@@ -313,6 +316,7 @@ function restoreHiddenAppLayout(
   itemId: string,
   currentlyHiddenIds: ReadonlySet<string> = new Set(),
   cols?: number,
+  rows: number = getCanonicalGridRows(cols),
 ): DesktopLayoutV1 {
   const containing = findContainingTopLevelItem(previous, itemId)
   if (!containing) return current
@@ -326,7 +330,7 @@ function restoreHiddenAppLayout(
       containing.item.col,
       containing.item.row,
       cols,
-      CANONICAL_GRID_ROWS,
+      rows,
     )
   }
   if (containing.item.kind !== 'folder') return current
@@ -381,7 +385,7 @@ function restoreHiddenAppLayout(
         prevFolder.col,
         prevFolder.row,
         cols,
-        CANONICAL_GRID_ROWS,
+        rows,
       ),
     )
   }
@@ -395,7 +399,7 @@ function restoreHiddenAppLayout(
       prevFolder.col,
       prevFolder.row,
       cols,
-      CANONICAL_GRID_ROWS,
+      rows,
     ),
   )
 }
@@ -404,6 +408,7 @@ function hostConfigsEqual(a: MyDesktopHostConfig, b: MyDesktopHostConfig): boole
   return (
     a.openOnStartup === b.openOnStartup &&
     a.maxColumns === b.maxColumns &&
+    a.autoAlign === b.autoAlign &&
     a.layoutJson === b.layoutJson &&
     a.backgroundJson === b.backgroundJson &&
     a.iconOverridesJson === b.iconOverridesJson &&
@@ -749,12 +754,36 @@ export function createMyDesktopStore(
     setMaxColumns(value) {
       const next = sanitizeMaxColumns(value)
       if (state.maxColumns === next) return
-      commitLocalChange({ maxColumns: next }, ['maxColumns'])
+      if (state.autoAlign) {
+        const aligned = compactLayoutInGrid(state.layout, next, getCanonicalGridRows(next))
+        commitLocalChange({ maxColumns: next, layout: aligned }, ['maxColumns', 'layoutJson'])
+      } else {
+        commitLocalChange({ maxColumns: next }, ['maxColumns'])
+      }
+    },
+
+    setAutoAlign(value) {
+      const next = Boolean(value)
+      if (state.autoAlign === next) return
+      if (next) {
+        const aligned = compactLayoutInGrid(
+          state.layout,
+          state.maxColumns,
+          getCanonicalGridRows(state.maxColumns),
+        )
+        commitLocalChange({ autoAlign: true, layout: aligned }, ['autoAlign', 'layoutJson'])
+      } else {
+        commitLocalChange({ autoAlign: false }, ['autoAlign'])
+      }
     },
 
     setLayout(nextLayout, nextPageIndex) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
+      const effectiveLayout = state.autoAlign
+        ? compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
+        : nextLayout
       const prevJson = serializeLayoutJson(state.layout)
-      const nextJson = serializeLayoutJson(nextLayout)
+      const nextJson = serializeLayoutJson(effectiveLayout)
       if (prevJson === nextJson) {
         if (nextPageIndex !== undefined) {
           store.setActivePageIndex(nextPageIndex)
@@ -763,7 +792,7 @@ export function createMyDesktopStore(
       }
       commitLocalChange(
         {
-          layout: nextLayout,
+          layout: effectiveLayout,
           ...(nextPageIndex !== undefined ? { activePageIndex: nextPageIndex } : {}),
         },
         ['layoutJson'],
@@ -776,6 +805,7 @@ export function createMyDesktopStore(
     },
 
     reconcileWithApps(apps, reconcileOpts) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true
       if (!allowPruneAndPersist) {
         // Before Host config & remote bundles finish hydrating, append discovered
@@ -809,27 +839,33 @@ export function createMyDesktopStore(
             },
             undefined,
             state.maxColumns,
-            CANONICAL_GRID_ROWS,
+            canonicalRows,
           )
           added = true
         }
         if (added) {
+          const effectiveLayout = state.autoAlign
+            ? compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
+            : nextLayout
           setState({
-            layout: nextLayout,
-            activePageIndex: clampPageIndex(state.activePageIndex, nextLayout),
+            layout: effectiveLayout,
+            activePageIndex: clampPageIndex(state.activePageIndex, effectiveLayout),
           })
         }
         return
       }
 
-      const reconciled = reconcileLayout(
+      const rawReconciled = reconcileLayout(
         state.layout,
         apps,
         state.visibility,
         reconcileOpts?.registeredWidgetIds,
         state.maxColumns,
-        CANONICAL_GRID_ROWS,
+        canonicalRows,
       )
+      const reconciled = state.autoAlign
+        ? compactLayoutInGrid(rawReconciled, state.maxColumns, canonicalRows)
+        : rawReconciled
       if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
         return
       }
@@ -839,7 +875,11 @@ export function createMyDesktopStore(
     compactLayout(compactOptions) {
       const prevLayout = state.layout
       const prevPageIndex = state.activePageIndex
-      const nextLayout = compactLayoutInGrid(prevLayout, state.maxColumns, CANONICAL_GRID_ROWS)
+      const nextLayout = compactLayoutInGrid(
+        prevLayout,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns),
+      )
       if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
         if (compactOptions?.alreadyCompactText) {
           showToast({
@@ -868,7 +908,12 @@ export function createMyDesktopStore(
     },
 
     resetLayout(apps) {
-      const fresh = resetLayoutToDefault(apps, state.visibility, state.maxColumns, CANONICAL_GRID_ROWS)
+      const fresh = resetLayoutToDefault(
+        apps,
+        state.visibility,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns),
+      )
       commitLocalChange({ layout: fresh, activePageIndex: 0 }, ['layoutJson'])
     },
 
@@ -894,7 +939,14 @@ export function createMyDesktopStore(
         shownBackgroundIds: nextShownBg,
       }
 
-      const nextLayout = removeAppEverywhere(prevLayout, itemId)
+      const rawNextLayout = removeAppEverywhere(prevLayout, itemId)
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(
+            rawNextLayout,
+            state.maxColumns,
+            getCanonicalGridRows(state.maxColumns),
+          )
+        : rawNextLayout
 
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
@@ -905,15 +957,20 @@ export function createMyDesktopStore(
         tone: 'neutral',
         undoLabel,
         onUndo: () => {
+          const undoRows = getCanonicalGridRows(state.maxColumns)
           const currentlyHidden = new Set(state.visibility.hiddenIds)
           currentlyHidden.delete(itemId)
-          const restoredLayout = restoreHiddenAppLayout(
+          const rawRestored = restoreHiddenAppLayout(
             state.layout,
             prevLayout,
             itemId,
             currentlyHidden,
             state.maxColumns,
+            undoRows,
           )
+          const restoredLayout = state.autoAlign
+            ? compactLayoutInGrid(rawRestored, state.maxColumns, undoRows)
+            : rawRestored
           const shownSet = new Set(state.visibility.shownBackgroundIds)
           if (prevVisibility.shownBackgroundIds.includes(itemId) || isNonDefaultVisible) {
             shownSet.add(itemId)
@@ -934,11 +991,12 @@ export function createMyDesktopStore(
     restoreApp(itemId) {
       const nextHidden = state.visibility.hiddenIds.filter((id) => id !== itemId)
       if (nextHidden.length === state.visibility.hiddenIds.length) return
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const nextVisibility: VisibilityConfig = {
         ...state.visibility,
         hiddenIds: nextHidden,
       }
-      const nextLayout = isAppPresentAnywhere(state.layout, itemId)
+      const rawNextLayout = isAppPresentAnywhere(state.layout, itemId)
         ? state.layout
         : placeItemInFirstFreeSlot(
             state.layout,
@@ -950,8 +1008,11 @@ export function createMyDesktopStore(
             },
             undefined,
             state.maxColumns,
-            CANONICAL_GRID_ROWS,
+            canonicalRows,
           )
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
+        : rawNextLayout
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ['layoutJson', 'visibilityJson'],
@@ -961,6 +1022,7 @@ export function createMyDesktopStore(
     setBackgroundPluginShown(itemId, shown) {
       const hasShown = state.visibility.shownBackgroundIds.includes(itemId)
       if (shown === hasShown && !state.visibility.hiddenIds.includes(itemId)) return
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const nextVisibility: VisibilityConfig = {
         hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
         shownBackgroundIds: shown
@@ -969,7 +1031,7 @@ export function createMyDesktopStore(
             : [...state.visibility.shownBackgroundIds, itemId]
           : state.visibility.shownBackgroundIds.filter((id) => id !== itemId),
       }
-      const nextLayout = shown
+      const rawNextLayout = shown
         ? isAppPresentAnywhere(state.layout, itemId)
           ? state.layout
           : placeItemInFirstFreeSlot(
@@ -982,9 +1044,12 @@ export function createMyDesktopStore(
               },
               undefined,
               state.maxColumns,
-              CANONICAL_GRID_ROWS,
+              canonicalRows,
             )
         : removeAppEverywhere(state.layout, itemId)
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
+        : rawNextLayout
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ['layoutJson', 'visibilityJson'],
@@ -993,6 +1058,7 @@ export function createMyDesktopStore(
 
     setAppsVisible(targetApps, shown) {
       if (targetApps.length === 0) return
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const hiddenSet = new Set(state.visibility.hiddenIds)
       const shownBgSet = new Set(state.visibility.shownBackgroundIds)
       let nextLayout = state.layout
@@ -1015,7 +1081,7 @@ export function createMyDesktopStore(
               },
               undefined,
               state.maxColumns,
-              CANONICAL_GRID_ROWS,
+              canonicalRows,
             )
           }
         } else {
@@ -1027,6 +1093,10 @@ export function createMyDesktopStore(
           }
           nextLayout = removeAppEverywhere(nextLayout, app.itemId)
         }
+      }
+
+      if (state.autoAlign) {
+        nextLayout = compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
       }
 
       const nextHidden = [...hiddenSet]
@@ -1065,6 +1135,7 @@ export function createMyDesktopStore(
     },
 
     addWidget(widgetId, size, pageIndex) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const itemId = `widget:${widgetId}:${generateInstanceUuid()}`
       const widgetItem: WidgetDesktopItem = {
         kind: 'widget',
@@ -1075,13 +1146,16 @@ export function createMyDesktopStore(
         row: 0,
       }
       const targetPage = pageIndex ?? state.activePageIndex
-      const nextLayout = placeItemInFirstFreeSlot(
+      const rawNextLayout = placeItemInFirstFreeSlot(
         state.layout,
         widgetItem,
         targetPage,
         state.maxColumns,
-        CANONICAL_GRID_ROWS,
+        canonicalRows,
       )
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
+        : rawNextLayout
       const placed = findItemLocation(nextLayout, itemId)
       commitLocalChange(
         {
@@ -1094,21 +1168,29 @@ export function createMyDesktopStore(
     },
 
     resizeWidget(itemId, newSize) {
-      const nextLayout = resizeWidgetInLayout(
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
+      const rawNextLayout = resizeWidgetInLayout(
         state.layout,
         itemId,
         newSize,
         state.maxColumns,
-        CANONICAL_GRID_ROWS,
+        canonicalRows,
       )
-      if (nextLayout === state.layout) return
+      if (rawNextLayout === state.layout) return
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
+        : rawNextLayout
       commitLocalChange({ layout: nextLayout }, ['layoutJson'])
     },
 
     removeWidget(itemId, undoLabel, removedText) {
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const prevLayout = state.layout
       const prevLocation = findItemLocation(prevLayout, itemId)
-      const nextLayout = removeItemFromLayout(prevLayout, itemId)
+      const rawNextLayout = removeItemFromLayout(prevLayout, itemId)
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
+        : rawNextLayout
       if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return
       commitLocalChange({ layout: nextLayout }, ['layoutJson'])
       showToast({
@@ -1116,6 +1198,7 @@ export function createMyDesktopStore(
         tone: 'neutral',
         undoLabel,
         onUndo: () => {
+          const undoRows = getCanonicalGridRows(state.maxColumns)
           const current = state.layout
           let restored = current
           if (
@@ -1123,15 +1206,18 @@ export function createMyDesktopStore(
             prevLocation.item.kind === 'widget' &&
             !findItemLocation(current, itemId)
           ) {
-            restored = placeItemWithReflow(
+            const rawRestored = placeItemWithReflow(
               current,
               prevLocation.pageIndex,
               prevLocation.item,
               prevLocation.item.col,
               prevLocation.item.row,
               state.maxColumns,
-              CANONICAL_GRID_ROWS,
+              undoRows,
             )
+            restored = state.autoAlign
+              ? compactLayoutInGrid(rawRestored, state.maxColumns, undoRows)
+              : rawRestored
           }
           commitLocalChange({ layout: restored }, ['layoutJson'])
           dismissToast()

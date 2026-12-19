@@ -11,6 +11,7 @@ import {
   computeDragPreview,
   createEmptyLayout,
   findFirstFreeSlot,
+  getCanonicalGridRows,
   getGridColumns,
   getGridDimensions,
   getItemSpan,
@@ -682,4 +683,68 @@ test('projectLayoutForViewport strictly bounds rows and paginates overflow horiz
 
   // Canonical layout is completely untouched
   assert.equal(JSON.stringify(layout), beforeJson)
+})
+
+test('8-column wide mode expands to 5 rows (8x5 / 7x5) with height-adaptive fallback and lossless 6x4 projection', () => {
+  assert.equal(getCanonicalGridRows(6), 4)
+  assert.equal(getCanonicalGridRows(8), 5)
+
+  // Breakpoints without height: 8x5 at >=1340px, 7x5 at 1240..1339px, 6x4 at 1160..1239px
+  assert.deepEqual(getGridDimensions(1440, undefined, 8), { cols: 8, rows: 5 })
+  assert.deepEqual(getGridDimensions(1340, undefined, 8), { cols: 8, rows: 5 })
+  assert.deepEqual(getGridDimensions(1339, undefined, 8), { cols: 7, rows: 5 })
+  assert.deepEqual(getGridDimensions(1240, undefined, 8), { cols: 7, rows: 5 })
+  assert.deepEqual(getGridDimensions(1239, undefined, 8), { cols: 6, rows: 4 })
+  // Standard 6-col mode stays capped at 6x4
+  assert.deepEqual(getGridDimensions(1600, undefined, 6), { cols: 6, rows: 4 })
+
+  // Height-adaptive anti-clipping in 8-col (5 rows need >=624px, 4 rows >=500px, 3 rows >=376px)
+  assert.deepEqual(getGridDimensions(1440, 720, 8), { cols: 8, rows: 5 })
+  assert.deepEqual(getGridDimensions(1440, 624, 8), { cols: 8, rows: 5 })
+  assert.deepEqual(getGridDimensions(1440, 600, 8), { cols: 8, rows: 4 })
+  assert.deepEqual(getGridDimensions(1440, 480, 8), { cols: 8, rows: 3 })
+  assert.deepEqual(getGridDimensions(1440, 260, 8), { cols: 8, rows: 2 })
+
+  // Height-adaptive anti-clipping in 7-col (5 rows need >=634px, 4 rows >=508px)
+  assert.deepEqual(getGridDimensions(1280, 640, 8), { cols: 7, rows: 5 })
+  assert.deepEqual(getGridDimensions(1280, 620, 8), { cols: 7, rows: 4 })
+
+  // Lossless projection of an 8x5 page (including col 6-7 and row 4 items) down to 6x4
+  const wide8x5 = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          makeWidget('clock', '2x2', 0, 0),
+          makeApp('r0c7', 7, 0),
+          makeApp('r4c0', 0, 4),
+          makeApp('r4c7', 7, 4),
+        ],
+      },
+    ],
+  }
+  const beforeJson = JSON.stringify(wide8x5)
+
+  const proj8x5 = projectLayoutForViewport(wide8x5, 8, 5)
+  assert.equal(proj8x5.length, 1)
+  assert.equal(proj8x5[0].cols, 8)
+  assert.equal(proj8x5[0].rows, 5)
+  assertProjectedNoOverlaps(proj8x5[0])
+  assert.equal(proj8x5[0].items.length, 4)
+
+  const proj6x4 = projectLayoutForViewport(wide8x5, 6, 4)
+  const projectedIds = new Set()
+  for (const slice of proj6x4) {
+    assert.equal(slice.cols, 6)
+    assert.equal(slice.rows, 4)
+    assertProjectedNoOverlaps(slice)
+    for (const entry of slice.items) {
+      assert.ok(entry.col + entry.colSpan <= 6)
+      assert.ok(entry.row + entry.rowSpan <= 4)
+      projectedIds.add(entry.item.itemId)
+    }
+  }
+  assert.equal(projectedIds.size, 4)
+  assert.equal(JSON.stringify(wide8x5), beforeJson)
 })

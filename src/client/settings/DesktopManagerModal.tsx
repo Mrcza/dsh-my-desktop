@@ -27,8 +27,9 @@ export interface DesktopManagerModalProps {
   readonly onClose: () => void
   readonly apps: readonly DiscoveredApp[]
   readonly visibility: VisibilityConfig
+  readonly autoAlign: boolean
   readonly onSetAppsVisible: (apps: readonly DiscoveredApp[], shown: boolean) => void
-  readonly onCompactLayout: () => void
+  readonly onSetAutoAlign: (enabled: boolean) => void
   readonly onResetLayout: () => void
   readonly colorScheme?: 'light' | 'dark'
   readonly t: MyDesktopTranslateFn
@@ -93,8 +94,9 @@ export function DesktopManagerModal({
   onClose,
   apps,
   visibility,
+  autoAlign,
   onSetAppsVisible,
-  onCompactLayout,
+  onSetAutoAlign,
   onResetLayout,
   colorScheme = 'dark',
   t,
@@ -369,13 +371,15 @@ export function DesktopManagerModal({
                   </div>
                   <button
                     type="button"
-                    className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                    role="switch"
+                    aria-checked={autoAlign}
+                    aria-label={t('manager.compactSectionTitle')}
+                    className={`dsh-lp-switch${autoAlign ? ' is-on' : ''}`}
                     onClick={() => {
-                      onCompactLayout()
-                      onClose()
+                      onSetAutoAlign(!autoAlign)
                     }}
                   >
-                    {t('manager.compactButton')}
+                    <span className="dsh-lp-switch-thumb" />
                   </button>
                 </div>
                 <div className="dsh-lp-manager-reset-row">

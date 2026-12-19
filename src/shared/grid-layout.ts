@@ -11,6 +11,7 @@ import {
   CANONICAL_GRID_COLS,
   CANONICAL_GRID_ROWS,
   GRID_BREAKPOINTS,
+  MAX_GRID_ROWS,
   WIDGET_SIZES,
   WIDGET_SIZE_SPANS,
 } from './types.ts'
@@ -91,10 +92,20 @@ function normalizeItemForPlacement(item: DesktopItem, col: number, row: number):
 }
 
 /**
+ * Resolve the canonical row count for a given maximum column ceiling:
+ * 8-column wide mode uses 5 rows (`MAX_GRID_ROWS`), while standard 6-column
+ * mode stays at 4 rows (`CANONICAL_GRID_ROWS`).
+ */
+export function getCanonicalGridRows(maxCols: number = CANONICAL_GRID_COLS): number {
+  return maxCols >= 8 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS
+}
+
+/**
  * Compute responsive grid dimensions for a desktop container width, optional
  * stage height, and user-selected maximum column ceiling (`6` or `8`).
  *
- * When `height` is omitted, returns width-only `(cols x 4)` dimensions.
+ * When `height` is omitted, returns width-only dimensions (`5` rows for 7/8-col
+ * wide mode, `4` rows otherwise).
  * When `height` is provided, computes the maximum number of rows that fit
  * cleanly without vertical scrolling or bottom-row clipping.
  *
@@ -125,7 +136,7 @@ export function getGridDimensions(
   }
 
   if (height === undefined || !Number.isFinite(height) || height <= 0) {
-    return { cols, rows: CANONICAL_GRID_ROWS }
+    return { cols, rows: cols >= 7 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS }
   }
 
   const isCompact = cols <= 3
@@ -143,7 +154,7 @@ export function getGridDimensions(
         : cols === 7
           ? 106
           : 112
-  const maxRows = cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
+  const maxRows = cols >= 7 ? MAX_GRID_ROWS : cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
 
   const availableHeight = Math.max(0, height - verticalPadding)
   const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap))

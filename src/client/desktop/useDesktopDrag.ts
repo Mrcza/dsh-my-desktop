@@ -89,6 +89,7 @@ export interface UseDesktopDragOptions {
   readonly visibleCols: number
   readonly visibleRows: number
   readonly canonicalCols?: number
+  readonly canonicalRows?: number
   readonly stageRef: React.RefObject<HTMLDivElement | null>
   readonly getActiveGridElement: (pageIndex: number) => HTMLDivElement | null
   readonly defaultFolderTitle: string
@@ -234,15 +235,16 @@ function mapDisplayCellToCanonical(
   visibleCols: number,
   visibleRows: number,
   canonicalCols: number = CANONICAL_GRID_COLS,
+  canonicalRows: number = CANONICAL_GRID_ROWS,
 ): { readonly canonicalPageIndex: number; readonly col: number; readonly row: number } {
   const slice = projectedPages[displayPageIndex]
   const canonicalPageIndex = slice?.sourcePageIndex ?? Math.max(0, displayPageIndex)
 
-  if (visibleCols >= canonicalCols && visibleRows >= CANONICAL_GRID_ROWS) {
+  if (visibleCols >= canonicalCols && visibleRows >= canonicalRows) {
     return {
       canonicalPageIndex,
       col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
-      row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row)),
+      row: Math.max(0, Math.min(canonicalRows - 1, cell.row)),
     }
   }
 
@@ -258,12 +260,12 @@ function mapDisplayCellToCanonical(
       return {
         canonicalPageIndex,
         col: Math.max(0, Math.min(canonicalCols - 1, occupant.item.col)),
-        row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, occupant.item.row)),
+        row: Math.max(0, Math.min(canonicalRows - 1, occupant.item.row)),
       }
     }
     const linearIdx =
       slice.subPageIndex * visibleCols * visibleRows + cell.row * visibleCols + cell.col
-    const maxCanonicalSlot = canonicalCols * CANONICAL_GRID_ROWS - 1
+    const maxCanonicalSlot = canonicalCols * canonicalRows - 1
     const clamped = Math.max(0, Math.min(maxCanonicalSlot, linearIdx))
     return {
       canonicalPageIndex,
@@ -275,7 +277,7 @@ function mapDisplayCellToCanonical(
   return {
     canonicalPageIndex,
     col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
-    row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row)),
+    row: Math.max(0, Math.min(canonicalRows - 1, cell.row)),
   }
 }
 
@@ -408,6 +410,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   const refreshPreview = useCallback(
     (drag: ActiveDesktopDrag): void => {
       const canonicalCols = optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS
+      const canonicalRows = optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
       const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage)
       if (drag.armedMerge !== null || drag.mergeCandidate !== null) {
         previewRef.current = workingBase
@@ -426,7 +429,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             row: drag.targetRow,
           },
           canonicalCols,
-          CANONICAL_GRID_ROWS,
+          canonicalRows,
         )
         previewRef.current = extractedPreview
         setPreviewLayout(extractedPreview)
@@ -439,7 +442,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         drag.targetCol,
         drag.targetRow,
         canonicalCols,
-        CANONICAL_GRID_ROWS,
+        canonicalRows,
       )
       previewRef.current = nextPreview
       setPreviewLayout(nextPreview)
@@ -777,6 +780,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         optionsRef.current.visibleCols,
         optionsRef.current.visibleRows,
         optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
       )
 
       const live = activeRef.current
@@ -851,7 +855,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
           row: active.targetRow,
         },
         optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-        CANONICAL_GRID_ROWS,
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
       )
     } else {
       committed =
@@ -863,7 +867,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
           active.targetCol,
           active.targetRow,
           optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-          CANONICAL_GRID_ROWS,
+          optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
         )
     }
 
@@ -1009,6 +1013,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         optionsRef.current.visibleCols,
         optionsRef.current.visibleRows,
         optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
       )
 
       const started: ActiveDesktopDrag = {

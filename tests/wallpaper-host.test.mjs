@@ -678,7 +678,7 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
 })
 
 describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecycle', () => {
-  it('exports Config with all 6 volatile fields and mounts/disposes /api/my-desktop/wallpaper cleanly', async () => {
+  it('exports Config with all 8 volatile fields and mounts/disposes /api/my-desktop/wallpaper cleanly', async () => {
     const stubKey = '__MY_DESKTOP_SCHEMASTERY_STUB__'
     globalThis[stubKey] = createSchemasteryStub()
     const hooks = registerHooks({
@@ -708,6 +708,8 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       assert.equal(schema.kind, 'object')
       const expectedDefaults = {
         openOnStartup: { kind: 'boolean', default: false },
+        maxColumns: { kind: 'union', default: 6 },
+        autoAlign: { kind: 'boolean', default: false },
         layoutJson: { kind: 'string', default: '' },
         backgroundJson: { kind: 'string', default: '' },
         iconOverridesJson: { kind: 'string', default: '{}' },

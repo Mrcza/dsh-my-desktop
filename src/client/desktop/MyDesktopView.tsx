@@ -14,7 +14,6 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  CANONICAL_GRID_ROWS,
   MY_DESKTOP_PANEL_ID,
   type DiscoveredApp,
   type FolderDesktopItem,
@@ -27,6 +26,7 @@ import {
   computeDragPreview,
   extractAppFromFolder,
   findItemLocation,
+  getCanonicalGridRows,
   getGridDimensions,
   moveItemAcrossPages,
   projectLayoutForViewport,
@@ -258,9 +258,10 @@ export function MyDesktopView({
   const gridRefs = useRef<Map<number, HTMLDivElement | null>>(new Map())
   const lastWheelFlipRef = useRef(0)
 
+  const canonicalRows = getCanonicalGridRows(state.maxColumns)
   const [gridDims, setGridDims] = useState<GridDimensions>({
     cols: state.maxColumns,
-    rows: CANONICAL_GRID_ROWS,
+    rows: canonicalRows,
   })
   const [displayPageIndex, setDisplayPageIndex] = useState<number>(state.activePageIndex)
 
@@ -387,6 +388,7 @@ export function MyDesktopView({
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
     canonicalCols: state.maxColumns,
+    canonicalRows,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t('folder.defaultTitle'),
@@ -595,6 +597,7 @@ export function MyDesktopView({
             id: 'move-earlier',
             label: t('menu.moveEarlier'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 computeDragPreview(
                   cur,
@@ -602,8 +605,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   prev.col,
                   prev.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -615,6 +618,7 @@ export function MyDesktopView({
             id: 'move-later',
             label: t('menu.moveLater'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 computeDragPreview(
                   cur,
@@ -622,8 +626,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   next.col,
                   next.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -635,14 +639,15 @@ export function MyDesktopView({
             id: 'move-prev-page',
             label: t('menu.movePrevPage'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 moveItemAcrossPages(
                   cur,
                   app.itemId,
                   location.pageIndex - 1,
                   undefined,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -654,14 +659,15 @@ export function MyDesktopView({
             id: 'move-next-page',
             label: t('menu.moveNextPage'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 moveItemAcrossPages(
                   cur,
                   app.itemId,
                   location.pageIndex + 1,
                   undefined,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -771,6 +777,7 @@ export function MyDesktopView({
             id: 'move-earlier',
             label: t('menu.moveEarlier'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 computeDragPreview(
                   cur,
@@ -778,8 +785,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   prev.col,
                   prev.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -791,6 +798,7 @@ export function MyDesktopView({
             id: 'move-later',
             label: t('menu.moveLater'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 computeDragPreview(
                   cur,
@@ -798,8 +806,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   next.col,
                   next.row,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -811,14 +819,15 @@ export function MyDesktopView({
             id: 'move-prev-page',
             label: t('menu.movePrevPage'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 moveItemAcrossPages(
                   cur,
                   folder.itemId,
                   location.pageIndex - 1,
                   undefined,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },
@@ -830,14 +839,15 @@ export function MyDesktopView({
             id: 'move-next-page',
             label: t('menu.moveNextPage'),
             onSelect: () => {
+              const maxCols = store.getSnapshot().maxColumns
               store.updateLayout((cur) =>
                 moveItemAcrossPages(
                   cur,
                   folder.itemId,
                   location.pageIndex + 1,
                   undefined,
-                  store.getSnapshot().maxColumns,
-                  CANONICAL_GRID_ROWS,
+                  maxCols,
+                  getCanonicalGridRows(maxCols),
                 ),
               )
             },

@@ -423,15 +423,12 @@ function MyDesktopMainBridge({
         onClose={onClose}
         apps={discoveredApps}
         visibility={state.visibility}
+        autoAlign={state.autoAlign}
         onSetAppsVisible={(targetApps, shown) => {
           store.setAppsVisible(targetApps, shown)
         }}
-        onCompactLayout={() => {
-          store.compactLayout({
-            undoLabel: t('toast.undo'),
-            compactedText: t('toast.layoutCompacted'),
-            alreadyCompactText: t('toast.layoutAlreadyCompact'),
-          })
+        onSetAutoAlign={(enabled) => {
+          store.setAutoAlign(enabled)
         }}
         onResetLayout={() => {
           store.resetLayout(discoveredApps)
@@ -445,7 +442,7 @@ function MyDesktopMainBridge({
         t={t}
       />
     ),
-    [state.visibility, store, t],
+    [state.visibility, state.autoAlign, store, t],
   )
 
   return (

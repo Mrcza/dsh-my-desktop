@@ -64,8 +64,11 @@ export const MAX_GRID_COLUMNS_OPTIONS = [6, 8] as const
 /** Allowed maximum desktop column setting value. */
 export type MaxGridColumns = (typeof MAX_GRID_COLUMNS_OPTIONS)[number]
 
-/** Canonical desktop row count per page. */
+/** Canonical desktop row count per page (6-column standard mode). */
 export const CANONICAL_GRID_ROWS = 4 as const
+
+/** Upper bound of desktop row count per page (8-column wide mode). */
+export const MAX_GRID_ROWS = 5 as const
 
 /** Responsive container-width breakpoints matching the iPadOS grid spec. */
 export const GRID_BREAKPOINTS = {
@@ -441,6 +444,7 @@ export type ShortcutConflictClassification =
 export interface MyDesktopHostConfig {
   readonly openOnStartup: boolean
   readonly maxColumns: MaxGridColumns
+  readonly autoAlign: boolean
   readonly layoutJson: string
   readonly backgroundJson: string
   readonly iconOverridesJson: string
@@ -452,6 +456,7 @@ export interface MyDesktopHostConfig {
 export interface MyDesktopConfigSnapshot {
   readonly openOnStartup: boolean
   readonly maxColumns: MaxGridColumns
+  readonly autoAlign: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
   readonly iconOverrides: IconOverridesMap
