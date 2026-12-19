@@ -7,8 +7,10 @@
  * multi-wallpaper library (`wallpapers.json`) alongside full legacy compatibility.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import {
   WALLPAPER_ALLOWED_MIMES,
@@ -77,6 +79,12 @@ const AVIF_CONTAINER_BRANDS: ReadonlySet<string> = new Set(['mif1', 'msf1', 'mia
 /** Built-in default wallpaper filename shipped under `<pluginRoot>/assets/`. */
 export const DEFAULT_WALLPAPER_FILENAME = 'liang-FiatCar.jpeg'
 
+/** Default max number of upload bodies buffered concurrently in memory. */
+const DEFAULT_MAX_CONCURRENT_UPLOADS = 2
+
+/** Default max number of queued uploads waiting before buffering starts. */
+const DEFAULT_MAX_QUEUED_UPLOADS = 8
+
 /** Options for constructing a `WallpaperService` instance. */
 export interface WallpaperServiceOptions {
   /** Override storage directory (defaults to `<pluginRoot>/runtime`). */
@@ -87,6 +95,12 @@ export interface WallpaperServiceOptions {
   readonly maxBytes?: number
   /** Override maximum number of saved local wallpapers in library (defaults to `8`). */
   readonly maxLibraryItems?: number
+  /** Max concurrent upload bodies buffered in memory (defaults to `2`). */
+  readonly maxConcurrentUploads?: number
+  /** Max uploads allowed to queue before returning 429 (defaults to `8`). */
+  readonly maxQueuedUploads?: number
+  /** Optional callback invoked when the default wallpaper is read from disk (cache miss/refresh). */
+  readonly onDefaultWallpaperDiskRead?: () => void
   /** Injectable clock for deterministic `updatedAt` timestamps in tests. */
   readonly now?: () => Date
 }
@@ -303,6 +317,7 @@ function errorResponse(
     readonly maxItems?: number
     readonly message?: string
     readonly headOnly?: boolean
+    readonly extraHeaders?: Record<string, string>
   },
 ): Response {
   const payload: WallpaperErrorResponse = {
@@ -319,10 +334,11 @@ function errorResponse(
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        ...options.extraHeaders,
       },
     })
   }
-  return jsonResponse(payload, status)
+  return jsonResponse(payload, status, options?.extraHeaders)
 }
 
 function parseDeclaredContentLength(request: Request): number | null {
@@ -563,6 +579,40 @@ async function writeFileAtomic(targetPath: string, data: Uint8Array | string): P
  * @param options - Optional storage directory, byte limit, library cap, and clock overrides.
  * @returns Configured `WallpaperService` instance.
  */
+interface CachedDefaultWallpaper {
+  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly mime: WallpaperMime
+  readonly etag: string
+  readonly mtimeMs: number
+  readonly size: number
+}
+
+async function computeFileSha256Streaming(filePath: string): Promise<string> {
+  const hash = createHash('sha256')
+  const stream = createReadStream(filePath)
+  for await (const chunk of stream) {
+    hash.update(chunk as Uint8Array)
+  }
+  return hash.digest('hex')
+}
+
+async function openFileWebStream(filePath: string): Promise<ReadableStream<Uint8Array>> {
+  const nodeStream = createReadStream(filePath)
+  await new Promise<void>((resolveOpen, rejectOpen) => {
+    const onOpen = (): void => {
+      nodeStream.off('error', onError)
+      resolveOpen()
+    }
+    const onError = (err: Error): void => {
+      nodeStream.off('open', onOpen)
+      rejectOpen(err)
+    }
+    nodeStream.once('open', onOpen)
+    nodeStream.once('error', onError)
+  })
+  return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>
+}
+
 export function createWallpaperService(options: WallpaperServiceOptions = {}): WallpaperService {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url))
   const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null
@@ -571,6 +621,15 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     1,
     Math.floor(options.maxLibraryItems ?? WALLPAPER_LIBRARY_MAX_ITEMS),
   )
+  const maxConcurrentUploads = Math.max(
+    1,
+    Math.floor(options.maxConcurrentUploads ?? DEFAULT_MAX_CONCURRENT_UPLOADS),
+  )
+  const maxQueuedUploads = Math.max(
+    0,
+    Math.floor(options.maxQueuedUploads ?? DEFAULT_MAX_QUEUED_UPLOADS),
+  )
+  const onDefaultWallpaperDiskRead = options.onDefaultWallpaperDiskRead
   const now = options.now ?? (() => new Date())
 
   let disposed = false
@@ -578,6 +637,56 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
   let activeWriter = false
   const pendingReaders: Array<() => void> = []
   const pendingWriters: Array<() => void> = []
+
+  let cachedDefaultWallpaper: CachedDefaultWallpaper | null = null
+
+  let activeUploads = 0
+  const pendingUploads: Array<{ readonly resolve: () => void; readonly reject: (error: unknown) => void }> = []
+
+  async function acquireUploadSlot(signal?: AbortSignal): Promise<boolean> {
+    signal?.throwIfAborted()
+    if (activeUploads < maxConcurrentUploads) {
+      activeUploads += 1
+      return true
+    }
+    if (pendingUploads.length >= maxQueuedUploads) {
+      return false
+    }
+    await new Promise<void>((resolveWait, rejectWait) => {
+      if (!signal) {
+        pendingUploads.push({ resolve: resolveWait, reject: rejectWait })
+        return
+      }
+      const onAbort = (): void => {
+        const idx = pendingUploads.indexOf(waiter)
+        if (idx !== -1) pendingUploads.splice(idx, 1)
+        const abortErr =
+          signal.reason instanceof Error
+            ? signal.reason
+            : Object.assign(new Error('Request aborted.'), { name: 'AbortError' })
+        rejectWait(abortErr)
+      }
+      const waiter = {
+        resolve: () => {
+          signal.removeEventListener('abort', onAbort)
+          resolveWait()
+        },
+        reject: rejectWait,
+      }
+      pendingUploads.push(waiter)
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+    return true
+  }
+
+  function releaseUploadSlot(): void {
+    const next = pendingUploads.shift()
+    if (next) {
+      next.resolve()
+      return
+    }
+    activeUploads = Math.max(0, activeUploads - 1)
+  }
 
   function flushLockWaiters(): void {
     if (activeWriter) return
@@ -675,7 +784,8 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
   async function checkHasDefaultWallpaper(): Promise<boolean> {
     if (defaultWallpaperPath === null) return false
     try {
-      const info = await lstat(defaultWallpaperPath)
+      // Use stat() so symlinked plugin asset layouts remain supported.
+      const info = await stat(defaultWallpaperPath)
       return info.isFile() && info.size > 0 && info.size <= maxBytes
     } catch {
       return false
@@ -698,7 +808,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     let etag = `"${meta.sha256}"`
 
     let actualSize: number
-    let bytes: Uint8Array<ArrayBuffer> | null = null
+    let bodyStream: ReadableStream<Uint8Array> | null = null
     try {
       const info = await lstat(imagePath)
       if (!info.isFile()) {
@@ -707,57 +817,30 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       if (info.size > maxBytes) {
         return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
       }
-      if (isHead) {
-        actualSize = info.size
-      } else {
-        if (info.size === meta.size && matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
-          return new Response(null, {
-            status: 304,
-            headers: {
-              ETag: etag,
-              'Cache-Control': cacheControl,
-              'X-Content-Type-Options': 'nosniff',
-            },
-          })
-        }
-        const buf = await readFile(imagePath)
-        actualSize = buf.byteLength
-        if (actualSize > maxBytes) {
-          return errorResponse(413, 'file_too_large', { maxBytes })
-        }
-        const copy = new Uint8Array(buf.byteLength)
-        copy.set(buf)
-        bytes = copy
-        if (actualSize !== meta.size) {
-          etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
-          if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
-            return new Response(null, {
-              status: 304,
-              headers: {
-                ETag: etag,
-                'Cache-Control': cacheControl,
-                'X-Content-Type-Options': 'nosniff',
-              },
-            })
-          }
-        }
+      actualSize = info.size
+      if (actualSize !== meta.size) {
+        const digest = await computeFileSha256Streaming(imagePath)
+        etag = `"${digest}"`
+      }
+      if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            'Cache-Control': cacheControl,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
+      if (!isHead) {
+        // Open FD while holding the read lock so POSIX inode remains consistent even if replaced mid-stream.
+        bodyStream = await openFileWebStream(imagePath)
       }
     } catch (fsError: unknown) {
       if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
         return errorResponse(404, 'not_found', { headOnly: isHead })
       }
       throw fsError
-    }
-
-    if (isHead && matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
-      return new Response(null, {
-        status: 304,
-        headers: {
-          ETag: etag,
-          'Cache-Control': cacheControl,
-          'X-Content-Type-Options': 'nosniff',
-        },
-      })
     }
 
     const headers: Record<string, string> = {
@@ -773,35 +856,54 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     if (isHead) {
       return new Response(null, { status: 200, headers })
     }
-    return new Response(bytes, { status: 200, headers })
+    return new Response(bodyStream, { status: 200, headers })
   }
 
   async function serveDefaultWallpaper(request: Request, targetPath: string, isHead: boolean): Promise<Response> {
     try {
-      const info = await lstat(targetPath)
-      if (!info.isFile()) {
+      // Use stat() so symlinked plugin asset layouts work cleanly while tracking target file changes.
+      const info = await stat(targetPath)
+      if (!info.isFile() || info.size <= 0) {
+        cachedDefaultWallpaper = null
         return errorResponse(404, 'not_found', { headOnly: isHead })
       }
       if (info.size > maxBytes) {
+        cachedDefaultWallpaper = null
         return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
       }
-      const buf = await readFile(targetPath)
-      if (buf.byteLength > maxBytes) {
-        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+
+      let entry = cachedDefaultWallpaper
+      if (entry === null || entry.mtimeMs !== info.mtimeMs || entry.size !== info.size) {
+        onDefaultWallpaperDiskRead?.()
+        const buf = await readFile(targetPath)
+        if (buf.byteLength > maxBytes) {
+          cachedDefaultWallpaper = null
+          return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+        }
+        const bytes = new Uint8Array(buf.byteLength)
+        bytes.set(buf)
+        const detectedMime = detectImageMime(bytes)
+        if (detectedMime === null) {
+          cachedDefaultWallpaper = null
+          return errorResponse(404, 'not_found', { headOnly: isHead })
+        }
+        const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+        entry = {
+          bytes,
+          mime: detectedMime,
+          etag,
+          mtimeMs: info.mtimeMs,
+          size: info.size,
+        }
+        cachedDefaultWallpaper = entry
       }
-      const bytes = new Uint8Array(buf.byteLength)
-      bytes.set(buf)
-      const detectedMime = detectImageMime(bytes)
-      if (detectedMime === null) {
-        return errorResponse(404, 'not_found', { headOnly: isHead })
-      }
-      const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+
       const cacheControl = 'no-cache'
-      if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
+      if (matchesIfNoneMatch(request.headers.get('if-none-match'), entry.etag)) {
         return new Response(null, {
           status: 304,
           headers: {
-            ETag: etag,
+            ETag: entry.etag,
             'Cache-Control': cacheControl,
             'X-Content-Type-Options': 'nosniff',
             'X-My-Desktop-Wallpaper-Source': 'default',
@@ -809,9 +911,9 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
         })
       }
       const headers: Record<string, string> = {
-        'Content-Type': detectedMime,
-        'Content-Length': String(bytes.byteLength),
-        ETag: etag,
+        'Content-Type': entry.mime,
+        'Content-Length': String(entry.bytes.byteLength),
+        ETag: entry.etag,
         'Cache-Control': cacheControl,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'",
@@ -820,9 +922,10 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       if (isHead) {
         return new Response(null, { status: 200, headers })
       }
-      return new Response(bytes, { status: 200, headers })
+      return new Response(entry.bytes, { status: 200, headers })
     } catch (fsError: unknown) {
       if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
+        cachedDefaultWallpaper = null
         return errorResponse(404, 'not_found', { headOnly: isHead })
       }
       throw fsError
@@ -1032,6 +1135,28 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
 
   async function handlePost(request: Request): Promise<Response> {
     if (disposed) {
+      return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
+    }
+
+    const acquired = await acquireUploadSlot(request.signal)
+    if (!acquired) {
+      await cancelBodySafely(request.body)
+      return errorResponse(429, 'too_many_uploads', {
+        message: 'Too many concurrent wallpaper uploads. Please retry shortly.',
+        extraHeaders: { 'Retry-After': '1' },
+      })
+    }
+
+    try {
+      return await handlePostWithSlot(request)
+    } finally {
+      releaseUploadSlot()
+    }
+  }
+
+  async function handlePostWithSlot(request: Request): Promise<Response> {
+    if (disposed) {
+      await cancelBodySafely(request.body)
       return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
     }
 

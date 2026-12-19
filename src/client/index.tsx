@@ -112,11 +112,9 @@ function createReactiveShortcutsHandle(initial: DshShortcutsService | undefined)
 }
 
 function useReactiveShortcuts(handle: ReactiveShortcutsHandle): DshShortcutsService | undefined {
-  return useSyncExternalStore(
-    (listener) => handle.subscribe(listener),
-    () => handle.getSnapshot(),
-    () => handle.getSnapshot(),
-  )
+  const subscribe = useCallback((listener: () => void) => handle.subscribe(listener), [handle])
+  const getSnapshot = useCallback(() => handle.getSnapshot(), [handle])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 /**
@@ -197,9 +195,135 @@ interface MainBridgeProps extends DshMainSlotProps {
   readonly onRegisterSpotlightOpener: (opener: ((options?: SpotlightOpenOptions) => void) | null) => void
 }
 
+function SettingsDrawerBridge({
+  store,
+  shortcutsHandle,
+  open,
+  onClose,
+  colorScheme,
+  wallpaperAccent,
+  onOpenDesktopManager,
+  onResetLayout,
+  onNotify,
+  getLayout,
+  t,
+}: {
+  readonly store: MyDesktopStore
+  readonly shortcutsHandle: ReactiveShortcutsHandle
+  readonly open: boolean
+  readonly onClose: () => void
+  readonly colorScheme: 'light' | 'dark'
+  readonly wallpaperAccent?: string | null
+  readonly onOpenDesktopManager: () => void
+  readonly onResetLayout: () => void
+  readonly onNotify: (message: string, tone?: 'info' | 'success' | 'error') => void
+  readonly getLayout: () => DshClientContext['layout'] | undefined
+  readonly t: ReturnType<typeof useMyDesktopLocale>['t']
+}): React.ReactElement {
+  const state = useMyDesktopStore(store)
+  const shortcuts = useReactiveShortcuts(shortcutsHandle)
+
+  return (
+    <SettingsDrawer
+      open={open}
+      onClose={onClose}
+      colorScheme={colorScheme}
+      openOnStartup={state.openOnStartup}
+      onSetOpenOnStartup={(value) => {
+        store.setOpenOnStartup(value)
+      }}
+      maxColumns={state.maxColumns}
+      onSetMaxColumns={(value) => {
+        store.setMaxColumns(value)
+      }}
+      background={state.background}
+      preferences={state.preferences}
+      wallpaperAccent={wallpaperAccent}
+      wallpaperMissing={state.wallpaperMissing}
+      onUpdateBackground={(patch) => {
+        store.updateBackground(patch)
+      }}
+      onUpdatePreferences={(updater) => {
+        store.updatePreferences(updater)
+      }}
+      onSetWallpaperPairEnabled={(enabled) => {
+        store.setWallpaperPairEnabled(enabled)
+      }}
+      onUpdatePairedBackground={(scheme, patch) => {
+        store.updatePairedBackground(scheme, patch)
+      }}
+      onWallpaperMissingChange={(missing) => {
+        store.setWallpaperMissing(missing)
+      }}
+      onOpenDesktopManager={onOpenDesktopManager}
+      onResetLayout={onResetLayout}
+      onExportProfile={() => store.exportProfileJson()}
+      onImportProfile={(rawJson) => store.importProfile(rawJson)}
+      shortcuts={shortcuts}
+      displacedShortcuts={state.displacedShortcuts}
+      onSaveDisplacedShortcuts={(records) => {
+        store.setDisplacedShortcuts(records)
+      }}
+      onNotify={onNotify}
+      getLayout={getLayout}
+      t={t}
+    />
+  )
+}
+
+function DesktopManagerBridge({
+  store,
+  open,
+  onClose,
+  discoveredApps,
+  colorScheme,
+  glassStyle,
+  t,
+}: {
+  readonly store: MyDesktopStore
+  readonly open: boolean
+  readonly onClose: () => void
+  readonly discoveredApps: readonly DiscoveredApp[]
+  readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
+  readonly t: ReturnType<typeof useMyDesktopLocale>['t']
+}): React.ReactElement {
+  const state = useMyDesktopStore(store)
+
+  return (
+    <DesktopManagerModal
+      open={open}
+      onClose={onClose}
+      apps={discoveredApps}
+      visibility={state.visibility}
+      autoAlign={state.autoAlign}
+      onSetAppsVisible={(targetApps, shown) => {
+        store.setAppsVisible(targetApps, shown)
+      }}
+      onSetAutoAlign={(enabled) => {
+        store.setAutoAlign(enabled)
+      }}
+      onResetLayout={() => {
+        store.resetLayout(discoveredApps)
+        store.showToast({
+          text: t('toast.layoutReset'),
+          tone: 'success',
+        })
+        onClose()
+      }}
+      colorScheme={colorScheme}
+      glassStyle={glassStyle}
+      t={t}
+    />
+  )
+}
+
 /**
  * Main panel bridge wiring `MyDesktopView` with `ui-ecosys` widgets,
  * Spotlight native composer, widget gallery, settings drawer, and desktop manager.
+ *
+ * Intentionally avoids subscribing to `store` at this top level so page flips
+ * or toasts never re-render closed drawers or rebuild slot callbacks.
  */
 function MyDesktopMainBridge({
   ctx,
@@ -210,10 +334,7 @@ function MyDesktopMainBridge({
   onRegisterSpotlightOpener,
   ...slotProps
 }: MainBridgeProps): React.ReactElement {
-  const state = useMyDesktopStore(store)
   const { t } = useMyDesktopLocale(ctx.locale, slotProps.t)
-
-  const shortcuts = useReactiveShortcuts(shortcutsHandle)
 
   const getSessions = useCallback(() => ctx.get('sessions'), [ctx])
   const getWorkspaces = useCallback(() => ctx.get('workspaces'), [ctx])
@@ -429,53 +550,25 @@ function MyDesktopMainBridge({
       readonly wallpaperAccent?: string | null
       readonly onOpenDesktopManager: () => void
       readonly onResetLayout: () => void
-    }): React.ReactNode => (
-      <SettingsDrawer
-        open={open}
-        onClose={onClose}
-        colorScheme={colorScheme}
-        openOnStartup={state.openOnStartup}
-        onSetOpenOnStartup={(value) => {
-          store.setOpenOnStartup(value)
-        }}
-        maxColumns={state.maxColumns}
-        onSetMaxColumns={(value) => {
-          store.setMaxColumns(value)
-        }}
-        background={state.background}
-        preferences={state.preferences}
-        wallpaperAccent={wallpaperAccent}
-        wallpaperMissing={state.wallpaperMissing}
-        onUpdateBackground={(patch) => {
-          store.updateBackground(patch)
-        }}
-        onUpdatePreferences={(updater) => {
-          store.updatePreferences(updater)
-        }}
-        onSetWallpaperPairEnabled={(enabled) => {
-          store.setWallpaperPairEnabled(enabled)
-        }}
-        onUpdatePairedBackground={(scheme, patch) => {
-          store.updatePairedBackground(scheme, patch)
-        }}
-        onWallpaperMissingChange={(missing) => {
-          store.setWallpaperMissing(missing)
-        }}
-        onOpenDesktopManager={onOpenDesktopManager}
-        onResetLayout={onResetLayout}
-        onExportProfile={() => store.exportProfileJson()}
-        onImportProfile={(rawJson) => store.importProfile(rawJson)}
-        shortcuts={shortcuts}
-        displacedShortcuts={state.displacedShortcuts}
-        onSaveDisplacedShortcuts={(records) => {
-          store.setDisplacedShortcuts(records)
-        }}
-        onNotify={handleSettingsNotify}
-        getLayout={getLayout}
-        t={t}
-      />
-    ),
-    [state, store, shortcuts, handleSettingsNotify, getLayout, t],
+    }): React.ReactNode => {
+      if (!open) return null
+      return (
+        <SettingsDrawerBridge
+          store={store}
+          shortcutsHandle={shortcutsHandle}
+          open={open}
+          onClose={onClose}
+          colorScheme={colorScheme}
+          wallpaperAccent={wallpaperAccent}
+          onOpenDesktopManager={onOpenDesktopManager}
+          onResetLayout={onResetLayout}
+          onNotify={handleSettingsNotify}
+          getLayout={getLayout}
+          t={t}
+        />
+      )
+    },
+    [store, shortcutsHandle, handleSettingsNotify, getLayout, t],
   )
 
   const renderDesktopManager = useCallback(
@@ -491,33 +584,21 @@ function MyDesktopMainBridge({
       readonly discoveredApps: readonly DiscoveredApp[]
       readonly colorScheme: 'light' | 'dark'
       readonly glassStyle: GlassStylePreset
-    }): React.ReactNode => (
-      <DesktopManagerModal
-        open={open}
-        onClose={onClose}
-        apps={discoveredApps}
-        visibility={state.visibility}
-        autoAlign={state.autoAlign}
-        onSetAppsVisible={(targetApps, shown) => {
-          store.setAppsVisible(targetApps, shown)
-        }}
-        onSetAutoAlign={(enabled) => {
-          store.setAutoAlign(enabled)
-        }}
-        onResetLayout={() => {
-          store.resetLayout(discoveredApps)
-          store.showToast({
-            text: t('toast.layoutReset'),
-            tone: 'success',
-          })
-          onClose()
-        }}
-        colorScheme={colorScheme}
-        glassStyle={glassStyle}
-        t={t}
-      />
-    ),
-    [state.visibility, state.autoAlign, store, t],
+    }): React.ReactNode => {
+      if (!open) return null
+      return (
+        <DesktopManagerBridge
+          store={store}
+          open={open}
+          onClose={onClose}
+          discoveredApps={discoveredApps}
+          colorScheme={colorScheme}
+          glassStyle={glassStyle}
+          t={t}
+        />
+      )
+    },
+    [store, t],
   )
 
   const resolveWidgetTitle = useCallback(

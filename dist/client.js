@@ -768,13 +768,19 @@ function createMyDesktopTranslator(slotT, localeId) {
     return resolved;
   };
 }
+var NOOP_LOCALE_UNSUBSCRIBE = () => {
+};
+var getServerLocale = () => "en";
 function useMyDesktopLocale(localeService, slotT) {
-  const snapshot = (0, import_react.useSyncExternalStore)(
-    (onStoreChange) => localeService ? localeService.subscribe(onStoreChange) : () => {
-    },
-    () => localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "en"),
-    () => "en"
+  const subscribe = (0, import_react.useCallback)(
+    (onStoreChange) => localeService ? localeService.subscribe(onStoreChange) : NOOP_LOCALE_UNSUBSCRIBE,
+    [localeService]
   );
+  const getSnapshot = (0, import_react.useCallback)(
+    () => localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "en"),
+    [localeService]
+  );
+  const snapshot = (0, import_react.useSyncExternalStore)(subscribe, getSnapshot, getServerLocale);
   const isZh = isChineseLocale(snapshot);
   const t = (0, import_react.useMemo)(
     () => createMyDesktopTranslator(slotT, snapshot),
@@ -3835,8 +3841,79 @@ function createDefaultSnapshot() {
     displacedShortcuts: []
   };
 }
-function serializeLayoutJson(layout) {
-  return JSON.stringify(sanitizeLayoutValue(layout));
+function areConfigValuesEqual(a, b) {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!areConfigValuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const recA = a;
+  const recB = b;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(recB, key) || !areConfigValuesEqual(recA[key], recB[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+function areWidgetConfigsEqual(a, b) {
+  if (a === b) return true;
+  const keysA = a ? Object.keys(a) : [];
+  const keysB = b ? Object.keys(b) : [];
+  if (keysA.length !== keysB.length) return false;
+  if (keysA.length === 0) return true;
+  if (!a || !b) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !areConfigValuesEqual(a[key], b[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+function areDesktopItemsEqual(a, b) {
+  if (a === b) return true;
+  if (a.kind !== b.kind || a.itemId !== b.itemId || a.col !== b.col || a.row !== b.row) {
+    return false;
+  }
+  if (a.kind === "folder" && b.kind === "folder") {
+    if (a.title !== b.title || a.children.length !== b.children.length) return false;
+    for (let i = 0; i < a.children.length; i += 1) {
+      if (a.children[i] !== b.children[i]) return false;
+    }
+    return true;
+  }
+  if (a.kind === "widget" && b.kind === "widget") {
+    return a.widgetId === b.widgetId && a.size === b.size && areWidgetConfigsEqual(a.config, b.config);
+  }
+  return true;
+}
+function areLayoutsEqual(a, b) {
+  if (a === b) return true;
+  if (a.version !== b.version || a.pages.length !== b.pages.length) return false;
+  for (let p = 0; p < a.pages.length; p += 1) {
+    const pageA = a.pages[p];
+    const pageB = b.pages[p];
+    if (!pageA || !pageB) return false;
+    if (pageA === pageB) continue;
+    if (pageA.id !== pageB.id || pageA.items.length !== pageB.items.length) return false;
+    for (let i = 0; i < pageA.items.length; i += 1) {
+      const itemA = pageA.items[i];
+      const itemB = pageB.items[i];
+      if (!itemA || !itemB || !areDesktopItemsEqual(itemA, itemB)) return false;
+    }
+  }
+  return true;
 }
 function parseBackgroundJson(raw) {
   return sanitizeBackgroundConfig(safeJsonParse(raw));
@@ -4505,9 +4582,7 @@ function createMyDesktopStore(ctx, options) {
     setLayout(nextLayout, nextPageIndex) {
       const canonicalRows = getCanonicalGridRows(state.maxColumns);
       const effectiveLayout = state.autoAlign ? compactLayout(nextLayout, state.maxColumns, canonicalRows) : nextLayout;
-      const prevJson = serializeLayoutJson(state.layout);
-      const nextJson = serializeLayoutJson(effectiveLayout);
-      if (prevJson === nextJson) {
+      if (areLayoutsEqual(state.layout, effectiveLayout)) {
         if (nextPageIndex !== void 0) {
           store.setActivePageIndex(nextPageIndex);
         }
@@ -4580,7 +4655,7 @@ function createMyDesktopStore(ctx, options) {
         canonicalRows
       );
       const reconciled = state.autoAlign ? compactLayout(rawReconciled, state.maxColumns, canonicalRows) : rawReconciled;
-      if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
+      if (areLayoutsEqual(reconciled, state.layout)) {
         return;
       }
       commitLocalChange({ layout: reconciled }, ["layoutJson"]);
@@ -4593,7 +4668,7 @@ function createMyDesktopStore(ctx, options) {
         state.maxColumns,
         getCanonicalGridRows(state.maxColumns)
       );
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
+      if (areLayoutsEqual(nextLayout, prevLayout)) {
         if (compactOptions?.alreadyCompactText) {
           showToast({
             text: compactOptions.alreadyCompactText,
@@ -4776,7 +4851,7 @@ function createMyDesktopStore(ctx, options) {
       const nextHidden = [...hiddenSet];
       const nextShownBg = [...shownBgSet];
       const visibilityChanged = nextHidden.length !== state.visibility.hiddenIds.length || nextShownBg.length !== state.visibility.shownBackgroundIds.length || nextHidden.some((id, index) => id !== state.visibility.hiddenIds[index]) || nextShownBg.some((id, index) => id !== state.visibility.shownBackgroundIds[index]);
-      const layoutChanged = serializeLayoutJson(nextLayout) !== serializeLayoutJson(state.layout);
+      const layoutChanged = !areLayoutsEqual(nextLayout, state.layout);
       if (!visibilityChanged && !layoutChanged) return;
       commitLocalChange(
         {
@@ -4879,7 +4954,7 @@ function createMyDesktopStore(ctx, options) {
           } : page
         )
       };
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(state.layout)) return;
+      if (areLayoutsEqual(nextLayout, state.layout)) return;
       commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
     },
     removeWidget(itemId, undoLabel, removedText) {
@@ -4888,7 +4963,7 @@ function createMyDesktopStore(ctx, options) {
       const prevLocation = findItemLocation(prevLayout, itemId);
       const rawNextLayout = removeItemFromLayout(prevLayout, itemId);
       const nextLayout = state.autoAlign ? compactLayout(rawNextLayout, state.maxColumns, canonicalRows) : rawNextLayout;
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return;
+      if (areLayoutsEqual(nextLayout, prevLayout)) return;
       commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
       showToast({
         text: removedText,
@@ -5134,21 +5209,25 @@ function toBundleSources(ctx, bundles, settingsSectionByModule, configBundleName
     };
   });
 }
+var getEmptyBridgeSnapshot = () => EMPTY_BRIDGE_SNAPSHOT;
+var getServerSlotAndLocaleStamp = () => "0:0:0:0|0";
 function useDiscoveredApps(ctx, pluginManagerBridge) {
+  const subscribeBridge = (0, import_react3.useCallback)(
+    (onStoreChange) => pluginManagerBridge ? pluginManagerBridge.subscribe(onStoreChange) : NOOP_SUBSCRIBE(),
+    [pluginManagerBridge]
+  );
+  const getBridgeSnapshot = (0, import_react3.useCallback)(
+    () => pluginManagerBridge?.getSnapshot() ?? EMPTY_BRIDGE_SNAPSHOT,
+    [pluginManagerBridge]
+  );
   const bridgeSnapshot = (0, import_react3.useSyncExternalStore)(
-    (0, import_react3.useCallback)(
-      (onStoreChange) => pluginManagerBridge ? pluginManagerBridge.subscribe(onStoreChange) : NOOP_SUBSCRIBE(),
-      [pluginManagerBridge]
-    ),
-    (0, import_react3.useCallback)(
-      () => pluginManagerBridge?.getSnapshot() ?? EMPTY_BRIDGE_SNAPSHOT,
-      [pluginManagerBridge]
-    ),
-    () => EMPTY_BRIDGE_SNAPSHOT
+    subscribeBridge,
+    getBridgeSnapshot,
+    getEmptyBridgeSnapshot
   );
   const pluginManager = bridgeSnapshot.pluginManager;
   const bridgeRevision = bridgeSnapshot.revision;
-  const slotAndLocaleStamp = (0, import_react3.useSyncExternalStore)(
+  const subscribeSlotsAndLocale = (0, import_react3.useCallback)(
     (onStoreChange) => {
       const disposers = [
         ...DISCOVERY_SLOTS.map((slot) => ctx.slots.subscribe(slot, onStoreChange)),
@@ -5158,12 +5237,17 @@ function useDiscoveredApps(ctx, pluginManagerBridge) {
         for (const dispose of disposers) dispose();
       };
     },
-    () => {
-      const slotVersions = DISCOVERY_SLOTS.map((slot) => ctx.slots.getVersion(slot)).join(":");
-      const localeRev = ctx.locale.getSnapshot().revision;
-      return `${slotVersions}|${localeRev}`;
-    },
-    () => "0:0:0:0|0"
+    [ctx]
+  );
+  const getSlotAndLocaleStamp = (0, import_react3.useCallback)(() => {
+    const slotVersions = DISCOVERY_SLOTS.map((slot) => ctx.slots.getVersion(slot)).join(":");
+    const localeRev = ctx.locale.getSnapshot().revision;
+    return `${slotVersions}|${localeRev}`;
+  }, [ctx]);
+  const slotAndLocaleStamp = (0, import_react3.useSyncExternalStore)(
+    subscribeSlotsAndLocale,
+    getSlotAndLocaleStamp,
+    getServerSlotAndLocaleStamp
   );
   const [bundles, setBundles] = (0, import_react3.useState)([]);
   const [bundlesAvailable, setBundlesAvailable] = (0, import_react3.useState)(false);
@@ -5535,7 +5619,7 @@ function CustomVectorGlyph({
       ] });
   }
 }
-function AppIconVisual({
+function AppIconVisualInner({
   app,
   overrides,
   renderFactorySlot,
@@ -5617,8 +5701,11 @@ function AppIconVisual({
     }
   );
 }
-function AppIconTile({
+var AppIconVisual = (0, import_react4.memo)(AppIconVisualInner);
+function AppIconTileInner({
   app,
+  item,
+  pageIndex,
   overrides,
   renderFactorySlot,
   compact = false,
@@ -5629,7 +5716,8 @@ function AppIconTile({
   onActivate,
   onQuickRemove,
   onContextMenu,
-  onPointerDown
+  onPointerDown,
+  onItemPointerDown
 }) {
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides);
   const longPressTimerRef = (0, import_react4.useRef)(null);
@@ -5704,6 +5792,9 @@ function AppIconTile({
           clearLongPressReset();
           longPressFiredRef.current = false;
           onPointerDown?.(event);
+          if (item !== void 0 && pageIndex !== void 0) {
+            onItemPointerDown?.(event, item, pageIndex);
+          }
           if (editMode || event.pointerType === "mouse") return;
           clearLongPress();
           const rect = event.currentTarget.getBoundingClientRect();
@@ -5791,6 +5882,7 @@ function AppIconTile({
     )
   ] });
 }
+var AppIconTile = (0, import_react4.memo)(AppIconTileInner);
 
 // src/client/desktop/BackgroundLayer.tsx
 var import_react5 = require("react");
@@ -5810,7 +5902,7 @@ function sampleImageElement(img) {
     return null;
   }
 }
-function BackgroundLayer({
+function BackgroundLayerInner({
   config,
   colorScheme,
   onWallpaperStateChange,
@@ -5883,6 +5975,8 @@ function BackgroundLayer({
   const userVignetteStyle = hasVisibleImage ? buildVignetteLayerStyle(safe) : void 0;
   const enableLightPhotoVignette = hasVisibleImage && analysis?.tone === "light-photo" && safe.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD;
   const blurCssVar = { "--lp-blur-px": `${safe.blurPx}px` };
+  const isBlurred = safe.blurPx > 0;
+  const isTransitioning = previousUrl !== null || imageUrl !== null && (status !== "loaded" || displayedUrl !== imageUrl);
   return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
     "div",
     {
@@ -5900,6 +5994,8 @@ function BackgroundLayer({
           {
             className: "dsh-lp-wallpaper-canvas is-previous",
             "data-wallpaper-fit": safe.imageFit,
+            "data-blurred": isBlurred ? "true" : void 0,
+            "data-transitioning": "true",
             style: {
               backgroundImage: previousStyle.backgroundImage,
               backgroundSize: previousStyle.backgroundSize,
@@ -5917,6 +6013,8 @@ function BackgroundLayer({
           {
             className: "dsh-lp-wallpaper-canvas is-current",
             "data-wallpaper-fit": safe.imageFit,
+            "data-blurred": isBlurred ? "true" : void 0,
+            "data-transitioning": isTransitioning ? "true" : void 0,
             style: {
               backgroundImage: currentStyle.backgroundImage,
               backgroundSize: currentStyle.backgroundSize,
@@ -5960,6 +6058,7 @@ function BackgroundLayer({
     }
   );
 }
+var BackgroundLayer = (0, import_react5.memo)(BackgroundLayerInner);
 
 // src/client/desktop/ContextMenu.tsx
 var import_react6 = require("react");
@@ -6149,8 +6248,9 @@ var import_react8 = require("react");
 // src/client/desktop/FolderTile.tsx
 var import_react7 = require("react");
 var import_jsx_runtime5 = require("react/jsx-runtime");
-function FolderTile({
+function FolderTileInner({
   folder,
+  pageIndex,
   appsById,
   overrides,
   renderFactorySlot,
@@ -6159,7 +6259,8 @@ function FolderTile({
   itemCountAria,
   onOpen,
   onContextMenu,
-  onPointerDown
+  onPointerDown,
+  onItemPointerDown
 }) {
   const longPressTimerRef = (0, import_react7.useRef)(null);
   const longPressResetTimerRef = (0, import_react7.useRef)(null);
@@ -6234,6 +6335,9 @@ function FolderTile({
         clearLongPressReset();
         longPressFiredRef.current = false;
         onPointerDown?.(event);
+        if (pageIndex !== void 0) {
+          onItemPointerDown?.(event, folder, pageIndex);
+        }
         if (event.pointerType === "mouse") return;
         clearLongPress();
         const rect = event.currentTarget.getBoundingClientRect();
@@ -6309,10 +6413,93 @@ function FolderTile({
     }
   );
 }
+var FolderTile = (0, import_react7.memo)(FolderTileInner);
 
 // src/client/desktop/DesktopGrid.tsx
 var import_jsx_runtime6 = require("react/jsx-runtime");
-function DesktopGrid({
+var stopPointerPropagation = (event) => {
+  event.stopPropagation();
+};
+var DesktopWidgetCell = (0, import_react8.memo)(function DesktopWidgetCellInner({
+  item,
+  pageIndex,
+  colSpan,
+  rowSpan,
+  colorScheme,
+  isDraggedOrigin,
+  isSettling,
+  editMode,
+  cellStyle,
+  cellRef,
+  t,
+  renderWidgetItem,
+  resolveWidgetTitle,
+  onItemPointerDown,
+  onResizeWidget,
+  onRemoveWidget
+}) {
+  const widgetSummary = resolveWidgetGhostSummary(
+    item.widgetId,
+    item.size,
+    resolveWidgetTitle?.(item.widgetId)
+  );
+  const handlePointerDown = (0, import_react8.useCallback)(
+    (event) => {
+      onItemPointerDown(event, item, pageIndex);
+    },
+    [onItemPointerDown, item, pageIndex]
+  );
+  const handleRemoveClick = (0, import_react8.useCallback)(
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onRemoveWidget(item.itemId, widgetSummary.title);
+    },
+    [onRemoveWidget, item.itemId, widgetSummary.title]
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+    "div",
+    {
+      ref: cellRef,
+      className: "dsh-lp-grid-cell dsh-lp-grid-cell-widget",
+      "data-drag-origin": isDraggedOrigin ? "true" : void 0,
+      "data-drag-settling": isSettling ? "true" : void 0,
+      "data-edit-mode": editMode ? "true" : void 0,
+      "data-lp-item-id": item.itemId,
+      "data-lp-item-kind": "widget",
+      style: cellStyle,
+      onPointerDown: handlePointerDown,
+      children: [
+        isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dsh-lp-widget-jiggle-wrap", "data-edit-mode": editMode ? "true" : void 0, children: [
+          renderWidgetItem ? renderWidgetItem({
+            item,
+            colSpan,
+            rowSpan,
+            colorScheme,
+            isDragging: isDraggedOrigin,
+            onResizeWidget,
+            onRemoveWidget
+          }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-widget-surface", style: { padding: 14 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 13, fontWeight: 600 }, children: widgetSummary.title }) }),
+          editMode && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "dsh-lp-jiggle-remove-btn is-widget",
+              "data-no-drag": "true",
+              "aria-label": t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
+              title: t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
+              onPointerDown: stopPointerPropagation,
+              onClick: handleRemoveClick,
+              children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dsh-lp-jiggle-remove-minus", "aria-hidden": "true" })
+            }
+          )
+        ] })
+      ]
+    }
+  );
+});
+function DesktopGridInner({
   page,
   projectedPage,
   pageIndex,
@@ -6428,21 +6615,36 @@ function DesktopGrid({
       flipCleanupTimersRef.current.clear();
     };
   }, []);
-  const gridStyle = {
-    "--dsh-lp-cols": projected.cols,
-    "--dsh-lp-rows": projectedPage ? projected.rows : Math.max(rows, projected.rows)
-  };
-  const registerCellRef = (itemId) => (el) => {
-    if (el) cellNodesRef.current.set(itemId, el);
-    else cellNodesRef.current.delete(itemId);
-  };
+  const gridStyle = (0, import_react8.useMemo)(
+    () => ({
+      "--dsh-lp-cols": projected.cols,
+      "--dsh-lp-rows": projectedPage ? projected.rows : Math.max(rows, projected.rows)
+    }),
+    [projected.cols, projected.rows, projectedPage, rows]
+  );
+  const handleGridRef = (0, import_react8.useCallback)(
+    (el) => {
+      gridNodeRef.current = el;
+      setGridElementRef(pageIndex, el);
+    },
+    [pageIndex, setGridElementRef]
+  );
+  const cellRefCallbacksRef = (0, import_react8.useRef)(/* @__PURE__ */ new Map());
+  const getCellRefCallback = (0, import_react8.useCallback)((itemId) => {
+    let cb = cellRefCallbacksRef.current.get(itemId);
+    if (!cb) {
+      cb = (el) => {
+        if (el) cellNodesRef.current.set(itemId, el);
+        else cellNodesRef.current.delete(itemId);
+      };
+      cellRefCallbacksRef.current.set(itemId, cb);
+    }
+    return cb;
+  }, []);
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
     "div",
     {
-      ref: (el) => {
-        gridNodeRef.current = el;
-        setGridElementRef(pageIndex, el);
-      },
+      ref: handleGridRef,
       className: "dsh-lp-grid",
       "data-lp-page-index": pageIndex,
       "data-edit-mode": editMode ? "true" : void 0,
@@ -6463,7 +6665,7 @@ function DesktopGrid({
           return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "div",
             {
-              ref: registerCellRef(item.itemId),
+              ref: getCellRefCallback(item.itemId),
               className: "dsh-lp-grid-cell",
               "data-drag-origin": isDraggedOrigin ? "true" : void 0,
               "data-drag-settling": isSettling ? "true" : void 0,
@@ -6475,6 +6677,8 @@ function DesktopGrid({
                   AppIconTile,
                   {
                     app,
+                    item,
+                    pageIndex,
                     overrides,
                     renderFactorySlot,
                     compact,
@@ -6485,9 +6689,7 @@ function DesktopGrid({
                     onActivate: onActivateApp,
                     onQuickRemove: onQuickHideApp,
                     onContextMenu: onAppContextMenu,
-                    onPointerDown: (event) => {
-                      onItemPointerDown(event, item, pageIndex);
-                    }
+                    onItemPointerDown
                   }
                 )
               ]
@@ -6499,7 +6701,7 @@ function DesktopGrid({
           return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
             "div",
             {
-              ref: registerCellRef(item.itemId),
+              ref: getCellRefCallback(item.itemId),
               className: "dsh-lp-grid-cell",
               "data-drag-origin": isDraggedOrigin ? "true" : void 0,
               "data-drag-settling": isSettling ? "true" : void 0,
@@ -6511,6 +6713,7 @@ function DesktopGrid({
                   FolderTile,
                   {
                     folder: item,
+                    pageIndex,
                     appsById,
                     overrides,
                     renderFactorySlot,
@@ -6519,9 +6722,7 @@ function DesktopGrid({
                     itemCountAria: t("folder.itemCount", { count: item.children.length }),
                     onOpen: onOpenFolder,
                     onContextMenu: onFolderContextMenu,
-                    onPointerDown: (event) => {
-                      onItemPointerDown(event, item, pageIndex);
-                    }
+                    onItemPointerDown
                   }
                 )
               ]
@@ -6529,58 +6730,25 @@ function DesktopGrid({
             item.itemId
           );
         }
-        const widgetSummary = resolveWidgetGhostSummary(
-          item.widgetId,
-          item.size,
-          resolveWidgetTitle?.(item.widgetId)
-        );
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
-          "div",
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          DesktopWidgetCell,
           {
-            ref: registerCellRef(item.itemId),
-            className: "dsh-lp-grid-cell dsh-lp-grid-cell-widget",
-            "data-drag-origin": isDraggedOrigin ? "true" : void 0,
-            "data-drag-settling": isSettling ? "true" : void 0,
-            "data-edit-mode": editMode ? "true" : void 0,
-            "data-lp-item-id": item.itemId,
-            "data-lp-item-kind": "widget",
-            style: cellStyle,
-            onPointerDown: (event) => {
-              onItemPointerDown(event, item, pageIndex);
-            },
-            children: [
-              isDraggedOrigin && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-placeholder-outline", "aria-hidden": "true" }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "dsh-lp-widget-jiggle-wrap", "data-edit-mode": editMode ? "true" : void 0, children: [
-                renderWidgetItem ? renderWidgetItem({
-                  item,
-                  colSpan,
-                  rowSpan,
-                  colorScheme,
-                  isDragging: isDraggedOrigin,
-                  onResizeWidget,
-                  onRemoveWidget
-                }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "dsh-lp-widget-surface", style: { padding: 14 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { fontSize: 13, fontWeight: 600 }, children: widgetSummary.title }) }),
-                editMode && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    className: "dsh-lp-jiggle-remove-btn is-widget",
-                    "data-no-drag": "true",
-                    "aria-label": t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
-                    title: t("desktop.editMode.removeWidgetAria", { name: widgetSummary.title }),
-                    onPointerDown: (event) => {
-                      event.stopPropagation();
-                    },
-                    onClick: (event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onRemoveWidget(item.itemId, widgetSummary.title);
-                    },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "dsh-lp-jiggle-remove-minus", "aria-hidden": "true" })
-                  }
-                )
-              ] })
-            ]
+            item,
+            pageIndex,
+            colSpan,
+            rowSpan,
+            colorScheme,
+            isDraggedOrigin,
+            isSettling,
+            editMode,
+            cellStyle,
+            cellRef: getCellRefCallback(item.itemId),
+            t,
+            renderWidgetItem,
+            resolveWidgetTitle,
+            onItemPointerDown,
+            onResizeWidget,
+            onRemoveWidget
           },
           item.itemId
         );
@@ -6588,6 +6756,7 @@ function DesktopGrid({
     }
   );
 }
+var DesktopGrid = (0, import_react8.memo)(DesktopGridInner);
 
 // src/client/desktop/FolderModal.tsx
 var import_react10 = require("react");
@@ -7728,46 +7897,132 @@ function isInteractiveWidgetControl(target) {
   if (!(target instanceof Element)) return false;
   return target.closest('button, a, input, textarea, select, [data-no-drag="true"]') !== null;
 }
-function findMergeCandidateAtPoint(projectedPage, gridEl, clientX, clientY, draggedItemId, sourceFolderId) {
-  if (!gridEl || !projectedPage) return null;
-  const gridRect = gridEl.getBoundingClientRect();
-  if (gridRect.width <= 0 || gridRect.height <= 0) return null;
-  const visibleCols = projectedPage.cols;
-  const visibleRows = projectedPage.rows;
-  const style = getComputedStyle(gridEl);
-  const colGap = Number.parseFloat(style.columnGap) || 0;
-  const rowGap = Number.parseFloat(style.rowGap) || 0;
-  const cellWidth = (gridRect.width - colGap * Math.max(0, visibleCols - 1)) / visibleCols;
-  const cellHeight = (gridRect.height - rowGap * Math.max(0, visibleRows - 1)) / visibleRows;
-  if (cellWidth <= 0 || cellHeight <= 0) return null;
-  for (const placed of projectedPage.items) {
-    const item = placed.item;
-    if (item.kind !== "app" && item.kind !== "folder") continue;
-    if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue;
-    const cellLeft = gridRect.left + placed.col * (cellWidth + colGap);
-    const cellTop = gridRect.top + placed.row * (cellHeight + rowGap);
-    const cellW = placed.colSpan * cellWidth + (placed.colSpan - 1) * colGap;
-    const cellH = placed.rowSpan * cellHeight + (placed.rowSpan - 1) * rowGap;
-    const cellCenterX = cellLeft + cellW / 2;
-    const cellCenterY = cellTop + cellH / 2;
-    const squircle = gridEl.querySelector(
-      `[data-lp-item-id="${CSS.escape(item.itemId)}"] [data-lp-squircle="true"]`
-    );
-    const squircleRect = squircle?.getBoundingClientRect();
-    if (!squircle || !squircleRect || squircleRect.width <= 0 || squircleRect.height <= 0) continue;
-    const cellEl = squircle.closest(".dsh-lp-grid-cell");
-    const cellElRect = cellEl?.getBoundingClientRect();
-    const offsetX = cellElRect ? squircleRect.left + squircleRect.width / 2 - (cellElRect.left + cellElRect.width / 2) : 0;
-    const offsetY = cellElRect ? squircleRect.top + squircleRect.height / 2 - (cellElRect.top + cellElRect.height / 2) : 0;
-    const centerX = cellCenterX + offsetX;
-    const centerY = cellCenterY + offsetY;
-    const halfCoreW = squircleRect.width * (0.5 - MERGE_CORE_INSET_RATIO);
-    const halfCoreH = squircleRect.height * (0.5 - MERGE_CORE_INSET_RATIO);
-    if (Math.abs(clientX - centerX) <= halfCoreW && Math.abs(clientY - centerY) <= halfCoreH) {
-      return { itemId: item.itemId, kind: item.kind };
+function captureDragGeometry(workingBase, pageIndex, hasTempTrailingPage, visibleCols, visibleRows, stageEl, gridEl, draggedItemId, sourceFolderId) {
+  const projectedWorking = projectLayoutForViewport(workingBase, visibleCols, visibleRows);
+  const stageRect = stageEl?.getBoundingClientRect();
+  const stageLeft = stageRect?.left ?? 0;
+  const stageRight = stageRect?.right ?? 0;
+  const stageWidth = stageRect?.width ?? 0;
+  if (!gridEl) {
+    return {
+      pageIndex,
+      hasTempTrailingPage,
+      stageLeft,
+      stageRight,
+      stageWidth,
+      hasGrid: false,
+      gridLeft: 0,
+      gridTop: 0,
+      gridWidth: 0,
+      gridHeight: 0,
+      projectedWorking,
+      squircleCores: []
+    };
+  }
+  const rawGridRect = gridEl.getBoundingClientRect();
+  if (rawGridRect.width <= 0 || rawGridRect.height <= 0) {
+    return {
+      pageIndex,
+      hasTempTrailingPage,
+      stageLeft,
+      stageRight,
+      stageWidth,
+      hasGrid: false,
+      gridLeft: 0,
+      gridTop: 0,
+      gridWidth: 0,
+      gridHeight: 0,
+      projectedWorking,
+      squircleCores: []
+    };
+  }
+  let slideOffsetX = 0;
+  const slideEl = gridEl.closest(".dsh-lp-page-slide");
+  const viewportEl = gridEl.closest(".dsh-lp-carousel-viewport");
+  if (slideEl && viewportEl) {
+    slideOffsetX = viewportEl.getBoundingClientRect().left - slideEl.getBoundingClientRect().left;
+  }
+  const gridLeft = rawGridRect.left + slideOffsetX;
+  const gridTop = rawGridRect.top;
+  const gridWidth = rawGridRect.width;
+  const gridHeight = rawGridRect.height;
+  const projectedPage = projectedWorking[pageIndex];
+  const squircleCores = [];
+  if (projectedPage) {
+    const pCols = projectedPage.cols;
+    const pRows = projectedPage.rows;
+    const style = getComputedStyle(gridEl);
+    const colGap = Number.parseFloat(style.columnGap) || 0;
+    const rowGap = Number.parseFloat(style.rowGap) || 0;
+    const cellWidth = (gridWidth - colGap * Math.max(0, pCols - 1)) / pCols;
+    const cellHeight = (gridHeight - rowGap * Math.max(0, pRows - 1)) / pRows;
+    if (cellWidth > 0 && cellHeight > 0) {
+      for (const placed of projectedPage.items) {
+        const item = placed.item;
+        if (item.kind !== "app" && item.kind !== "folder") continue;
+        if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue;
+        const cellLeft = gridLeft + placed.col * (cellWidth + colGap);
+        const cellTop = gridTop + placed.row * (cellHeight + rowGap);
+        const cellW = placed.colSpan * cellWidth + (placed.colSpan - 1) * colGap;
+        const cellH = placed.rowSpan * cellHeight + (placed.rowSpan - 1) * rowGap;
+        const cellCenterX = cellLeft + cellW / 2;
+        const cellCenterY = cellTop + cellH / 2;
+        const squircle = gridEl.querySelector(
+          `[data-lp-item-id="${CSS.escape(item.itemId)}"] [data-lp-squircle="true"]`
+        );
+        const squircleRect = squircle?.getBoundingClientRect();
+        if (!squircle || !squircleRect || squircleRect.width <= 0 || squircleRect.height <= 0) {
+          continue;
+        }
+        const cellEl = squircle.closest(".dsh-lp-grid-cell");
+        const cellElRect = cellEl?.getBoundingClientRect();
+        const offsetX = cellElRect ? squircleRect.left + squircleRect.width / 2 - (cellElRect.left + cellElRect.width / 2) : 0;
+        const offsetY = cellElRect ? squircleRect.top + squircleRect.height / 2 - (cellElRect.top + cellElRect.height / 2) : 0;
+        squircleCores.push({
+          itemId: item.itemId,
+          kind: item.kind,
+          centerX: cellCenterX + offsetX,
+          centerY: cellCenterY + offsetY,
+          halfCoreW: squircleRect.width * (0.5 - MERGE_CORE_INSET_RATIO),
+          halfCoreH: squircleRect.height * (0.5 - MERGE_CORE_INSET_RATIO)
+        });
+      }
+    }
+  }
+  return {
+    pageIndex,
+    hasTempTrailingPage,
+    stageLeft,
+    stageRight,
+    stageWidth,
+    hasGrid: true,
+    gridLeft,
+    gridTop,
+    gridWidth,
+    gridHeight,
+    projectedWorking,
+    squircleCores
+  };
+}
+function hitTestMergeCandidate(cores, clientX, clientY) {
+  for (let i = 0; i < cores.length; i += 1) {
+    const core = cores[i];
+    if (Math.abs(clientX - core.centerX) <= core.halfCoreW && Math.abs(clientY - core.centerY) <= core.halfCoreH) {
+      return { itemId: core.itemId, kind: core.kind };
     }
   }
   return null;
+}
+function computeCellFromCachedRect(cache, clientX, clientY, visibleCols, visibleRows) {
+  if (!cache.hasGrid || cache.gridWidth <= 0 || cache.gridHeight <= 0) return null;
+  const relX = Math.max(0, Math.min(cache.gridWidth - 1, clientX - cache.gridLeft));
+  const relY = Math.max(0, Math.min(cache.gridHeight - 1, clientY - cache.gridTop));
+  const rawCol = Math.floor(relX / cache.gridWidth * visibleCols);
+  const rawRow = Math.floor(relY / cache.gridHeight * visibleRows);
+  return {
+    col: Math.max(0, Math.min(visibleCols - 1, rawCol)),
+    row: Math.max(0, Math.min(visibleRows - 1, rawRow))
+  };
 }
 function computeCellFromPoint(gridEl, clientX, clientY, visibleCols, visibleRows) {
   if (!gridEl) return null;
@@ -7829,16 +8084,17 @@ function useDesktopDrag(options) {
   const activeRef = (0, import_react12.useRef)(null);
   const previewRef = (0, import_react12.useRef)(null);
   const baseLayoutRef = (0, import_react12.useRef)(options.layout);
+  const geometryCacheRef = (0, import_react12.useRef)(null);
   const clickSuppressionRef = (0, import_react12.useRef)(null);
   const clickSuppression = clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression());
   const mergeTimerRef = (0, import_react12.useRef)(null);
   const mergeCandidateIdRef = (0, import_react12.useRef)(null);
   const edgeTimerRef = (0, import_react12.useRef)(null);
   const edgeDirectionRef = (0, import_react12.useRef)(null);
-  const rafRef = (0, import_react12.useRef)(null);
+  const moveRafRef = (0, import_react12.useRef)(null);
+  const pendingMoveRef = (0, import_react12.useRef)(null);
   const settleTimerRef = (0, import_react12.useRef)(null);
   const settleRafRef = (0, import_react12.useRef)(null);
-  const ghostCoordsRef = (0, import_react12.useRef)({ x: 0, y: 0 });
   const lastPointerRef = (0, import_react12.useRef)({ x: 0, y: 0 });
   const clearSettle = (0, import_react12.useCallback)(() => {
     if (settleTimerRef.current !== null) {
@@ -7862,21 +8118,16 @@ function useDesktopDrag(options) {
       edgeTimerRef.current = null;
     }
     edgeDirectionRef.current = null;
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+    if (moveRafRef.current !== null) {
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = null;
     }
+    pendingMoveRef.current = null;
   }, []);
-  const scheduleGhostTransform = (0, import_react12.useCallback)((x, y) => {
-    ghostCoordsRef.current = { x, y };
-    if (rafRef.current !== null) return;
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null;
-      const el = ghostRef.current;
-      if (!el) return;
-      const coords = ghostCoordsRef.current;
-      el.style.transform = `translate3d(${coords.x}px, ${coords.y}px, 0) scale(1.06)`;
-    });
+  const applyGhostTransform = (0, import_react12.useCallback)((x, y) => {
+    const el = ghostRef.current;
+    if (!el) return;
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.06)`;
   }, []);
   const markSuppressClick = (0, import_react12.useCallback)(() => {
     clickSuppression.arm();
@@ -7900,6 +8151,7 @@ function useDesktopDrag(options) {
       pendingRef.current = null;
       activeRef.current = null;
       previewRef.current = null;
+      geometryCacheRef.current = null;
       setActiveDrag(null);
       setPreviewLayout(null);
       clickSuppression.reset();
@@ -7927,6 +8179,25 @@ function useDesktopDrag(options) {
       };
     },
     []
+  );
+  const refreshGeometryCache = (0, import_react12.useCallback)(
+    (drag) => {
+      const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage);
+      const cache = captureDragGeometry(
+        workingBase,
+        drag.currentPageIndex,
+        drag.hasTempTrailingPage,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+        optionsRef.current.stageRef.current,
+        optionsRef.current.getActiveGridElement(drag.currentPageIndex),
+        drag.item.itemId,
+        drag.sourceFolderId
+      );
+      geometryCacheRef.current = cache;
+      return cache;
+    },
+    [computeWorkingLayout]
   );
   const refreshPreview = (0, import_react12.useCallback)(
     (drag) => {
@@ -8030,8 +8301,10 @@ function useDesktopDrag(options) {
             armedEdge: null
           };
           activeRef.current = nextDrag;
+          geometryCacheRef.current = null;
           setActiveDrag(nextDrag);
           optionsRef.current.onPageChange(nextPageIndex);
+          refreshGeometryCache(nextDrag);
           refreshPreview(nextDrag);
           return;
         }
@@ -8050,8 +8323,10 @@ function useDesktopDrag(options) {
               armedEdge: null
             };
             activeRef.current = nextDrag;
+            geometryCacheRef.current = null;
             setActiveDrag(nextDrag);
             optionsRef.current.onPageChange(nextPageIndex);
+            refreshGeometryCache(nextDrag);
             refreshPreview(nextDrag);
             return;
           }
@@ -8074,6 +8349,7 @@ function useDesktopDrag(options) {
               hasTempTrailingPage: true
             };
             activeRef.current = nextDrag;
+            geometryCacheRef.current = null;
             setActiveDrag(nextDrag);
             optionsRef.current.onPageChange(nextDisplayIndex);
             refreshPreview(nextDrag);
@@ -8081,8 +8357,146 @@ function useDesktopDrag(options) {
         }
       }, EDGE_FLIP_MS);
     },
-    [refreshPreview]
+    [computeWorkingLayout, refreshGeometryCache, refreshPreview]
   );
+  const processDragFrame = (0, import_react12.useCallback)(() => {
+    moveRafRef.current = null;
+    const move = pendingMoveRef.current;
+    pendingMoveRef.current = null;
+    const active = activeRef.current;
+    if (!move || !active) return;
+    const { clientX, clientY } = move;
+    applyGhostTransform(clientX - active.offsetX, clientY - active.offsetY);
+    let cache = geometryCacheRef.current;
+    if (!cache || cache.pageIndex !== active.currentPageIndex || cache.hasTempTrailingPage !== active.hasTempTrailingPage || !cache.hasGrid) {
+      cache = refreshGeometryCache(active);
+    }
+    const projectedWorking = cache.projectedWorking;
+    const totalDisplayPages = projectedWorking.length;
+    const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex];
+    const hasOtherContentOnPage = (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) || active.sourceFolderId !== null;
+    const canFlipRight = active.currentPageIndex + 1 < totalDisplayPages || !active.hasTempTrailingPage && hasOtherContentOnPage;
+    let inEdgeZone = false;
+    if (cache.stageWidth > EDGE_ZONE_WIDTH_PX * 3) {
+      if (clientX <= cache.stageLeft + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
+        armEdgeFlip("left");
+        inEdgeZone = true;
+      } else if (canFlipRight && clientX >= cache.stageRight - EDGE_ZONE_WIDTH_PX) {
+        armEdgeFlip("right");
+        inEdgeZone = true;
+      } else {
+        armEdgeFlip(null);
+      }
+    }
+    if (inEdgeZone) {
+      const live2 = activeRef.current;
+      if (live2 && (live2.mergeCandidate !== null || live2.armedMerge !== null)) {
+        const cleaned = {
+          ...live2,
+          pointerX: clientX,
+          pointerY: clientY,
+          mergeCandidate: null,
+          armedMerge: null
+        };
+        activeRef.current = cleaned;
+        setActiveDrag(cleaned);
+      }
+      return;
+    }
+    if (active.item.kind === "app" && active.sourceFolderId === null) {
+      const hit = hitTestMergeCandidate(cache.squircleCores, clientX, clientY);
+      if (hit) {
+        if (mergeCandidateIdRef.current !== hit.itemId) {
+          if (mergeTimerRef.current !== null) clearTimeout(mergeTimerRef.current);
+          mergeCandidateIdRef.current = hit.itemId;
+          const pendingCandidate = {
+            ...active,
+            pointerX: clientX,
+            pointerY: clientY,
+            mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+            armedMerge: null
+          };
+          activeRef.current = pendingCandidate;
+          setActiveDrag(pendingCandidate);
+          previewRef.current = null;
+          setPreviewLayout(null);
+          const expectedPageIndex = active.currentPageIndex;
+          mergeTimerRef.current = setTimeout(() => {
+            mergeTimerRef.current = null;
+            const cur = activeRef.current;
+            if (!cur || mergeCandidateIdRef.current !== hit.itemId || cur.currentPageIndex !== expectedPageIndex) {
+              return;
+            }
+            if (!baseLayoutRef.current.pages[cur.canonicalPageIndex]?.items.some(
+              (item) => item.itemId === hit.itemId
+            )) {
+              return;
+            }
+            const armed = {
+              ...cur,
+              pointerX: lastPointerRef.current.x,
+              pointerY: lastPointerRef.current.y,
+              mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+              armedMerge: { targetId: hit.itemId, targetKind: hit.kind }
+            };
+            activeRef.current = armed;
+            setActiveDrag(armed);
+            refreshPreview(armed);
+          }, MERGE_HOVER_MS);
+        }
+        return;
+      }
+    }
+    if (mergeTimerRef.current !== null) {
+      clearTimeout(mergeTimerRef.current);
+      mergeTimerRef.current = null;
+    }
+    mergeCandidateIdRef.current = null;
+    if (active.armedMerge !== null || active.mergeCandidate !== null) {
+      const disarmed = {
+        ...active,
+        pointerX: clientX,
+        pointerY: clientY,
+        mergeCandidate: null,
+        armedMerge: null
+      };
+      activeRef.current = disarmed;
+      setActiveDrag(disarmed);
+    }
+    const cell = computeCellFromCachedRect(
+      cache,
+      clientX,
+      clientY,
+      optionsRef.current.visibleCols,
+      optionsRef.current.visibleRows
+    );
+    if (!cell) return;
+    const canonicalTarget = mapDisplayCellToCanonical(
+      projectedWorking,
+      active.currentPageIndex,
+      cell,
+      optionsRef.current.visibleCols,
+      optionsRef.current.visibleRows,
+      optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+      optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
+    );
+    const live = activeRef.current;
+    if (!live) return;
+    if (canonicalTarget.canonicalPageIndex === live.canonicalPageIndex && canonicalTarget.col === live.targetCol && canonicalTarget.row === live.targetRow && previewRef.current !== null) {
+      return;
+    }
+    const nextDrag = {
+      ...live,
+      pointerX: clientX,
+      pointerY: clientY,
+      canonicalPageIndex: canonicalTarget.canonicalPageIndex,
+      targetCol: canonicalTarget.col,
+      targetRow: canonicalTarget.row
+    };
+    activeRef.current = nextDrag;
+    setActiveDrag(nextDrag);
+    refreshPreview(nextDrag);
+  }, [applyGhostTransform, armEdgeFlip, refreshGeometryCache, refreshPreview]);
   const handlePointerMove = (0, import_react12.useCallback)(
     (event) => {
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
@@ -8126,154 +8540,22 @@ function useDesktopDrag(options) {
         activeRef.current = started;
         setActiveDrag(started);
         markSuppressClick();
-        scheduleGhostTransform(event.clientX - started.offsetX, event.clientY - started.offsetY);
+        refreshGeometryCache(started);
         refreshPreview(started);
+        pendingMoveRef.current = { clientX: event.clientX, clientY: event.clientY };
+        if (moveRafRef.current === null) {
+          moveRafRef.current = requestAnimationFrame(processDragFrame);
+        }
         return;
       }
       const active = activeRef.current;
       if (!active || event.pointerId !== active.pointerId) return;
-      scheduleGhostTransform(event.clientX - active.offsetX, event.clientY - active.offsetY);
-      const workingBase = computeWorkingLayout(baseLayoutRef.current, active.hasTempTrailingPage);
-      const projectedWorking = projectLayoutForViewport(
-        workingBase,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows
-      );
-      const currentProjectedSlice = projectedWorking[active.currentPageIndex];
-      const totalDisplayPages = projectedWorking.length;
-      const stageRect = optionsRef.current.stageRef.current?.getBoundingClientRect();
-      const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex];
-      const hasOtherContentOnPage = (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) || active.sourceFolderId !== null;
-      const canFlipRight = active.currentPageIndex + 1 < totalDisplayPages || !active.hasTempTrailingPage && hasOtherContentOnPage;
-      let inEdgeZone = false;
-      if (stageRect && stageRect.width > EDGE_ZONE_WIDTH_PX * 3) {
-        if (event.clientX <= stageRect.left + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
-          armEdgeFlip("left");
-          inEdgeZone = true;
-        } else if (canFlipRight && event.clientX >= stageRect.right - EDGE_ZONE_WIDTH_PX) {
-          armEdgeFlip("right");
-          inEdgeZone = true;
-        } else {
-          armEdgeFlip(null);
-        }
+      pendingMoveRef.current = { clientX: event.clientX, clientY: event.clientY };
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(processDragFrame);
       }
-      if (inEdgeZone) {
-        const live2 = activeRef.current;
-        if (live2 && (live2.mergeCandidate !== null || live2.armedMerge !== null)) {
-          const cleaned = {
-            ...live2,
-            pointerX: event.clientX,
-            pointerY: event.clientY,
-            mergeCandidate: null,
-            armedMerge: null
-          };
-          activeRef.current = cleaned;
-          setActiveDrag(cleaned);
-        }
-        return;
-      }
-      const gridEl = optionsRef.current.getActiveGridElement(active.currentPageIndex);
-      if (active.item.kind === "app" && active.sourceFolderId === null) {
-        const hit = findMergeCandidateAtPoint(
-          currentProjectedSlice,
-          gridEl,
-          event.clientX,
-          event.clientY,
-          active.item.itemId,
-          active.sourceFolderId
-        );
-        if (hit) {
-          if (mergeCandidateIdRef.current !== hit.itemId) {
-            if (mergeTimerRef.current !== null) clearTimeout(mergeTimerRef.current);
-            mergeCandidateIdRef.current = hit.itemId;
-            const pendingCandidate = {
-              ...active,
-              pointerX: event.clientX,
-              pointerY: event.clientY,
-              mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
-              armedMerge: null
-            };
-            activeRef.current = pendingCandidate;
-            setActiveDrag(pendingCandidate);
-            previewRef.current = null;
-            setPreviewLayout(null);
-            mergeTimerRef.current = setTimeout(() => {
-              mergeTimerRef.current = null;
-              const cur = activeRef.current;
-              if (!cur || mergeCandidateIdRef.current !== hit.itemId || cur.currentPageIndex !== active.currentPageIndex) {
-                return;
-              }
-              if (!baseLayoutRef.current.pages[cur.canonicalPageIndex]?.items.some(
-                (item) => item.itemId === hit.itemId
-              )) {
-                return;
-              }
-              const armed = {
-                ...cur,
-                pointerX: lastPointerRef.current.x,
-                pointerY: lastPointerRef.current.y,
-                mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
-                armedMerge: { targetId: hit.itemId, targetKind: hit.kind }
-              };
-              activeRef.current = armed;
-              setActiveDrag(armed);
-              refreshPreview(armed);
-            }, MERGE_HOVER_MS);
-          }
-          return;
-        }
-      }
-      if (mergeTimerRef.current !== null) {
-        clearTimeout(mergeTimerRef.current);
-        mergeTimerRef.current = null;
-      }
-      mergeCandidateIdRef.current = null;
-      if (active.armedMerge !== null || active.mergeCandidate !== null) {
-        const disarmed = {
-          ...active,
-          pointerX: event.clientX,
-          pointerY: event.clientY,
-          mergeCandidate: null,
-          armedMerge: null
-        };
-        activeRef.current = disarmed;
-        setActiveDrag(disarmed);
-      }
-      const cell = computeCellFromPoint(
-        gridEl,
-        event.clientX,
-        event.clientY,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows
-      );
-      if (!cell) return;
-      const canonicalTarget = mapDisplayCellToCanonical(
-        projectedWorking,
-        active.currentPageIndex,
-        cell,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows,
-        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS
-      );
-      const live = activeRef.current;
-      if (!live) return;
-      if (canonicalTarget.canonicalPageIndex === live.canonicalPageIndex && canonicalTarget.col === live.targetCol && canonicalTarget.row === live.targetRow && previewRef.current !== null) {
-        return;
-      }
-      const nextDrag = {
-        ...live,
-        pointerX: event.clientX,
-        pointerY: event.clientY,
-        canonicalPageIndex: canonicalTarget.canonicalPageIndex,
-        targetCol: canonicalTarget.col,
-        targetRow: canonicalTarget.row
-      };
-      activeRef.current = nextDrag;
-      setActiveDrag(nextDrag);
-      refreshPreview(nextDrag);
     },
-    [armEdgeFlip, computeWorkingLayout, markSuppressClick, refreshPreview, scheduleGhostTransform]
+    [markSuppressClick, processDragFrame, refreshGeometryCache, refreshPreview]
   );
   const handlePointerUp = (0, import_react12.useCallback)((event) => {
     if (pendingRef.current && !activeRef.current) {
@@ -8285,6 +8567,7 @@ function useDesktopDrag(options) {
     if (!active) return false;
     if (event && event.pointerId !== active.pointerId) return false;
     clearTimers();
+    geometryCacheRef.current = null;
     const base = baseLayoutRef.current;
     const working = computeWorkingLayout(base, active.hasTempTrailingPage);
     let committed;
@@ -8431,6 +8714,7 @@ function useDesktopDrag(options) {
       activeCleanupRef.current?.();
       clearTimers();
       clearSettle();
+      geometryCacheRef.current = null;
       clickSuppression.reset();
     };
   }, [clearSettle, clearTimers, clickSuppression]);
@@ -8524,17 +8808,22 @@ function useDesktopDrag(options) {
       activeRef.current = started;
       setActiveDrag(started);
       markSuppressClick();
-      scheduleGhostTransform(args.clientX - started.offsetX, args.clientY - started.offsetY);
+      refreshGeometryCache(started);
       refreshPreview(started);
+      pendingMoveRef.current = { clientX: args.clientX, clientY: args.clientY };
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(processDragFrame);
+      }
       bindWindowListeners();
     },
     [
       bindWindowListeners,
       clearSettle,
       markSuppressClick,
+      processDragFrame,
+      refreshGeometryCache,
       refreshPreview,
-      resetClickSuppression,
-      scheduleGhostTransform
+      resetClickSuppression
     ]
   );
   return {
@@ -8625,6 +8914,79 @@ function ToolbarSettingsIcon() {
     /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "11.75", cy: "13.5", r: "2", stroke: "currentColor", strokeWidth: "1.35" })
   ] });
 }
+var DesktopDock = (0, import_react13.memo)(function DesktopDockInner({
+  showDock,
+  showSpotlight,
+  pageCount,
+  projectedPages,
+  safePageIndex,
+  colorScheme,
+  glassStyle,
+  spotlightExpanded,
+  spotlightInitialMode,
+  isDesktopActive,
+  discoveredApps,
+  iconOverrides,
+  localeId,
+  t,
+  goToDisplayPage,
+  onSpotlightExpandedChange,
+  onActivateApp,
+  renderSpotlight
+}) {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+    "footer",
+    {
+      className: "dsh-lp-footer",
+      "data-empty": !showDock && !showSpotlight ? "true" : void 0,
+      children: [
+        showDock && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          "div",
+          {
+            className: "dsh-lp-page-dots-slot",
+            "aria-hidden": pageCount <= 1 ? "true" : void 0,
+            children: pageCount > 1 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              "div",
+              {
+                className: "dsh-lp-page-dots",
+                role: "tablist",
+                "aria-label": t("desktop.page.dotsAria"),
+                children: projectedPages.map((projectedPage, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    className: "dsh-lp-page-dot",
+                    "aria-selected": index === safePageIndex,
+                    "aria-controls": `dsh-lp-page-${projectedPage.key}`,
+                    tabIndex: index === safePageIndex ? 0 : -1,
+                    "aria-label": t("desktop.page.label", { n: index + 1 }),
+                    onClick: () => {
+                      goToDisplayPage(index);
+                    }
+                  },
+                  projectedPage.key
+                ))
+              }
+            )
+          }
+        ),
+        showSpotlight && renderSpotlight && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dsh-lp-spotlight-slot", children: renderSpotlight({
+          colorScheme,
+          glassStyle,
+          expanded: spotlightExpanded,
+          initialMode: spotlightInitialMode,
+          onExpandedChange: onSpotlightExpandedChange,
+          isDesktopActive,
+          discoveredApps,
+          iconOverrides,
+          onActivateApp,
+          localeId
+        }) })
+      ]
+    }
+  );
+});
 function MyDesktopView({
   ctx,
   store,
@@ -8857,6 +9219,50 @@ function MyDesktopView({
   const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? displayPageIndex;
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)));
   const activeCanonicalPageIndex = projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex;
+  const [isCarouselSliding, setIsCarouselSliding] = (0, import_react13.useState)(false);
+  const prevSafePageIndexRef = (0, import_react13.useRef)(safePageIndex);
+  const slideEndTimerRef = (0, import_react13.useRef)(null);
+  const clearSlideEndTimer = (0, import_react13.useCallback)(() => {
+    if (slideEndTimerRef.current !== null) {
+      clearTimeout(slideEndTimerRef.current);
+      slideEndTimerRef.current = null;
+    }
+  }, []);
+  (0, import_react13.useEffect)(() => {
+    if (prevSafePageIndexRef.current !== safePageIndex) {
+      prevSafePageIndexRef.current = safePageIndex;
+      setIsCarouselSliding(true);
+      clearSlideEndTimer();
+      slideEndTimerRef.current = setTimeout(() => {
+        slideEndTimerRef.current = null;
+        setIsCarouselSliding(false);
+      }, 460);
+    }
+  }, [safePageIndex, clearSlideEndTimer]);
+  (0, import_react13.useEffect)(() => clearSlideEndTimer, [clearSlideEndTimer]);
+  const handleCarouselTransitionEnd = (0, import_react13.useCallback)(
+    (event) => {
+      if (event.target !== event.currentTarget || event.propertyName !== "transform") return;
+      clearSlideEndTimer();
+      setIsCarouselSliding(false);
+    },
+    [clearSlideEndTimer]
+  );
+  const handleSpotlightExpandedChange = (0, import_react13.useCallback)(
+    (expanded) => {
+      if (expanded) {
+        setGalleryOpen(false);
+        setSettingsOpen(false);
+        setManagerOpen(false);
+        setOpenFolderState(null);
+        setContextMenu(null);
+      } else {
+        setSpotlightInitialMode("chat");
+      }
+      setSpotlightExpanded(expanded);
+    },
+    [setGalleryOpen, setSettingsOpen, setManagerOpen]
+  );
   const clearBlankLongPress = (0, import_react13.useCallback)(() => {
     if (blankPressTimerRef.current !== null) {
       clearTimeout(blankPressTimerRef.current);
@@ -9737,14 +10143,18 @@ function MyDesktopView({
                 "div",
                 {
                   className: "dsh-lp-carousel-track",
+                  "data-sliding": isCarouselSliding ? "true" : void 0,
                   style: {
                     transform: `translate3d(${-safePageIndex * 100}%, 0, 0)`
                   },
+                  onTransitionEnd: handleCarouselTransitionEnd,
                   children: projectedPages.map((projectedPage, displayIdx) => {
                     const sourcePage = drag.displayLayout.pages[projectedPage.sourcePageIndex] ?? {
                       id: projectedPage.pageId,
                       items: []
                     };
+                    const pageActiveDrag = drag.activeDrag !== null && (displayIdx === drag.activeDrag.originPageIndex || displayIdx === drag.activeDrag.currentPageIndex) ? drag.activeDrag : null;
+                    const pageSettlingItemId = displayIdx === safePageIndex ? drag.settlingGhost?.item.itemId ?? null : null;
                     return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                       "section",
                       {
@@ -9765,8 +10175,8 @@ function MyDesktopView({
                             colorScheme,
                             appsById,
                             overrides: state.iconOverrides,
-                            activeDrag: drag.activeDrag,
-                            settlingItemId: drag.settlingGhost?.item.itemId ?? null,
+                            activeDrag: pageActiveDrag,
+                            settlingItemId: pageSettlingItemId,
                             editMode,
                             t,
                             renderFactorySlot,
@@ -9792,67 +10202,27 @@ function MyDesktopView({
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
-          "footer",
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          DesktopDock,
           {
-            className: "dsh-lp-footer",
-            "data-empty": !showDock && !showSpotlight ? "true" : void 0,
-            children: [
-              showDock && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                "div",
-                {
-                  className: "dsh-lp-page-dots-slot",
-                  "aria-hidden": pageCount <= 1 ? "true" : void 0,
-                  children: pageCount > 1 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    "div",
-                    {
-                      className: "dsh-lp-page-dots",
-                      role: "tablist",
-                      "aria-label": t("desktop.page.dotsAria"),
-                      children: projectedPages.map((projectedPage, index) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                        "button",
-                        {
-                          type: "button",
-                          role: "tab",
-                          className: "dsh-lp-page-dot",
-                          "aria-selected": index === safePageIndex,
-                          "aria-controls": `dsh-lp-page-${projectedPage.key}`,
-                          tabIndex: index === safePageIndex ? 0 : -1,
-                          "aria-label": t("desktop.page.label", { n: index + 1 }),
-                          onClick: () => {
-                            goToDisplayPage(index);
-                          }
-                        },
-                        projectedPage.key
-                      ))
-                    }
-                  )
-                }
-              ),
-              showSpotlight && renderSpotlight && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "dsh-lp-spotlight-slot", children: renderSpotlight({
-                colorScheme,
-                glassStyle,
-                expanded: spotlightExpanded,
-                initialMode: spotlightInitialMode,
-                onExpandedChange: (expanded) => {
-                  if (expanded) {
-                    setGalleryOpen(false);
-                    setSettingsOpen(false);
-                    setManagerOpen(false);
-                    setOpenFolderState(null);
-                    setContextMenu(null);
-                  } else {
-                    setSpotlightInitialMode("chat");
-                  }
-                  setSpotlightExpanded(expanded);
-                },
-                isDesktopActive,
-                discoveredApps,
-                iconOverrides: state.iconOverrides,
-                onActivateApp: openAppTarget,
-                localeId
-              }) })
-            ]
+            showDock,
+            showSpotlight,
+            pageCount,
+            projectedPages,
+            safePageIndex,
+            colorScheme,
+            glassStyle,
+            spotlightExpanded,
+            spotlightInitialMode,
+            isDesktopActive,
+            discoveredApps,
+            iconOverrides: state.iconOverrides,
+            localeId,
+            t,
+            goToDisplayPage,
+            onSpotlightExpandedChange: handleSpotlightExpandedChange,
+            onActivateApp: openAppTarget,
+            renderSpotlight
           }
         ),
         /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
@@ -10122,10 +10492,14 @@ body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
 .dsh-lp-wallpaper-canvas {
   position: absolute;
   inset: calc(-2.5 * var(--lp-blur-px, 0px));
-  will-change: opacity, filter;
   transition:
     opacity 380ms var(--lp-ease-out),
     filter 180ms ease;
+}
+
+.dsh-lp-wallpaper-canvas[data-blurred='true'],
+.dsh-lp-wallpaper-canvas[data-transitioning='true'] {
+  will-change: opacity, filter;
 }
 
 .dsh-lp-wallpaper-canvas.is-previous {
@@ -10439,13 +10813,12 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;
+  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease;
 }
 
 .dsh-lp-stage[data-dimmed='true'] {
   transform: scale(0.985);
   opacity: 0.42;
-  filter: blur(2.5px);
   pointer-events: none;
 }
 
@@ -10463,8 +10836,11 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   display: flex;
   width: 100%;
   height: 100%;
-  will-change: transform;
   transition: transform 400ms var(--lp-ease-spring);
+}
+
+.dsh-lp-carousel-track[data-sliding='true'] {
+  will-change: transform;
 }
 
 .dsh-lp-page-slide {
@@ -10477,6 +10853,15 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   padding: 10px 44px 16px;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+.dsh-lp-carousel-track:not([data-sliding='true']) > .dsh-lp-page-slide[aria-hidden='true'] {
+  content-visibility: hidden;
+}
+
+.dsh-lp-carousel-track:not([data-sliding='true']) > .dsh-lp-page-slide[aria-hidden='true'] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .dsh-lp-root[data-compact='true'] .dsh-lp-page-slide {
@@ -10602,6 +10987,10 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
     var(--lp-icon-shadow);
   transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);
+}
+
+.dsh-lp-tile:hover .dsh-lp-squircle,
+.dsh-lp-tile:active .dsh-lp-squircle {
   will-change: transform;
 }
 
@@ -12039,7 +12428,7 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 var widgets_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Open Widget Ecosystem & Built-in Boutique Widgets\n   True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.\n   ========================================================================== */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  text-shadow: var(--lp-widget-ink-shadow);\n  overflow: hidden;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 200ms var(--lp-ease-spring),\n    box-shadow 200ms ease,\n    border-color 180ms ease,\n    background-color 200ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-card {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card button,\n.dsh-lp-widget-card a,\n.dsh-lp-widget-card input,\n.dsh-lp-widget-card textarea,\n.dsh-lp-widget-card select,\n.dsh-lp-widget-card [data-no-drag='true'],\n.dsh-lp-widget-card [data-lp-widget-scroll='true'] {\n  touch-action: manipulation;\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 0;\n  right: 0;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  pointer-events: auto;\n  cursor: pointer;\n  transition: opacity 180ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn::before {\n  content: '';\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  width: 24px;\n  height: 24px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  z-index: 0;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn > svg {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'],\n.dsh-lp-widget-more-btn:hover,\n.dsh-lp-widget-more-btn:focus-visible {\n  opacity: 0.9;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 0.45;\n  }\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-more-btn:hover::before {\n  border-color: var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-more-btn:focus-visible {\n  outline: none;\n}\n\n.dsh-lp-widget-more-btn:focus-visible::before {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ErrorBoundary Crash Fallback */\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget Context Menu */\n.dsh-lp-widget-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover,\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* ==========================================================================\n   Built-in Widget 1: Clock & Date (`my-desktop:clock`)\n   ========================================================================== */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.30;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.22), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: nowrap;\n}\n\n.dsh-lp-clock-greeting {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  min-width: 0;\n  overflow: hidden;\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-seconds {\n  flex: none;\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  white-space: nowrap;\n  transition: opacity 160ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock-seconds {\n  opacity: 0;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock-header {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(38px, 4.4vw, 50px);\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.42;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: calc(100% - 12px);\n  margin: 0 auto;\n  height: 2.5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.68;\n}\n\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock--2x1 {\n  padding-right: 42px;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock--2x1 {\n    padding-right: 42px;\n  }\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 34px;\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n  text-align: right;\n}\n\n.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {\n  justify-content: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 {\n  padding: 10px 34px 10px 12px;\n  gap: 6px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-time-row {\n  font-size: 22px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-greeting-row {\n  font-size: 11px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-date,\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-weekday {\n  font-size: 10.5px;\n}\n\n/* Apple Classic Analog Clock Dial (`clockStyle: 'analog'`) */\n.dsh-lp-clock--analog {\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-clock--analog-2x2 {\n  padding: 10px;\n}\n\n.dsh-lp-clock--analog-1x2 {\n  justify-content: space-between;\n  padding: 12px 10px 13px;\n  gap: 8px;\n}\n\n.dsh-lp-clock--analog-2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 10px 18px 10px 12px;\n}\n\n.dsh-lp-analog-frame {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex: none;\n}\n\n.dsh-lp-analog-frame.is-hero {\n  width: min(100%, 192px);\n  height: min(100%, 192px);\n  aspect-ratio: 1 / 1;\n}\n\n.dsh-lp-analog-frame.is-compact {\n  width: 88px;\n  height: 88px;\n}\n\n.dsh-lp-analog-frame.is-strip {\n  width: 76px;\n  height: 76px;\n}\n\n.dsh-lp-analog-svg {\n  width: 100%;\n  height: 100%;\n  display: block;\n  overflow: visible;\n  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.14));\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-svg {\n  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.42));\n}\n\n.dsh-lp-analog-dial-bg {\n  fill: rgba(255, 255, 255, 0.92);\n}\n\n.dsh-lp-analog-dial-ring {\n  fill: none;\n  stroke: rgba(15, 23, 42, 0.08);\n  stroke-width: 1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-bg {\n  fill: rgba(24, 26, 33, 0.94);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-ring {\n  stroke: rgba(255, 255, 255, 0.12);\n}\n\n.dsh-lp-analog-tick {\n  stroke: rgba(15, 23, 42, 0.24);\n  stroke-width: 1.15;\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-tick.is-hour {\n  stroke: rgba(15, 23, 42, 0.78);\n  stroke-width: 2.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick {\n  stroke: rgba(255, 255, 255, 0.24);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick.is-hour {\n  stroke: rgba(255, 255, 255, 0.84);\n}\n\n.dsh-lp-analog-numeral {\n  fill: #111318;\n  font-size: 13.5px;\n  font-weight: 600;\n  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'SF Pro Display', system-ui, sans-serif;\n  letter-spacing: -0.02em;\n  user-select: none;\n}\n\n.dsh-lp-analog-svg.is-compact .dsh-lp-analog-numeral {\n  font-size: 16px;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-numeral {\n  fill: #f4f6fb;\n}\n\n.dsh-lp-analog-hand {\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-hand.is-hour {\n  stroke: #111318;\n  stroke-width: 4.4;\n}\n\n.dsh-lp-analog-hand.is-minute {\n  stroke: #1c1f26;\n  stroke-width: 3.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-hour {\n  stroke: #f8fafc;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-minute {\n  stroke: #e2e8f0;\n}\n\n.dsh-lp-analog-hand.is-second {\n  stroke: #ff6b2c;\n  stroke-width: 1.5;\n}\n\n.dsh-lp-analog-second-tail {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-outer {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-inner {\n  fill: #ffffff;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-pinion-inner {\n  fill: #181a21;\n}\n\n/* ==========================================================================\n   Shared Widget Header & Built-in Widget 2: Recent Sessions\n   ========================================================================== */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex: none;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-head,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-head,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-widget-head {\n  padding-right: 28px;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-head {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 3px 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 4px 8px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  border: none;\n  border-radius: var(--lp-widget-inner-radius);\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-recent-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-recent-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-recent-empty-cta {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 5px 13px;\n  margin-top: 2px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent-empty-cta:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-empty-cta:active {\n  transform: scale(0.97);\n}\n\n.dsh-lp-recent-empty-cta:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty {\n  flex-direction: row;\n  justify-content: space-between;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-copy {\n  flex: 1;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-cta {\n  margin-top: 0;\n  padding: 4px 10px;\n  flex: none;\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* ==========================================================================\n   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)\n   ========================================================================== */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 16px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 48px 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse--2x1 .dsh-lp-pulse-kpi-val {\n  font-size: 18px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 11px 12px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  border: none;\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 22px;\n  line-height: 1.1;\n  font-weight: 650;\n  letter-spacing: -0.03em;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  opacity: 0.86;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: var(--lp-ink-muted);\n  opacity: 0.88;\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 11px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px 8px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: var(--lp-widget-inner-radius);\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-recent-row,\n  .dsh-lp-recent-empty-icon,\n  .dsh-lp-skeleton-bar,\n  .dsh-lp-pulse-kpi,\n  .dsh-lp-pulse-activity-row,\n  .dsh-lp-approval-row,\n  .dsh-lp-approvals-empty-icon {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-inner-radius-squircle);\n  }\n\n  .dsh-lp-recent.is-compact .dsh-lp-recent-row,\n  .dsh-lp-approvals.is-compact .dsh-lp-approval-row {\n    corner-shape: squircle;\n    border-radius: 16px;\n  }\n}\n\n/* ==========================================================================\n   Built-in Widget 4: Pending Approvals (`my-desktop:pending-approvals`)\n   Warm frosted attention card surfacing sessions awaiting user approval.\n   ========================================================================== */\n\n.dsh-lp-widget-head-dot--amber {\n  background: linear-gradient(135deg, #f59e0b, #d97706);\n  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.24);\n}\n\n.dsh-lp-widget-head-dot--approval-live {\n  background: #f59e0b;\n  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);\n  animation: dsh-lp-approval-pulse 1.9s ease-in-out infinite;\n}\n\n@keyframes dsh-lp-approval-pulse {\n  0%,\n  100% {\n    box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.26);\n  }\n  50% {\n    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.1);\n  }\n}\n\n.dsh-lp-approvals {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-approvals.has-pending {\n  background: linear-gradient(\n    180deg,\n    rgba(254, 243, 199, 0.22) 0%,\n    rgba(255, 251, 235, 0.06) 42%,\n    transparent 100%\n  );\n}\n\n.dsh-lp-approvals.has-pending[data-color-scheme='dark'] {\n  background: linear-gradient(\n    180deg,\n    rgba(245, 158, 11, 0.14) 0%,\n    rgba(217, 119, 6, 0.04) 44%,\n    transparent 100%\n  );\n}\n\n.dsh-lp-approvals.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-approvals-count {\n  flex: none;\n  font-size: 11px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: #b45309;\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: rgba(245, 158, 11, 0.16);\n  border: 1px solid rgba(217, 119, 6, 0.22);\n}\n\n.dsh-lp-approvals[data-color-scheme='dark'] .dsh-lp-approvals-count {\n  color: #fbbf24;\n  background: rgba(245, 158, 11, 0.2);\n  border-color: rgba(251, 191, 36, 0.28);\n}\n\n.dsh-lp-approvals-list {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-approvals-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 5px 8px;\n}\n\n.dsh-lp-approval-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  box-sizing: border-box;\n  border: 1px solid transparent;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition:\n    background 140ms ease,\n    border-color 140ms ease,\n    transform 120ms ease;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approval-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-approval-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: rgba(245, 158, 11, 0.34);\n}\n\n.dsh-lp-approval-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-approval-row:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-approval-indicator {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: #f59e0b;\n  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24);\n  animation: dsh-lp-approval-pulse 1.9s ease-in-out infinite;\n}\n\n.dsh-lp-approval-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-approval-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-approval-sub {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-approval-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  flex: none;\n  padding: 2px 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  font-size: 10.5px;\n  font-weight: 600;\n  line-height: 1.25;\n  white-space: nowrap;\n  color: #b45309;\n  background: rgba(245, 158, 11, 0.16);\n  border: 1px solid rgba(217, 119, 6, 0.26);\n}\n\n.dsh-lp-approvals[data-color-scheme='dark'] .dsh-lp-approval-badge {\n  color: #fbbf24;\n  background: rgba(245, 158, 11, 0.2);\n  border-color: rgba(251, 191, 36, 0.3);\n}\n\n.dsh-lp-approval-badge-icon {\n  flex: none;\n}\n\n.dsh-lp-approvals-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-approvals-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-live);\n  flex: none;\n}\n\n.dsh-lp-approvals-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-approvals-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-approvals-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approvals-empty {\n  flex-direction: row;\n  justify-content: flex-start;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approvals-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n";
 
 // src/client/styles/spotlight.css
-var spotlight_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Spotlight Pill & Borderless Liquid Glass Sheet\n   ========================================================================== */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 0 16px;\n  box-sizing: border-box;\n  pointer-events: auto;\n  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 100%);\n  height: 44px;\n  flex: none;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 220ms var(--lp-ease-spring),\n    background 180ms ease,\n    border-color 180ms ease,\n    box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay (borderless \u2014 no nested outer title bar) */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--lp-z-spotlight);\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  -webkit-app-region: no-drag;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  position: relative;\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-ease-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-ease-spring);\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-spotlight-sheet {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n/* Sleek top segmented switcher (AI Chat <-> Quick Search) + Close */\n.dsh-lp-spotlight-topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: 12px 14px 4px;\n  flex: none;\n}\n\n.dsh-lp-spotlight-tabs {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 3px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-tab {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 12px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-spotlight-tab:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-tab.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-tab:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-spotlight-close-btn {\n  flex: none;\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 10px 14px 16px;\n  min-height: 156px;\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  overflow: hidden;\n}\n\n/* Quick Search surface */\n.dsh-lp-spotlight-search {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 220px;\n  max-height: min(56vh, 420px);\n}\n\n.dsh-lp-spotlight-search-bar {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  height: 44px;\n  padding: 0 14px;\n  border-radius: 14px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border-strong);\n  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;\n}\n\n.dsh-lp-spotlight-search-bar:focus-within {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n  background: var(--lp-glass-bg);\n}\n\n.dsh-lp-spotlight-search-glyph {\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 14px;\n  outline: none;\n}\n\n.dsh-lp-spotlight-search-input::placeholder {\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-clear {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.dsh-lp-spotlight-search-clear:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-search-meta {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 0 4px;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-hint {\n  opacity: 0.86;\n}\n\n.dsh-lp-spotlight-results {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  overflow-y: auto;\n  padding-right: 2px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-width: 0;\n  padding: 9px 11px;\n  border: 1px solid transparent;\n  border-radius: 12px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease, border-color 120ms ease, transform 100ms ease;\n}\n\n.dsh-lp-spotlight-result-row.is-active,\n.dsh-lp-spotlight-result-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-result-row.is-active {\n  background: var(--lp-accent-soft);\n  border-color: color-mix(in srgb, var(--lp-accent) 34%, transparent);\n}\n\n.dsh-lp-spotlight-result-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n  flex: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-spotlight-result-icon.is-app {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-result-icon.is-workspace {\n  color: #0ea5e9;\n}\n\n.dsh-lp-spotlight-session-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-session-dot.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n}\n\n.dsh-lp-spotlight-result-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-title {\n  font-size: 13px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-sub {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-kind {\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font-size: 10.5px;\n  font-weight: 550;\n  flex: none;\n}\n\n.dsh-lp-spotlight-result-enter {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 5px;\n  border-radius: 6px;\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-search-empty {\n  flex: 1;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 28px 14px;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 12px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n";
+var spotlight_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Spotlight Pill & Borderless Liquid Glass Sheet\n   ========================================================================== */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 0 16px;\n  box-sizing: border-box;\n  pointer-events: auto;\n  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 100%);\n  height: 44px;\n  flex: none;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 220ms var(--lp-ease-spring),\n    background 180ms ease,\n    border-color 180ms ease,\n    box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay (borderless \u2014 no nested outer title bar) */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--lp-z-spotlight);\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: color-mix(in srgb, var(--lp-backdrop) 100%, rgba(8, 12, 22, 0.18));\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  -webkit-app-region: no-drag;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  position: relative;\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-ease-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-ease-spring);\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-spotlight-sheet {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n/* Sleek top segmented switcher (AI Chat <-> Quick Search) + Close */\n.dsh-lp-spotlight-topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: 12px 14px 4px;\n  flex: none;\n}\n\n.dsh-lp-spotlight-tabs {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 3px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-tab {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 12px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-spotlight-tab:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-tab.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-tab:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-spotlight-close-btn {\n  flex: none;\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 10px 14px 16px;\n  min-height: 156px;\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  overflow: hidden;\n}\n\n/* Quick Search surface */\n.dsh-lp-spotlight-search {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 220px;\n  max-height: min(56vh, 420px);\n}\n\n.dsh-lp-spotlight-search-bar {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  height: 44px;\n  padding: 0 14px;\n  border-radius: 14px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border-strong);\n  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;\n}\n\n.dsh-lp-spotlight-search-bar:focus-within {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n  background: var(--lp-glass-bg);\n}\n\n.dsh-lp-spotlight-search-glyph {\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 14px;\n  outline: none;\n}\n\n.dsh-lp-spotlight-search-input::placeholder {\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-clear {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.dsh-lp-spotlight-search-clear:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-search-meta {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 0 4px;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-hint {\n  opacity: 0.86;\n}\n\n.dsh-lp-spotlight-results {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  overflow-y: auto;\n  padding-right: 2px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-width: 0;\n  padding: 9px 11px;\n  border: 1px solid transparent;\n  border-radius: 12px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease, border-color 120ms ease, transform 100ms ease;\n}\n\n.dsh-lp-spotlight-result-row.is-active,\n.dsh-lp-spotlight-result-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-result-row.is-active {\n  background: var(--lp-accent-soft);\n  border-color: color-mix(in srgb, var(--lp-accent) 34%, transparent);\n}\n\n.dsh-lp-spotlight-result-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n  flex: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-spotlight-result-icon.is-app {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-result-icon.is-workspace {\n  color: #0ea5e9;\n}\n\n.dsh-lp-spotlight-session-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-session-dot.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n}\n\n.dsh-lp-spotlight-result-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-title {\n  font-size: 13px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-sub {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-kind {\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font-size: 10.5px;\n  font-weight: 550;\n  flex: none;\n}\n\n.dsh-lp-spotlight-result-enter {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 5px;\n  border-radius: 6px;\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-search-empty {\n  flex: 1;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 28px 14px;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 12px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n";
 
 // src/client/styles/overlays.css
 var overlays_default = `/* ==========================================================================
@@ -12056,9 +12445,7 @@ var overlays_default = `/* =====================================================
 .dsh-lp-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--lp-backdrop);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--lp-backdrop) 100%, rgba(8, 12, 22, 0.14));
   display: flex;
   -webkit-app-region: no-drag;
   animation: dsh-lp-fade-in 160ms ease;
@@ -12079,9 +12466,7 @@ var overlays_default = `/* =====================================================
 
 .dsh-lp-modal-backdrop.is-folder {
   z-index: var(--lp-z-folder);
-  background: color-mix(in srgb, var(--lp-backdrop) 92%, rgba(10, 14, 24, 0.16));
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  background: color-mix(in srgb, var(--lp-backdrop) 100%, rgba(10, 14, 24, 0.28));
 }
 
 .dsh-lp-modal-backdrop.is-folder[data-closing='true'] {
@@ -16222,7 +16607,7 @@ function MissingWidgetCard({
     ) })
   ] });
 }
-function WidgetCard({
+function WidgetCardInner({
   item,
   cols,
   rows,
@@ -16240,10 +16625,15 @@ function WidgetCard({
   isDragging = false,
   t
 }) {
-  const widgets = (0, import_react19.useSyncExternalStore)(
+  const subscribeRegistry = (0, import_react19.useCallback)(
     (listener) => registry.subscribe(listener),
-    () => registry.getSnapshot(),
-    () => registry.getSnapshot()
+    [registry]
+  );
+  const getRegistrySnapshot = (0, import_react19.useCallback)(() => registry.getSnapshot(), [registry]);
+  const widgets = (0, import_react19.useSyncExternalStore)(
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot
   );
   const meta = (0, import_react19.useMemo)(
     () => widgets.find((w) => w.id === item.widgetId) ?? registry.getMeta(item.widgetId),
@@ -16591,6 +16981,7 @@ function WidgetCard({
     }
   );
 }
+var WidgetCard = import_react19.default.memo(WidgetCardInner);
 
 // src/client/widgets/WidgetGalleryDrawer.tsx
 var import_react20 = __toESM(require("react"), 1);
@@ -16740,10 +17131,15 @@ function WidgetGalleryDrawer({
   glassStyle = "balanced",
   t
 }) {
-  const widgets = (0, import_react20.useSyncExternalStore)(
+  const subscribeRegistry = (0, import_react20.useCallback)(
     (listener) => registry.subscribe(listener),
-    () => registry.getSnapshot(),
-    () => registry.getSnapshot()
+    [registry]
+  );
+  const getRegistrySnapshot = (0, import_react20.useCallback)(() => registry.getSnapshot(), [registry]);
+  const widgets = (0, import_react20.useSyncExternalStore)(
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot
   );
   const [selectedSizeByWidget, setSelectedSizeByWidget] = (0, import_react20.useState)({});
   const [selectedClockStyle, setSelectedClockStyle] = (0, import_react20.useState)("digital");
@@ -18676,6 +19072,10 @@ function issueMessage(issue, t) {
       return t("shortcut.invalidKey");
   }
 }
+var NOOP_SHORTCUT_UNSUBSCRIBE = () => {
+};
+var getEmptyCatalog = () => EMPTY_CATALOG;
+var getFallbackConfig = () => FALLBACK_CONFIG;
 function ShortcutRecorder({
   shortcuts,
   displacedShortcuts,
@@ -18684,18 +19084,24 @@ function ShortcutRecorder({
   colorScheme = "dark",
   t
 }) {
-  const catalog = (0, import_react24.useSyncExternalStore)(
-    (listener) => shortcuts ? shortcuts.catalog.subscribe(listener) : () => {
-    },
+  const subscribeCatalog = (0, import_react24.useCallback)(
+    (listener) => shortcuts ? shortcuts.catalog.subscribe(listener) : NOOP_SHORTCUT_UNSUBSCRIBE,
+    [shortcuts]
+  );
+  const getCatalogSnapshot = (0, import_react24.useCallback)(
     () => shortcuts ? shortcuts.catalog.getSnapshot() : EMPTY_CATALOG,
-    () => EMPTY_CATALOG
+    [shortcuts]
   );
-  const config = (0, import_react24.useSyncExternalStore)(
-    (listener) => shortcuts ? shortcuts.config.subscribe(listener) : () => {
-    },
+  const subscribeConfig = (0, import_react24.useCallback)(
+    (listener) => shortcuts ? shortcuts.config.subscribe(listener) : NOOP_SHORTCUT_UNSUBSCRIBE,
+    [shortcuts]
+  );
+  const getConfigSnapshot = (0, import_react24.useCallback)(
     () => shortcuts ? shortcuts.config.getSnapshot() : FALLBACK_CONFIG,
-    () => FALLBACK_CONFIG
+    [shortcuts]
   );
+  const catalog = (0, import_react24.useSyncExternalStore)(subscribeCatalog, getCatalogSnapshot, getEmptyCatalog);
+  const config = (0, import_react24.useSyncExternalStore)(subscribeConfig, getConfigSnapshot, getFallbackConfig);
   const [isRecording, setIsRecording] = (0, import_react24.useState)(false);
   const [busy, setBusy] = (0, import_react24.useState)(false);
   const [livePreviewKeys, setLivePreviewKeys] = (0, import_react24.useState)([]);
@@ -21376,11 +21782,9 @@ function createReactiveShortcutsHandle(initial) {
   };
 }
 function useReactiveShortcuts(handle) {
-  return (0, import_react28.useSyncExternalStore)(
-    (listener) => handle.subscribe(listener),
-    () => handle.getSnapshot(),
-    () => handle.getSnapshot()
-  );
+  const subscribe = (0, import_react28.useCallback)((listener) => handle.subscribe(listener), [handle]);
+  const getSnapshot = (0, import_react28.useCallback)(() => handle.getSnapshot(), [handle]);
+  return (0, import_react28.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
 }
 function MyDesktopSettingsNavIcon({
   size = 16,
@@ -21451,6 +21855,107 @@ function MyDesktopSettingsNavIcon({
     }
   );
 }
+function SettingsDrawerBridge({
+  store,
+  shortcutsHandle,
+  open,
+  onClose,
+  colorScheme,
+  wallpaperAccent,
+  onOpenDesktopManager,
+  onResetLayout,
+  onNotify,
+  getLayout,
+  t
+}) {
+  const state = useMyDesktopStore(store);
+  const shortcuts = useReactiveShortcuts(shortcutsHandle);
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+    SettingsDrawer,
+    {
+      open,
+      onClose,
+      colorScheme,
+      openOnStartup: state.openOnStartup,
+      onSetOpenOnStartup: (value) => {
+        store.setOpenOnStartup(value);
+      },
+      maxColumns: state.maxColumns,
+      onSetMaxColumns: (value) => {
+        store.setMaxColumns(value);
+      },
+      background: state.background,
+      preferences: state.preferences,
+      wallpaperAccent,
+      wallpaperMissing: state.wallpaperMissing,
+      onUpdateBackground: (patch) => {
+        store.updateBackground(patch);
+      },
+      onUpdatePreferences: (updater) => {
+        store.updatePreferences(updater);
+      },
+      onSetWallpaperPairEnabled: (enabled) => {
+        store.setWallpaperPairEnabled(enabled);
+      },
+      onUpdatePairedBackground: (scheme, patch) => {
+        store.updatePairedBackground(scheme, patch);
+      },
+      onWallpaperMissingChange: (missing) => {
+        store.setWallpaperMissing(missing);
+      },
+      onOpenDesktopManager,
+      onResetLayout,
+      onExportProfile: () => store.exportProfileJson(),
+      onImportProfile: (rawJson) => store.importProfile(rawJson),
+      shortcuts,
+      displacedShortcuts: state.displacedShortcuts,
+      onSaveDisplacedShortcuts: (records) => {
+        store.setDisplacedShortcuts(records);
+      },
+      onNotify,
+      getLayout,
+      t
+    }
+  );
+}
+function DesktopManagerBridge({
+  store,
+  open,
+  onClose,
+  discoveredApps,
+  colorScheme,
+  glassStyle,
+  t
+}) {
+  const state = useMyDesktopStore(store);
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+    DesktopManagerModal,
+    {
+      open,
+      onClose,
+      apps: discoveredApps,
+      visibility: state.visibility,
+      autoAlign: state.autoAlign,
+      onSetAppsVisible: (targetApps, shown) => {
+        store.setAppsVisible(targetApps, shown);
+      },
+      onSetAutoAlign: (enabled) => {
+        store.setAutoAlign(enabled);
+      },
+      onResetLayout: () => {
+        store.resetLayout(discoveredApps);
+        store.showToast({
+          text: t("toast.layoutReset"),
+          tone: "success"
+        });
+        onClose();
+      },
+      colorScheme,
+      glassStyle,
+      t
+    }
+  );
+}
 function MyDesktopMainBridge({
   ctx,
   store,
@@ -21460,9 +21965,7 @@ function MyDesktopMainBridge({
   onRegisterSpotlightOpener,
   ...slotProps
 }) {
-  const state = useMyDesktopStore(store);
   const { t } = useMyDesktopLocale(ctx.locale, slotProps.t);
-  const shortcuts = useReactiveShortcuts(shortcutsHandle);
   const getSessions = (0, import_react28.useCallback)(() => ctx.get("sessions"), [ctx]);
   const getWorkspaces = (0, import_react28.useCallback)(() => ctx.get("workspaces"), [ctx]);
   const getUiWorkspace = (0, import_react28.useCallback)(() => ctx.get("uiWorkspace"), [ctx]);
@@ -21647,54 +22150,26 @@ function MyDesktopMainBridge({
       wallpaperAccent,
       onOpenDesktopManager,
       onResetLayout
-    }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      SettingsDrawer,
-      {
-        open,
-        onClose,
-        colorScheme,
-        openOnStartup: state.openOnStartup,
-        onSetOpenOnStartup: (value) => {
-          store.setOpenOnStartup(value);
-        },
-        maxColumns: state.maxColumns,
-        onSetMaxColumns: (value) => {
-          store.setMaxColumns(value);
-        },
-        background: state.background,
-        preferences: state.preferences,
-        wallpaperAccent,
-        wallpaperMissing: state.wallpaperMissing,
-        onUpdateBackground: (patch) => {
-          store.updateBackground(patch);
-        },
-        onUpdatePreferences: (updater) => {
-          store.updatePreferences(updater);
-        },
-        onSetWallpaperPairEnabled: (enabled) => {
-          store.setWallpaperPairEnabled(enabled);
-        },
-        onUpdatePairedBackground: (scheme, patch) => {
-          store.updatePairedBackground(scheme, patch);
-        },
-        onWallpaperMissingChange: (missing) => {
-          store.setWallpaperMissing(missing);
-        },
-        onOpenDesktopManager,
-        onResetLayout,
-        onExportProfile: () => store.exportProfileJson(),
-        onImportProfile: (rawJson) => store.importProfile(rawJson),
-        shortcuts,
-        displacedShortcuts: state.displacedShortcuts,
-        onSaveDisplacedShortcuts: (records) => {
-          store.setDisplacedShortcuts(records);
-        },
-        onNotify: handleSettingsNotify,
-        getLayout,
-        t
-      }
-    ),
-    [state, store, shortcuts, handleSettingsNotify, getLayout, t]
+    }) => {
+      if (!open) return null;
+      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+        SettingsDrawerBridge,
+        {
+          store,
+          shortcutsHandle,
+          open,
+          onClose,
+          colorScheme,
+          wallpaperAccent,
+          onOpenDesktopManager,
+          onResetLayout,
+          onNotify: handleSettingsNotify,
+          getLayout,
+          t
+        }
+      );
+    },
+    [store, shortcutsHandle, handleSettingsNotify, getLayout, t]
   );
   const renderDesktopManager = (0, import_react28.useCallback)(
     ({
@@ -21703,34 +22178,22 @@ function MyDesktopMainBridge({
       discoveredApps,
       colorScheme,
       glassStyle
-    }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      DesktopManagerModal,
-      {
-        open,
-        onClose,
-        apps: discoveredApps,
-        visibility: state.visibility,
-        autoAlign: state.autoAlign,
-        onSetAppsVisible: (targetApps, shown) => {
-          store.setAppsVisible(targetApps, shown);
-        },
-        onSetAutoAlign: (enabled) => {
-          store.setAutoAlign(enabled);
-        },
-        onResetLayout: () => {
-          store.resetLayout(discoveredApps);
-          store.showToast({
-            text: t("toast.layoutReset"),
-            tone: "success"
-          });
-          onClose();
-        },
-        colorScheme,
-        glassStyle,
-        t
-      }
-    ),
-    [state.visibility, state.autoAlign, store, t]
+    }) => {
+      if (!open) return null;
+      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+        DesktopManagerBridge,
+        {
+          store,
+          open,
+          onClose,
+          discoveredApps,
+          colorScheme,
+          glassStyle,
+          t
+        }
+      );
+    },
+    [store, t]
   );
   const resolveWidgetTitle = (0, import_react28.useCallback)(
     (widgetId) => widgetRegistry.getMeta(widgetId)?.title,

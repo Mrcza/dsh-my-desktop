@@ -11,8 +11,8 @@
  * 4. Clean typographic monogram fallback for Class B/C bundles lacking icons.
  */
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
-import type { DiscoveredApp, IconOverridesMap } from '../../shared/types.ts'
+import { memo, useEffect, useRef, useState } from 'react'
+import type { DesktopItem, DiscoveredApp, IconOverridesMap } from '../../shared/types.ts'
 import {
   resolveIconCustomSymbol,
   resolveIconDisplayTitle,
@@ -179,7 +179,7 @@ export interface AppIconVisualProps {
  * Reusable Squircle icon artwork shared by desktop tiles, folder 2×2 previews,
  * drag ghosts, and the icon customization dialog.
  */
-export function AppIconVisual({
+function AppIconVisualInner({
   app,
   overrides,
   renderFactorySlot,
@@ -276,8 +276,12 @@ export function AppIconVisual({
   )
 }
 
+export const AppIconVisual = memo(AppIconVisualInner)
+
 export interface AppIconTileProps {
   readonly app: DiscoveredApp
+  readonly item?: DesktopItem
+  readonly pageIndex?: number
   readonly overrides?: IconOverridesMap
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly compact?: boolean
@@ -292,6 +296,11 @@ export interface AppIconTileProps {
     app: DiscoveredApp,
   ) => void
   readonly onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void
+  readonly onItemPointerDown?: (
+    event: React.PointerEvent<HTMLElement>,
+    item: DesktopItem,
+    pageIndex: number,
+  ) => void
 }
 
 /**
@@ -299,8 +308,10 @@ export interface AppIconTileProps {
  * specular squircle rim, optional animated folder-merge preview halo,
  * Large Mode hover micro-tooltip, and iPadOS Jiggle Edit Mode quick-hide badge.
  */
-export function AppIconTile({
+function AppIconTileInner({
   app,
+  item,
+  pageIndex,
   overrides,
   renderFactorySlot,
   compact = false,
@@ -312,6 +323,7 @@ export function AppIconTile({
   onQuickRemove,
   onContextMenu,
   onPointerDown,
+  onItemPointerDown,
 }: AppIconTileProps): React.ReactElement {
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
   const longPressTimerRef = useRef<number | null>(null)
@@ -389,6 +401,9 @@ export function AppIconTile({
           clearLongPressReset()
           longPressFiredRef.current = false
           onPointerDown?.(event)
+          if (item !== undefined && pageIndex !== undefined) {
+            onItemPointerDown?.(event, item, pageIndex)
+          }
           if (editMode || event.pointerType === 'mouse') return
           clearLongPress()
           const rect = event.currentTarget.getBoundingClientRect()
@@ -481,3 +496,5 @@ export function AppIconTile({
     </div>
   )
 }
+
+export const AppIconTile = memo(AppIconTileInner)

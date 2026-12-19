@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -1045,5 +1045,136 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
     service.dispose()
     const delAfterDispose = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
     assert.equal(delAfterDispose.status, 503)
+  })
+
+  it('caches bundled default wallpaper across GET/HEAD, supports symlinked assets, and invalidates on file change', async () => {
+    const runtimeDir = await makeTempRuntimeDir()
+    const assetDir = join(runtimeDir, '..', 'assets-real')
+    const linkPath = join(runtimeDir, '..', 'default-link.jpg')
+    await mkdir(assetDir, { recursive: true })
+    const realFile = join(assetDir, 'default.jpg')
+    const jpegV1 = makeJpeg(256)
+    await writeFile(realFile, jpegV1)
+    await symlink(realFile, linkPath)
+
+    let diskReads = 0
+    const service = createWallpaperService({
+      runtimeDir,
+      defaultWallpaperPath: linkPath,
+      onDefaultWallpaperDiskRead: () => {
+        diskReads += 1
+      },
+    })
+
+    // ?list=1 reports hasDefault === true even through a symlink
+    const listRes = await service.handleRequest(new Request(`${BASE_URL}?list=1`, { method: 'GET' }))
+    assert.equal(listRes.status, 200)
+    assert.equal((await listRes.json()).hasDefault, true)
+
+    // Repeated GET / HEAD / 304 hit the in-memory cache (exactly 1 disk read)
+    const get1 = await service.handleRequest(new Request(`${BASE_URL}?default=1`, { method: 'GET' }))
+    assert.equal(get1.status, 200)
+    const etag1 = get1.headers.get('etag')
+    assert.equal(etag1, `"${sha256Hex(jpegV1)}"`)
+    assert.deepEqual(new Uint8Array(await get1.arrayBuffer()), jpegV1)
+
+    const head1 = await service.handleRequest(new Request(`${BASE_URL}?default=1`, { method: 'HEAD' }))
+    assert.equal(head1.status, 200)
+    assert.equal(head1.headers.get('etag'), etag1)
+
+    const get2 = await service.handleRequest(new Request(`${BASE_URL}?default=1`, { method: 'GET' }))
+    assert.equal(get2.status, 200)
+    assert.deepEqual(new Uint8Array(await get2.arrayBuffer()), jpegV1)
+
+    const notMod = await service.handleRequest(
+      new Request(`${BASE_URL}?default=1`, { method: 'GET', headers: { 'If-None-Match': etag1 } }),
+    )
+    assert.equal(notMod.status, 304)
+    assert.equal(diskReads, 1, 'Expected repeated GET/HEAD/304 to read default wallpaper from disk only once')
+
+    // Updating the symlink target invalidates cache automatically via stat() size/mtimeMs
+    const jpegV2 = makeJpeg(512)
+    await writeFile(realFile, jpegV2)
+    const get3 = await service.handleRequest(new Request(`${BASE_URL}?default=1`, { method: 'GET' }))
+    assert.equal(get3.status, 200)
+    assert.equal(get3.headers.get('etag'), `"${sha256Hex(jpegV2)}"`)
+    assert.deepEqual(new Uint8Array(await get3.arrayBuffer()), jpegV2)
+    assert.equal(diskReads, 2, 'Expected cache refresh after target file update')
+  })
+
+  it('limits concurrent buffered uploads (429 too_many_uploads when queue overflows) and streams custom GET responses', async () => {
+    const runtimeDir = await makeTempRuntimeDir()
+    const service = createWallpaperService({
+      runtimeDir,
+      maxConcurrentUploads: 1,
+      maxQueuedUploads: 0,
+    })
+
+    // Hold the single upload slot open with a paused streaming body
+    let releaseFirstChunk
+    const firstUploadStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(makePng(16))
+        releaseFirstChunk = () => {
+          controller.enqueue(new Uint8Array(16))
+          controller.close()
+        }
+      },
+    })
+
+    const firstReqPromise = service.handleRequest(
+      new Request(BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: firstUploadStream,
+        duplex: 'half',
+      }),
+    )
+
+    // Yield microtasks so first request acquires the single slot and begins reading
+    await new Promise((r) => setTimeout(r, 15))
+
+    // Second concurrent upload exceeds maxConcurrentUploads=1 + maxQueuedUploads=0 -> 429
+    const overflowRes = await service.handleRequest(
+      new Request(BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: makeJpeg(32),
+      }),
+    )
+    assert.equal(overflowRes.status, 429)
+    assert.equal(overflowRes.headers.get('retry-after'), '1')
+    const overflowJson = await overflowRes.json()
+    assert.equal(overflowJson.ok, false)
+    assert.equal(overflowJson.error, 'too_many_uploads')
+
+    // Release first upload and verify it completes cleanly
+    releaseFirstChunk()
+    const firstRes = await firstReqPromise
+    assert.equal(firstRes.status, 200)
+
+    // Subsequent upload succeeds once the slot is released
+    const pngAfter = makePng(128)
+    const secondRes = await service.handleRequest(
+      new Request(BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: pngAfter,
+      }),
+    )
+    assert.equal(secondRes.status, 200)
+
+    // Streaming GET returns exact bytes and handles externally modified file with streaming SHA-256 ETag
+    const streamGet = await service.handleRequest(new Request(`${BASE_URL}?v=1`, { method: 'GET' }))
+    assert.equal(streamGet.status, 200)
+    assert.deepEqual(new Uint8Array(await streamGet.arrayBuffer()), pngAfter)
+
+    const externallyModified = makePng(256)
+    await writeFile(join(runtimeDir, 'wallpaper.png'), externallyModified)
+    const modifiedGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
+    assert.equal(modifiedGet.status, 200)
+    assert.equal(modifiedGet.headers.get('etag'), `"${sha256Hex(externallyModified)}"`)
+    assert.equal(modifiedGet.headers.get('content-length'), String(externallyModified.byteLength))
+    assert.deepEqual(new Uint8Array(await modifiedGet.arrayBuffer()), externallyModified)
   })
 })

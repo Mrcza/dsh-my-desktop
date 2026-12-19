@@ -16,7 +16,7 @@
  *   on high-brightness snow/sky photographs when scrim is low.
  */
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { WALLPAPER_API_PATH, type BackgroundConfig } from '../../shared/types.ts'
 import {
   buildScrimLayerStyle,
@@ -61,7 +61,7 @@ function sampleImageElement(img: HTMLImageElement): WallpaperAnalysis | null {
 /**
  * Render the isolated non-interactive desktop background stack.
  */
-export function BackgroundLayer({
+function BackgroundLayerInner({
   config,
   colorScheme,
   onWallpaperStateChange,
@@ -163,6 +163,8 @@ export function BackgroundLayer({
     safe.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
   const blurCssVar = { '--lp-blur-px': `${safe.blurPx}px` } as React.CSSProperties
+  const isBlurred = safe.blurPx > 0
+  const isTransitioning = previousUrl !== null || (imageUrl !== null && (status !== 'loaded' || displayedUrl !== imageUrl))
 
   return (
     <div
@@ -181,6 +183,8 @@ export function BackgroundLayer({
         <div
           className="dsh-lp-wallpaper-canvas is-previous"
           data-wallpaper-fit={safe.imageFit}
+          data-blurred={isBlurred ? 'true' : undefined}
+          data-transitioning="true"
           style={{
             backgroundImage: previousStyle.backgroundImage,
             backgroundSize: previousStyle.backgroundSize,
@@ -198,6 +202,8 @@ export function BackgroundLayer({
         <div
           className="dsh-lp-wallpaper-canvas is-current"
           data-wallpaper-fit={safe.imageFit}
+          data-blurred={isBlurred ? 'true' : undefined}
+          data-transitioning={isTransitioning ? 'true' : undefined}
           style={{
             backgroundImage: currentStyle.backgroundImage,
             backgroundSize: currentStyle.backgroundSize,
@@ -240,3 +246,5 @@ export function BackgroundLayer({
     </div>
   )
 }
+
+export const BackgroundLayer = memo(BackgroundLayerInner)

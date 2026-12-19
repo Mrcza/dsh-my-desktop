@@ -591,6 +591,95 @@ export function createDefaultSnapshot(): MyDesktopConfigSnapshot {
   }
 }
 
+function areConfigValuesEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+    return false
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i += 1) {
+      if (!areConfigValuesEqual(a[i], b[i])) return false
+    }
+    return true
+  }
+  const recA = a as Record<string, unknown>
+  const recB = b as Record<string, unknown>
+  const keysA = Object.keys(recA)
+  const keysB = Object.keys(recB)
+  if (keysA.length !== keysB.length) return false
+  for (let i = 0; i < keysA.length; i += 1) {
+    const key = keysA[i]!
+    if (!Object.prototype.hasOwnProperty.call(recB, key) || !areConfigValuesEqual(recA[key], recB[key])) {
+      return false
+    }
+  }
+  return true
+}
+
+function areWidgetConfigsEqual(
+  a: WidgetConfigMap | undefined,
+  b: WidgetConfigMap | undefined,
+): boolean {
+  if (a === b) return true
+  const keysA = a ? Object.keys(a) : []
+  const keysB = b ? Object.keys(b) : []
+  if (keysA.length !== keysB.length) return false
+  if (keysA.length === 0) return true
+  if (!a || !b) return false
+  for (let i = 0; i < keysA.length; i += 1) {
+    const key = keysA[i]!
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !areConfigValuesEqual(a[key], b[key])) {
+      return false
+    }
+  }
+  return true
+}
+
+function areDesktopItemsEqual(a: DesktopItem, b: DesktopItem): boolean {
+  if (a === b) return true
+  if (a.kind !== b.kind || a.itemId !== b.itemId || a.col !== b.col || a.row !== b.row) {
+    return false
+  }
+  if (a.kind === 'folder' && b.kind === 'folder') {
+    if (a.title !== b.title || a.children.length !== b.children.length) return false
+    for (let i = 0; i < a.children.length; i += 1) {
+      if (a.children[i] !== b.children[i]) return false
+    }
+    return true
+  }
+  if (a.kind === 'widget' && b.kind === 'widget') {
+    return (
+      a.widgetId === b.widgetId &&
+      a.size === b.size &&
+      areWidgetConfigsEqual(a.config, b.config)
+    )
+  }
+  return true
+}
+
+/**
+ * Fast pure structural equality comparison for two `DesktopLayoutV1` trees.
+ * Avoids double-sanitization and `JSON.stringify` allocations on store hot paths.
+ */
+export function areLayoutsEqual(a: DesktopLayoutV1, b: DesktopLayoutV1): boolean {
+  if (a === b) return true
+  if (a.version !== b.version || a.pages.length !== b.pages.length) return false
+  for (let p = 0; p < a.pages.length; p += 1) {
+    const pageA = a.pages[p]
+    const pageB = b.pages[p]
+    if (!pageA || !pageB) return false
+    if (pageA === pageB) continue
+    if (pageA.id !== pageB.id || pageA.items.length !== pageB.items.length) return false
+    for (let i = 0; i < pageA.items.length; i += 1) {
+      const itemA = pageA.items[i]
+      const itemB = pageB.items[i]
+      if (!itemA || !itemB || !areDesktopItemsEqual(itemA, itemB)) return false
+    }
+  }
+  return true
+}
+
 /**
  * Parse and validate `layoutJson` into a collision-free `DesktopLayoutV1`.
  *

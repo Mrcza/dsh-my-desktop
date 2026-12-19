@@ -77,6 +77,10 @@ function issueMessage(issue: BindingIssue, t: MyDesktopTranslateFn): string {
   }
 }
 
+const NOOP_SHORTCUT_UNSUBSCRIBE = (): void => {}
+const getEmptyCatalog = (): readonly DshShortcutCatalogEntry[] => EMPTY_CATALOG
+const getFallbackConfig = (): DshShortcutConfigSnapshot => FALLBACK_CONFIG
+
 /**
  * Interactive shortcut recorder with conflict confirmation and bidirectional defaults restore.
  */
@@ -88,16 +92,27 @@ export function ShortcutRecorder({
   colorScheme = 'dark',
   t,
 }: ShortcutRecorderProps): React.ReactElement {
-  const catalog = useSyncExternalStore(
-    (listener) => (shortcuts ? shortcuts.catalog.subscribe(listener) : () => {}),
+  const subscribeCatalog = useCallback(
+    (listener: () => void) =>
+      shortcuts ? shortcuts.catalog.subscribe(listener) : NOOP_SHORTCUT_UNSUBSCRIBE,
+    [shortcuts],
+  )
+  const getCatalogSnapshot = useCallback(
     () => (shortcuts ? shortcuts.catalog.getSnapshot() : EMPTY_CATALOG),
-    () => EMPTY_CATALOG,
+    [shortcuts],
   )
-  const config = useSyncExternalStore(
-    (listener) => (shortcuts ? shortcuts.config.subscribe(listener) : () => {}),
+  const subscribeConfig = useCallback(
+    (listener: () => void) =>
+      shortcuts ? shortcuts.config.subscribe(listener) : NOOP_SHORTCUT_UNSUBSCRIBE,
+    [shortcuts],
+  )
+  const getConfigSnapshot = useCallback(
     () => (shortcuts ? shortcuts.config.getSnapshot() : FALLBACK_CONFIG),
-    () => FALLBACK_CONFIG,
+    [shortcuts],
   )
+
+  const catalog = useSyncExternalStore(subscribeCatalog, getCatalogSnapshot, getEmptyCatalog)
+  const config = useSyncExternalStore(subscribeConfig, getConfigSnapshot, getFallbackConfig)
 
   const [isRecording, setIsRecording] = useState(false)
   const [busy, setBusy] = useState(false)

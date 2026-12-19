@@ -319,6 +319,7 @@ export interface WallpaperErrorResponse {
     | 'empty_body'
     | 'library_full'
     | 'invalid_id'
+    | 'too_many_uploads'
     | 'internal_error'
   readonly maxBytes?: number
   readonly maxItems?: number

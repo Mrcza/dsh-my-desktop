@@ -8,7 +8,7 @@
  * proportionally scaled, safely isolated live visual preview of every widget
  * at the currently selected size (plus Digital / Analog style preview for Clock).
  */
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CLOCK_STYLES,
@@ -242,10 +242,15 @@ export function WidgetGalleryDrawer({
   glassStyle = 'balanced',
   t,
 }: WidgetGalleryDrawerProps): React.ReactElement | null {
+  const subscribeRegistry = useCallback(
+    (listener: () => void) => registry.subscribe(listener),
+    [registry],
+  )
+  const getRegistrySnapshot = useCallback(() => registry.getSnapshot(), [registry])
   const widgets = useSyncExternalStore(
-    (listener) => registry.subscribe(listener),
-    () => registry.getSnapshot(),
-    () => registry.getSnapshot(),
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot,
   )
 
   const [selectedSizeByWidget, setSelectedSizeByWidget] = useState<

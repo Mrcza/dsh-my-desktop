@@ -123,7 +123,7 @@ function MissingWidgetCard({
 /**
  * Glassmorphic desktop widget card with per-instance error isolation and context menu.
  */
-export function WidgetCard({
+function WidgetCardInner({
   item,
   cols,
   rows,
@@ -141,10 +141,15 @@ export function WidgetCard({
   isDragging = false,
   t,
 }: WidgetCardProps): React.ReactElement {
+  const subscribeRegistry = useCallback(
+    (listener: () => void) => registry.subscribe(listener),
+    [registry],
+  )
+  const getRegistrySnapshot = useCallback(() => registry.getSnapshot(), [registry])
   const widgets = useSyncExternalStore(
-    (listener) => registry.subscribe(listener),
-    () => registry.getSnapshot(),
-    () => registry.getSnapshot(),
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot,
   )
 
   const meta: ResolvedMyDesktopWidget | undefined = useMemo(
@@ -528,3 +533,5 @@ export function WidgetCard({
     </div>
   )
 }
+
+export const WidgetCard = React.memo(WidgetCardInner)

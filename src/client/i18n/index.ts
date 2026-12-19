@@ -2,7 +2,7 @@
  * Bilingual locale helpers shared across all `@local/dsh-my-desktop` client UI
  * subsystems (desktop, widgets, spotlight composer, shortcuts, settings).
  */
-import { useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { DshLocaleService, TranslateFn } from '../dsh-types.ts'
 import {
   EN_DICTIONARY,
@@ -75,15 +75,25 @@ export function createMyDesktopTranslator(
  * React hook subscribing to `ctx.locale` and returning `{ localeId, isZh, t }`.
  * Re-renders whenever the user switches DSH language in Settings.
  */
+const NOOP_LOCALE_UNSUBSCRIBE = (): void => {}
+const getServerLocale = (): string => 'en'
+
 export function useMyDesktopLocale(
   localeService: DshLocaleService | undefined,
   slotT?: TranslateFn,
 ): { readonly localeId: string; readonly isZh: boolean; readonly t: MyDesktopTranslateFn } {
-  const snapshot = useSyncExternalStore(
-    (onStoreChange) => (localeService ? localeService.subscribe(onStoreChange) : () => {}),
-    () => localeService?.getSnapshot().active ?? (typeof navigator !== 'undefined' ? navigator.language : 'en'),
-    () => 'en',
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      localeService ? localeService.subscribe(onStoreChange) : NOOP_LOCALE_UNSUBSCRIBE,
+    [localeService],
   )
+  const getSnapshot = useCallback(
+    () =>
+      localeService?.getSnapshot().active ??
+      (typeof navigator !== 'undefined' ? navigator.language : 'en'),
+    [localeService],
+  )
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerLocale)
   const isZh = isChineseLocale(snapshot)
   const t = useMemo(
     () => createMyDesktopTranslator(slotT, snapshot),

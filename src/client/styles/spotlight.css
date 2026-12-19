@@ -134,9 +134,7 @@
   justify-content: center;
   padding: 24px 16px min(10vh, 72px);
   box-sizing: border-box;
-  background: var(--lp-backdrop);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--lp-backdrop) 100%, rgba(8, 12, 22, 0.18));
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

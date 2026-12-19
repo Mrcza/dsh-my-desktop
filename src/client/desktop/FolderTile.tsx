@@ -4,8 +4,9 @@
  * over its 60% center zone.
  */
 import type React from 'react'
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type {
+  DesktopItem,
   DiscoveredApp,
   FolderDesktopItem,
   IconOverridesMap,
@@ -16,6 +17,7 @@ import type { Point2D } from './motion-state.ts'
 
 export interface FolderTileProps {
   readonly folder: FolderDesktopItem
+  readonly pageIndex?: number
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
   readonly renderFactorySlot?: RenderFactorySlotFn
@@ -28,13 +30,19 @@ export interface FolderTileProps {
     folder: FolderDesktopItem,
   ) => void
   readonly onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void
+  readonly onItemPointerDown?: (
+    event: React.PointerEvent<HTMLElement>,
+    item: DesktopItem,
+    pageIndex: number,
+  ) => void
 }
 
 /**
  * Interactive desktop folder tile with live 2×2 preview grid.
  */
-export function FolderTile({
+function FolderTileInner({
   folder,
+  pageIndex,
   appsById,
   overrides,
   renderFactorySlot,
@@ -44,6 +52,7 @@ export function FolderTile({
   onOpen,
   onContextMenu,
   onPointerDown,
+  onItemPointerDown,
 }: FolderTileProps): React.ReactElement {
   const longPressTimerRef = useRef<number | null>(null)
   const longPressResetTimerRef = useRef<number | null>(null)
@@ -127,6 +136,9 @@ export function FolderTile({
         clearLongPressReset()
         longPressFiredRef.current = false
         onPointerDown?.(event)
+        if (pageIndex !== undefined) {
+          onItemPointerDown?.(event, folder, pageIndex)
+        }
         if (event.pointerType === 'mouse') return
         clearLongPress()
         const rect = event.currentTarget.getBoundingClientRect()
@@ -206,3 +218,5 @@ export function FolderTile({
     </button>
   )
 }
+
+export const FolderTile = memo(FolderTileInner)

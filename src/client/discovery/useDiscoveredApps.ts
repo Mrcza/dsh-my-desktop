@@ -191,6 +191,9 @@ export interface DiscoveredAppsResult {
   readonly bundlesSettled: boolean
 }
 
+const getEmptyBridgeSnapshot = (): PluginManagerBridgeSnapshot => EMPTY_BRIDGE_SNAPSHOT
+const getServerSlotAndLocaleStamp = (): string => '0:0:0:0|0'
+
 /**
  * React hook returning the live, deduplicated list of Class A, B, and C plugin
  * apps discovered from `sidebar.panellist` and optional `pluginManager.listBundles`.
@@ -199,23 +202,25 @@ export function useDiscoveredApps(
   ctx: DshClientContext,
   pluginManagerBridge?: PluginManagerBridge,
 ): DiscoveredAppsResult {
+  const subscribeBridge = useCallback(
+    (onStoreChange: () => void) =>
+      pluginManagerBridge ? pluginManagerBridge.subscribe(onStoreChange) : NOOP_SUBSCRIBE(),
+    [pluginManagerBridge],
+  )
+  const getBridgeSnapshot = useCallback(
+    () => pluginManagerBridge?.getSnapshot() ?? EMPTY_BRIDGE_SNAPSHOT,
+    [pluginManagerBridge],
+  )
   const bridgeSnapshot = useSyncExternalStore(
-    useCallback(
-      (onStoreChange) =>
-        pluginManagerBridge ? pluginManagerBridge.subscribe(onStoreChange) : NOOP_SUBSCRIBE(),
-      [pluginManagerBridge],
-    ),
-    useCallback(
-      () => pluginManagerBridge?.getSnapshot() ?? EMPTY_BRIDGE_SNAPSHOT,
-      [pluginManagerBridge],
-    ),
-    () => EMPTY_BRIDGE_SNAPSHOT,
+    subscribeBridge,
+    getBridgeSnapshot,
+    getEmptyBridgeSnapshot,
   )
   const pluginManager = bridgeSnapshot.pluginManager
   const bridgeRevision = bridgeSnapshot.revision
 
-  const slotAndLocaleStamp = useSyncExternalStore(
-    (onStoreChange) => {
+  const subscribeSlotsAndLocale = useCallback(
+    (onStoreChange: () => void) => {
       const disposers = [
         ...DISCOVERY_SLOTS.map((slot) => ctx.slots.subscribe(slot, onStoreChange)),
         ctx.locale.subscribe(onStoreChange),
@@ -224,12 +229,18 @@ export function useDiscoveredApps(
         for (const dispose of disposers) dispose()
       }
     },
-    () => {
-      const slotVersions = DISCOVERY_SLOTS.map((slot) => ctx.slots.getVersion(slot)).join(':')
-      const localeRev = ctx.locale.getSnapshot().revision
-      return `${slotVersions}|${localeRev}`
-    },
-    () => '0:0:0:0|0',
+    [ctx],
+  )
+  const getSlotAndLocaleStamp = useCallback(() => {
+    const slotVersions = DISCOVERY_SLOTS.map((slot) => ctx.slots.getVersion(slot)).join(':')
+    const localeRev = ctx.locale.getSnapshot().revision
+    return `${slotVersions}|${localeRev}`
+  }, [ctx])
+
+  const slotAndLocaleStamp = useSyncExternalStore(
+    subscribeSlotsAndLocale,
+    getSlotAndLocaleStamp,
+    getServerSlotAndLocaleStamp,
   )
 
   const [bundles, setBundles] = useState<readonly DshBundleInfo[]>([])

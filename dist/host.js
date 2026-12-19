@@ -42,8 +42,10 @@ var Config = createMyDesktopConfigSchema(z);
 
 // src/host/wallpaper-service.ts
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 var MULTIPART_ENVELOPE_OVERHEAD_BYTES = 256 * 1024;
 var DELETE_BODY_DRAIN_CAP_BYTES = 1024;
@@ -69,6 +71,8 @@ var PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 var AVIF_DIRECT_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
 var AVIF_CONTAINER_BRANDS = /* @__PURE__ */ new Set(["mif1", "msf1", "miaf"]);
 var DEFAULT_WALLPAPER_FILENAME = "liang-FiatCar.jpeg";
+var DEFAULT_MAX_CONCURRENT_UPLOADS = 2;
+var DEFAULT_MAX_QUEUED_UPLOADS = 8;
 var BodyTooLargeError = class extends Error {
   constructor() {
     super("Request body exceeds maximum allowed wallpaper size.");
@@ -202,11 +206,12 @@ function errorResponse(status, error, options) {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff"
+        "X-Content-Type-Options": "nosniff",
+        ...options.extraHeaders
       }
     });
   }
-  return jsonResponse(payload, status);
+  return jsonResponse(payload, status, options?.extraHeaders);
 }
 function parseDeclaredContentLength(request) {
   const raw = request.headers.get("content-length");
@@ -379,6 +384,30 @@ async function writeFileAtomic(targetPath, data) {
     throw writeError;
   }
 }
+async function computeFileSha256Streaming(filePath) {
+  const hash = createHash("sha256");
+  const stream = createReadStream(filePath);
+  for await (const chunk of stream) {
+    hash.update(chunk);
+  }
+  return hash.digest("hex");
+}
+async function openFileWebStream(filePath) {
+  const nodeStream = createReadStream(filePath);
+  await new Promise((resolveOpen, rejectOpen) => {
+    const onOpen = () => {
+      nodeStream.off("error", onError);
+      resolveOpen();
+    };
+    const onError = (err) => {
+      nodeStream.off("open", onOpen);
+      rejectOpen(err);
+    };
+    nodeStream.once("open", onOpen);
+    nodeStream.once("error", onError);
+  });
+  return Readable.toWeb(nodeStream);
+}
 function createWallpaperService(options = {}) {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url));
   const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null;
@@ -387,12 +416,64 @@ function createWallpaperService(options = {}) {
     1,
     Math.floor(options.maxLibraryItems ?? WALLPAPER_LIBRARY_MAX_ITEMS)
   );
+  const maxConcurrentUploads = Math.max(
+    1,
+    Math.floor(options.maxConcurrentUploads ?? DEFAULT_MAX_CONCURRENT_UPLOADS)
+  );
+  const maxQueuedUploads = Math.max(
+    0,
+    Math.floor(options.maxQueuedUploads ?? DEFAULT_MAX_QUEUED_UPLOADS)
+  );
+  const onDefaultWallpaperDiskRead = options.onDefaultWallpaperDiskRead;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let disposed = false;
   let activeReaders = 0;
   let activeWriter = false;
   const pendingReaders = [];
   const pendingWriters = [];
+  let cachedDefaultWallpaper = null;
+  let activeUploads = 0;
+  const pendingUploads = [];
+  async function acquireUploadSlot(signal) {
+    signal?.throwIfAborted();
+    if (activeUploads < maxConcurrentUploads) {
+      activeUploads += 1;
+      return true;
+    }
+    if (pendingUploads.length >= maxQueuedUploads) {
+      return false;
+    }
+    await new Promise((resolveWait, rejectWait) => {
+      if (!signal) {
+        pendingUploads.push({ resolve: resolveWait, reject: rejectWait });
+        return;
+      }
+      const onAbort = () => {
+        const idx = pendingUploads.indexOf(waiter);
+        if (idx !== -1) pendingUploads.splice(idx, 1);
+        const abortErr = signal.reason instanceof Error ? signal.reason : Object.assign(new Error("Request aborted."), { name: "AbortError" });
+        rejectWait(abortErr);
+      };
+      const waiter = {
+        resolve: () => {
+          signal.removeEventListener("abort", onAbort);
+          resolveWait();
+        },
+        reject: rejectWait
+      };
+      pendingUploads.push(waiter);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+    return true;
+  }
+  function releaseUploadSlot() {
+    const next = pendingUploads.shift();
+    if (next) {
+      next.resolve();
+      return;
+    }
+    activeUploads = Math.max(0, activeUploads - 1);
+  }
   function flushLockWaiters() {
     if (activeWriter) return;
     if (pendingWriters.length > 0) {
@@ -479,7 +560,7 @@ function createWallpaperService(options = {}) {
   async function checkHasDefaultWallpaper() {
     if (defaultWallpaperPath === null) return false;
     try {
-      const info = await lstat(defaultWallpaperPath);
+      const info = await stat(defaultWallpaperPath);
       return info.isFile() && info.size > 0 && info.size <= maxBytes;
     } catch {
       return false;
@@ -491,7 +572,7 @@ function createWallpaperService(options = {}) {
     const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
     let etag = `"${meta.sha256}"`;
     let actualSize;
-    let bytes = null;
+    let bodyStream = null;
     try {
       const info = await lstat(imagePath);
       if (!info.isFile()) {
@@ -500,56 +581,29 @@ function createWallpaperService(options = {}) {
       if (info.size > maxBytes) {
         return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
       }
-      if (isHead) {
-        actualSize = info.size;
-      } else {
-        if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-          return new Response(null, {
-            status: 304,
-            headers: {
-              ETag: etag,
-              "Cache-Control": cacheControl,
-              "X-Content-Type-Options": "nosniff"
-            }
-          });
-        }
-        const buf = await readFile(imagePath);
-        actualSize = buf.byteLength;
-        if (actualSize > maxBytes) {
-          return errorResponse(413, "file_too_large", { maxBytes });
-        }
-        const copy = new Uint8Array(buf.byteLength);
-        copy.set(buf);
-        bytes = copy;
-        if (actualSize !== meta.size) {
-          etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
-          if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-            return new Response(null, {
-              status: 304,
-              headers: {
-                ETag: etag,
-                "Cache-Control": cacheControl,
-                "X-Content-Type-Options": "nosniff"
-              }
-            });
+      actualSize = info.size;
+      if (actualSize !== meta.size) {
+        const digest = await computeFileSha256Streaming(imagePath);
+        etag = `"${digest}"`;
+      }
+      if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            "Cache-Control": cacheControl,
+            "X-Content-Type-Options": "nosniff"
           }
-        }
+        });
+      }
+      if (!isHead) {
+        bodyStream = await openFileWebStream(imagePath);
       }
     } catch (fsError) {
       if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
       throw fsError;
-    }
-    if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-      return new Response(null, {
-        status: 304,
-        headers: {
-          ETag: etag,
-          "Cache-Control": cacheControl,
-          "X-Content-Type-Options": "nosniff"
-        }
-      });
     }
     const headers = {
       "Content-Type": meta.mime,
@@ -563,34 +617,50 @@ function createWallpaperService(options = {}) {
     if (isHead) {
       return new Response(null, { status: 200, headers });
     }
-    return new Response(bytes, { status: 200, headers });
+    return new Response(bodyStream, { status: 200, headers });
   }
   async function serveDefaultWallpaper(request, targetPath, isHead) {
     try {
-      const info = await lstat(targetPath);
-      if (!info.isFile()) {
+      const info = await stat(targetPath);
+      if (!info.isFile() || info.size <= 0) {
+        cachedDefaultWallpaper = null;
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
       if (info.size > maxBytes) {
+        cachedDefaultWallpaper = null;
         return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
       }
-      const buf = await readFile(targetPath);
-      if (buf.byteLength > maxBytes) {
-        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      let entry = cachedDefaultWallpaper;
+      if (entry === null || entry.mtimeMs !== info.mtimeMs || entry.size !== info.size) {
+        onDefaultWallpaperDiskRead?.();
+        const buf = await readFile(targetPath);
+        if (buf.byteLength > maxBytes) {
+          cachedDefaultWallpaper = null;
+          return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+        }
+        const bytes = new Uint8Array(buf.byteLength);
+        bytes.set(buf);
+        const detectedMime = detectImageMime(bytes);
+        if (detectedMime === null) {
+          cachedDefaultWallpaper = null;
+          return errorResponse(404, "not_found", { headOnly: isHead });
+        }
+        const etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
+        entry = {
+          bytes,
+          mime: detectedMime,
+          etag,
+          mtimeMs: info.mtimeMs,
+          size: info.size
+        };
+        cachedDefaultWallpaper = entry;
       }
-      const bytes = new Uint8Array(buf.byteLength);
-      bytes.set(buf);
-      const detectedMime = detectImageMime(bytes);
-      if (detectedMime === null) {
-        return errorResponse(404, "not_found", { headOnly: isHead });
-      }
-      const etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
       const cacheControl = "no-cache";
-      if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+      if (matchesIfNoneMatch(request.headers.get("if-none-match"), entry.etag)) {
         return new Response(null, {
           status: 304,
           headers: {
-            ETag: etag,
+            ETag: entry.etag,
             "Cache-Control": cacheControl,
             "X-Content-Type-Options": "nosniff",
             "X-My-Desktop-Wallpaper-Source": "default"
@@ -598,9 +668,9 @@ function createWallpaperService(options = {}) {
         });
       }
       const headers = {
-        "Content-Type": detectedMime,
-        "Content-Length": String(bytes.byteLength),
-        ETag: etag,
+        "Content-Type": entry.mime,
+        "Content-Length": String(entry.bytes.byteLength),
+        ETag: entry.etag,
         "Cache-Control": cacheControl,
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox; default-src 'none'",
@@ -609,9 +679,10 @@ function createWallpaperService(options = {}) {
       if (isHead) {
         return new Response(null, { status: 200, headers });
       }
-      return new Response(bytes, { status: 200, headers });
+      return new Response(entry.bytes, { status: 200, headers });
     } catch (fsError) {
       if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
+        cachedDefaultWallpaper = null;
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
       throw fsError;
@@ -782,6 +853,25 @@ function createWallpaperService(options = {}) {
   }
   async function handlePost(request) {
     if (disposed) {
+      return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+    }
+    const acquired = await acquireUploadSlot(request.signal);
+    if (!acquired) {
+      await cancelBodySafely(request.body);
+      return errorResponse(429, "too_many_uploads", {
+        message: "Too many concurrent wallpaper uploads. Please retry shortly.",
+        extraHeaders: { "Retry-After": "1" }
+      });
+    }
+    try {
+      return await handlePostWithSlot(request);
+    } finally {
+      releaseUploadSlot();
+    }
+  }
+  async function handlePostWithSlot(request) {
+    if (disposed) {
+      await cancelBodySafely(request.body);
       return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
     }
     const url = new URL(request.url);

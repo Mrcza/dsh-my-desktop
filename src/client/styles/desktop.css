@@ -152,10 +152,14 @@ body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
 .dsh-lp-wallpaper-canvas {
   position: absolute;
   inset: calc(-2.5 * var(--lp-blur-px, 0px));
-  will-change: opacity, filter;
   transition:
     opacity 380ms var(--lp-ease-out),
     filter 180ms ease;
+}
+
+.dsh-lp-wallpaper-canvas[data-blurred='true'],
+.dsh-lp-wallpaper-canvas[data-transitioning='true'] {
+  will-change: opacity, filter;
 }
 
 .dsh-lp-wallpaper-canvas.is-previous {
@@ -469,13 +473,12 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;
+  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease;
 }
 
 .dsh-lp-stage[data-dimmed='true'] {
   transform: scale(0.985);
   opacity: 0.42;
-  filter: blur(2.5px);
   pointer-events: none;
 }
 
@@ -493,8 +496,11 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   display: flex;
   width: 100%;
   height: 100%;
-  will-change: transform;
   transition: transform 400ms var(--lp-ease-spring);
+}
+
+.dsh-lp-carousel-track[data-sliding='true'] {
+  will-change: transform;
 }
 
 .dsh-lp-page-slide {
@@ -507,6 +513,15 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   padding: 10px 44px 16px;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+.dsh-lp-carousel-track:not([data-sliding='true']) > .dsh-lp-page-slide[aria-hidden='true'] {
+  content-visibility: hidden;
+}
+
+.dsh-lp-carousel-track:not([data-sliding='true']) > .dsh-lp-page-slide[aria-hidden='true'] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .dsh-lp-root[data-compact='true'] .dsh-lp-page-slide {
@@ -632,6 +647,10 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
     var(--lp-icon-shadow);
   transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);
+}
+
+.dsh-lp-tile:hover .dsh-lp-squircle,
+.dsh-lp-tile:active .dsh-lp-squircle {
   will-change: transform;
 }
 

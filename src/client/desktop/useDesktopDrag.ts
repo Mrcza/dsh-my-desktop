@@ -3,6 +3,9 @@
  *
  * Implements:
  * - 6px movement threshold (sub-6px releases stay pure clicks)
+ * - Single-rAF coalesced pointermove loop with cached page/squircle geometry
+ *   (zero `querySelector` / `getBoundingClientRect` / `getComputedStyle` layout
+ *   thrashing during pointer movement)
  * - GPU `translate3d` fixed ghost (`scale(1.06)`) updated outside React state via rAF
  * - Real-time 2D reflow preview via `computeDragPreview` without mutating persisted store
  * - 60% center-zone 350ms hover timer for `app -> app` folder creation and `app -> folder` append
@@ -144,83 +147,210 @@ interface HitMergeCandidate {
   readonly kind: 'app' | 'folder'
 }
 
+interface CachedSquircleCore {
+  readonly itemId: string
+  readonly kind: 'app' | 'folder'
+  readonly centerX: number
+  readonly centerY: number
+  readonly halfCoreW: number
+  readonly halfCoreH: number
+}
+
+interface DragGeometryCache {
+  readonly pageIndex: number
+  readonly hasTempTrailingPage: boolean
+  readonly stageLeft: number
+  readonly stageRight: number
+  readonly stageWidth: number
+  readonly hasGrid: boolean
+  readonly gridLeft: number
+  readonly gridTop: number
+  readonly gridWidth: number
+  readonly gridHeight: number
+  readonly projectedWorking: readonly ProjectedLayoutPage[]
+  readonly squircleCores: readonly CachedSquircleCore[]
+}
+
 function isInteractiveWidgetControl(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   return target.closest('button, a, input, textarea, select, [data-no-drag="true"]') !== null
 }
 
 /**
- * Find the app/folder whose 60% squircle core contains the pointer, measured
- * against the *base* layout rather than the reflowed preview DOM.
- *
- * Why base geometry: the moment a pointer enters a neighbouring tile's cell,
- * live reflow would move that tile away, so a DOM hit-test could never keep a
- * target under the pointer long enough for the 350ms folder-merge dwell. Using
- * the base layout (projected to the current responsive columns) keeps the
- * candidate stable; while a candidate is hovered, reflow preview is suspended.
+ * Snapshot stage bounds, grid geometry, and every merge-eligible squircle core
+ * on `pageIndex` ONCE on drag start or page flip. Compensates any active
+ * carousel horizontal slide transform so coordinates reflect the settled page.
  */
-function findMergeCandidateAtPoint(
-  projectedPage: ProjectedLayoutPage | undefined,
+function captureDragGeometry(
+  workingBase: DesktopLayoutV1,
+  pageIndex: number,
+  hasTempTrailingPage: boolean,
+  visibleCols: number,
+  visibleRows: number,
+  stageEl: HTMLDivElement | null,
   gridEl: HTMLDivElement | null,
-  clientX: number,
-  clientY: number,
   draggedItemId: string,
   sourceFolderId: string | null,
+): DragGeometryCache {
+  const projectedWorking = projectLayoutForViewport(workingBase, visibleCols, visibleRows)
+  const stageRect = stageEl?.getBoundingClientRect()
+  const stageLeft = stageRect?.left ?? 0
+  const stageRight = stageRect?.right ?? 0
+  const stageWidth = stageRect?.width ?? 0
+
+  if (!gridEl) {
+    return {
+      pageIndex,
+      hasTempTrailingPage,
+      stageLeft,
+      stageRight,
+      stageWidth,
+      hasGrid: false,
+      gridLeft: 0,
+      gridTop: 0,
+      gridWidth: 0,
+      gridHeight: 0,
+      projectedWorking,
+      squircleCores: [],
+    }
+  }
+
+  const rawGridRect = gridEl.getBoundingClientRect()
+  if (rawGridRect.width <= 0 || rawGridRect.height <= 0) {
+    return {
+      pageIndex,
+      hasTempTrailingPage,
+      stageLeft,
+      stageRight,
+      stageWidth,
+      hasGrid: false,
+      gridLeft: 0,
+      gridTop: 0,
+      gridWidth: 0,
+      gridHeight: 0,
+      projectedWorking,
+      squircleCores: [],
+    }
+  }
+
+  // Compensate carousel horizontal translation so newly flipped pages have
+  // accurate settled coordinates immediately before the 420ms slide completes.
+  let slideOffsetX = 0
+  const slideEl = gridEl.closest<HTMLElement>('.dsh-lp-page-slide')
+  const viewportEl = gridEl.closest<HTMLElement>('.dsh-lp-carousel-viewport')
+  if (slideEl && viewportEl) {
+    slideOffsetX = viewportEl.getBoundingClientRect().left - slideEl.getBoundingClientRect().left
+  }
+
+  const gridLeft = rawGridRect.left + slideOffsetX
+  const gridTop = rawGridRect.top
+  const gridWidth = rawGridRect.width
+  const gridHeight = rawGridRect.height
+
+  const projectedPage = projectedWorking[pageIndex]
+  const squircleCores: CachedSquircleCore[] = []
+
+  if (projectedPage) {
+    const pCols = projectedPage.cols
+    const pRows = projectedPage.rows
+    const style = getComputedStyle(gridEl)
+    const colGap = Number.parseFloat(style.columnGap) || 0
+    const rowGap = Number.parseFloat(style.rowGap) || 0
+    const cellWidth = (gridWidth - colGap * Math.max(0, pCols - 1)) / pCols
+    const cellHeight = (gridHeight - rowGap * Math.max(0, pRows - 1)) / pRows
+
+    if (cellWidth > 0 && cellHeight > 0) {
+      for (const placed of projectedPage.items) {
+        const item = placed.item
+        if (item.kind !== 'app' && item.kind !== 'folder') continue
+        if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue
+
+        const cellLeft = gridLeft + placed.col * (cellWidth + colGap)
+        const cellTop = gridTop + placed.row * (cellHeight + rowGap)
+        const cellW = placed.colSpan * cellWidth + (placed.colSpan - 1) * colGap
+        const cellH = placed.rowSpan * cellHeight + (placed.rowSpan - 1) * rowGap
+        const cellCenterX = cellLeft + cellW / 2
+        const cellCenterY = cellTop + cellH / 2
+
+        const squircle = gridEl.querySelector<HTMLElement>(
+          `[data-lp-item-id="${CSS.escape(item.itemId)}"] [data-lp-squircle="true"]`,
+        )
+        const squircleRect = squircle?.getBoundingClientRect()
+        if (!squircle || !squircleRect || squircleRect.width <= 0 || squircleRect.height <= 0) {
+          continue
+        }
+        const cellEl = squircle.closest<HTMLElement>('.dsh-lp-grid-cell')
+        const cellElRect = cellEl?.getBoundingClientRect()
+        const offsetX = cellElRect
+          ? squircleRect.left + squircleRect.width / 2 - (cellElRect.left + cellElRect.width / 2)
+          : 0
+        const offsetY = cellElRect
+          ? squircleRect.top + squircleRect.height / 2 - (cellElRect.top + cellElRect.height / 2)
+          : 0
+
+        squircleCores.push({
+          itemId: item.itemId,
+          kind: item.kind,
+          centerX: cellCenterX + offsetX,
+          centerY: cellCenterY + offsetY,
+          halfCoreW: squircleRect.width * (0.5 - MERGE_CORE_INSET_RATIO),
+          halfCoreH: squircleRect.height * (0.5 - MERGE_CORE_INSET_RATIO),
+        })
+      }
+    }
+  }
+
+  return {
+    pageIndex,
+    hasTempTrailingPage,
+    stageLeft,
+    stageRight,
+    stageWidth,
+    hasGrid: true,
+    gridLeft,
+    gridTop,
+    gridWidth,
+    gridHeight,
+    projectedWorking,
+    squircleCores,
+  }
+}
+
+/** Pure arithmetic 60% squircle-core hit-test against the cached geometry. */
+function hitTestMergeCandidate(
+  cores: readonly CachedSquircleCore[],
+  clientX: number,
+  clientY: number,
 ): HitMergeCandidate | null {
-  if (!gridEl || !projectedPage) return null
-  const gridRect = gridEl.getBoundingClientRect()
-  if (gridRect.width <= 0 || gridRect.height <= 0) return null
-
-  const visibleCols = projectedPage.cols
-  const visibleRows = projectedPage.rows
-  const style = getComputedStyle(gridEl)
-  const colGap = Number.parseFloat(style.columnGap) || 0
-  const rowGap = Number.parseFloat(style.rowGap) || 0
-  const cellWidth = (gridRect.width - colGap * Math.max(0, visibleCols - 1)) / visibleCols
-  const cellHeight = (gridRect.height - rowGap * Math.max(0, visibleRows - 1)) / visibleRows
-  if (cellWidth <= 0 || cellHeight <= 0) return null
-
-  for (const placed of projectedPage.items) {
-    const item = placed.item
-    if (item.kind !== 'app' && item.kind !== 'folder') continue
-    if (item.itemId === draggedItemId || item.itemId === sourceFolderId) continue
-
-    const cellLeft = gridRect.left + placed.col * (cellWidth + colGap)
-    const cellTop = gridRect.top + placed.row * (cellHeight + rowGap)
-    const cellW = placed.colSpan * cellWidth + (placed.colSpan - 1) * colGap
-    const cellH = placed.rowSpan * cellHeight + (placed.rowSpan - 1) * rowGap
-    const cellCenterX = cellLeft + cellW / 2
-    const cellCenterY = cellTop + cellH / 2
-
-    // The squircle sits inside a flex-centered cell; its offset from the cell
-    // center (icon + label stack) is layout-invariant, so measure it once from
-    // the live element and translate it to the item's base cell center.
-    const squircle = gridEl.querySelector<HTMLElement>(
-      `[data-lp-item-id="${CSS.escape(item.itemId)}"] [data-lp-squircle="true"]`,
-    )
-    const squircleRect = squircle?.getBoundingClientRect()
-    if (!squircle || !squircleRect || squircleRect.width <= 0 || squircleRect.height <= 0) continue
-    const cellEl = squircle.closest<HTMLElement>('.dsh-lp-grid-cell')
-    const cellElRect = cellEl?.getBoundingClientRect()
-    const offsetX = cellElRect
-      ? squircleRect.left + squircleRect.width / 2 - (cellElRect.left + cellElRect.width / 2)
-      : 0
-    const offsetY = cellElRect
-      ? squircleRect.top + squircleRect.height / 2 - (cellElRect.top + cellElRect.height / 2)
-      : 0
-    const centerX = cellCenterX + offsetX
-    const centerY = cellCenterY + offsetY
-    const halfCoreW = squircleRect.width * (0.5 - MERGE_CORE_INSET_RATIO)
-    const halfCoreH = squircleRect.height * (0.5 - MERGE_CORE_INSET_RATIO)
-
+  for (let i = 0; i < cores.length; i += 1) {
+    const core = cores[i]!
     if (
-      Math.abs(clientX - centerX) <= halfCoreW &&
-      Math.abs(clientY - centerY) <= halfCoreH
+      Math.abs(clientX - core.centerX) <= core.halfCoreW &&
+      Math.abs(clientY - core.centerY) <= core.halfCoreH
     ) {
-      return { itemId: item.itemId, kind: item.kind }
+      return { itemId: core.itemId, kind: core.kind }
     }
   }
   return null
+}
+
+/** Pure arithmetic grid-cell hit-test against the cached grid rect. */
+function computeCellFromCachedRect(
+  cache: DragGeometryCache,
+  clientX: number,
+  clientY: number,
+  visibleCols: number,
+  visibleRows: number,
+): { col: number; row: number } | null {
+  if (!cache.hasGrid || cache.gridWidth <= 0 || cache.gridHeight <= 0) return null
+  const relX = Math.max(0, Math.min(cache.gridWidth - 1, clientX - cache.gridLeft))
+  const relY = Math.max(0, Math.min(cache.gridHeight - 1, clientY - cache.gridTop))
+  const rawCol = Math.floor((relX / cache.gridWidth) * visibleCols)
+  const rawRow = Math.floor((relY / cache.gridHeight) * visibleRows)
+  return {
+    col: Math.max(0, Math.min(visibleCols - 1, rawCol)),
+    row: Math.max(0, Math.min(visibleRows - 1, rawRow)),
+  }
 }
 
 function computeCellFromPoint(
@@ -313,6 +443,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   const activeRef = useRef<ActiveDesktopDrag | null>(null)
   const previewRef = useRef<DesktopLayoutV1 | null>(null)
   const baseLayoutRef = useRef<DesktopLayoutV1>(options.layout)
+  const geometryCacheRef = useRef<DragGeometryCache | null>(null)
   const clickSuppressionRef = useRef<ClickSuppression | null>(null)
   const clickSuppression =
     clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression())
@@ -321,10 +452,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   const mergeCandidateIdRef = useRef<string | null>(null)
   const edgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const edgeDirectionRef = useRef<'left' | 'right' | null>(null)
-  const rafRef = useRef<number | null>(null)
+  const moveRafRef = useRef<number | null>(null)
+  const pendingMoveRef = useRef<{ readonly clientX: number; readonly clientY: number } | null>(null)
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const settleRafRef = useRef<number | null>(null)
-  const ghostCoordsRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
 
   const clearSettle = useCallback((): void => {
@@ -350,22 +481,17 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       edgeTimerRef.current = null
     }
     edgeDirectionRef.current = null
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = null
+    if (moveRafRef.current !== null) {
+      cancelAnimationFrame(moveRafRef.current)
+      moveRafRef.current = null
     }
+    pendingMoveRef.current = null
   }, [])
 
-  const scheduleGhostTransform = useCallback((x: number, y: number): void => {
-    ghostCoordsRef.current = { x, y }
-    if (rafRef.current !== null) return
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null
-      const el = ghostRef.current
-      if (!el) return
-      const coords = ghostCoordsRef.current
-      el.style.transform = `translate3d(${coords.x}px, ${coords.y}px, 0) scale(1.06)`
-    })
+  const applyGhostTransform = useCallback((x: number, y: number): void => {
+    const el = ghostRef.current
+    if (!el) return
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.06)`
   }, [])
 
   /** Arm click suppression for the trailing click that follows this drag's pointerup. */
@@ -407,6 +533,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       pendingRef.current = null
       activeRef.current = null
       previewRef.current = null
+      geometryCacheRef.current = null
       setActiveDrag(null)
       setPreviewLayout(null)
       clickSuppression.reset()
@@ -436,6 +563,26 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       }
     },
     [],
+  )
+
+  const refreshGeometryCache = useCallback(
+    (drag: ActiveDesktopDrag): DragGeometryCache => {
+      const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage)
+      const cache = captureDragGeometry(
+        workingBase,
+        drag.currentPageIndex,
+        drag.hasTempTrailingPage,
+        optionsRef.current.visibleCols,
+        optionsRef.current.visibleRows,
+        optionsRef.current.stageRef.current,
+        optionsRef.current.getActiveGridElement(drag.currentPageIndex),
+        drag.item.itemId,
+        drag.sourceFolderId,
+      )
+      geometryCacheRef.current = cache
+      return cache
+    },
+    [computeWorkingLayout],
   )
 
   const refreshPreview = useCallback(
@@ -552,8 +699,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             armedEdge: null,
           }
           activeRef.current = nextDrag
+          geometryCacheRef.current = null
           setActiveDrag(nextDrag)
           optionsRef.current.onPageChange(nextPageIndex)
+          refreshGeometryCache(nextDrag)
           refreshPreview(nextDrag)
           return
         }
@@ -573,8 +722,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
               armedEdge: null,
             }
             activeRef.current = nextDrag
+            geometryCacheRef.current = null
             setActiveDrag(nextDrag)
             optionsRef.current.onPageChange(nextPageIndex)
+            refreshGeometryCache(nextDrag)
             refreshPreview(nextDrag)
             return
           }
@@ -600,6 +751,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
               hasTempTrailingPage: true,
             }
             activeRef.current = nextDrag
+            // Temp trailing page mounts after React commit; leave cache null so the next rAF captures it once mounted.
+            geometryCacheRef.current = null
             setActiveDrag(nextDrag)
             optionsRef.current.onPageChange(nextDisplayIndex)
             refreshPreview(nextDrag)
@@ -607,8 +760,187 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         }
       }, EDGE_FLIP_MS)
     },
-    [refreshPreview],
+    [computeWorkingLayout, refreshGeometryCache, refreshPreview],
   )
+
+  const processDragFrame = useCallback((): void => {
+    moveRafRef.current = null
+    const move = pendingMoveRef.current
+    pendingMoveRef.current = null
+    const active = activeRef.current
+    if (!move || !active) return
+
+    const { clientX, clientY } = move
+
+    // 0. Update GPU-composited ghost transform immediately inside this single rAF tick.
+    applyGhostTransform(clientX - active.offsetX, clientY - active.offsetY)
+
+    // Ensure geometry cache is present for the active page (lazy capture only on start / page flip).
+    let cache = geometryCacheRef.current
+    if (
+      !cache ||
+      cache.pageIndex !== active.currentPageIndex ||
+      cache.hasTempTrailingPage !== active.hasTempTrailingPage ||
+      !cache.hasGrid
+    ) {
+      cache = refreshGeometryCache(active)
+    }
+
+    const projectedWorking = cache.projectedWorking
+    const totalDisplayPages = projectedWorking.length
+
+    // 1. Check left/right 48px edge-drag hotzones using cached stage bounds.
+    const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex]
+    const hasOtherContentOnPage =
+      (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
+      active.sourceFolderId !== null
+    const canFlipRight =
+      active.currentPageIndex + 1 < totalDisplayPages ||
+      (!active.hasTempTrailingPage && hasOtherContentOnPage)
+
+    let inEdgeZone = false
+    if (cache.stageWidth > EDGE_ZONE_WIDTH_PX * 3) {
+      if (clientX <= cache.stageLeft + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
+        armEdgeFlip('left')
+        inEdgeZone = true
+      } else if (canFlipRight && clientX >= cache.stageRight - EDGE_ZONE_WIDTH_PX) {
+        armEdgeFlip('right')
+        inEdgeZone = true
+      } else {
+        armEdgeFlip(null)
+      }
+    }
+    if (inEdgeZone) {
+      const live = activeRef.current
+      if (live && (live.mergeCandidate !== null || live.armedMerge !== null)) {
+        const cleaned: ActiveDesktopDrag = {
+          ...live,
+          pointerX: clientX,
+          pointerY: clientY,
+          mergeCandidate: null,
+          armedMerge: null,
+        }
+        activeRef.current = cleaned
+        setActiveDrag(cleaned)
+      }
+      return
+    }
+
+    // 2. Check 60% center-zone folder merge eligibility via pure arithmetic on cached cores.
+    if (active.item.kind === 'app' && active.sourceFolderId === null) {
+      const hit = hitTestMergeCandidate(cache.squircleCores, clientX, clientY)
+      if (hit) {
+        if (mergeCandidateIdRef.current !== hit.itemId) {
+          if (mergeTimerRef.current !== null) clearTimeout(mergeTimerRef.current)
+          mergeCandidateIdRef.current = hit.itemId
+          const pendingCandidate: ActiveDesktopDrag = {
+            ...active,
+            pointerX: clientX,
+            pointerY: clientY,
+            mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+            armedMerge: null,
+          }
+          activeRef.current = pendingCandidate
+          setActiveDrag(pendingCandidate)
+          // Suspend reflow so the candidate stays stationary under the pointer
+          // for the entire 350ms dwell; releasing early simply leaves the layout untouched.
+          previewRef.current = null
+          setPreviewLayout(null)
+          const expectedPageIndex = active.currentPageIndex
+          mergeTimerRef.current = setTimeout(() => {
+            mergeTimerRef.current = null
+            const cur = activeRef.current
+            if (
+              !cur ||
+              mergeCandidateIdRef.current !== hit.itemId ||
+              cur.currentPageIndex !== expectedPageIndex
+            ) {
+              return
+            }
+            if (
+              !baseLayoutRef.current.pages[cur.canonicalPageIndex]?.items.some(
+                (item) => item.itemId === hit.itemId,
+              )
+            ) {
+              return
+            }
+            const armed: ActiveDesktopDrag = {
+              ...cur,
+              pointerX: lastPointerRef.current.x,
+              pointerY: lastPointerRef.current.y,
+              mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
+              armedMerge: { targetId: hit.itemId, targetKind: hit.kind },
+            }
+            activeRef.current = armed
+            setActiveDrag(armed)
+            refreshPreview(armed)
+          }, MERGE_HOVER_MS)
+        }
+        return
+      }
+    }
+
+    // Pointer left any merge core: cancel timer and disarm.
+    if (mergeTimerRef.current !== null) {
+      clearTimeout(mergeTimerRef.current)
+      mergeTimerRef.current = null
+    }
+    mergeCandidateIdRef.current = null
+    if (active.armedMerge !== null || active.mergeCandidate !== null) {
+      const disarmed: ActiveDesktopDrag = {
+        ...active,
+        pointerX: clientX,
+        pointerY: clientY,
+        mergeCandidate: null,
+        armedMerge: null,
+      }
+      activeRef.current = disarmed
+      setActiveDrag(disarmed)
+    }
+
+    // 3. Compute hovered grid cell from cached rect and map back to canonical coordinates.
+    const cell = computeCellFromCachedRect(
+      cache,
+      clientX,
+      clientY,
+      optionsRef.current.visibleCols,
+      optionsRef.current.visibleRows,
+    )
+    if (!cell) return
+
+    const canonicalTarget = mapDisplayCellToCanonical(
+      projectedWorking,
+      active.currentPageIndex,
+      cell,
+      optionsRef.current.visibleCols,
+      optionsRef.current.visibleRows,
+      optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
+      optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
+    )
+
+    const live = activeRef.current
+    if (!live) return
+    if (
+      canonicalTarget.canonicalPageIndex === live.canonicalPageIndex &&
+      canonicalTarget.col === live.targetCol &&
+      canonicalTarget.row === live.targetRow &&
+      previewRef.current !== null
+    ) {
+      return
+    }
+
+    const nextDrag: ActiveDesktopDrag = {
+      ...live,
+      pointerX: clientX,
+      pointerY: clientY,
+      canonicalPageIndex: canonicalTarget.canonicalPageIndex,
+      targetCol: canonicalTarget.col,
+      targetRow: canonicalTarget.row,
+    }
+    activeRef.current = nextDrag
+    setActiveDrag(nextDrag)
+    refreshPreview(nextDrag)
+  }, [applyGhostTransform, armEdgeFlip, refreshGeometryCache, refreshPreview])
 
   const handlePointerMove = useCallback(
     (event: PointerEvent): void => {
@@ -655,189 +987,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         activeRef.current = started
         setActiveDrag(started)
         markSuppressClick()
-        scheduleGhostTransform(event.clientX - started.offsetX, event.clientY - started.offsetY)
+        refreshGeometryCache(started)
         refreshPreview(started)
+        pendingMoveRef.current = { clientX: event.clientX, clientY: event.clientY }
+        if (moveRafRef.current === null) {
+          moveRafRef.current = requestAnimationFrame(processDragFrame)
+        }
         return
       }
 
       const active = activeRef.current
       if (!active || event.pointerId !== active.pointerId) return
 
-      scheduleGhostTransform(event.clientX - active.offsetX, event.clientY - active.offsetY)
-
-      const workingBase = computeWorkingLayout(baseLayoutRef.current, active.hasTempTrailingPage)
-      const projectedWorking = projectLayoutForViewport(
-        workingBase,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows,
-      )
-      const currentProjectedSlice = projectedWorking[active.currentPageIndex]
-      const totalDisplayPages = projectedWorking.length
-
-      // 1. Check left/right 48px edge-drag hotzones.
-      const stageRect = optionsRef.current.stageRef.current?.getBoundingClientRect()
-      const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex]
-      const hasOtherContentOnPage =
-        (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
-        active.sourceFolderId !== null
-      const canFlipRight =
-        active.currentPageIndex + 1 < totalDisplayPages ||
-        (!active.hasTempTrailingPage && hasOtherContentOnPage)
-
-      let inEdgeZone = false
-      if (stageRect && stageRect.width > EDGE_ZONE_WIDTH_PX * 3) {
-        if (event.clientX <= stageRect.left + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
-          armEdgeFlip('left')
-          inEdgeZone = true
-        } else if (canFlipRight && event.clientX >= stageRect.right - EDGE_ZONE_WIDTH_PX) {
-          armEdgeFlip('right')
-          inEdgeZone = true
-        } else {
-          armEdgeFlip(null)
-        }
+      pendingMoveRef.current = { clientX: event.clientX, clientY: event.clientY }
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(processDragFrame)
       }
-      if (inEdgeZone) {
-        const live = activeRef.current
-        if (live && (live.mergeCandidate !== null || live.armedMerge !== null)) {
-          const cleaned: ActiveDesktopDrag = {
-            ...live,
-            pointerX: event.clientX,
-            pointerY: event.clientY,
-            mergeCandidate: null,
-            armedMerge: null,
-          }
-          activeRef.current = cleaned
-          setActiveDrag(cleaned)
-        }
-        return
-      }
-
-      const gridEl = optionsRef.current.getActiveGridElement(active.currentPageIndex)
-
-      // 2. Check 60% center-zone folder merge eligibility (ONLY for `app` items
-      //    dragged from the desktop; folder-extracted drags only re-flow/extract).
-      if (active.item.kind === 'app' && active.sourceFolderId === null) {
-        const hit = findMergeCandidateAtPoint(
-          currentProjectedSlice,
-          gridEl,
-          event.clientX,
-          event.clientY,
-          active.item.itemId,
-          active.sourceFolderId,
-        )
-        if (hit) {
-          if (mergeCandidateIdRef.current !== hit.itemId) {
-            if (mergeTimerRef.current !== null) clearTimeout(mergeTimerRef.current)
-            mergeCandidateIdRef.current = hit.itemId
-            const pendingCandidate: ActiveDesktopDrag = {
-              ...active,
-              pointerX: event.clientX,
-              pointerY: event.clientY,
-              mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
-              armedMerge: null,
-            }
-            activeRef.current = pendingCandidate
-            setActiveDrag(pendingCandidate)
-            // Suspend reflow so the candidate stays stationary under the pointer
-            // for the entire 350ms dwell; releasing early simply leaves the layout untouched.
-            previewRef.current = null
-            setPreviewLayout(null)
-            mergeTimerRef.current = setTimeout(() => {
-              mergeTimerRef.current = null
-              const cur = activeRef.current
-              if (
-                !cur ||
-                mergeCandidateIdRef.current !== hit.itemId ||
-                cur.currentPageIndex !== active.currentPageIndex
-              ) {
-                return
-              }
-              if (
-                !baseLayoutRef.current.pages[cur.canonicalPageIndex]?.items.some(
-                  (item) => item.itemId === hit.itemId,
-                )
-              ) {
-                return
-              }
-              const armed: ActiveDesktopDrag = {
-                ...cur,
-                pointerX: lastPointerRef.current.x,
-                pointerY: lastPointerRef.current.y,
-                mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
-                armedMerge: { targetId: hit.itemId, targetKind: hit.kind },
-              }
-              activeRef.current = armed
-              setActiveDrag(armed)
-              refreshPreview(armed)
-            }, MERGE_HOVER_MS)
-          }
-          // While hovering in a merge candidate core, avoid shifting target away underneath cursor.
-          return
-        }
-      }
-
-      // Pointer left any merge core: cancel timer and disarm.
-      if (mergeTimerRef.current !== null) {
-        clearTimeout(mergeTimerRef.current)
-        mergeTimerRef.current = null
-      }
-      mergeCandidateIdRef.current = null
-      if (active.armedMerge !== null || active.mergeCandidate !== null) {
-        const disarmed: ActiveDesktopDrag = {
-          ...active,
-          pointerX: event.clientX,
-          pointerY: event.clientY,
-          mergeCandidate: null,
-          armedMerge: null,
-        }
-        activeRef.current = disarmed
-        setActiveDrag(disarmed)
-      }
-
-      // 3. Compute hovered grid cell and map back to canonical 5×4 coordinates.
-      const cell = computeCellFromPoint(
-        gridEl,
-        event.clientX,
-        event.clientY,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows,
-      )
-      if (!cell) return
-
-      const canonicalTarget = mapDisplayCellToCanonical(
-        projectedWorking,
-        active.currentPageIndex,
-        cell,
-        optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows,
-        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
-        optionsRef.current.canonicalRows ?? CANONICAL_GRID_ROWS,
-      )
-
-      const live = activeRef.current
-      if (!live) return
-      if (
-        canonicalTarget.canonicalPageIndex === live.canonicalPageIndex &&
-        canonicalTarget.col === live.targetCol &&
-        canonicalTarget.row === live.targetRow &&
-        previewRef.current !== null
-      ) {
-        return
-      }
-
-      const nextDrag: ActiveDesktopDrag = {
-        ...live,
-        pointerX: event.clientX,
-        pointerY: event.clientY,
-        canonicalPageIndex: canonicalTarget.canonicalPageIndex,
-        targetCol: canonicalTarget.col,
-        targetRow: canonicalTarget.row,
-      }
-      activeRef.current = nextDrag
-      setActiveDrag(nextDrag)
-      refreshPreview(nextDrag)
     },
-    [armEdgeFlip, computeWorkingLayout, markSuppressClick, refreshPreview, scheduleGhostTransform],
+    [markSuppressClick, processDragFrame, refreshGeometryCache, refreshPreview],
   )
 
   const handlePointerUp = useCallback((event?: PointerEvent): boolean => {
@@ -851,6 +1018,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     if (event && event.pointerId !== active.pointerId) return false
 
     clearTimers()
+    geometryCacheRef.current = null
     const base = baseLayoutRef.current
     const working = computeWorkingLayout(base, active.hasTempTrailingPage)
     let committed: DesktopLayoutV1
@@ -1025,6 +1193,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       activeCleanupRef.current?.()
       clearTimers()
       clearSettle()
+      geometryCacheRef.current = null
       clickSuppression.reset()
     }
   }, [clearSettle, clearTimers, clickSuppression])
@@ -1128,17 +1297,22 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       activeRef.current = started
       setActiveDrag(started)
       markSuppressClick()
-      scheduleGhostTransform(args.clientX - started.offsetX, args.clientY - started.offsetY)
+      refreshGeometryCache(started)
       refreshPreview(started)
+      pendingMoveRef.current = { clientX: args.clientX, clientY: args.clientY }
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(processDragFrame)
+      }
       bindWindowListeners()
     },
     [
       bindWindowListeners,
       clearSettle,
       markSuppressClick,
+      processDragFrame,
+      refreshGeometryCache,
       refreshPreview,
       resetClickSuppression,
-      scheduleGhostTransform,
     ],
   )
 

@@ -23,6 +23,7 @@ import {
   WALLPAPER_API_PATH,
   WALLPAPER_BLUR_INSET_MULTIPLIER,
   analyzeWallpaperPixels,
+  areLayoutsEqual,
   buildScrimLayerStyle,
   buildVignetteLayerStyle,
   buildWallpaperLayerStyle,
@@ -805,4 +806,87 @@ test('Phase 3C: glassStyle 3-tier migration, UI element & hostIntegration flags,
     parseProfileImport(JSON.stringify({ schema: MY_DESKTOP_PROFILE_SCHEMA, version: 1 })),
     { ok: false, error: 'missing_sections' },
   )
+})
+
+test('Phase 5A: areLayoutsEqual performs fast pure structural comparison across pages, apps, folders, and widgets', () => {
+  const makeBase = () => ({
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+          {
+            kind: 'folder',
+            itemId: 'folder:f1',
+            title: 'Tools',
+            col: 1,
+            row: 0,
+            children: ['panel:b', 'panel:c'],
+          },
+          {
+            kind: 'widget',
+            itemId: 'widget:clock:1',
+            widgetId: 'my-desktop:clock',
+            size: '2x2',
+            col: 2,
+            row: 0,
+            config: { timezone: 'Asia/Tokyo', nested: { showSeconds: true, tags: ['a', 'b'] } },
+          },
+        ],
+      },
+      {
+        id: 'page-2',
+        items: [{ kind: 'app', itemId: 'panel:d', col: 0, row: 0 }],
+      },
+    ],
+  })
+
+  const base = makeBase()
+  assert.equal(areLayoutsEqual(base, base), true)
+  assert.equal(areLayoutsEqual(base, makeBase()), true)
+
+  // Page count & page ID differences
+  const fewerPages = makeBase()
+  fewerPages.pages.pop()
+  assert.equal(areLayoutsEqual(base, fewerPages), false)
+
+  const renamedPage = makeBase()
+  renamedPage.pages[1].id = 'page-99'
+  assert.equal(areLayoutsEqual(base, renamedPage), false)
+
+  // Item order, coordinate, and itemId differences
+  const movedApp = makeBase()
+  movedApp.pages[0].items[0].col = 4
+  assert.equal(areLayoutsEqual(base, movedApp), false)
+
+  const swappedOrder = makeBase()
+  swappedOrder.pages[0].items = [swappedOrder.pages[0].items[1], swappedOrder.pages[0].items[0], swappedOrder.pages[0].items[2]]
+  assert.equal(areLayoutsEqual(base, swappedOrder), false)
+
+  // Folder title and children differences
+  const renamedFolder = makeBase()
+  renamedFolder.pages[0].items[1].title = 'Dev'
+  assert.equal(areLayoutsEqual(base, renamedFolder), false)
+
+  const diffChildrenOrder = makeBase()
+  diffChildrenOrder.pages[0].items[1].children = ['panel:c', 'panel:b']
+  assert.equal(areLayoutsEqual(base, diffChildrenOrder), false)
+
+  const extraChild = makeBase()
+  extraChild.pages[0].items[1].children.push('panel:x')
+  assert.equal(areLayoutsEqual(base, extraChild), false)
+
+  // Widget size, widgetId, and deep config differences
+  const resizedWidget = makeBase()
+  resizedWidget.pages[0].items[2].size = '4x2'
+  assert.equal(areLayoutsEqual(base, resizedWidget), false)
+
+  const diffWidgetConfig = makeBase()
+  diffWidgetConfig.pages[0].items[2].config.nested.showSeconds = false
+  assert.equal(areLayoutsEqual(base, diffWidgetConfig), false)
+
+  const diffWidgetConfigKeys = makeBase()
+  diffWidgetConfigKeys.pages[0].items[2].config.extra = 1
+  assert.equal(areLayoutsEqual(base, diffWidgetConfigKeys), false)
 })

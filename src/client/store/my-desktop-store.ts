@@ -32,6 +32,7 @@ import {
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
+  areLayoutsEqual,
   compactLayout as compactLayoutInGrid,
   createDefaultSnapshot,
   findAppInFolders,
@@ -51,7 +52,6 @@ import {
   sanitizeMaxColumns,
   sanitizePreferences,
   sanitizeWidgetConfig,
-  serializeLayoutJson,
   serializeProfileExport,
   serializeSnapshotToHostConfig,
   serializeWarmCache,
@@ -811,9 +811,7 @@ export function createMyDesktopStore(
       const effectiveLayout = state.autoAlign
         ? compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
         : nextLayout
-      const prevJson = serializeLayoutJson(state.layout)
-      const nextJson = serializeLayoutJson(effectiveLayout)
-      if (prevJson === nextJson) {
+      if (areLayoutsEqual(state.layout, effectiveLayout)) {
         if (nextPageIndex !== undefined) {
           store.setActivePageIndex(nextPageIndex)
         }
@@ -895,7 +893,7 @@ export function createMyDesktopStore(
       const reconciled = state.autoAlign
         ? compactLayoutInGrid(rawReconciled, state.maxColumns, canonicalRows)
         : rawReconciled
-      if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
+      if (areLayoutsEqual(reconciled, state.layout)) {
         return
       }
       commitLocalChange({ layout: reconciled }, ['layoutJson'])
@@ -909,7 +907,7 @@ export function createMyDesktopStore(
         state.maxColumns,
         getCanonicalGridRows(state.maxColumns),
       )
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
+      if (areLayoutsEqual(nextLayout, prevLayout)) {
         if (compactOptions?.alreadyCompactText) {
           showToast({
             text: compactOptions.alreadyCompactText,
@@ -1135,8 +1133,7 @@ export function createMyDesktopStore(
         nextShownBg.length !== state.visibility.shownBackgroundIds.length ||
         nextHidden.some((id, index) => id !== state.visibility.hiddenIds[index]) ||
         nextShownBg.some((id, index) => id !== state.visibility.shownBackgroundIds[index])
-      const layoutChanged =
-        serializeLayoutJson(nextLayout) !== serializeLayoutJson(state.layout)
+      const layoutChanged = !areLayoutsEqual(nextLayout, state.layout)
 
       if (!visibilityChanged && !layoutChanged) return
       commitLocalChange(
@@ -1250,7 +1247,7 @@ export function createMyDesktopStore(
             : page,
         ),
       }
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(state.layout)) return
+      if (areLayoutsEqual(nextLayout, state.layout)) return
       commitLocalChange({ layout: nextLayout }, ['layoutJson'])
     },
 
@@ -1262,7 +1259,7 @@ export function createMyDesktopStore(
       const nextLayout = state.autoAlign
         ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
         : rawNextLayout
-      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) return
+      if (areLayoutsEqual(nextLayout, prevLayout)) return
       commitLocalChange({ layout: nextLayout }, ['layoutJson'])
       showToast({
         text: removedText,

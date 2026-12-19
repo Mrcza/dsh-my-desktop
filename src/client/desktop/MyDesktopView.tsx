@@ -11,7 +11,7 @@
  * - Zero-coupling render slots for `ui-ecosys` widgets, Spotlight chat pill, widget gallery, settings drawer, and desktop manager
  */
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   MY_DESKTOP_PANEL_ID,
@@ -20,6 +20,7 @@ import {
   type GlassStylePreset,
   type GridDimensions,
   type IconOverridesMap,
+  type ProjectedLayoutPage,
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
@@ -210,6 +211,103 @@ function ToolbarSettingsIcon(): React.ReactElement {
     </svg>
   )
 }
+
+interface DesktopDockProps {
+  readonly showDock: boolean
+  readonly showSpotlight: boolean
+  readonly pageCount: number
+  readonly projectedPages: readonly ProjectedLayoutPage[]
+  readonly safePageIndex: number
+  readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
+  readonly spotlightExpanded: boolean
+  readonly spotlightInitialMode: 'chat' | 'search'
+  readonly isDesktopActive: boolean
+  readonly discoveredApps: readonly DiscoveredApp[]
+  readonly iconOverrides: IconOverridesMap
+  readonly localeId: string
+  readonly t: ReturnType<typeof useMyDesktopLocale>['t']
+  readonly goToDisplayPage: (index: number) => void
+  readonly onSpotlightExpandedChange: (expanded: boolean) => void
+  readonly onActivateApp: (app: DiscoveredApp) => void
+  readonly renderSpotlight?: MyDesktopViewProps['renderSpotlight']
+}
+
+const DesktopDock = memo(function DesktopDockInner({
+  showDock,
+  showSpotlight,
+  pageCount,
+  projectedPages,
+  safePageIndex,
+  colorScheme,
+  glassStyle,
+  spotlightExpanded,
+  spotlightInitialMode,
+  isDesktopActive,
+  discoveredApps,
+  iconOverrides,
+  localeId,
+  t,
+  goToDisplayPage,
+  onSpotlightExpandedChange,
+  onActivateApp,
+  renderSpotlight,
+}: DesktopDockProps): React.ReactElement {
+  return (
+    <footer
+      className="dsh-lp-footer"
+      data-empty={!showDock && !showSpotlight ? 'true' : undefined}
+    >
+      {showDock && (
+        <div
+          className="dsh-lp-page-dots-slot"
+          aria-hidden={pageCount <= 1 ? 'true' : undefined}
+        >
+          {pageCount > 1 && (
+            <div
+              className="dsh-lp-page-dots"
+              role="tablist"
+              aria-label={t('desktop.page.dotsAria')}
+            >
+              {projectedPages.map((projectedPage, index) => (
+                <button
+                  key={projectedPage.key}
+                  type="button"
+                  role="tab"
+                  className="dsh-lp-page-dot"
+                  aria-selected={index === safePageIndex}
+                  aria-controls={`dsh-lp-page-${projectedPage.key}`}
+                  tabIndex={index === safePageIndex ? 0 : -1}
+                  aria-label={t('desktop.page.label', { n: index + 1 })}
+                  onClick={() => {
+                    goToDisplayPage(index)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showSpotlight && renderSpotlight && (
+        <div className="dsh-lp-spotlight-slot">
+          {renderSpotlight({
+            colorScheme,
+            glassStyle,
+            expanded: spotlightExpanded,
+            initialMode: spotlightInitialMode,
+            onExpandedChange: onSpotlightExpandedChange,
+            isDesktopActive,
+            discoveredApps,
+            iconOverrides,
+            onActivateApp,
+            localeId,
+          })}
+        </div>
+      )}
+    </footer>
+  )
+})
 
 /**
  * Boutique iPadOS MyDesktop desktop component mounted into DSH `main` (`key: 'my-desktop'`).
@@ -497,6 +595,56 @@ export function MyDesktopView({
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)))
   const activeCanonicalPageIndex =
     projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
+
+  const [isCarouselSliding, setIsCarouselSliding] = useState(false)
+  const prevSafePageIndexRef = useRef(safePageIndex)
+  const slideEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearSlideEndTimer = useCallback((): void => {
+    if (slideEndTimerRef.current !== null) {
+      clearTimeout(slideEndTimerRef.current)
+      slideEndTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (prevSafePageIndexRef.current !== safePageIndex) {
+      prevSafePageIndexRef.current = safePageIndex
+      setIsCarouselSliding(true)
+      clearSlideEndTimer()
+      slideEndTimerRef.current = setTimeout(() => {
+        slideEndTimerRef.current = null
+        setIsCarouselSliding(false)
+      }, 460)
+    }
+  }, [safePageIndex, clearSlideEndTimer])
+
+  useEffect(() => clearSlideEndTimer, [clearSlideEndTimer])
+
+  const handleCarouselTransitionEnd = useCallback(
+    (event: React.TransitionEvent<HTMLDivElement>): void => {
+      if (event.target !== event.currentTarget || event.propertyName !== 'transform') return
+      clearSlideEndTimer()
+      setIsCarouselSliding(false)
+    },
+    [clearSlideEndTimer],
+  )
+
+  const handleSpotlightExpandedChange = useCallback(
+    (expanded: boolean): void => {
+      if (expanded) {
+        setGalleryOpen(false)
+        setSettingsOpen(false)
+        setManagerOpen(false)
+        setOpenFolderState(null)
+        setContextMenu(null)
+      } else {
+        setSpotlightInitialMode('chat')
+      }
+      setSpotlightExpanded(expanded)
+    },
+    [setGalleryOpen, setSettingsOpen, setManagerOpen],
+  )
 
   const clearBlankLongPress = useCallback((): void => {
     if (blankPressTimerRef.current !== null) {
@@ -1471,15 +1619,25 @@ export function MyDesktopView({
           ) : (
             <div
               className="dsh-lp-carousel-track"
+              data-sliding={isCarouselSliding ? 'true' : undefined}
               style={{
                 transform: `translate3d(${-safePageIndex * 100}%, 0, 0)`,
               }}
+              onTransitionEnd={handleCarouselTransitionEnd}
             >
               {projectedPages.map((projectedPage, displayIdx) => {
                 const sourcePage = drag.displayLayout.pages[projectedPage.sourcePageIndex] ?? {
                   id: projectedPage.pageId,
                   items: [],
                 }
+                const pageActiveDrag =
+                  drag.activeDrag !== null &&
+                  (displayIdx === drag.activeDrag.originPageIndex ||
+                    displayIdx === drag.activeDrag.currentPageIndex)
+                    ? drag.activeDrag
+                    : null
+                const pageSettlingItemId =
+                  displayIdx === safePageIndex ? (drag.settlingGhost?.item.itemId ?? null) : null
                 return (
                   <section
                     key={projectedPage.key}
@@ -1499,8 +1657,8 @@ export function MyDesktopView({
                       colorScheme={colorScheme}
                       appsById={appsById}
                       overrides={state.iconOverrides}
-                      activeDrag={drag.activeDrag}
-                      settlingItemId={drag.settlingGhost?.item.itemId ?? null}
+                      activeDrag={pageActiveDrag}
+                      settlingItemId={pageSettlingItemId}
                       editMode={editMode}
                       t={t}
                       renderFactorySlot={renderFactorySlot}
@@ -1525,69 +1683,26 @@ export function MyDesktopView({
       </div>
 
       {/* Bottom fixed stack: Page Dots + Spotlight Chat Pill */}
-      <footer
-        className="dsh-lp-footer"
-        data-empty={!showDock && !showSpotlight ? 'true' : undefined}
-      >
-        {showDock && (
-          <div
-            className="dsh-lp-page-dots-slot"
-            aria-hidden={pageCount <= 1 ? 'true' : undefined}
-          >
-            {pageCount > 1 && (
-              <div
-                className="dsh-lp-page-dots"
-                role="tablist"
-                aria-label={t('desktop.page.dotsAria')}
-              >
-                {projectedPages.map((projectedPage, index) => (
-                  <button
-                    key={projectedPage.key}
-                    type="button"
-                    role="tab"
-                    className="dsh-lp-page-dot"
-                    aria-selected={index === safePageIndex}
-                    aria-controls={`dsh-lp-page-${projectedPage.key}`}
-                    tabIndex={index === safePageIndex ? 0 : -1}
-                    aria-label={t('desktop.page.label', { n: index + 1 })}
-                    onClick={() => {
-                      goToDisplayPage(index)
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {showSpotlight && renderSpotlight && (
-          <div className="dsh-lp-spotlight-slot">
-            {renderSpotlight({
-              colorScheme,
-              glassStyle,
-              expanded: spotlightExpanded,
-              initialMode: spotlightInitialMode,
-              onExpandedChange: (expanded) => {
-                if (expanded) {
-                  setGalleryOpen(false)
-                  setSettingsOpen(false)
-                  setManagerOpen(false)
-                  setOpenFolderState(null)
-                  setContextMenu(null)
-                } else {
-                  setSpotlightInitialMode('chat')
-                }
-                setSpotlightExpanded(expanded)
-              },
-              isDesktopActive,
-              discoveredApps,
-              iconOverrides: state.iconOverrides,
-              onActivateApp: openAppTarget,
-              localeId,
-            })}
-          </div>
-        )}
-      </footer>
+      <DesktopDock
+        showDock={showDock}
+        showSpotlight={showSpotlight}
+        pageCount={pageCount}
+        projectedPages={projectedPages}
+        safePageIndex={safePageIndex}
+        colorScheme={colorScheme}
+        glassStyle={glassStyle}
+        spotlightExpanded={spotlightExpanded}
+        spotlightInitialMode={spotlightInitialMode}
+        isDesktopActive={isDesktopActive}
+        discoveredApps={discoveredApps}
+        iconOverrides={state.iconOverrides}
+        localeId={localeId}
+        t={t}
+        goToDisplayPage={goToDisplayPage}
+        onSpotlightExpandedChange={handleSpotlightExpandedChange}
+        onActivateApp={openAppTarget}
+        renderSpotlight={renderSpotlight}
+      />
 
       {/* Frosted Folder Modal */}
       <FolderModal
