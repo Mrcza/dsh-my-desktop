@@ -150,6 +150,15 @@ export interface FolderDesktopItem {
   readonly children: readonly string[]
 }
 
+/** Supported visual dial styles for the built-in Clock widget (`my-desktop:clock`). */
+export const CLOCK_STYLES = ['digital', 'analog'] as const
+
+/** Built-in Clock widget style (`'digital'` modern numerals or `'analog'` Apple dial). */
+export type ClockStyle = (typeof CLOCK_STYLES)[number]
+
+/** Lightweight per-widget-instance configuration map persisted inside `layoutJson`. */
+export type WidgetConfigMap = Readonly<Record<string, string | number | boolean>>
+
 /** Multi-cell widget instance placed on a desktop page. */
 export interface WidgetDesktopItem {
   readonly kind: 'widget'
@@ -160,6 +169,8 @@ export interface WidgetDesktopItem {
   readonly size: WidgetSize
   readonly col: number
   readonly row: number
+  /** Optional per-instance widget settings (e.g., `{ clockStyle: 'analog' }`). */
+  readonly config?: WidgetConfigMap
 }
 
 /** Union of every item type that can live on a desktop page. */
@@ -330,7 +341,7 @@ export type IconSizePreset = (typeof ICON_SIZE_PRESETS)[number]
 export const LABEL_STYLE_PRESETS = ['auto', 'pill', 'clean'] as const
 export type LabelStylePreset = (typeof LABEL_STYLE_PRESETS)[number]
 
-export const GLASS_STYLE_PRESETS = ['frosted', 'tinted', 'clear'] as const
+export const GLASS_STYLE_PRESETS = ['crystal', 'balanced', 'high-contrast'] as const
 export type GlassStylePreset = (typeof GLASS_STYLE_PRESETS)[number]
 
 export const SPOTLIGHT_STYLE_PRESETS = ['pill', 'bar'] as const
@@ -343,6 +354,16 @@ export interface WallpaperPairConfig {
   readonly dark: BackgroundConfig
 }
 
+/** Hot-toggleable DSH host DOM/style enhancement switches. */
+export interface HostIntegrationPreferences {
+  /** Hide non-MyDesktop panel rows in DSH's left sidebar. */
+  readonly simplifySidebar: boolean
+  /** Auto-collapse the left sidebar when clicking the MyDesktop entry. */
+  readonly autoCollapseSidebar: boolean
+  /** Show the "Return to Desktop" button in DSH's leading header when sidebar is collapsed. */
+  readonly showLeadingHomeButton: boolean
+}
+
 /** Unified version-1 preferences payload persisted in volatile `preferencesJson`. */
 export interface MyDesktopPreferencesV1 {
   readonly version: 1
@@ -353,13 +374,59 @@ export interface MyDesktopPreferencesV1 {
     readonly iconSize: IconSizePreset
     readonly labelStyle: LabelStylePreset
     readonly glassStyle: GlassStylePreset
+    readonly autoHideToolbar: boolean
     readonly reduceMotion: boolean
   }
   readonly dock: {
+    readonly showDock: boolean
+    readonly showSpotlight: boolean
     readonly spotlightStyle: SpotlightStylePreset
     readonly showPageDots: boolean
   }
+  readonly hostIntegration: HostIntegrationPreferences
 }
+
+/** Schema identifier for exported MyDesktop profile backups. */
+export const MY_DESKTOP_PROFILE_SCHEMA = 'dsh-my-desktop.profile.v1' as const
+
+/** JSON payload exported by "Export Desktop Profile". */
+export interface MyDesktopProfileExportV1 {
+  readonly schema: typeof MY_DESKTOP_PROFILE_SCHEMA
+  readonly version: 1
+  readonly exportedAt: string
+  readonly maxColumns: MaxGridColumns
+  readonly autoAlign: boolean
+  readonly background: BackgroundConfig
+  readonly preferences: MyDesktopPreferencesV1
+  readonly layout: DesktopLayoutV1
+  readonly iconOverrides: IconOverridesMap
+  readonly visibility?: VisibilityConfig
+}
+
+/** Structured error codes returned when importing a malformed profile JSON. */
+export type ProfileImportErrorCode =
+  | 'empty'
+  | 'invalid_json'
+  | 'not_object'
+  | 'unsupported_schema'
+  | 'unsupported_version'
+  | 'missing_sections'
+
+/** Sanitized subset applied atomically on profile import. */
+export interface SanitizedProfileImportPayload {
+  readonly maxColumns?: MaxGridColumns
+  readonly autoAlign?: boolean
+  readonly background?: BackgroundConfig
+  readonly preferences?: MyDesktopPreferencesV1
+  readonly layout?: DesktopLayoutV1
+  readonly iconOverrides?: IconOverridesMap
+  readonly visibility?: VisibilityConfig
+}
+
+/** Result of parsing and sanitizing an imported desktop profile JSON string. */
+export type ProfileImportResult =
+  | { readonly ok: true; readonly profile: SanitizedProfileImportPayload }
+  | { readonly ok: false; readonly error: ProfileImportErrorCode }
 
 // ---------------------------------------------------------------------------
 // Icon palette and per-app visual overrides
@@ -616,6 +683,10 @@ export interface MyDesktopWidgetOwnerProps {
   readonly colorScheme: 'light' | 'dark'
   /** Navigate to the widget's owning plugin panel or bundle settings page. */
   readonly openApp: () => void
+  /** Stable desktop instance ID for multi-instance widgets (omitted in gallery previews). */
+  readonly itemId?: string
+  /** Optional per-instance widget configuration (e.g., `{ clockStyle: 'analog' }`). */
+  readonly config?: WidgetConfigMap
 }
 
 /** Public Cordis service interface exposed as `ctx.reflect.provide('myDesktopWidgets', ...)`. */

@@ -20,7 +20,9 @@ import {
   MY_DESKTOP_PANEL_ID,
   MY_DESKTOP_WIDGET_SLOT,
   type DiscoveredApp,
+  type GlassStylePreset,
   type MyDesktopHostConfig,
+  type WidgetConfigMap,
   type WidgetSize,
 } from '../shared/types.ts'
 import type {
@@ -37,9 +39,7 @@ import {
 } from './i18n/index.ts'
 import {
   MyDesktopSidebarIcon,
-  installLeadingHomeButton,
-  installSidebarAutoCollapseOnMyDesktopClick,
-  installSidebarSimplificationStyle,
+  installHostEnhancementsController,
 } from './sidebar/index.ts'
 import {
   createMyDesktopStore,
@@ -52,6 +52,7 @@ import {
 } from './desktop/index.ts'
 import {
   createPluginManagerBridge,
+  useDiscoveredApps,
   type PluginManagerBridge,
 } from './discovery/index.ts'
 import { installMyDesktopViewStyle } from './styles/index.ts'
@@ -271,9 +272,13 @@ function MyDesktopMainBridge({
           registry={widgetRegistry}
           renderSlot={slotProps.renderSlot}
           standardProps={standardProps}
+          slotT={slotProps.t}
           getLayout={getLayout}
           getPluginNavigation={getPluginNavigation}
           onResize={onResizeWidget}
+          onUpdateConfig={(itemId, patch) => {
+            store.updateWidgetConfig(itemId, patch)
+          }}
           onRemove={(itemId) => {
             onRemoveWidget(itemId, displayName)
           }}
@@ -285,9 +290,11 @@ function MyDesktopMainBridge({
     [
       widgetRegistry,
       slotProps.renderSlot,
+      slotProps.t,
       standardProps,
       getLayout,
       getPluginNavigation,
+      store,
       t,
     ],
   )
@@ -295,11 +302,13 @@ function MyDesktopMainBridge({
   const renderSpotlight = useCallback(
     ({
       colorScheme,
+      glassStyle,
       expanded,
       onExpandedChange,
       isDesktopActive,
     }: {
       readonly colorScheme: 'light' | 'dark'
+      readonly glassStyle: GlassStylePreset
       readonly expanded: boolean
       readonly onExpandedChange: (expanded: boolean) => void
       readonly isDesktopActive: boolean
@@ -308,6 +317,7 @@ function MyDesktopMainBridge({
       return (
         <SpotlightChatPill
           colorScheme={colorScheme}
+          glassStyle={glassStyle}
           expanded={expanded}
           onExpandedChange={onExpandedChange}
           isDesktopActive={isDesktopActive}
@@ -338,19 +348,24 @@ function MyDesktopMainBridge({
       onClose,
       currentPageIndex,
       colorScheme,
+      glassStyle,
     }: {
       readonly open: boolean
       readonly onClose: () => void
       readonly currentPageIndex: number
       readonly colorScheme: 'light' | 'dark'
+      readonly glassStyle: GlassStylePreset
     }): React.ReactNode => (
       <WidgetGalleryDrawer
         open={open}
         onClose={onClose}
         registry={widgetRegistry}
+        standardProps={standardProps}
+        slotT={slotProps.t}
         colorScheme={colorScheme}
-        onAddWidget={(widgetId: string, size: WidgetSize, title: string) => {
-          store.addWidget(widgetId, size, currentPageIndex)
+        glassStyle={glassStyle}
+        onAddWidget={(widgetId: string, size: WidgetSize, title: string, config?: WidgetConfigMap) => {
+          store.addWidget(widgetId, size, currentPageIndex, config)
           store.showToast({
             text: t('toast.widgetAdded', { name: title }),
             tone: 'success',
@@ -360,7 +375,7 @@ function MyDesktopMainBridge({
         t={t}
       />
     ),
-    [widgetRegistry, store, t],
+    [widgetRegistry, standardProps, slotProps.t, store, t],
   )
 
   const renderSettingsDrawer = useCallback(
@@ -369,11 +384,15 @@ function MyDesktopMainBridge({
       onClose,
       colorScheme,
       wallpaperAccent,
+      onOpenDesktopManager,
+      onResetLayout,
     }: {
       readonly open: boolean
       readonly onClose: () => void
       readonly colorScheme: 'light' | 'dark'
       readonly wallpaperAccent?: string | null
+      readonly onOpenDesktopManager: () => void
+      readonly onResetLayout: () => void
     }): React.ReactNode => (
       <SettingsDrawer
         open={open}
@@ -406,6 +425,10 @@ function MyDesktopMainBridge({
         onWallpaperMissingChange={(missing) => {
           store.setWallpaperMissing(missing)
         }}
+        onOpenDesktopManager={onOpenDesktopManager}
+        onResetLayout={onResetLayout}
+        onExportProfile={() => store.exportProfileJson()}
+        onImportProfile={(rawJson) => store.importProfile(rawJson)}
         shortcuts={shortcuts}
         displacedShortcuts={state.displacedShortcuts}
         onSaveDisplacedShortcuts={(records) => {
@@ -425,11 +448,13 @@ function MyDesktopMainBridge({
       onClose,
       discoveredApps,
       colorScheme,
+      glassStyle,
     }: {
       readonly open: boolean
       readonly onClose: () => void
       readonly discoveredApps: readonly DiscoveredApp[]
       readonly colorScheme: 'light' | 'dark'
+      readonly glassStyle: GlassStylePreset
     }): React.ReactNode => (
       <DesktopManagerModal
         open={open}
@@ -452,6 +477,7 @@ function MyDesktopMainBridge({
           onClose()
         }}
         colorScheme={colorScheme}
+        glassStyle={glassStyle}
         t={t}
       />
     ),
@@ -482,6 +508,7 @@ function MyDesktopMainBridge({
 interface SettingsBridgeProps extends DshSettingsSectionSlotProps {
   readonly ctx: DshClientContext
   readonly store: MyDesktopStore
+  readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
 }
 
@@ -493,6 +520,7 @@ interface SettingsBridgeProps extends DshSettingsSectionSlotProps {
 function MyDesktopSettingsBridge({
   ctx,
   store,
+  pluginManagerBridge,
   shortcutsHandle,
   t: slotT,
   useTheme,
@@ -500,12 +528,15 @@ function MyDesktopSettingsBridge({
 }: SettingsBridgeProps): React.ReactElement {
   const state = useMyDesktopStore(store)
   const { t } = useMyDesktopLocale(ctx.locale, slotT)
+  const { apps: discoveredApps } = useDiscoveredApps(ctx, pluginManagerBridge)
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
 
   const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme)
   const colorScheme: 'light' | 'dark' =
     themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? 'light'
+  const glassStyle = state.preferences.appearance.glassStyle
 
+  const [managerOpen, setManagerOpen] = useState(false)
   const [notice, setNotice] = useState<{
     readonly text: string
     readonly tone: 'info' | 'success' | 'error'
@@ -539,8 +570,17 @@ function MyDesktopSettingsBridge({
 
   const getLayout = useCallback(() => ctx.get('layout') ?? ctx.layout, [ctx])
 
+  const handleResetLayout = useCallback((): void => {
+    store.resetLayout(discoveredApps)
+    handleNotify(t('toast.layoutReset'), 'success')
+  }, [discoveredApps, handleNotify, store, t])
+
   return (
-    <div className="dsh-lp-settings-slot-host" data-color-scheme={colorScheme}>
+    <div
+      className="dsh-lp-settings-slot-host"
+      data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
+    >
       {notice !== null && (
         <div
           className={`dsh-lp-toast is-${notice.tone === 'error' ? 'danger' : notice.tone === 'success' ? 'success' : 'neutral'}`}
@@ -589,6 +629,12 @@ function MyDesktopSettingsBridge({
         onWallpaperMissingChange={(missing) => {
           store.setWallpaperMissing(missing)
         }}
+        onOpenDesktopManager={() => {
+          setManagerOpen(true)
+        }}
+        onResetLayout={handleResetLayout}
+        onExportProfile={() => store.exportProfileJson()}
+        onImportProfile={(rawJson) => store.importProfile(rawJson)}
         shortcuts={shortcuts}
         displacedShortcuts={state.displacedShortcuts}
         onSaveDisplacedShortcuts={(records) => {
@@ -598,6 +644,28 @@ function MyDesktopSettingsBridge({
         getLayout={getLayout}
         onClose={close}
         colorScheme={colorScheme}
+        t={t}
+      />
+      <DesktopManagerModal
+        open={managerOpen}
+        onClose={() => {
+          setManagerOpen(false)
+        }}
+        apps={discoveredApps}
+        visibility={state.visibility}
+        autoAlign={state.autoAlign}
+        onSetAppsVisible={(targetApps, shown) => {
+          store.setAppsVisible(targetApps, shown)
+        }}
+        onSetAutoAlign={(enabled) => {
+          store.setAutoAlign(enabled)
+        }}
+        onResetLayout={() => {
+          handleResetLayout()
+          setManagerOpen(false)
+        }}
+        colorScheme={colorScheme}
+        glassStyle={glassStyle}
         t={t}
       />
     </div>
@@ -642,20 +710,7 @@ export function apply(ctx: DshClientContext): void {
     params?: Record<string, string | number>,
   ): string => createMyDesktopTranslator(boundT, ctx.locale.getSnapshot().active)(key, params)
 
-  // 2. Inject scoped stylesheets and sidebar auto-collapse with deterministic teardown.
-  ctx.effect(
-    () => (typeof document === 'undefined' ? undefined : installSidebarSimplificationStyle()),
-    'my-desktop: sidebar simplification style',
-  )
-  ctx.effect(
-    () =>
-      typeof document === 'undefined'
-        ? undefined
-        : installSidebarAutoCollapseOnMyDesktopClick({
-            getLayout: () => ctx.get('layout') ?? ctx.layout,
-          }),
-    'my-desktop: sidebar auto-collapse on entry click',
-  )
+  // 2. Inject scoped desktop & ecosystem stylesheets with deterministic teardown.
   ctx.effect(
     () => (typeof document === 'undefined' ? undefined : installMyDesktopViewStyle()),
     'my-desktop: desktop & ecosystem styles',
@@ -692,17 +747,30 @@ export function apply(ctx: DshClientContext): void {
   }
 
   const getInstalledAppCount = (): number => {
-    const sidebarPanels = ctx.slots
-      .entriesOfSlot('sidebar.panellist')
-      .filter((entry) => entry.options.id !== undefined && entry.options.id !== MY_DESKTOP_PANEL_ID)
+    const snap = store.getSnapshot()
     let layoutApps = 0
-    for (const page of store.getSnapshot().layout.pages) {
+    for (const page of snap.layout.pages) {
       for (const item of page.items) {
         if (item.kind === 'app') layoutApps += 1
         else if (item.kind === 'folder') layoutApps += item.children.length
       }
     }
-    return Math.max(sidebarPanels.length, layoutApps)
+    if (layoutApps > 0 || snap.visibility.hiddenIds.length > 0) {
+      return layoutApps
+    }
+    const sidebarPanels = ctx.slots
+      .entriesOfSlot('sidebar.panellist')
+      .filter((entry) => entry.options.id !== undefined && entry.options.id !== MY_DESKTOP_PANEL_ID)
+    return sidebarPanels.length
+  }
+
+  const subscribeInstalledAppCount = (listener: () => void): (() => void) => {
+    const unsubStore = store.subscribe(listener)
+    const unsubSlots = ctx.slots.subscribe('sidebar.panellist', listener)
+    return () => {
+      unsubStore()
+      unsubSlots()
+    }
   }
 
   const onStartNewChat = (): void => {
@@ -715,18 +783,25 @@ export function apply(ctx: DshClientContext): void {
 
   const shortcutsHandle = createReactiveShortcutsHandle(ctx.get('shortcuts'))
 
-  // 3.5 Inject a native-styled Return-to-Desktop button beside `shell.leading` controls.
+  // 3.5 Hot-toggleable host DOM enhancements (sidebar simplification, auto-collapse, leading home button).
   ctx.effect(
     () =>
       typeof document === 'undefined'
         ? undefined
-        : installLeadingHomeButton({
-            getLayout: () => ctx.get('layout') ?? ctx.layout,
-            getLabel: () => liveT('shortcut.commandLabel'),
-            locale: ctx.locale,
-            shortcutsSource: shortcutsHandle,
+        : installHostEnhancementsController({
+            getHostIntegration: () => store.getSnapshot().preferences.hostIntegration,
+            subscribe: (listener) => store.subscribe(listener),
+            autoCollapseOptions: {
+              getLayout: () => ctx.get('layout') ?? ctx.layout,
+            },
+            leadingButtonOptions: {
+              getLayout: () => ctx.get('layout') ?? ctx.layout,
+              getLabel: () => liveT('shortcut.commandLabel'),
+              locale: ctx.locale,
+              shortcutsSource: shortcutsHandle,
+            },
           }),
-    'my-desktop: shell.leading home button',
+    'my-desktop: host enhancements controller',
   )
 
   // 4. Register top sidebar entry (`id: 'my-desktop', order: -100`).
@@ -784,6 +859,7 @@ export function apply(ctx: DshClientContext): void {
     () =>
       registerBuiltinWidgets(ctx, widgetRegistry, {
         getInstalledAppCount,
+        subscribeInstalledAppCount,
         onStartNewChat,
       }),
     'my-desktop: built-in widgets',
@@ -804,6 +880,7 @@ export function apply(ctx: DshClientContext): void {
           {...props}
           ctx={ctx}
           store={store}
+          pluginManagerBridge={pluginManagerBridge}
           shortcutsHandle={shortcutsHandle}
         />
       ),

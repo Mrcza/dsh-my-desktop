@@ -1,9 +1,15 @@
 /**
  * Built-in boutique iOS/iPadOS Clock & Date widget (`my-desktop:clock`).
  *
- * Supports `1x2`, `2x1`, and `2x2` adaptive layouts with crisp tabular numerals,
- * localized weekday/date, and time-of-day greeting. Automatically pauses its
- * timer whenever MyDesktop is not the active panel or `document.hidden === true`.
+ * Supports `1x2`, `2x1`, and `2x2` adaptive layouts in two visual styles:
+ * - `digital`: crisp tabular numerals, localized weekday/date, and greeting
+ * - `analog`: Apple Classic Analog Clock dial (60 precision ticks, SF numerals,
+ *   continuous hour/minute hands, vermilion second hand with counterweight,
+ *   adaptive light porcelain / dark obsidian dial)
+ *
+ * Visibility-aware timer pauses whenever MyDesktop is inactive or hidden, and
+ * uses a minute-aligned `setTimeout` (instead of 1s polling) in `1x2` / `2x1`
+ * digital layouts that do not display seconds.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import {
@@ -13,6 +19,13 @@ import {
 } from '../../shared/types.ts'
 import type { DshGlobalStandardProps, DshLocaleService, TranslateFn } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
+import {
+  computeAnalogHandAngles,
+  computeMsUntilNextMinute,
+  resolveClockLayoutVariant,
+  resolveClockStyle,
+  shouldClockTickEverySecond,
+} from './widget-helpers.ts'
 
 export const CLOCK_WIDGET_ID = 'my-desktop:clock' as const
 
@@ -85,6 +98,114 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+const DIAL_TICKS = Array.from({ length: 60 }, (_, index) => {
+  const isHour = index % 5 === 0
+  const angleRad = ((index * 6 - 90) * Math.PI) / 180
+  const outerR = 72
+  const innerR = isHour ? 64 : 68.2
+  return {
+    index,
+    isHour,
+    x1: 80 + Math.cos(angleRad) * innerR,
+    y1: 80 + Math.sin(angleRad) * innerR,
+    x2: 80 + Math.cos(angleRad) * outerR,
+    y2: 80 + Math.sin(angleRad) * outerR,
+  }
+})
+
+const DIAL_NUMERALS_FULL = Array.from({ length: 12 }, (_, idx) => {
+  const num = idx === 0 ? 12 : idx
+  const angleRad = ((idx * 30 - 90) * Math.PI) / 180
+  const r = 52.5
+  return {
+    num,
+    x: 80 + Math.cos(angleRad) * r,
+    y: 80 + Math.sin(angleRad) * r,
+  }
+})
+
+const DIAL_NUMERALS_CARDINAL = DIAL_NUMERALS_FULL.filter((entry) => entry.num % 3 === 0)
+
+/**
+ * Apple Classic Analog Clock dial with precision ticks, SF numerals, and
+ * continuous hour/minute/second hands.
+ */
+function AnalogClockFace({
+  now,
+  compact = false,
+  ariaLabel,
+}: {
+  readonly now: Date
+  readonly compact?: boolean
+  readonly ariaLabel: string
+}): React.ReactElement {
+  const { hourDeg, minuteDeg, secondDeg } = computeAnalogHandAngles(now)
+  const numerals = compact ? DIAL_NUMERALS_CARDINAL : DIAL_NUMERALS_FULL
+
+  return (
+    <svg
+      className={`dsh-lp-analog-svg${compact ? ' is-compact' : ''}`}
+      viewBox="0 0 160 160"
+      role="img"
+      aria-label={ariaLabel}
+    >
+      {/* Dial surface */}
+      <circle cx="80" cy="80" r="76" className="dsh-lp-analog-dial-bg" />
+      <circle cx="80" cy="80" r="75.5" className="dsh-lp-analog-dial-ring" />
+
+      {/* 60 precision ticks */}
+      <g className="dsh-lp-analog-ticks" aria-hidden="true">
+        {DIAL_TICKS.map((tick) => (
+          <line
+            key={tick.index}
+            x1={tick.x1}
+            y1={tick.y1}
+            x2={tick.x2}
+            y2={tick.y2}
+            className={tick.isHour ? 'dsh-lp-analog-tick is-hour' : 'dsh-lp-analog-tick'}
+          />
+        ))}
+      </g>
+
+      {/* Apple SF numerals */}
+      <g className="dsh-lp-analog-numerals" aria-hidden="true">
+        {numerals.map((item) => (
+          <text
+            key={item.num}
+            x={item.x}
+            y={item.y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="dsh-lp-analog-numeral"
+          >
+            {item.num}
+          </text>
+        ))}
+      </g>
+
+      {/* Hour hand */}
+      <g transform={`rotate(${hourDeg} 80 80)`} className="dsh-lp-analog-hand-group">
+        <line x1="80" y1="86" x2="80" y2="44" className="dsh-lp-analog-hand is-hour" />
+      </g>
+
+      {/* Minute hand */}
+      <g transform={`rotate(${minuteDeg} 80 80)`} className="dsh-lp-analog-hand-group">
+        <line x1="80" y1="88" x2="80" y2="26" className="dsh-lp-analog-hand is-minute" />
+      </g>
+
+      {/* Classic vermilion/orange second hand with counterweight */}
+      <g transform={`rotate(${secondDeg} 80 80)`} className="dsh-lp-analog-hand-group">
+        <line x1="80" y1="96" x2="80" y2="21" className="dsh-lp-analog-hand is-second" />
+        <circle cx="80" cy="95" r="2.2" className="dsh-lp-analog-second-tail" />
+      </g>
+
+      {/* Center pinion cap */}
+      <circle cx="80" cy="80" r="4.2" className="dsh-lp-analog-pinion-outer" />
+      <circle cx="80" cy="80" r="2.1" className="dsh-lp-analog-pinion-inner" />
+    </svg>
+  )
+}
+
 /**
  * Create the metadata registration object for `my-desktop:clock`.
  */
@@ -108,13 +229,14 @@ function useFallbackPanelInfo<T>(
 }
 
 /**
- * Adaptive iPadOS live clock widget with visibility-aware interval pausing.
+ * Adaptive iPadOS live clock widget with Digital / Analog styles and smart timers.
  */
 export function ClockWidget({
   size,
   cols,
   rows,
   colorScheme,
+  config,
   usePanelInfo,
   t: slotT,
   localeService,
@@ -122,6 +244,10 @@ export function ClockWidget({
   const { localeId, isZh, t } = useMyDesktopLocale(localeService, slotT)
   const usePanelInfoHook = usePanelInfo ?? useFallbackPanelInfo
   const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === MY_DESKTOP_PANEL_ID)
+
+  const clockStyle = resolveClockStyle(config)
+  const layoutVariant = resolveClockLayoutVariant(size, cols, rows)
+  const tickEverySecond = shouldClockTickEverySecond(clockStyle, layoutVariant)
 
   const [now, setNow] = useState<Date>(() => new Date())
   const [docVisible, setDocVisible] = useState<boolean>(() =>
@@ -147,14 +273,35 @@ export function ClockWidget({
 
   useEffect(() => {
     if (!timerActive) return undefined
-    setNow(new Date())
-    const timer = window.setInterval(() => {
-      setNow(new Date())
-    }, 1000)
-    return () => {
-      window.clearInterval(timer)
+    const current = new Date()
+    setNow(current)
+
+    if (tickEverySecond) {
+      const intervalId = window.setInterval(() => {
+        setNow(new Date())
+      }, 1000)
+      return () => {
+        window.clearInterval(intervalId)
+      }
     }
-  }, [timerActive])
+
+    // Minute-aligned timer for 1x2 / 2x1 digital modes (no seconds displayed).
+    let timeoutId: number | null = null
+    const scheduleNextMinute = (reference: Date): void => {
+      const delay = computeMsUntilNextMinute(reference)
+      timeoutId = window.setTimeout(() => {
+        const next = new Date()
+        setNow(next)
+        scheduleNextMinute(next)
+      }, delay)
+    }
+    scheduleNextMinute(current)
+    return () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId)
+      }
+    }
+  }, [timerActive, tickEverySecond])
 
   const hours = pad2(now.getHours())
   const minutes = pad2(now.getMinutes())
@@ -178,13 +325,71 @@ export function ClockWidget({
     }
   }, [now.getFullYear(), now.getMonth(), now.getDate(), isZh, localeId])
 
-  const layoutVariant = cols === 1 && rows >= 2 ? '1x2' : rows === 1 ? '2x1' : size === '1x2' ? '1x2' : size === '2x1' ? '2x1' : '2x2'
+  if (clockStyle === 'analog') {
+    const timeAria = `${hours}:${minutes}:${seconds}`
+
+    if (layoutVariant === '1x2') {
+      return (
+        <div
+          className={`dsh-lp-clock dsh-lp-clock--analog dsh-lp-clock--analog-1x2 is-${period}`}
+          data-color-scheme={colorScheme}
+          data-clock-style="analog"
+        >
+          <div className="dsh-lp-analog-frame is-compact">
+            <AnalogClockFace now={now} compact ariaLabel={timeAria} />
+          </div>
+          <div className="dsh-lp-clock-stack-date">
+            <div className="dsh-lp-clock-weekday">{weekdayText}</div>
+            <div className="dsh-lp-clock-date">{dateText}</div>
+          </div>
+        </div>
+      )
+    }
+
+    if (layoutVariant === '2x1') {
+      return (
+        <div
+          className={`dsh-lp-clock dsh-lp-clock--analog dsh-lp-clock--analog-2x1 is-${period}`}
+          data-color-scheme={colorScheme}
+          data-clock-style="analog"
+        >
+          <div className="dsh-lp-analog-frame is-strip">
+            <AnalogClockFace now={now} compact ariaLabel={timeAria} />
+          </div>
+          <div className="dsh-lp-clock-right">
+            <div className="dsh-lp-clock-greeting-row">
+              <PeriodGlyph period={period} />
+              <span>{greeting}</span>
+            </div>
+            <div className="dsh-lp-clock-date-line">
+              <span className="dsh-lp-clock-date">{dateText}</span>
+              <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+              <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div
+        className={`dsh-lp-clock dsh-lp-clock--analog dsh-lp-clock--analog-2x2 is-${period}`}
+        data-color-scheme={colorScheme}
+        data-clock-style="analog"
+      >
+        <div className="dsh-lp-analog-frame is-hero">
+          <AnalogClockFace now={now} ariaLabel={timeAria} />
+        </div>
+      </div>
+    )
+  }
 
   if (layoutVariant === '1x2') {
     return (
       <div
         className={`dsh-lp-clock dsh-lp-clock--1x2 is-${period}`}
         data-color-scheme={colorScheme}
+        data-clock-style="digital"
       >
         <div className="dsh-lp-clock-badge" title={greeting}>
           <PeriodGlyph period={period} />
@@ -206,6 +411,7 @@ export function ClockWidget({
       <div
         className={`dsh-lp-clock dsh-lp-clock--2x1 is-${period}`}
         data-color-scheme={colorScheme}
+        data-clock-style="digital"
       >
         <div className="dsh-lp-clock-left">
           <div className="dsh-lp-clock-time-row" aria-label={`${hours}:${minutes}`}>
@@ -233,6 +439,7 @@ export function ClockWidget({
     <div
       className={`dsh-lp-clock dsh-lp-clock--2x2 is-${period}`}
       data-color-scheme={colorScheme}
+      data-clock-style="digital"
     >
       <div className="dsh-lp-clock-header">
         <span className="dsh-lp-clock-greeting">
@@ -253,7 +460,10 @@ export function ClockWidget({
           <span className="dsh-lp-clock-weekday">{weekdayText}</span>
         </div>
         <div className="dsh-lp-clock-progress" aria-hidden="true">
-          <div className="dsh-lp-clock-progress-fill" style={{ width: `${Math.min(100, Math.max(2, dayProgress))}%` }} />
+          <div
+            className="dsh-lp-clock-progress-fill"
+            style={{ width: `${Math.min(100, Math.max(2, dayProgress))}%` }}
+          />
         </div>
       </div>
     </div>

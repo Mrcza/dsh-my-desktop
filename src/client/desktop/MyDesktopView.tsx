@@ -17,6 +17,7 @@ import {
   MY_DESKTOP_PANEL_ID,
   type DiscoveredApp,
   type FolderDesktopItem,
+  type GlassStylePreset,
   type GridDimensions,
   type WidgetSize,
 } from '../../shared/types.ts'
@@ -77,6 +78,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
   /** Optional bottom iOS Spotlight pill + native DSH composer slot. */
   readonly renderSpotlight?: (args: {
     readonly colorScheme: 'light' | 'dark'
+    readonly glassStyle: GlassStylePreset
     readonly expanded: boolean
     readonly onExpandedChange: (expanded: boolean) => void
     readonly isDesktopActive: boolean
@@ -87,6 +89,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly onClose: () => void
     readonly currentPageIndex: number
     readonly colorScheme: 'light' | 'dark'
+    readonly glassStyle: GlassStylePreset
   }) => React.ReactNode
   /** Optional quick Settings drawer renderer. */
   readonly renderSettingsDrawer?: (args: {
@@ -94,6 +97,8 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly onClose: () => void
     readonly colorScheme: 'light' | 'dark'
     readonly wallpaperAccent?: string | null
+    readonly onOpenDesktopManager: () => void
+    readonly onResetLayout: () => void
   }) => React.ReactNode
   /** Optional Desktop Manager modal renderer. */
   readonly renderDesktopManager?: (args: {
@@ -101,6 +106,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly onClose: () => void
     readonly discoveredApps: readonly DiscoveredApp[]
     readonly colorScheme: 'light' | 'dark'
+    readonly glassStyle: GlassStylePreset
   }) => React.ReactNode
   /** Optional controlled open flags for external toolbar triggers. */
   readonly widgetGalleryOpen?: boolean
@@ -231,6 +237,11 @@ export function MyDesktopView({
     bundlesSettled,
   } = useDiscoveredApps(ctx, pluginManagerBridge)
 
+  const glassStyle = state.preferences.appearance.glassStyle
+  const autoHideToolbar = state.preferences.appearance.autoHideToolbar
+  const showDock = state.preferences.dock.showDock
+  const showSpotlight = state.preferences.dock.showSpotlight
+
   const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme)
   const colorScheme: 'light' | 'dark' =
     themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? 'light'
@@ -243,6 +254,12 @@ export function MyDesktopView({
   const [uncontrolledSettingsOpen, setUncontrolledSettingsOpen] = useState(false)
   const [uncontrolledManagerOpen, setUncontrolledManagerOpen] = useState(false)
   const [spotlightExpanded, setSpotlightExpanded] = useState(false)
+
+  useEffect(() => {
+    if (!showSpotlight && spotlightExpanded) {
+      setSpotlightExpanded(false)
+    }
+  }, [showSpotlight, spotlightExpanded])
 
   const galleryOpen = controlledGalleryOpen ?? uncontrolledGalleryOpen
   const settingsOpen = controlledSettingsOpen ?? uncontrolledSettingsOpen
@@ -511,7 +528,7 @@ export function MyDesktopView({
         (event.metaKey || event.ctrlKey) &&
         !event.altKey &&
         !event.shiftKey
-      if (renderSpotlight && (isSlash || isCmdK)) {
+      if (showSpotlight && renderSpotlight && (isSlash || isCmdK)) {
         event.preventDefault()
         setEditMode(false)
         setSpotlightExpanded(true)
@@ -536,6 +553,7 @@ export function MyDesktopView({
     contextMenu,
     drag.activeDrag,
     editMode,
+    showSpotlight,
     renderSpotlight,
     safePageIndex,
     pageCount,
@@ -1188,6 +1206,7 @@ export function MyDesktopView({
           ref={drag.ghostRef}
           className="dsh-lp-drag-ghost"
           data-color-scheme={colorScheme}
+          data-glass-style={glassStyle}
           data-icon-style={iconStyle}
           data-icon-size={iconSize}
           data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
@@ -1212,6 +1231,7 @@ export function MyDesktopView({
         <div
           className="dsh-lp-drag-ghost is-settling"
           data-color-scheme={colorScheme}
+          data-glass-style={glassStyle}
           data-icon-style={iconStyle}
           data-icon-size={iconSize}
           style={
@@ -1271,6 +1291,7 @@ export function MyDesktopView({
       className={`dsh-lp-root${useWallpaperLightText ? ' dsh-lp-on-wallpaper' : ''}`}
       data-desktop-active={isDesktopActive ? 'true' : 'false'}
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
       data-icon-style={iconStyle}
       data-icon-size={iconSize}
       data-density={state.maxColumns}
@@ -1297,6 +1318,8 @@ export function MyDesktopView({
         <div
           className="dsh-lp-toolbar"
           data-edit-mode={editMode ? 'true' : undefined}
+          data-auto-hide={autoHideToolbar ? 'true' : undefined}
+          data-toolbar-pinned={galleryOpen || managerOpen || settingsOpen ? 'true' : undefined}
           role="toolbar"
           aria-label={t('desktop.toolbarAria')}
         >
@@ -1317,7 +1340,7 @@ export function MyDesktopView({
                 className="dsh-lp-toolbar-btn"
                 aria-label={t('desktop.toolbar.edit')}
                 aria-pressed={editMode}
-                title={t('desktop.toolbar.edit')}
+                data-tooltip={t('desktop.toolbar.edit')}
                 onClick={toggleEditMode}
               >
                 <ToolbarEditIcon />
@@ -1327,7 +1350,7 @@ export function MyDesktopView({
                 className="dsh-lp-toolbar-btn"
                 aria-label={t('desktop.toolbar.addWidget')}
                 aria-expanded={galleryOpen}
-                title={t('desktop.toolbar.addWidget')}
+                data-tooltip={t('desktop.toolbar.addWidget')}
                 onClick={toggleGallery}
               >
                 <ToolbarPlusIcon />
@@ -1337,7 +1360,7 @@ export function MyDesktopView({
                 className="dsh-lp-toolbar-btn"
                 aria-label={t('desktop.toolbar.manage')}
                 aria-expanded={managerOpen}
-                title={t('desktop.toolbar.manage')}
+                data-tooltip={t('desktop.toolbar.manage')}
                 onClick={toggleManager}
               >
                 <ToolbarManageIcon />
@@ -1347,7 +1370,7 @@ export function MyDesktopView({
                 className="dsh-lp-toolbar-btn"
                 aria-label={t('desktop.toolbar.settings')}
                 aria-expanded={settingsOpen}
-                title={t('desktop.toolbar.settings')}
+                data-tooltip={t('desktop.toolbar.settings')}
                 onClick={toggleSettings}
               >
                 <ToolbarSettingsIcon />
@@ -1494,40 +1517,46 @@ export function MyDesktopView({
       </div>
 
       {/* Bottom fixed stack: Page Dots + Spotlight Chat Pill */}
-      <footer className="dsh-lp-footer">
-        <div
-          className="dsh-lp-page-dots-slot"
-          aria-hidden={pageCount <= 1 ? 'true' : undefined}
-        >
-          {pageCount > 1 && (
-            <div
-              className="dsh-lp-page-dots"
-              role="tablist"
-              aria-label={t('desktop.page.dotsAria')}
-            >
-              {projectedPages.map((projectedPage, index) => (
-                <button
-                  key={projectedPage.key}
-                  type="button"
-                  role="tab"
-                  className="dsh-lp-page-dot"
-                  aria-selected={index === safePageIndex}
-                  aria-controls={`dsh-lp-page-${projectedPage.key}`}
-                  tabIndex={index === safePageIndex ? 0 : -1}
-                  aria-label={t('desktop.page.label', { n: index + 1 })}
-                  onClick={() => {
-                    goToDisplayPage(index)
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+      <footer
+        className="dsh-lp-footer"
+        data-empty={!showDock && !showSpotlight ? 'true' : undefined}
+      >
+        {showDock && (
+          <div
+            className="dsh-lp-page-dots-slot"
+            aria-hidden={pageCount <= 1 ? 'true' : undefined}
+          >
+            {pageCount > 1 && (
+              <div
+                className="dsh-lp-page-dots"
+                role="tablist"
+                aria-label={t('desktop.page.dotsAria')}
+              >
+                {projectedPages.map((projectedPage, index) => (
+                  <button
+                    key={projectedPage.key}
+                    type="button"
+                    role="tab"
+                    className="dsh-lp-page-dot"
+                    aria-selected={index === safePageIndex}
+                    aria-controls={`dsh-lp-page-${projectedPage.key}`}
+                    tabIndex={index === safePageIndex ? 0 : -1}
+                    aria-label={t('desktop.page.label', { n: index + 1 })}
+                    onClick={() => {
+                      goToDisplayPage(index)
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
-        {renderSpotlight && (
+        {showSpotlight && renderSpotlight && (
           <div className="dsh-lp-spotlight-slot">
             {renderSpotlight({
               colorScheme,
+              glassStyle,
               expanded: spotlightExpanded,
               onExpandedChange: (expanded) => {
                 if (expanded) {
@@ -1555,6 +1584,7 @@ export function MyDesktopView({
         appsById={appsById}
         overrides={state.iconOverrides}
         colorScheme={colorScheme}
+        glassStyle={glassStyle}
         iconStyle={iconStyle}
         iconTintHue={iconTintHue}
         t={t}
@@ -1584,6 +1614,7 @@ export function MyDesktopView({
         currentOverride={customizingApp ? state.iconOverrides[customizingApp.itemId] : undefined}
         returnFocusRef={customizeReturnFocusRef}
         colorScheme={colorScheme}
+        glassStyle={glassStyle}
         iconStyle={iconStyle}
         iconTintHue={iconTintHue}
         isZh={isZh}
@@ -1601,6 +1632,7 @@ export function MyDesktopView({
       <ContextMenu
         menu={contextMenu}
         colorScheme={colorScheme}
+        glassStyle={glassStyle}
         onClose={closeContextMenu}
         t={t}
       />
@@ -1616,6 +1648,7 @@ export function MyDesktopView({
         },
         currentPageIndex: activeCanonicalPageIndex,
         colorScheme,
+        glassStyle,
       })}
 
       {renderSettingsDrawer?.({
@@ -1625,6 +1658,17 @@ export function MyDesktopView({
         },
         colorScheme,
         wallpaperAccent: wallpaperAnalysis?.dominantAccent ?? null,
+        onOpenDesktopManager: () => {
+          setSettingsOpen(false)
+          setManagerOpen(true)
+        },
+        onResetLayout: () => {
+          store.resetLayout(discoveredApps)
+          store.showToast({
+            text: t('toast.layoutReset'),
+            tone: 'success',
+          })
+        },
       })}
 
       {renderDesktopManager?.({
@@ -1634,6 +1678,7 @@ export function MyDesktopView({
         },
         discoveredApps,
         colorScheme,
+        glassStyle,
       })}
     </div>
   )

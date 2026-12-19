@@ -28,3 +28,7 @@ export {
   type LeadingHomeButtonOptions,
   type LeadingHomeShortcutsSource,
 } from './leading-home-button.ts'
+export {
+  installHostEnhancementsController,
+  type HostEnhancementsControllerOptions,
+} from './host-enhancements-controller.ts'

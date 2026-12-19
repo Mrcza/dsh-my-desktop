@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   DiscoveredApp,
+  GlassStylePreset,
   IconOverride,
   IconOverridesMap,
   IconStylePreset,
@@ -28,6 +29,7 @@ export interface IconCustomizeDialogProps {
   readonly app: DiscoveredApp | null
   readonly currentOverride: IconOverride | undefined
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly iconStyle?: IconStylePreset
   readonly iconTintHue?: number
   readonly isZh: boolean
@@ -46,6 +48,7 @@ export function IconCustomizeDialog({
   app,
   currentOverride,
   colorScheme,
+  glassStyle = 'balanced',
   iconStyle = 'default',
   iconTintHue = 216,
   isZh,
@@ -152,6 +155,7 @@ export function IconCustomizeDialog({
     <div
       className="dsh-lp-modal-backdrop"
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
       data-icon-style={iconStyle}
       style={backdropStyle}
       onPointerDown={(event) => {

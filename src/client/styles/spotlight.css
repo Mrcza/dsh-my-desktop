@@ -160,8 +160,8 @@
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   overflow: visible;
   transform: translate3d(0, 34px, 0) scale(0.92);
   opacity: 0;

@@ -50,12 +50,14 @@ const SQUIRCLE_RECTS: readonly RectSpec[] = [
 
 /**
  * Native-matched button styles (matching DSH's frameless 28×28 thin-stroke
- * leading controls), unified Apple liquid-glass horizontal capsule wrapping the
- * entire `[data-shell-leading]` group (native sidebar toggle + new chat + any
- * visible leading controls) in wallpaper mode to mirror `.dsh-lp-toolbar`,
- * auto-hiding the injected "Return to Desktop" button while MyDesktop itself is
- * active, and `--dsh-frame-leading-clearance` +36px adjustments scoped via
- * `:has()` only when the injected button is visible.
+ * leading controls), auto-hiding the injected "Return to Desktop" button while
+ * MyDesktop itself is active, and `--dsh-frame-leading-clearance` +36px
+ * adjustments scoped via `:has()` only when the injected button is visible.
+ *
+ * Note: Wallpaper-mode liquid-glass capsule & button styles for
+ * `[data-shell-leading]` are unified directly with `.dsh-lp-toolbar` in
+ * `tokens.css` and `desktop.css` so both corners share a single source of truth
+ * and stay decoupled from `hostIntegration.showLeadingHomeButton`.
  */
 export const LEADING_HOME_BUTTON_CSS = `
 [${LEADING_HOME_BUTTON_ATTR}="true"] {
@@ -74,7 +76,7 @@ export const LEADING_HOME_BUTTON_CSS = `
   cursor: pointer;
   appearance: none;
   -webkit-app-region: no-drag;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) {
@@ -97,96 +99,7 @@ export const LEADING_HOME_BUTTON_CSS = `
    it reappears automatically on conversation or other plugin panels. */
 [${LEADING_HOME_BUTTON_ATTR}="true"][data-active="true"],
 [${LEADING_HOME_BUTTON_ATTR}="true"][hidden] {
-  display: none;
-}
-
-/* Wallpaper mode: wrap the entire [data-shell-leading] group (native sidebar
-   toggle, new-chat +, and any visible leading buttons) in a horizontal Apple
-   liquid frosted glass capsule matching MyDesktop's top-right .dsh-lp-toolbar. */
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 34px;
-  padding: 2px 3px;
-  box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  border-radius: 999px;
-  corner-shape: round;
-  background: rgba(255, 255, 255, 0.66);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    inset 0 -0.5px 0 rgba(15, 23, 42, 0.08),
-    0 2px 8px rgba(15, 23, 42, 0.07),
-    0 1px 2px rgba(15, 23, 42, 0.04);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  -webkit-app-region: no-drag;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} div {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button {
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  corner-shape: round;
-  background: transparent;
-  box-shadow: none;
-  color: #1e293b;
-  opacity: 1;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button > *,
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button svg {
-  color: inherit;
-  opacity: 1;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button:hover {
-  background: rgba(255, 255, 255, 0.45);
-  color: #0f172a;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[aria-expanded="true"],
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[data-active="true"] {
-  background: rgba(255, 255, 255, 0.62);
-  color: #0f172a;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} {
-  background: rgba(26, 29, 38, 0.62);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.38),
-    0 2px 10px rgba(0, 0, 0, 0.28),
-    0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button {
-  color: #f1f5f9;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[aria-expanded="true"],
-html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme="dark"]:not([data-desktop-active="false"])) ${SHELL_LEADING_SELECTOR} button[data-active="true"] {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  display: none !important;
 }
 
 /* Reserve +36px (8px gap + 28px button) in DSH's leading chrome clearance only
@@ -259,8 +172,8 @@ function createLeadingHomeButtonElement(doc: Document): CreatedLeadingButton {
   button.setAttribute(LEADING_HOME_BUTTON_ATTR, 'true')
 
   const svg = doc.createElementNS(SVG_NS, 'svg')
-  svg.setAttribute('width', '16')
-  svg.setAttribute('height', '16')
+  svg.setAttribute('width', '18')
+  svg.setAttribute('height', '18')
   svg.setAttribute('viewBox', '0 0 20 20')
   svg.setAttribute('fill', 'none')
   svg.setAttribute('aria-hidden', 'true')
@@ -275,7 +188,7 @@ function createLeadingHomeButtonElement(doc: Document): CreatedLeadingButton {
     rect.setAttribute('rx', '1.85')
     rect.setAttribute('fill', 'none')
     rect.setAttribute('stroke', 'currentColor')
-    rect.setAttribute('stroke-width', '1.3')
+    rect.setAttribute('stroke-width', '1.35')
     svg.appendChild(rect)
   }
 

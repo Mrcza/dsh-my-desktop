@@ -150,7 +150,7 @@ test('Phase 1 Apple liquid frosted glass tokens provide translucent optical wall
 
   // Light wallpaper liquid glass stays translucent (0.52..0.60) with 32px saturate(190%) brightness(1.04).
   const lightWpBlock =
-    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper \{([^}]*)\}/u)?.[1] ?? ''
+    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper(?:,\s*[^{]*)?\s*\{([^}]*)\}/u)?.[1] ?? ''
   const lightAlpha = Number(
     lightWpBlock.match(/--lp-glass-bg:\s*rgba\(255,\s*255,\s*255,\s*(0\.\d+)\)/u)?.[1],
   )
@@ -161,7 +161,7 @@ test('Phase 1 Apple liquid frosted glass tokens provide translucent optical wall
 
   // Dark wallpaper liquid glass stays airy (0.42..0.50) with 34px saturate(195%) brightness(1.08).
   const darkWpBlock =
-    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\] \{([^}]*)\}/u)?.[1] ?? ''
+    tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\](?:,\s*[^{]*)?\s*\{([^}]*)\}/u)?.[1] ?? ''
   const darkAlpha = Number(
     darkWpBlock.match(/--lp-glass-bg:\s*rgba\(30,\s*34,\s*46,\s*(0\.\d+)\)/u)?.[1],
   )
@@ -362,7 +362,7 @@ test('iPadOS icon label typography, wallpaper shadow, and footer/Spotlight verti
   assert.match(labelBlock, /-webkit-line-clamp:\s*2;/u)
   assert.match(labelBlock, /text-overflow:\s*ellipsis;/u)
 
-  const wpBlock = tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper \{([^}]*)\}/u)?.[1] ?? ''
+  const wpBlock = tokensCss.match(/\.dsh-lp-root\.dsh-lp-on-wallpaper(?:,\s*[^{]*)?\s*\{([^}]*)\}/u)?.[1] ?? ''
   assert.match(
     wpBlock,
     /--lp-tile-label-shadow:\s*0 1px 2px rgba\(0,\s*0,\s*0,\s*0\.45\),\s*0 2px 8px rgba\(0,\s*0,\s*0,\s*0\.28\);/u,

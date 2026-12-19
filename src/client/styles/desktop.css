@@ -251,10 +251,27 @@ body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
   box-shadow: none;
   pointer-events: auto;
   -webkit-app-region: no-drag;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
+  transition:
+    opacity 240ms var(--lp-ease-out),
+    transform 240ms var(--lp-ease-spring),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    padding 180ms ease;
+}
+
+.dsh-lp-toolbar[data-auto-hide='true']:not([data-edit-mode='true']):not([data-toolbar-pinned='true']) {
+  opacity: 0.14;
+}
+
+.dsh-lp-header:hover .dsh-lp-toolbar[data-auto-hide='true'],
+.dsh-lp-toolbar[data-auto-hide='true']:hover,
+.dsh-lp-toolbar[data-auto-hide='true']:focus-within {
+  opacity: 1;
 }
 
 .dsh-lp-toolbar-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -289,58 +306,152 @@ body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
   outline-offset: -2px;
 }
 
-/* Wallpaper mode: upgrade to a compact Apple liquid frosted glass capsule
-   harmonized with the top-left [data-shell-leading] glass capsule. */
-.dsh-lp-on-wallpaper .dsh-lp-toolbar {
+.dsh-lp-toolbar-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: var(--lp-z-header);
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(15, 20, 30, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--lp-ease-spring),
+    visibility 140ms ease;
+}
+
+@media (hover: hover) {
+  .dsh-lp-toolbar-btn[data-tooltip]:hover::after,
+  .dsh-lp-toolbar-btn[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    transition-delay: 120ms;
+  }
+}
+
+.dsh-lp-toolbar-btn[aria-expanded='true']::after {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* Wallpaper mode: single shared Apple liquid frosted glass capsule & button
+   system governing both top-right .dsh-lp-toolbar and top-left [data-shell-leading].
+   Auto-hide remains scoped exclusively to .dsh-lp-toolbar above. */
+.dsh-lp-on-wallpaper .dsh-lp-toolbar,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
   height: 34px;
   padding: 2px 3px;
   box-sizing: border-box;
+  border: 1px solid var(--lp-glass-border);
   border-radius: var(--lp-radius-pill);
   corner-shape: round;
   background: var(--lp-glass-bg);
-  border-color: var(--lp-glass-border);
   box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);
   backdrop-filter: var(--lp-glass-blur);
   -webkit-backdrop-filter: var(--lp-glass-blur);
+  -webkit-app-region: no-drag;
+  transition:
+    opacity 240ms var(--lp-ease-out),
+    transform 240ms var(--lp-ease-spring),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    padding 180ms ease;
 }
 
-.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {
+/* Normalize host ui-sidebar's inner .controls wrapper inside [data-shell-leading]
+   so its spacing matches .dsh-lp-toolbar's 4px button gap. */
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button {
   width: 28px;
   height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
   border-radius: 50%;
   corner-shape: round;
+  background: transparent;
+  box-shadow: none;
   color: #1e293b;
   opacity: 1;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms var(--lp-ease-spring);
 }
 
-.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn svg {
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn > *,
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn svg,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button > *,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button svg {
   color: inherit;
   opacity: 1;
 }
 
-.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button:hover {
   background: rgba(255, 255, 255, 0.45);
   color: #0f172a;
 }
 
 .dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded='true'],
-.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active='true'] {
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active='true'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button[aria-expanded='true'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button[data-active='true'] {
   background: rgba(255, 255, 255, 0.62);
   color: #0f172a;
 }
 
-.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn {
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:active,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button:active {
+  transform: scale(0.93);
+}
+
+.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:focus-visible,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] button:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: -2px;
+}
+
+.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] button {
   color: #f1f5f9;
 }
 
-.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn:hover {
+.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn:hover,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] button:hover {
   background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
 .dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[aria-expanded='true'],
-.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[data-active='true'] {
+.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[data-active='true'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] button[aria-expanded='true'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] button[data-active='true'] {
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
@@ -669,17 +780,17 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   box-shadow:
     inset 0 1px 0.75px rgba(255, 255, 255, 0.44),
     var(--lp-icon-shadow);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;
 }
 
-.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {
+.dsh-lp-on-wallpaper[data-glass-style='balanced'] .dsh-lp-folder-squircle {
   background: rgba(255, 255, 255, 0.34);
   border-color: rgba(255, 255, 255, 0.48);
 }
 
-.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-folder-squircle {
+.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='balanced'] .dsh-lp-folder-squircle {
   background: rgba(26, 29, 38, 0.44);
   border-color: rgba(255, 255, 255, 0.22);
 }
@@ -855,6 +966,11 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   padding: 10px 20px 24px;
   box-sizing: border-box;
   pointer-events: none;
+}
+
+.dsh-lp-footer[data-empty='true'] {
+  padding: 0 20px 12px;
+  gap: 0;
 }
 
 .dsh-lp-page-dots-slot {
@@ -1868,16 +1984,6 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   filter: none;
 }
 
-.dsh-lp-root[data-icon-style='dark'] .dsh-lp-spotlight-pill,
-.dsh-lp-root[data-icon-style='dark'] .dsh-lp-page-dots {
-  background: rgba(22, 25, 34, 0.68);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #f1f5f9;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 28px rgba(0, 0, 0, 0.36);
-}
-
 /* ---- iPadOS 18 Tinted Liquid Glass Style (Monochrome Translucent Glass + Hue Slider) ---- */
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle,
 .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle,
@@ -1955,19 +2061,5 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
   color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
   filter: none;
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-spotlight-pill,
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-page-dots {
-  background: hsl(var(--lp-icon-tint-hue, 216) 36% 18% / 0.58);
-  border-color: hsl(var(--lp-icon-tint-hue, 216) 86% 80% / 0.28);
-  color: hsl(var(--lp-icon-tint-hue, 216) 92% 92%);
-  box-shadow:
-    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.32),
-    0 10px 28px hsl(var(--lp-icon-tint-hue, 216) 48% 8% / 0.32);
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-spotlight-pill-leading {
-  color: hsl(var(--lp-icon-tint-hue, 216) 90% 82%);
 }
 

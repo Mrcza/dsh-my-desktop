@@ -5,7 +5,7 @@
  * grid size!) showing active workspaces, live running session count, installed
  * plugin/app count, quick-launch workspace pills, and a New Chat CTA.
  */
-import React, { useMemo } from 'react'
+import React, { useMemo, useSyncExternalStore } from 'react'
 import type { MyDesktopWidgetMeta, MyDesktopWidgetOwnerProps } from '../../shared/types.ts'
 import type {
   DshGlobalStandardProps,
@@ -29,6 +29,7 @@ export interface BuiltinWorkspacePulseWidgetProps
   readonly getUiWorkspace?: () => DshUiWorkspaceService | undefined
   readonly getLayout?: () => DshLayoutService | undefined
   readonly getInstalledAppCount?: () => number
+  readonly subscribeInstalledAppCount?: (listener: () => void) => () => void
   readonly onStartNewChat?: () => void
 }
 
@@ -48,6 +49,8 @@ const EMPTY_WORKSPACES: DshWorkspaceSnapshot = {
   state: 'idle',
   phase: 'pending',
 }
+const NOOP_SUBSCRIBE = (): (() => void) => () => {}
+const ZERO_APP_COUNT = (): number => 0
 
 function basenameOfPath(path: string): string {
   const trimmed = path.replace(/[/\\]+$/u, '')
@@ -92,6 +95,7 @@ export function WorkspacePulseWidget({
   getUiWorkspace,
   getLayout,
   getInstalledAppCount,
+  subscribeInstalledAppCount,
   onStartNewChat,
 }: BuiltinWorkspacePulseWidgetProps): React.ReactElement {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT)
@@ -99,7 +103,11 @@ export function WorkspacePulseWidget({
   const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
   const sessionsState = useSessionsHook((s) => s)
   const workspacesState = useWorkspacesHook((s) => s)
-  const installedAppCount = getInstalledAppCount ? getInstalledAppCount() : 0
+  const installedAppCount = useSyncExternalStore(
+    subscribeInstalledAppCount ?? NOOP_SUBSCRIBE,
+    getInstalledAppCount ?? ZERO_APP_COUNT,
+    getInstalledAppCount ?? ZERO_APP_COUNT,
+  )
   // DSH's common locale namespace owns `workspace.defaultName`; slotT falls
   // back to it automatically. Keep the widget's own locale table as fallback
   // for hosts/tests that do not provide the common namespace.

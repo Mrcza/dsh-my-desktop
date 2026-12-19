@@ -4,15 +4,19 @@ import assert from 'node:assert/strict'
 import {
   BACKGROUND_PRESETS,
   DEFAULT_BACKGROUND_CONFIG,
+  DEFAULT_HOST_INTEGRATION,
   DEFAULT_ICON_TINT_HUE,
   DEFAULT_PREFERENCES_V1,
   DEFAULT_WALLPAPER_ID,
+  GLASS_STYLE_PRESETS,
   ICON_EMOJI_PRESETS,
   ICON_GLYPH_PRESETS,
   ICON_PALETTE,
   ICON_STYLE_PRESETS,
+  MY_DESKTOP_PROFILE_SCHEMA,
   hexToHue,
   parseCustomSymbol,
+  parseProfileImport,
   resolveIconCustomSymbol,
   sanitizeIconTintHue,
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
@@ -47,6 +51,7 @@ import {
   serializeIconOverridesJson,
   serializeLayoutJson,
   serializePreferencesJson,
+  serializeProfileExport,
   serializeSnapshotToHostConfig,
   serializeVisibilityJson,
   serializeWarmCache,
@@ -314,14 +319,22 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
       appearance: {
         iconSize: 'standard',
         labelStyle: 'auto',
-        glassStyle: 'frosted',
+        glassStyle: 'balanced',
         iconStyle: 'default',
         iconTintHue: 216,
+        autoHideToolbar: false,
         reduceMotion: false,
       },
       dock: {
         spotlightStyle: 'pill',
         showPageDots: true,
+        showDock: true,
+        showSpotlight: true,
+      },
+      hostIntegration: {
+        simplifySidebar: true,
+        autoCollapseSidebar: true,
+        showLeadingHomeButton: true,
       },
     },
   }
@@ -533,7 +546,7 @@ test('Phase 3A: 6 presets, vignette/saturation CSS, multi-wallpaper URLs, and pr
   assert.equal(dirtyPrefs.wallpaperPair.dark.vignetteOpacity, 0.6)
   assert.equal(dirtyPrefs.appearance.iconSize, 'standard')
   assert.equal(dirtyPrefs.appearance.labelStyle, 'clean')
-  assert.equal(dirtyPrefs.appearance.glassStyle, 'tinted')
+  assert.equal(dirtyPrefs.appearance.glassStyle, 'high-contrast')
   assert.equal(dirtyPrefs.appearance.reduceMotion, true)
   assert.equal(dirtyPrefs.dock.spotlightStyle, 'bar')
   assert.equal(dirtyPrefs.dock.showPageDots, false)
@@ -640,4 +653,156 @@ test('Phase 3B: iconStyle, iconTintHue, wallpaper accent hexToHue, maxColumns=5,
     kind: 'emoji',
     text: '🚀',
   })
+})
+
+test('Phase 3C: glassStyle 3-tier migration, UI element & hostIntegration flags, and profile JSON export/import validation', () => {
+  assert.deepEqual([...GLASS_STYLE_PRESETS], ['crystal', 'balanced', 'high-contrast'])
+  assert.deepEqual(DEFAULT_HOST_INTEGRATION, {
+    simplifySidebar: true,
+    autoCollapseSidebar: true,
+    showLeadingHomeButton: true,
+  })
+
+  // Legacy glassStyle values migrate cleanly
+  assert.equal(sanitizePreferences({ appearance: { glassStyle: 'clear' } }).appearance.glassStyle, 'crystal')
+  assert.equal(sanitizePreferences({ appearance: { glassStyle: 'frosted' } }).appearance.glassStyle, 'balanced')
+  assert.equal(sanitizePreferences({ appearance: { glassStyle: 'tinted' } }).appearance.glassStyle, 'high-contrast')
+  assert.equal(sanitizePreferences({ appearance: { glassStyle: 'crystal' } }).appearance.glassStyle, 'crystal')
+  assert.equal(sanitizePreferences({ appearance: { glassStyle: 'unknown-value' } }).appearance.glassStyle, 'balanced')
+
+  // UI element & hostIntegration switches sanitize cleanly
+  const customPrefs = sanitizePreferences({
+    version: 1,
+    appearance: {
+      glassStyle: 'crystal',
+      autoHideToolbar: true,
+    },
+    dock: {
+      showDock: false,
+      showSpotlight: false,
+    },
+    hostIntegration: {
+      simplifySidebar: false,
+      autoCollapseSidebar: true,
+      showLeadingHomeButton: false,
+    },
+  })
+  assert.equal(customPrefs.appearance.glassStyle, 'crystal')
+  assert.equal(customPrefs.appearance.autoHideToolbar, true)
+  assert.equal(customPrefs.dock.showDock, false)
+  assert.equal(customPrefs.dock.showSpotlight, false)
+  assert.deepEqual(customPrefs.hostIntegration, {
+    simplifySidebar: false,
+    autoCollapseSidebar: true,
+    showLeadingHomeButton: false,
+  })
+
+  // Full profile export/import round-trip
+  const snapshot = {
+    ...createDefaultSnapshot(),
+    maxColumns: 5,
+    autoAlign: false,
+    openOnStartup: true,
+    background: {
+      ...DEFAULT_BACKGROUND_CONFIG,
+      mode: 'preset',
+      preset: 'aurora',
+      scrimOpacity: 0.25,
+      blurPx: 4,
+    },
+    preferences: customPrefs,
+    layout: {
+      version: 1,
+      pages: [
+        {
+          id: 'page-1',
+          items: [
+            { kind: 'app', itemId: 'panel:plugins', col: 0, row: 0 },
+            { kind: 'app', itemId: 'panel:files', col: 1, row: 0 },
+          ],
+        },
+      ],
+    },
+    iconOverrides: {
+      'panel:plugins': { customTitle: 'Market', paletteId: 'amber', customSymbol: 'glyph:sparkles' },
+    },
+    visibility: {
+      hiddenIds: ['panel:legacy'],
+      shownBackgroundIds: ['bundle:@local/dsh-mcp'],
+    },
+  }
+
+  const exportedJson = serializeProfileExport(snapshot, '2026-12-19T00:00:00.000Z')
+  const exportedParsed = JSON.parse(exportedJson)
+  assert.equal(exportedParsed.schema, MY_DESKTOP_PROFILE_SCHEMA)
+  assert.equal(exportedParsed.version, 1)
+  assert.equal(exportedParsed.exportedAt, '2026-12-19T00:00:00.000Z')
+
+  const imported = parseProfileImport(exportedJson)
+  assert.equal(imported.ok, true)
+  assert.equal(imported.profile.maxColumns, 5)
+  assert.equal(imported.profile.autoAlign, false)
+  assert.deepEqual(imported.profile.background, snapshot.background)
+  assert.deepEqual(imported.profile.preferences, snapshot.preferences)
+  assert.deepEqual(imported.profile.layout, snapshot.layout)
+  assert.deepEqual(imported.profile.iconOverrides, snapshot.iconOverrides)
+  assert.deepEqual(imported.profile.visibility, snapshot.visibility)
+
+  // Dirty import with out-of-range values & colliding layout items gets strictly sanitized without throwing
+  const dirtyProfileJson = JSON.stringify({
+    schema: MY_DESKTOP_PROFILE_SCHEMA,
+    version: 1,
+    maxColumns: 99,
+    background: {
+      mode: 'image',
+      imageBgColor: 'red; background: url(https://evil.test)',
+      scrimOpacity: 99,
+      blurPx: 99,
+    },
+    preferences: {
+      appearance: { glassStyle: 'clear', iconTintHue: 750, autoHideToolbar: true },
+      hostIntegration: { simplifySidebar: false },
+    },
+    layout: {
+      version: 1,
+      pages: [
+        {
+          id: 'page-1',
+          items: [
+            { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
+            { kind: 'app', itemId: 'panel:b', col: 0, row: 0 },
+          ],
+        },
+      ],
+    },
+  })
+  const sanitizedImport = parseProfileImport(dirtyProfileJson)
+  assert.equal(sanitizedImport.ok, true)
+  assert.equal(sanitizedImport.profile.maxColumns, undefined)
+  assert.equal(sanitizedImport.profile.background.scrimOpacity, 0.6)
+  assert.equal(sanitizedImport.profile.background.blurPx, 16)
+  assert.equal(sanitizedImport.profile.background.imageBgColor, DEFAULT_BACKGROUND_CONFIG.imageBgColor)
+  assert.equal(sanitizedImport.profile.preferences.appearance.glassStyle, 'crystal')
+  assert.equal(sanitizedImport.profile.preferences.appearance.iconTintHue, 30)
+  assert.equal(sanitizedImport.profile.preferences.hostIntegration.simplifySidebar, false)
+  assert.equal(sanitizedImport.profile.preferences.hostIntegration.autoCollapseSidebar, true)
+  assert.equal(validateLayoutInvariants(sanitizedImport.profile.layout).valid, true)
+
+  // Rejection error codes on invalid / malicious / mismatched files
+  assert.deepEqual(parseProfileImport('   '), { ok: false, error: 'empty' })
+  assert.deepEqual(parseProfileImport('{broken json'), { ok: false, error: 'invalid_json' })
+  assert.deepEqual(parseProfileImport('[]'), { ok: false, error: 'not_object' })
+  assert.deepEqual(parseProfileImport('"hello"'), { ok: false, error: 'not_object' })
+  assert.deepEqual(
+    parseProfileImport(JSON.stringify({ schema: 'other.plugin.v1', version: 1, preferences: {} })),
+    { ok: false, error: 'unsupported_schema' },
+  )
+  assert.deepEqual(
+    parseProfileImport(JSON.stringify({ schema: MY_DESKTOP_PROFILE_SCHEMA, version: 2, preferences: {} })),
+    { ok: false, error: 'unsupported_version' },
+  )
+  assert.deepEqual(
+    parseProfileImport(JSON.stringify({ schema: MY_DESKTOP_PROFILE_SCHEMA, version: 1 })),
+    { ok: false, error: 'missing_sections' },
+  )
 })

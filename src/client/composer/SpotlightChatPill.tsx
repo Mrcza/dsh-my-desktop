@@ -12,7 +12,8 @@
  * draft persistence, and smooth transition into the live conversation on send.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MY_DESKTOP_COMPOSER_SLOT } from '../../shared/types.ts'
+import { createPortal } from 'react-dom'
+import { MY_DESKTOP_COMPOSER_SLOT, type GlassStylePreset } from '../../shared/types.ts'
 import type {
   DshComposerSlotProps,
   DshInputState,
@@ -152,6 +153,7 @@ export function MyDesktopComposerSlot({
 
 export interface SpotlightChatPillProps {
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   /** Controlled expanded state (optional; falls back to internal state when omitted). */
   readonly expanded?: boolean
   readonly onExpandedChange?: (expanded: boolean) => void
@@ -178,6 +180,7 @@ function truncatePreview(text: string, maxLength = 42): string {
  */
 export function SpotlightChatPill({
   colorScheme,
+  glassStyle = 'balanced',
   expanded: controlledExpanded,
   onExpandedChange,
   isDesktopActive = true,
@@ -361,6 +364,7 @@ export function SpotlightChatPill({
       <div
         className={`dsh-lp-spotlight-dock${expanded ? ' is-expanded' : ''}`}
         data-color-scheme={colorScheme}
+        data-glass-style={glassStyle}
       >
         <button
           ref={pillRef}
@@ -402,61 +406,67 @@ export function SpotlightChatPill({
         </button>
       </div>
 
-      {/* Expanded Spotlight Overlay (keeps one stable SessionProvider tree when mounted) */}
-      <div
-        className={`dsh-lp-spotlight-backdrop${expanded ? ' is-open' : ''}`}
-        data-color-scheme={colorScheme}
-        aria-hidden={!expanded}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) {
-            handleCollapse()
-          }
-        }}
-      >
-        <div
-          ref={dialogRef}
-          className={`dsh-lp-spotlight-sheet${expanded ? ' is-open' : ''}`}
-          role="dialog"
-          aria-modal={expanded}
-          aria-label={t('spotlight.openAria')}
-          data-spotlight-dialog="true"
-        >
-          <button
-            type="button"
-            className="dsh-lp-icon-close-btn dsh-lp-spotlight-float-close"
-            aria-label={t('spotlight.closeAria')}
-            title={`${t('spotlight.closeAria')} (${t('spotlight.escHint')})`}
-            onClick={handleCollapse}
+      {/* Expanded Spotlight Overlay (portaled to document.body so both top-left host chrome and top-right toolbar sit consistently behind the backdrop) */}
+      {(() => {
+        const overlay = (
+          <div
+            className={`dsh-lp-spotlight-backdrop${expanded ? ' is-open' : ''}`}
+            data-color-scheme={colorScheme}
+            data-glass-style={glassStyle}
+            aria-hidden={!expanded}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget) {
+                handleCollapse()
+              }
+            }}
           >
-            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+            <div
+              ref={dialogRef}
+              className={`dsh-lp-spotlight-sheet${expanded ? ' is-open' : ''}`}
+              role="dialog"
+              aria-modal={expanded}
+              aria-label={t('spotlight.openAria')}
+              data-spotlight-dialog="true"
+            >
+              <button
+                type="button"
+                className="dsh-lp-icon-close-btn dsh-lp-spotlight-float-close"
+                aria-label={t('spotlight.closeAria')}
+                title={`${t('spotlight.closeAria')} (${t('spotlight.escHint')})`}
+                onClick={handleCollapse}
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 4l8 8M12 4l-8 8"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
 
-          <div className="dsh-lp-spotlight-sheet-body">
-            {expanded && status === 'loading' && sessionRef === null && (
-              <div className="dsh-lp-spotlight-status">{t('spotlight.loading')}</div>
-            )}
-            {expanded && status === 'error' && errorMessage && (
-              <div className="dsh-lp-spotlight-status is-error" role="alert">
-                {errorMessage}
+              <div className="dsh-lp-spotlight-sheet-body">
+                {expanded && status === 'loading' && sessionRef === null && (
+                  <div className="dsh-lp-spotlight-status">{t('spotlight.loading')}</div>
+                )}
+                {expanded && status === 'error' && errorMessage && (
+                  <div className="dsh-lp-spotlight-status is-error" role="alert">
+                    {errorMessage}
+                  </div>
+                )}
+                {canMountComposer ? (
+                  renderComposerTree()
+                ) : (
+                  expanded && (
+                    <div className="dsh-lp-spotlight-status">{t('spotlight.noWorkspaceHint')}</div>
+                  )
+                )}
               </div>
-            )}
-            {canMountComposer ? (
-              renderComposerTree()
-            ) : (
-              expanded && (
-                <div className="dsh-lp-spotlight-status">{t('spotlight.noWorkspaceHint')}</div>
-              )
-            )}
+            </div>
           </div>
-        </div>
-      </div>
+        )
+        return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay
+      })()}
     </>
   )
 }

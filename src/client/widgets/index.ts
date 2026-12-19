@@ -71,8 +71,23 @@ export {
   type BuiltinWorkspacePulseWidgetProps,
 } from './WorkspacePulseWidget.tsx'
 
+export {
+  WIDGET_PREVIEW_NATURAL_DIMENSIONS,
+  computeAnalogHandAngles,
+  computeMsUntilNextMinute,
+  computeWidgetPreviewGeometry,
+  formatRelativeSessionTime,
+  resolveClockLayoutVariant,
+  resolveClockStyle,
+  shouldClockTickEverySecond,
+  type AnalogClockAngles,
+  type ClockLayoutVariant,
+  type WidgetPreviewGeometry,
+} from './widget-helpers.ts'
+
 export interface RegisterBuiltinWidgetsOptions {
   readonly getInstalledAppCount?: () => number
+  readonly subscribeInstalledAppCount?: (listener: () => void) => () => void
   readonly onStartNewChat?: () => void
 }
 
@@ -113,6 +128,9 @@ export function registerBuiltinWidgets(
       getUiWorkspace,
       getLayout,
       ...(options.getInstalledAppCount ? { getInstalledAppCount: options.getInstalledAppCount } : {}),
+      ...(options.subscribeInstalledAppCount
+        ? { subscribeInstalledAppCount: options.subscribeInstalledAppCount }
+        : {}),
       ...(options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}),
     })
 

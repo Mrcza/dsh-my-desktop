@@ -25,7 +25,9 @@ import {
   type MyDesktopConfigSnapshot,
   type MyDesktopHostConfig,
   type MyDesktopPreferencesV1,
+  type ProfileImportResult,
   type VisibilityConfig,
+  type WidgetConfigMap,
   type WidgetDesktopItem,
   type WidgetSize,
 } from '../../shared/types.ts'
@@ -36,6 +38,7 @@ import {
   findItemLocation,
   getCanonicalGridRows,
   parseHostConfig,
+  parseProfileImport,
   parseWarmCacheJson,
   placeItemInFirstFreeSlot,
   placeItemWithReflow,
@@ -47,7 +50,9 @@ import {
   sanitizeBackgroundConfig,
   sanitizeMaxColumns,
   sanitizePreferences,
+  sanitizeWidgetConfig,
   serializeLayoutJson,
+  serializeProfileExport,
   serializeSnapshotToHostConfig,
   serializeWarmCache,
 } from '../../shared/index.ts'
@@ -128,8 +133,12 @@ export interface MyDesktopStore {
   setBackgroundPluginShown(itemId: string, shown: boolean): void
   setAppsVisible(apps: readonly DiscoveredApp[], shown: boolean): void
   setIconOverride(itemId: string, override: IconOverride | null): void
-  addWidget(widgetId: string, size: WidgetSize, pageIndex?: number): string
+  addWidget(widgetId: string, size: WidgetSize, pageIndex?: number, config?: WidgetConfigMap): string
   resizeWidget(itemId: string, newSize: WidgetSize): void
+  updateWidgetConfig(
+    itemId: string,
+    patch: Readonly<Record<string, string | number | boolean | null | undefined>>,
+  ): void
   removeWidget(itemId: string, undoLabel: string, removedText: string): void
 
   updateBackground(patch: Partial<BackgroundConfig>): void
@@ -142,6 +151,8 @@ export interface MyDesktopStore {
   setWallpaperPairEnabled(enabled: boolean): void
   updatePairedBackground(scheme: 'light' | 'dark', patch: Partial<BackgroundConfig>): void
   setDisplacedShortcuts(records: readonly DisplacedShortcutRecord[]): void
+  exportProfileJson(): string
+  importProfile(rawJson: string): ProfileImportResult
 }
 
 interface StorageLike {
@@ -1154,9 +1165,10 @@ export function createMyDesktopStore(
       commitLocalChange({ iconOverrides: next }, ['iconOverridesJson'])
     },
 
-    addWidget(widgetId, size, pageIndex) {
+    addWidget(widgetId, size, pageIndex, config) {
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const itemId = `widget:${widgetId}:${generateInstanceUuid()}`
+      const sanitizedConfig = sanitizeWidgetConfig(config)
       const widgetItem: WidgetDesktopItem = {
         kind: 'widget',
         itemId,
@@ -1164,6 +1176,7 @@ export function createMyDesktopStore(
         size,
         col: 0,
         row: 0,
+        ...(sanitizedConfig !== undefined ? { config: sanitizedConfig } : {}),
       }
       const targetPage = pageIndex ?? state.activePageIndex
       const rawNextLayout = placeItemInFirstFreeSlot(
@@ -1200,6 +1213,44 @@ export function createMyDesktopStore(
       const nextLayout = state.autoAlign
         ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
         : rawNextLayout
+      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
+    },
+
+    updateWidgetConfig(itemId, patch) {
+      const loc = findItemLocation(state.layout, itemId)
+      if (!loc || loc.item.kind !== 'widget') return
+      const merged: Record<string, string | number | boolean> = { ...(loc.item.config ?? {}) }
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === undefined) {
+          delete merged[key]
+        } else {
+          merged[key] = value
+        }
+      }
+      const sanitized = sanitizeWidgetConfig(merged)
+      const nextItem: WidgetDesktopItem = {
+        kind: 'widget',
+        itemId: loc.item.itemId,
+        widgetId: loc.item.widgetId,
+        size: loc.item.size,
+        col: loc.item.col,
+        row: loc.item.row,
+        ...(sanitized !== undefined ? { config: sanitized } : {}),
+      }
+      const nextLayout: DesktopLayoutV1 = {
+        version: 1,
+        pages: state.layout.pages.map((page, pageIndex) =>
+          pageIndex === loc.pageIndex
+            ? {
+                ...page,
+                items: page.items.map((item, itemIndex) =>
+                  itemIndex === loc.itemIndex ? nextItem : item,
+                ),
+              }
+            : page,
+        ),
+      }
+      if (serializeLayoutJson(nextLayout) === serializeLayoutJson(state.layout)) return
       commitLocalChange({ layout: nextLayout }, ['layoutJson'])
     },
 
@@ -1327,6 +1378,54 @@ export function createMyDesktopStore(
 
     setDisplacedShortcuts(records) {
       commitLocalChange({ displacedShortcuts: [...records] }, ['displacedShortcutsJson'])
+    },
+
+    exportProfileJson() {
+      return serializeProfileExport(extractConfigSnapshot(state))
+    },
+
+    importProfile(rawJson) {
+      const result = parseProfileImport(rawJson)
+      if (!result.ok) return result
+
+      const { profile } = result
+      const nextMaxColumns = profile.maxColumns ?? state.maxColumns
+      const nextAutoAlign = profile.autoAlign ?? state.autoAlign
+      const nextRows = getCanonicalGridRows(nextMaxColumns)
+      const rawLayout = profile.layout ?? state.layout
+      const effectiveLayout = nextAutoAlign
+        ? compactLayoutInGrid(rawLayout, nextMaxColumns, nextRows)
+        : rawLayout
+
+      const patch: Partial<MyDesktopStoreState> = {
+        ...(profile.maxColumns !== undefined ? { maxColumns: nextMaxColumns } : {}),
+        ...(profile.autoAlign !== undefined ? { autoAlign: nextAutoAlign } : {}),
+        ...(profile.background !== undefined
+          ? { background: profile.background, wallpaperMissing: false }
+          : {}),
+        ...(profile.preferences !== undefined
+          ? { preferences: profile.preferences, wallpaperMissing: false }
+          : {}),
+        ...(profile.layout !== undefined || nextAutoAlign
+          ? { layout: effectiveLayout, activePageIndex: 0 }
+          : {}),
+        ...(profile.iconOverrides !== undefined ? { iconOverrides: profile.iconOverrides } : {}),
+        ...(profile.visibility !== undefined ? { visibility: profile.visibility } : {}),
+      }
+
+      const changedFields: (keyof MyDesktopHostConfig)[] = []
+      if (profile.maxColumns !== undefined) changedFields.push('maxColumns')
+      if (profile.autoAlign !== undefined) changedFields.push('autoAlign')
+      if (profile.background !== undefined) changedFields.push('backgroundJson')
+      if (profile.preferences !== undefined) changedFields.push('preferencesJson')
+      if (profile.layout !== undefined || nextAutoAlign) changedFields.push('layoutJson')
+      if (profile.iconOverrides !== undefined) changedFields.push('iconOverridesJson')
+      if (profile.visibility !== undefined) changedFields.push('visibilityJson')
+
+      if (changedFields.length > 0) {
+        commitLocalChange(patch, changedFields)
+      }
+      return result
     },
   }
 

@@ -6,26 +6,38 @@
  * - DSH native `settings.section` (`mode="page"`)
  * - MyDesktop desktop's in-page quick settings drawer (`mode="drawer"`)
  *
- * Includes: iPadOS 18 Icon Style visual selector (Default / Dark / Tinted +
- * hue slider & one-click wallpaper accent sampler), Large Minimalist Icon Mode,
- * 3-tier Grid Density (5×3 / 6×4 / 8×5), Wallpaper Atmosphere Studio, Open on
- * Startup toggle, and the embedded `ShortcutRecorder`.
+ * Includes:
+ * - iPadOS 18 Icon Style visual selector (Default / Dark / Tinted + hue slider)
+ * - Large Minimalist Icon Mode
+ * - 3-Tier Glass Material Preset (Crystal / Balanced / High Contrast)
+ * - On-demand UI Element Switches (Dock, Spotlight, Auto-hide Toolbar)
+ * - 3-Tier Grid Density (5×3 / 6×4 / 8×5)
+ * - Wallpaper Atmosphere Studio
+ * - Hot-toggleable Host Integration Switches (no restart required)
+ * - Unified Desktop Apps & Reset Layout controls
+ * - Desktop Profile JSON Export / Import (strictly sanitized)
+ * - Open on Startup toggle & Global ShortcutRecorder
  */
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_ICON_TINT_HUE,
+  GLASS_STYLE_PRESETS,
   ICON_STYLE_PRESETS,
   MAX_GRID_COLUMNS_OPTIONS,
   MY_DESKTOP_PANEL_ID,
   type BackgroundConfig,
   type DisplacedShortcutRecord,
+  type GlassStylePreset,
+  type HostIntegrationPreferences,
   type IconStylePreset,
   type MaxGridColumns,
   type MyDesktopPreferencesV1,
+  type ProfileImportErrorCode,
+  type ProfileImportResult,
 } from '../../shared/types.ts'
 import { hexToHue, sanitizeIconTintHue } from '../../shared/icon-palette.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
-import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { WallpaperControls } from './WallpaperControls.tsx'
@@ -51,6 +63,10 @@ export interface SettingsSectionProps {
     patch: Partial<BackgroundConfig>,
   ) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
+  readonly onOpenDesktopManager?: () => void
+  readonly onResetLayout?: () => void
+  readonly onExportProfile?: () => string
+  readonly onImportProfile?: (rawJson: string) => ProfileImportResult
   readonly shortcuts: DshShortcutsService | undefined
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
   readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
@@ -70,6 +86,55 @@ function readLiveWallpaperAccent(propAccent: string | null | undefined): string 
   if (!root) return null
   const cssVal = window.getComputedStyle(root).getPropertyValue('--lp-wallpaper-accent').trim()
   return cssVal.length > 0 ? cssVal : null
+}
+
+function glassStyleLabelKeys(preset: GlassStylePreset): {
+  readonly main: MyDesktopLocaleKey
+  readonly sub: MyDesktopLocaleKey
+} {
+  switch (preset) {
+    case 'crystal':
+      return {
+        main: 'settings.glassStyle.crystal',
+        sub: 'settings.glassStyle.crystalSub',
+      }
+    case 'high-contrast':
+      return {
+        main: 'settings.glassStyle.highContrast',
+        sub: 'settings.glassStyle.highContrastSub',
+      }
+    case 'balanced':
+    default:
+      return {
+        main: 'settings.glassStyle.balanced',
+        sub: 'settings.glassStyle.balancedSub',
+      }
+  }
+}
+
+function profileImportErrorKey(code: ProfileImportErrorCode): MyDesktopLocaleKey {
+  switch (code) {
+    case 'empty':
+      return 'settings.backupImportError.empty'
+    case 'invalid_json':
+      return 'settings.backupImportError.invalidJson'
+    case 'not_object':
+      return 'settings.backupImportError.notObject'
+    case 'unsupported_schema':
+      return 'settings.backupImportError.unsupportedSchema'
+    case 'unsupported_version':
+      return 'settings.backupImportError.unsupportedVersion'
+    case 'missing_sections':
+      return 'settings.backupImportError.missingSections'
+  }
+}
+
+function buildExportFilename(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `mydesktop-profile-${y}${m}${d}.json`
 }
 
 function IconStyleMiniPreview({
@@ -106,8 +171,7 @@ function IconStyleMiniPreview({
 }
 
 /**
- * Full MyDesktop settings surface (Icon Style, Icon Size/Labels, Grid Density,
- * Wallpaper Atmosphere Studio, Startup, and Global Shortcut).
+ * Full MyDesktop settings surface.
  */
 export function SettingsSection({
   mode = 'page',
@@ -124,6 +188,10 @@ export function SettingsSection({
   onSetWallpaperPairEnabled,
   onUpdatePairedBackground,
   onWallpaperMissingChange,
+  onOpenDesktopManager,
+  onResetLayout,
+  onExportProfile,
+  onImportProfile,
   shortcuts,
   displacedShortcuts,
   onSaveDisplacedShortcuts,
@@ -139,6 +207,22 @@ export function SettingsSection({
     preferences?.appearance.iconTintHue ?? DEFAULT_ICON_TINT_HUE,
   )
   const isLargeMode = preferences?.appearance.iconSize === 'large'
+  const glassStyle: GlassStylePreset = preferences?.appearance.glassStyle ?? 'balanced'
+  const autoHideToolbar = preferences?.appearance.autoHideToolbar ?? false
+  const showDock = preferences?.dock.showDock ?? true
+  const showSpotlight = preferences?.dock.showSpotlight ?? true
+  const hostIntegration: HostIntegrationPreferences = preferences?.hostIntegration ?? {
+    simplifySidebar: true,
+    autoCollapseSidebar: true,
+    showLeadingHomeButton: true,
+  }
+
+  const [confirmingReset, setConfirmingReset] = useState(false)
+  const [backupNotice, setBackupNotice] = useState<{
+    readonly tone: 'success' | 'error'
+    readonly text: string
+  } | null>(null)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const handleOpenMyDesktop = (): void => {
     getLayout?.()?.selectPanel(MY_DESKTOP_PANEL_ID)
@@ -190,6 +274,107 @@ export function SettingsSection({
     }))
   }
 
+  const handleSetGlassStyle = (nextGlass: GlassStylePreset): void => {
+    if (!onUpdatePreferences) return
+    onUpdatePreferences((cur) => ({
+      ...cur,
+      appearance: {
+        ...cur.appearance,
+        glassStyle: nextGlass,
+      },
+    }))
+  }
+
+  const handleToggleAutoHideToolbar = (): void => {
+    if (!onUpdatePreferences) return
+    onUpdatePreferences((cur) => ({
+      ...cur,
+      appearance: {
+        ...cur.appearance,
+        autoHideToolbar: !cur.appearance.autoHideToolbar,
+      },
+    }))
+  }
+
+  const handleToggleDock = (): void => {
+    if (!onUpdatePreferences) return
+    onUpdatePreferences((cur) => ({
+      ...cur,
+      dock: {
+        ...cur.dock,
+        showDock: !cur.dock.showDock,
+      },
+    }))
+  }
+
+  const handleToggleSpotlight = (): void => {
+    if (!onUpdatePreferences) return
+    onUpdatePreferences((cur) => ({
+      ...cur,
+      dock: {
+        ...cur.dock,
+        showSpotlight: !cur.dock.showSpotlight,
+      },
+    }))
+  }
+
+  const handleToggleHostIntegration = (key: keyof HostIntegrationPreferences): void => {
+    if (!onUpdatePreferences) return
+    onUpdatePreferences((cur) => ({
+      ...cur,
+      hostIntegration: {
+        ...cur.hostIntegration,
+        [key]: !cur.hostIntegration[key],
+      },
+    }))
+  }
+
+  const handleExportProfile = (): void => {
+    if (!onExportProfile) return
+    const json = onExportProfile()
+    if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = buildExportFilename()
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => {
+        URL.revokeObjectURL(url)
+      }, 1000)
+    }
+    const msg = t('settings.backupExportSuccess')
+    setBackupNotice({ tone: 'success', text: msg })
+    onNotify?.(msg, 'success')
+  }
+
+  const handleImportFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !onImportProfile) return
+    void file
+      .text()
+      .then((content) => {
+        const result = onImportProfile(content)
+        if (!result.ok) {
+          const errText = t(profileImportErrorKey(result.error))
+          setBackupNotice({ tone: 'error', text: errText })
+          onNotify?.(errText, 'error')
+          return
+        }
+        const okText = t('settings.backupImportSuccess')
+        setBackupNotice({ tone: 'success', text: okText })
+        onNotify?.(okText, 'success')
+      })
+      .catch(() => {
+        const errText = t('settings.backupImportError.readFailed')
+        setBackupNotice({ tone: 'error', text: errText })
+        onNotify?.(errText, 'error')
+      })
+  }
+
   const densityLabelKey = (colsOption: MaxGridColumns) => {
     if (colsOption === 5) return 'settings.maxColumns.5' as const
     if (colsOption === 8) return 'settings.maxColumns.8' as const
@@ -202,6 +387,7 @@ export function SettingsSection({
     <div
       className={`dsh-lp-settings${isDrawer ? ' is-drawer' : ' is-page'}`}
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
     >
       <header className="dsh-lp-settings-header">
         <div className="dsh-lp-drawer-title-group">
@@ -241,7 +427,7 @@ export function SettingsSection({
       </header>
 
       <div className="dsh-lp-settings-body">
-        {/* iPadOS 18 Icon Visual Styles + Large Minimalist Mode */}
+        {/* 1. iPadOS 18 Icon Visual Styles + Large Minimalist Mode + Glass Material */}
         {onUpdatePreferences && (
           <section className="dsh-lp-settings-group">
             <h3 className="dsh-lp-settings-group-title">{t('settings.iconStyleTitle')}</h3>
@@ -358,11 +544,109 @@ export function SettingsSection({
                   </button>
                 </div>
               </div>
+
+              <div className="dsh-lp-appearance-divider" />
+
+              {/* 3-Tier Glass Material Preset */}
+              <div className="dsh-lp-appearance-subblock">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.glassStyleTitle')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.glassStyleDesc')}</div>
+                </div>
+                <div
+                  className="dsh-lp-segmented"
+                  role="radiogroup"
+                  aria-label={t('settings.glassStyleTitle')}
+                >
+                  {GLASS_STYLE_PRESETS.map((preset) => {
+                    const active = glassStyle === preset
+                    const keys = glassStyleLabelKeys(preset)
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`dsh-lp-segmented-btn dsh-lp-segmented-btn--stacked${active ? ' is-active' : ''}`}
+                        onClick={() => {
+                          handleSetGlassStyle(preset)
+                        }}
+                      >
+                        <span className="dsh-lp-segmented-main">{t(keys.main)}</span>
+                        <span className="dsh-lp-segmented-sub">{t(keys.sub)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           </section>
         )}
 
-        {/* Desktop layout grid density (5×3 / 6×4 / 8×5) */}
+        {/* 2. On-demand UI Element Switches */}
+        {onUpdatePreferences && (
+          <section className="dsh-lp-settings-group">
+            <h3 className="dsh-lp-settings-group-title">{t('settings.elementsTitle')}</h3>
+            <div className="dsh-lp-settings-card dsh-lp-toggle-stack">
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.showDock')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.showDockDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showDock}
+                  aria-label={t('settings.showDock')}
+                  className={`dsh-lp-switch${showDock ? ' is-on' : ''}`}
+                  onClick={handleToggleDock}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+
+              <div className="dsh-lp-toggle-stack-divider" />
+
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.showSpotlight')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.showSpotlightDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showSpotlight}
+                  aria-label={t('settings.showSpotlight')}
+                  className={`dsh-lp-switch${showSpotlight ? ' is-on' : ''}`}
+                  onClick={handleToggleSpotlight}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+
+              <div className="dsh-lp-toggle-stack-divider" />
+
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.autoHideToolbar')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.autoHideToolbarDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoHideToolbar}
+                  aria-label={t('settings.autoHideToolbar')}
+                  className={`dsh-lp-switch${autoHideToolbar ? ' is-on' : ''}`}
+                  onClick={handleToggleAutoHideToolbar}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 3. Desktop layout grid density (5×3 / 6×4 / 8×5) */}
         <section className="dsh-lp-settings-group">
           <h3 className="dsh-lp-settings-group-title">{t('settings.layoutTitle')}</h3>
           <div className="dsh-lp-settings-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -396,7 +680,7 @@ export function SettingsSection({
           </div>
         </section>
 
-        {/* Background presets & local wallpaper */}
+        {/* 4. Background presets & local wallpaper */}
         <section className="dsh-lp-settings-group">
           <h3 className="dsh-lp-settings-group-title">{t('settings.backgroundTitle')}</h3>
           <div className="dsh-lp-settings-card">
@@ -414,7 +698,189 @@ export function SettingsSection({
           </div>
         </section>
 
-        {/* Startup behavior */}
+        {/* 5. Hot-toggleable Host Integration Enhancements */}
+        {onUpdatePreferences && (
+          <section className="dsh-lp-settings-group">
+            <h3 className="dsh-lp-settings-group-title">{t('settings.hostTitle')}</h3>
+            <div className="dsh-lp-settings-card dsh-lp-toggle-stack">
+              <div className="dsh-lp-toggle-desc">{t('settings.hostDesc')}</div>
+
+              <div className="dsh-lp-toggle-stack-divider" />
+
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.host.simplifySidebar')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.host.simplifySidebarDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hostIntegration.simplifySidebar}
+                  aria-label={t('settings.host.simplifySidebar')}
+                  className={`dsh-lp-switch${hostIntegration.simplifySidebar ? ' is-on' : ''}`}
+                  onClick={() => {
+                    handleToggleHostIntegration('simplifySidebar')
+                  }}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+
+              <div className="dsh-lp-toggle-stack-divider" />
+
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.host.autoCollapseSidebar')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.host.autoCollapseSidebarDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hostIntegration.autoCollapseSidebar}
+                  aria-label={t('settings.host.autoCollapseSidebar')}
+                  className={`dsh-lp-switch${hostIntegration.autoCollapseSidebar ? ' is-on' : ''}`}
+                  onClick={() => {
+                    handleToggleHostIntegration('autoCollapseSidebar')
+                  }}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+
+              <div className="dsh-lp-toggle-stack-divider" />
+
+              <div className="dsh-lp-toggle-row">
+                <div className="dsh-lp-toggle-copy">
+                  <div className="dsh-lp-toggle-title">{t('settings.host.showLeadingHomeButton')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('settings.host.showLeadingHomeButtonDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hostIntegration.showLeadingHomeButton}
+                  aria-label={t('settings.host.showLeadingHomeButton')}
+                  className={`dsh-lp-switch${hostIntegration.showLeadingHomeButton ? ' is-on' : ''}`}
+                  onClick={() => {
+                    handleToggleHostIntegration('showLeadingHomeButton')
+                  }}
+                >
+                  <span className="dsh-lp-switch-thumb" />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 6. Unified Desktop Apps & Reset Layout */}
+        {(onOpenDesktopManager || onResetLayout) && (
+          <section className="dsh-lp-settings-group">
+            <h3 className="dsh-lp-settings-group-title">{t('settings.manageTitle')}</h3>
+            <div className="dsh-lp-settings-card dsh-lp-toggle-stack">
+              <div className="dsh-lp-toggle-desc">{t('settings.manageDesc')}</div>
+              <div className="dsh-lp-settings-actions-row">
+                {onOpenDesktopManager && (
+                  <button
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                    onClick={onOpenDesktopManager}
+                  >
+                    {t('settings.manageAppsButton')}
+                  </button>
+                )}
+                {onResetLayout && !confirmingReset && (
+                  <button
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
+                    onClick={() => {
+                      setConfirmingReset(true)
+                    }}
+                  >
+                    {t('settings.resetLayoutButton')}
+                  </button>
+                )}
+              </div>
+              {onResetLayout && confirmingReset && (
+                <div className="dsh-lp-settings-reset-confirm" role="alert">
+                  <div className="dsh-lp-toggle-title">{t('manager.resetConfirmTitle')}</div>
+                  <div className="dsh-lp-toggle-desc">{t('manager.resetConfirmBody')}</div>
+                  <div className="dsh-lp-settings-reset-confirm-actions">
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                      onClick={() => {
+                        setConfirmingReset(false)
+                      }}
+                    >
+                      {t('manager.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--danger-solid"
+                      onClick={() => {
+                        setConfirmingReset(false)
+                        onResetLayout()
+                      }}
+                    >
+                      {t('manager.resetConfirmAction')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 7. Profile Backup & Sharing (Export / Import JSON) */}
+        {(onExportProfile || onImportProfile) && (
+          <section className="dsh-lp-settings-group">
+            <h3 className="dsh-lp-settings-group-title">{t('settings.backupTitle')}</h3>
+            <div className="dsh-lp-settings-card dsh-lp-toggle-stack">
+              <div className="dsh-lp-toggle-desc">{t('settings.backupDesc')}</div>
+              <div className="dsh-lp-settings-actions-row">
+                {onExportProfile && (
+                  <button
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                    onClick={handleExportProfile}
+                  >
+                    {t('settings.backupExport')}
+                  </button>
+                )}
+                {onImportProfile && (
+                  <>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+                      onClick={() => {
+                        importInputRef.current?.click()
+                      }}
+                    >
+                      {t('settings.backupImport')}
+                    </button>
+                    <input
+                      ref={importInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      className="dsh-lp-sr-only"
+                      aria-label={t('settings.backupImport')}
+                      onChange={handleImportFileChange}
+                    />
+                  </>
+                )}
+              </div>
+              {backupNotice && (
+                <div
+                  className={`dsh-lp-inline-notice ${backupNotice.tone === 'error' ? 'is-error' : 'is-success'}`}
+                  role={backupNotice.tone === 'error' ? 'alert' : 'status'}
+                >
+                  {backupNotice.text}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 8. Startup behavior */}
         <section className="dsh-lp-settings-group">
           <h3 className="dsh-lp-settings-group-title">{t('settings.startupTitle')}</h3>
           <div className="dsh-lp-settings-card dsh-lp-toggle-row">
@@ -437,7 +903,7 @@ export function SettingsSection({
           </div>
         </section>
 
-        {/* Global keyboard shortcut */}
+        {/* 9. Global keyboard shortcut */}
         <section className="dsh-lp-settings-group">
           <h3 className="dsh-lp-settings-group-title">{t('shortcut.sectionTitle')}</h3>
           <div className="dsh-lp-settings-card">
@@ -472,6 +938,7 @@ export function SettingsDrawer({
   ...rest
 }: SettingsDrawerProps): React.ReactElement | null {
   const drawerRef = useRef<HTMLElement | null>(null)
+  const glassStyle: GlassStylePreset = rest.preferences?.appearance.glassStyle ?? 'balanced'
   useFocusTrap(open, drawerRef)
   useEffect(() => {
     if (!open) return undefined
@@ -498,6 +965,7 @@ export function SettingsDrawer({
       className="dsh-lp-drawer-backdrop"
       role="presentation"
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
       onClick={onClose}
     >
       <aside

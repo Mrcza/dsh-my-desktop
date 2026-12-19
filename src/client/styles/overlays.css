@@ -56,8 +56,8 @@
   background: var(--lp-glass-bg-strong);
   border-left: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-shadow-float);
-  backdrop-filter: blur(32px) saturate(185%);
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   color: var(--lp-ink-primary);
   animation: dsh-lp-drawer-in 260ms var(--lp-ease-spring);
 }
@@ -115,8 +115,8 @@
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
-  backdrop-filter: blur(32px) saturate(185%);
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   color: var(--lp-ink-primary);
   overflow: hidden;
   animation: dsh-lp-modal-in 240ms var(--lp-ease-spring);
@@ -217,8 +217,8 @@
   box-shadow:
     var(--lp-glass-specular),
     0 24px 60px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(34px) saturate(195%);
-  -webkit-backdrop-filter: blur(34px) saturate(195%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   color: var(--lp-ink-primary);
   transition: transform 220ms var(--lp-ease-spring), border-color 180ms ease;
 }
@@ -353,8 +353,8 @@
   background: var(--lp-glass-bg-strong);
   border: 1px solid var(--lp-glass-border-strong);
   box-shadow: var(--lp-glass-specular), var(--lp-shadow-lg);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
   -webkit-app-region: no-drag;
   animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);
   transform-origin: top left;
@@ -617,15 +617,19 @@
   font-size: 10.5px;
 }
 
+.dsh-lp-widget-gallery {
+  width: min(468px, 94vw);
+}
+
 .dsh-lp-gallery-cards {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .dsh-lp-gallery-card {
   padding: 14px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--lp-glass-bg-subtle);
   border: 1px solid var(--lp-glass-border);
   display: flex;
@@ -658,6 +662,112 @@
   font-size: 12px;
   line-height: 17px;
   color: var(--lp-ink-muted);
+}
+
+/* Live Proportional Visual Preview Stage */
+.dsh-lp-gallery-preview-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 128px;
+  padding: 14px 12px;
+  box-sizing: border-box;
+  border-radius: 15px;
+  border: 1px solid var(--lp-glass-border);
+  background:
+    radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.14), transparent 56%),
+    radial-gradient(circle at 84% 82%, rgba(20, 184, 166, 0.12), transparent 56%),
+    rgba(15, 23, 42, 0.045);
+  overflow: hidden;
+}
+
+.dsh-lp-gallery-preview-stage[data-color-scheme='dark'] {
+  background:
+    radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.22), transparent 58%),
+    radial-gradient(circle at 84% 82%, rgba(45, 212, 191, 0.16), transparent 58%),
+    rgba(6, 10, 18, 0.44);
+}
+
+.dsh-lp-gallery-preview-viewport {
+  position: relative;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    width 240ms var(--lp-ease-spring),
+    height 240ms var(--lp-ease-spring);
+}
+
+.dsh-lp-gallery-preview-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  transition: transform 240ms var(--lp-ease-spring);
+}
+
+.dsh-lp-gallery-preview-card {
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16), var(--lp-glass-specular);
+}
+
+.dsh-lp-gallery-preview-stage[data-color-scheme='dark'] .dsh-lp-gallery-preview-card {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.44), var(--lp-glass-specular);
+}
+
+.dsh-lp-gallery-preview-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--lp-ink-muted);
+}
+
+.dsh-lp-gallery-style-row {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--lp-glass-bg-subtle);
+  border: 1px solid var(--lp-glass-border);
+  gap: 3px;
+}
+
+.dsh-lp-gallery-style-pill {
+  padding: 4px 11px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lp-ink-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.dsh-lp-gallery-style-pill:hover {
+  color: var(--lp-ink-primary);
+}
+
+.dsh-lp-gallery-style-pill.is-selected {
+  background: var(--lp-glass-bg-strong);
+  color: var(--lp-ink-primary);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+}
+
+.dsh-lp-gallery-style-pill:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
 }
 
 .dsh-lp-gallery-sizes {
@@ -2196,5 +2306,66 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
 .dsh-lp-symbol-btn:focus-visible {
   outline: 2px solid var(--lp-accent);
   outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Phase 3C — Glass Material Selector, Toggle Stacks, Unified Actions & Backup
+   ========================================================================== */
+
+.dsh-lp-toggle-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dsh-lp-toggle-stack-divider {
+  height: 1px;
+  background: var(--lp-glass-border);
+}
+
+.dsh-lp-segmented-btn--stacked {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px;
+}
+
+.dsh-lp-segmented-main {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dsh-lp-segmented-sub {
+  font-size: 10.5px;
+  font-weight: 450;
+  line-height: 1.2;
+  color: var(--lp-ink-muted);
+}
+
+.dsh-lp-segmented-btn.is-active .dsh-lp-segmented-sub {
+  color: var(--lp-ink-secondary);
+}
+
+.dsh-lp-settings-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dsh-lp-settings-reset-confirm {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--lp-danger-soft);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dsh-lp-settings-reset-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 

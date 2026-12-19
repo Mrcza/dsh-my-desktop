@@ -2,11 +2,17 @@
  * Built-in boutique Recent Sessions widget (`my-desktop:recent-sessions`).
  *
  * Reads DSH's `useSessions` and `useWorkspaces` hooks, filters out archived,
- * blank, and subagent rows, shows 2–6 recent conversations adaptively across
- * `2x1`, `2x2`, `3x2`, and `4x2`, and jumps straight into the selected chat.
+ * blank, and subagent rows, localizes `default-workspace` via
+ * `resolveWorkspaceDisplayTitle`, refreshes relative timestamps on a 60-second
+ * visibility-aware timer, and jumps straight into the selected chat.
  */
-import React, { useMemo } from 'react'
-import type { MyDesktopWidgetMeta, MyDesktopWidgetOwnerProps } from '../../shared/types.ts'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  MY_DESKTOP_PANEL_ID,
+  type MyDesktopWidgetMeta,
+  type MyDesktopWidgetOwnerProps,
+} from '../../shared/types.ts'
+import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
 import type {
   DshGlobalStandardProps,
   DshLayoutService,
@@ -18,8 +24,11 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
+import { formatRelativeSessionTime } from './widget-helpers.ts'
 
 export const RECENT_SESSIONS_WIDGET_ID = 'my-desktop:recent-sessions' as const
+
+const RELATIVE_TIME_REFRESH_MS = 60_000
 
 export interface BuiltinRecentSessionsWidgetProps
   extends MyDesktopWidgetOwnerProps,
@@ -47,6 +56,7 @@ const EMPTY_WORKSPACES: DshWorkspaceSnapshot = {
   state: 'idle',
   phase: 'pending',
 }
+const FALLBACK_PANEL_INFO = { activePanelId: MY_DESKTOP_PANEL_ID } as const
 
 function basenameOfPath(path: string | undefined): string | undefined {
   if (!path) return undefined
@@ -55,18 +65,6 @@ function basenameOfPath(path: string | undefined): string | undefined {
   const parts = trimmed.split(/[/\\]/u)
   const last = parts[parts.length - 1]
   return last && last.length > 0 ? last : trimmed
-}
-
-function formatRelativeTime(updatedAt: number, t: MyDesktopTranslateFn): string {
-  if (!Number.isFinite(updatedAt) || updatedAt <= 0) return ''
-  const diffSec = Math.max(0, Math.floor((Date.now() - updatedAt) / 1000))
-  if (diffSec < 60) return t('widget.recent.justNow')
-  const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return t('widget.recent.minutesAgo', { n: diffMin })
-  const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return t('widget.recent.hoursAgo', { n: diffHr })
-  const diffDay = Math.floor(diffHr / 24)
-  return t('widget.recent.daysAgo', { n: diffDay })
 }
 
 function maxItemsForSpan(cols: number, rows: number): number {
@@ -98,6 +96,12 @@ function useFallbackWorkspaces<T>(selector: (state: DshWorkspaceSnapshot) => T):
   return selector(EMPTY_WORKSPACES)
 }
 
+function useFallbackPanelInfo<T>(
+  selector: (info: { readonly activePanelId: string | null }) => T,
+): T {
+  return selector(FALLBACK_PANEL_INFO)
+}
+
 /**
  * Adaptive Recent Sessions launcher widget backed by DSH's live Session & Workspace stores.
  */
@@ -107,17 +111,63 @@ export function RecentSessionsWidget({
   colorScheme,
   useSessions,
   useWorkspaces,
+  usePanelInfo,
   t: slotT,
   localeService,
   getUiWorkspace,
   getLayout,
   onStartNewChat,
 }: BuiltinRecentSessionsWidgetProps): React.ReactElement {
-  const { t } = useMyDesktopLocale(localeService, slotT)
+  const { t, localeId } = useMyDesktopLocale(localeService, slotT)
   const useSessionsHook = useSessions ?? useFallbackSessions
   const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces
+  const usePanelInfoHook = usePanelInfo ?? useFallbackPanelInfo
   const sessionsState = useSessionsHook((s) => s)
   const workspacesState = useWorkspacesHook((s) => s)
+  const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === MY_DESKTOP_PANEL_ID)
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const [docVisible, setDocVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden,
+  )
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onVisibility = (): void => {
+      const visible = !document.hidden
+      setDocVisible(visible)
+      if (visible) {
+        setNowMs(Date.now())
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  const timerActive = isDesktopActive && docVisible
+
+  useEffect(() => {
+    if (!timerActive) return undefined
+    setNowMs(Date.now())
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, RELATIVE_TIME_REFRESH_MS)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [timerActive])
+
+  const localizedDefaultWorkspaceName = useMemo((): string | undefined => {
+    if (!slotT) return undefined
+    try {
+      const value = slotT('workspace.defaultName')
+      return value && value !== 'workspace.defaultName' ? value : undefined
+    } catch (_err: unknown) {
+      return undefined
+    }
+  }, [slotT, localeId])
 
   const limit = maxItemsForSpan(cols, rows)
   const isCompact = rows <= 1
@@ -127,7 +177,13 @@ export function RecentSessionsWidget({
     const archivedSet = new Set(workspacesState.archivedSessionIds)
     const workspaceBySessionId = new Map<string, string>()
     for (const ws of workspacesState.items) {
-      const label = ws.title || basenameOfPath(ws.path) || ws.path
+      const fallbackName = basenameOfPath(ws.path) ?? ws.path
+      const label = resolveWorkspaceDisplayTitle(
+        ws.title,
+        fallbackName,
+        localeId,
+        localizedDefaultWorkspaceName,
+      )
       for (const sid of ws.sessionIds) {
         workspaceBySessionId.set(sid, label)
       }
@@ -145,14 +201,20 @@ export function RecentSessionsWidget({
 
     candidates.sort((a, b) => b.updatedAt - a.updatedAt)
 
-    return candidates.slice(0, limit).map((summary) => ({
-      id: summary.id,
-      title: summary.title?.trim() || summary.displayTitle?.trim() || t('widget.recent.untitled'),
-      workspaceLabel: workspaceBySessionId.get(summary.id) ?? basenameOfPath(summary.cwd),
-      updatedAt: summary.updatedAt,
-      running: summary.running,
-    }))
-  }, [sessionsState, workspacesState, limit, t])
+    return candidates.slice(0, limit).map((summary) => {
+      const cwdBase = basenameOfPath(summary.cwd)
+      const fallbackWorkspaceLabel = cwdBase
+        ? resolveWorkspaceDisplayTitle(undefined, cwdBase, localeId, localizedDefaultWorkspaceName)
+        : undefined
+      return {
+        id: summary.id,
+        title: summary.title?.trim() || summary.displayTitle?.trim() || t('widget.recent.untitled'),
+        workspaceLabel: workspaceBySessionId.get(summary.id) ?? fallbackWorkspaceLabel,
+        updatedAt: summary.updatedAt,
+        running: summary.running,
+      }
+    })
+  }, [sessionsState, workspacesState, limit, t, localeId, localizedDefaultWorkspaceName])
 
   const handleOpenSession = (sessionId: string): void => {
     const uiWorkspace = getUiWorkspace?.()
@@ -238,7 +300,7 @@ export function RecentSessionsWidget({
       ) : (
         <div className={`dsh-lp-recent-list${isTwoColumn ? ' is-two-col' : ''}`} role="list">
           {recentRows.map((row) => {
-            const rel = formatRelativeTime(row.updatedAt, t)
+            const rel = formatRelativeSessionTime(row.updatedAt, nowMs, t)
             return (
               <button
                 key={row.id}

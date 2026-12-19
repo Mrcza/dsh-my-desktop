@@ -16,6 +16,7 @@ import {
   LABEL_STYLE_PRESETS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
+  MY_DESKTOP_PROFILE_SCHEMA,
   SPOTLIGHT_STYLE_PRESETS,
 } from './types.ts'
 import type {
@@ -27,6 +28,7 @@ import type {
   DisplacedShortcutRecord,
   FolderDesktopItem,
   GlassStylePreset,
+  HostIntegrationPreferences,
   IconOverride,
   IconOverridesMap,
   IconSizePreset,
@@ -36,11 +38,15 @@ import type {
   MyDesktopConfigSnapshot,
   MyDesktopHostConfig,
   MyDesktopPreferencesV1,
+  MyDesktopProfileExportV1,
   MyDesktopWarmCacheV1,
   NormalizedBinding,
   PhysicalModifier,
+  ProfileImportResult,
+  SanitizedProfileImportPayload,
   SpotlightStylePreset,
   VisibilityConfig,
+  WidgetConfigMap,
   WidgetDesktopItem,
 } from './types.ts'
 import { sanitizeIconTintHue } from './icon-palette.ts'
@@ -70,6 +76,13 @@ const LABEL_STYLE_SET: ReadonlySet<string> = new Set(LABEL_STYLE_PRESETS)
 const GLASS_STYLE_SET: ReadonlySet<string> = new Set(GLASS_STYLE_PRESETS)
 const SPOTLIGHT_STYLE_SET: ReadonlySet<string> = new Set(SPOTLIGHT_STYLE_PRESETS)
 
+/** Default host DOM enhancement flags (all enabled by default, hot-toggleable). */
+export const DEFAULT_HOST_INTEGRATION: HostIntegrationPreferences = {
+  simplifySidebar: true,
+  autoCollapseSidebar: true,
+  showLeadingHomeButton: true,
+}
+
 /** Default unified version-1 preferences (`preferencesJson`). */
 export const DEFAULT_PREFERENCES_V1: MyDesktopPreferencesV1 = {
   version: 1,
@@ -83,13 +96,17 @@ export const DEFAULT_PREFERENCES_V1: MyDesktopPreferencesV1 = {
     iconTintHue: DEFAULT_ICON_TINT_HUE,
     iconSize: 'standard',
     labelStyle: 'auto',
-    glassStyle: 'frosted',
+    glassStyle: 'balanced',
+    autoHideToolbar: false,
     reduceMotion: false,
   },
   dock: {
+    showDock: true,
+    showSpotlight: true,
     spotlightStyle: 'pill',
     showPageDots: true,
   },
+  hostIntegration: { ...DEFAULT_HOST_INTEGRATION },
 }
 
 /** Create a fresh deep copy of `DEFAULT_PREFERENCES_V1`. */
@@ -103,6 +120,7 @@ export function createDefaultPreferences(): MyDesktopPreferencesV1 {
     },
     appearance: { ...DEFAULT_PREFERENCES_V1.appearance },
     dock: { ...DEFAULT_PREFERENCES_V1.dock },
+    hostIntegration: { ...DEFAULT_HOST_INTEGRATION },
   }
 }
 
@@ -169,6 +187,31 @@ function dedupeNonEmptyStrings(value: unknown): string[] {
   return result
 }
 
+export function sanitizeWidgetConfig(value: unknown): WidgetConfigMap | undefined {
+  if (!isPlainRecord(value)) return undefined
+  const result: Record<string, string | number | boolean> = {}
+  let count = 0
+  for (const [rawKey, rawVal] of Object.entries(value)) {
+    if (count >= 16) break
+    const key = rawKey.trim()
+    if (key.length === 0 || key.length > 48) continue
+    if (typeof rawVal === 'string') {
+      const trimmed = rawVal.trim().slice(0, 64)
+      if (trimmed.length > 0) {
+        result[key] = trimmed
+        count += 1
+      }
+    } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+      result[key] = rawVal
+      count += 1
+    } else if (typeof rawVal === 'boolean') {
+      result[key] = rawVal
+      count += 1
+    }
+  }
+  return count > 0 ? result : undefined
+}
+
 function sanitizeDesktopItem(
   raw: unknown,
   seenItemIds: Set<string>,
@@ -226,6 +269,7 @@ function sanitizeDesktopItem(
     if (widgetId.length === 0) return null
     const size = normalizeWidgetSize(raw.size)
     const span = getItemSpan({ kind: 'widget', size }, MAX_GRID_COLS, MAX_GRID_ROWS)
+    const config = sanitizeWidgetConfig(raw.config)
     seenItemIds.add(itemId)
     const widget: WidgetDesktopItem = {
       kind: 'widget',
@@ -234,6 +278,7 @@ function sanitizeDesktopItem(
       size,
       col: sanitizeGridCoord(raw.col, Math.max(0, fallbackCols - span.cols), MAX_GRID_COLS - span.cols),
       row: sanitizeGridCoord(raw.row, Math.max(0, fallbackRows - span.rows), MAX_GRID_ROWS - span.rows),
+      ...(config !== undefined ? { config } : {}),
     }
     return widget
   }
@@ -407,6 +452,17 @@ function sanitizeDisplacedShortcutsValue(value: unknown): DisplacedShortcutRecor
  * by falling back to defaults while preserving backward compatibility for
  * missing or partial sub-objects.
  */
+function sanitizeGlassStyle(value: unknown): GlassStylePreset {
+  if (typeof value === 'string') {
+    if (GLASS_STYLE_SET.has(value)) return value as GlassStylePreset
+    // Seamless migration from Phase 3A placeholder tokens
+    if (value === 'clear') return 'crystal'
+    if (value === 'frosted') return 'balanced'
+    if (value === 'tinted') return 'high-contrast'
+  }
+  return DEFAULT_PREFERENCES_V1.appearance.glassStyle
+}
+
 export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
   if (!isPlainRecord(value)) {
     return createDefaultPreferences()
@@ -418,6 +474,7 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
   const rawPair = isPlainRecord(value.wallpaperPair) ? value.wallpaperPair : {}
   const rawAppearance = isPlainRecord(value.appearance) ? value.appearance : {}
   const rawDock = isPlainRecord(value.dock) ? value.dock : {}
+  const rawHost = isPlainRecord(value.hostIntegration) ? value.hostIntegration : {}
 
   const iconStyle: IconStylePreset =
     typeof rawAppearance.iconStyle === 'string' && ICON_STYLE_SET.has(rawAppearance.iconStyle)
@@ -432,15 +489,24 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
     typeof rawAppearance.labelStyle === 'string' && LABEL_STYLE_SET.has(rawAppearance.labelStyle)
       ? (rawAppearance.labelStyle as LabelStylePreset)
       : DEFAULT_PREFERENCES_V1.appearance.labelStyle
-  const glassStyle: GlassStylePreset =
-    typeof rawAppearance.glassStyle === 'string' && GLASS_STYLE_SET.has(rawAppearance.glassStyle)
-      ? (rawAppearance.glassStyle as GlassStylePreset)
-      : DEFAULT_PREFERENCES_V1.appearance.glassStyle
+  const glassStyle = sanitizeGlassStyle(rawAppearance.glassStyle)
+  const autoHideToolbar =
+    typeof rawAppearance.autoHideToolbar === 'boolean'
+      ? rawAppearance.autoHideToolbar
+      : DEFAULT_PREFERENCES_V1.appearance.autoHideToolbar
   const reduceMotion =
     typeof rawAppearance.reduceMotion === 'boolean'
       ? rawAppearance.reduceMotion
       : DEFAULT_PREFERENCES_V1.appearance.reduceMotion
 
+  const showDock =
+    typeof rawDock.showDock === 'boolean'
+      ? rawDock.showDock
+      : DEFAULT_PREFERENCES_V1.dock.showDock
+  const showSpotlight =
+    typeof rawDock.showSpotlight === 'boolean'
+      ? rawDock.showSpotlight
+      : DEFAULT_PREFERENCES_V1.dock.showSpotlight
   const spotlightStyle: SpotlightStylePreset =
     typeof rawDock.spotlightStyle === 'string' && SPOTLIGHT_STYLE_SET.has(rawDock.spotlightStyle)
       ? (rawDock.spotlightStyle as SpotlightStylePreset)
@@ -449,6 +515,21 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
     typeof rawDock.showPageDots === 'boolean'
       ? rawDock.showPageDots
       : DEFAULT_PREFERENCES_V1.dock.showPageDots
+
+  const hostIntegration: HostIntegrationPreferences = {
+    simplifySidebar:
+      typeof rawHost.simplifySidebar === 'boolean'
+        ? rawHost.simplifySidebar
+        : DEFAULT_HOST_INTEGRATION.simplifySidebar,
+    autoCollapseSidebar:
+      typeof rawHost.autoCollapseSidebar === 'boolean'
+        ? rawHost.autoCollapseSidebar
+        : DEFAULT_HOST_INTEGRATION.autoCollapseSidebar,
+    showLeadingHomeButton:
+      typeof rawHost.showLeadingHomeButton === 'boolean'
+        ? rawHost.showLeadingHomeButton
+        : DEFAULT_HOST_INTEGRATION.showLeadingHomeButton,
+  }
 
   return {
     version: 1,
@@ -463,12 +544,16 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
       iconSize,
       labelStyle,
       glassStyle,
+      autoHideToolbar,
       reduceMotion,
     },
     dock: {
+      showDock,
+      showSpotlight,
       spotlightStyle,
       showPageDots,
     },
+    hostIntegration,
   }
 }
 
@@ -747,4 +832,104 @@ export function serializeWarmCache(
     },
   }
   return JSON.stringify(payload)
+}
+
+/**
+ * Serialize a shareable desktop beautification profile (preferences, background,
+ * layout, grid density, auto-align, icon overrides, and visibility) to formatted JSON.
+ */
+export function serializeProfileExport(
+  snapshot: MyDesktopConfigSnapshot,
+  exportedAt: string = new Date().toISOString(),
+): string {
+  const maxColumns = sanitizeMaxColumns(snapshot.maxColumns)
+  const payload: MyDesktopProfileExportV1 = {
+    schema: MY_DESKTOP_PROFILE_SCHEMA,
+    version: 1,
+    exportedAt,
+    maxColumns,
+    autoAlign: Boolean(snapshot.autoAlign),
+    background: sanitizeBackgroundConfig(snapshot.background),
+    preferences: sanitizePreferences(snapshot.preferences),
+    layout: sanitizeLayoutValue(snapshot.layout, maxColumns),
+    iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
+    visibility: sanitizeVisibilityValue(snapshot.visibility),
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+/**
+ * Strictly validate and sanitize an imported desktop profile JSON string.
+ * Rejects empty, malformed, wrong-schema, wrong-version, or sectionless files
+ * without throwing, and runs every accepted section through the canonical sanitizers.
+ */
+export function parseProfileImport(raw: unknown): ProfileImportResult {
+  if (typeof raw !== 'string' || raw.trim().length === 0) {
+    return { ok: false, error: 'empty' }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (_error) {
+    return { ok: false, error: 'invalid_json' }
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return { ok: false, error: 'not_object' }
+  }
+
+  if (parsed.schema !== undefined && parsed.schema !== MY_DESKTOP_PROFILE_SCHEMA) {
+    return { ok: false, error: 'unsupported_schema' }
+  }
+
+  if (parsed.version !== undefined && parsed.version !== 1) {
+    return { ok: false, error: 'unsupported_version' }
+  }
+
+  const hasMaxColumns = parsed.maxColumns === 5 || parsed.maxColumns === 6 || parsed.maxColumns === 8
+  const maxColumns = hasMaxColumns ? sanitizeMaxColumns(parsed.maxColumns) : undefined
+  const autoAlign = typeof parsed.autoAlign === 'boolean' ? parsed.autoAlign : undefined
+  const background = isPlainRecord(parsed.background)
+    ? sanitizeBackgroundConfig(parsed.background)
+    : undefined
+  const preferences = isPlainRecord(parsed.preferences)
+    ? sanitizePreferences(parsed.preferences)
+    : undefined
+  const layout =
+    isPlainRecord(parsed.layout) &&
+    parsed.layout.version === 1 &&
+    Array.isArray(parsed.layout.pages)
+      ? sanitizeLayoutValue(parsed.layout, maxColumns ?? CANONICAL_GRID_COLS)
+      : undefined
+  const iconOverrides = isPlainRecord(parsed.iconOverrides)
+    ? sanitizeIconOverridesValue(parsed.iconOverrides)
+    : undefined
+  const visibility = isPlainRecord(parsed.visibility)
+    ? sanitizeVisibilityValue(parsed.visibility)
+    : undefined
+
+  if (
+    maxColumns === undefined &&
+    autoAlign === undefined &&
+    background === undefined &&
+    preferences === undefined &&
+    layout === undefined &&
+    iconOverrides === undefined &&
+    visibility === undefined
+  ) {
+    return { ok: false, error: 'missing_sections' }
+  }
+
+  const profile: SanitizedProfileImportPayload = {
+    ...(maxColumns !== undefined ? { maxColumns } : {}),
+    ...(autoAlign !== undefined ? { autoAlign } : {}),
+    ...(background !== undefined ? { background } : {}),
+    ...(preferences !== undefined ? { preferences } : {}),
+    ...(layout !== undefined ? { layout } : {}),
+    ...(iconOverrides !== undefined ? { iconOverrides } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
+  }
+
+  return { ok: true, profile }
 }

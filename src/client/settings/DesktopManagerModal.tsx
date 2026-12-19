@@ -16,6 +16,7 @@ import { isAppVisible } from '../../shared/plugin-merge.ts'
 import type {
   AppCategory,
   DiscoveredApp,
+  GlassStylePreset,
   PluginSourceKind,
   VisibilityConfig,
 } from '../../shared/types.ts'
@@ -32,6 +33,7 @@ export interface DesktopManagerModalProps {
   readonly onSetAutoAlign: (enabled: boolean) => void
   readonly onResetLayout: () => void
   readonly colorScheme?: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly t: MyDesktopTranslateFn
 }
 
@@ -99,6 +101,7 @@ export function DesktopManagerModal({
   onSetAutoAlign,
   onResetLayout,
   colorScheme = 'dark',
+  glassStyle = 'balanced',
   t,
 }: DesktopManagerModalProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<ManagerTab>('system')
@@ -190,6 +193,7 @@ export function DesktopManagerModal({
       className="dsh-lp-modal-backdrop"
       role="presentation"
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
       onClick={onClose}
     >
       {disabledNotice !== null && (

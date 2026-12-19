@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom'
 import type {
   DiscoveredApp,
   FolderDesktopItem,
+  GlassStylePreset,
   IconOverridesMap,
   IconStylePreset,
 } from '../../shared/types.ts'
@@ -55,6 +56,7 @@ export interface FolderModalProps {
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly iconStyle?: IconStylePreset
   readonly iconTintHue?: number
   readonly t: MyDesktopTranslateFn
@@ -106,6 +108,7 @@ export function FolderModal({
   appsById,
   overrides,
   colorScheme,
+  glassStyle = 'balanced',
   iconStyle = 'default',
   iconTintHue = 216,
   t,
@@ -633,6 +636,7 @@ export function FolderModal({
     <div
       className="dsh-lp-modal-backdrop is-folder"
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
       data-icon-style={iconStyle}
       data-closing={closing ? 'true' : undefined}
       style={portalStyle}

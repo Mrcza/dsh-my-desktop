@@ -365,13 +365,13 @@ test('passes shortcuts.platform to formatShortcutKeys and hides [data-active="tr
   assert.equal(button.getAttribute('hidden'), '')
   assert.match(
     LEADING_HOME_BUTTON_CSS,
-    /\[data-my-desktop-leading-home="true"\]\[data-active="true"\],[\s\S]*?display:\s*none;/u,
+    /\[data-my-desktop-leading-home="true"\]\[data-active="true"\],[\s\S]*?display:\s*none !important;/u,
   )
 
   dispose()
 })
 
-test('scopes --dsh-frame-leading-clearance bump to non-active panels and wraps entire [data-shell-leading] in wallpaper glass capsule', () => {
+test('scopes --dsh-frame-leading-clearance bump to non-active panels and unifies [data-shell-leading] with .dsh-lp-toolbar in tokens.css + desktop.css', () => {
   // Every clearance rule must exclude [data-active="true"] so MyDesktop never reserves phantom width.
   const clearanceRules = LEADING_HOME_BUTTON_CSS.match(/--dsh-frame-leading-clearance:\s*\d+px;/gu) ?? []
   assert.equal(clearanceRules.length, 4)
@@ -384,23 +384,58 @@ test('scopes --dsh-frame-leading-clearance bump to non-active panels and wraps e
   )
   assert.equal(scopedHas?.length, 6)
 
-  // Light & dark wallpaper modes wrap [data-shell-leading] (and inner button group) to mirror .dsh-lp-toolbar.
+  // Wallpaper glass capsule CSS must NOT be duplicated inside leading-home-button.ts
+  // (decoupled from showLeadingHomeButton toggle; single source of truth in tokens.css + desktop.css).
+  assert.doesNotMatch(LEADING_HOME_BUTTON_CSS, /\.dsh-lp-on-wallpaper/u)
+
+  const tokensCss = readFileSync(new URL('../src/client/styles/tokens.css', import.meta.url), 'utf8')
+  const desktopCss = readFileSync(new URL('../src/client/styles/desktop.css', import.meta.url), 'utf8')
+
+  // tokens.css binds [data-shell-leading] directly onto the exact same wallpaper & 3-tier glass token blocks.
   assert.match(
-    LEADING_HOME_BUTTON_CSS,
-    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] \{[\s\S]*?height:\s*34px;[\s\S]*?border-radius:\s*999px;[\s\S]*?background:\s*rgba\(255, 255, 255, 0\.66\);/u,
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper,\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
   )
   assert.match(
-    LEADING_HOME_BUTTON_CSS,
-    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] button \{[\s\S]*?width:\s*28px;[\s\S]*?height:\s*28px;[\s\S]*?color:\s*#1e293b;/u,
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\],\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
   )
   assert.match(
-    LEADING_HOME_BUTTON_CSS,
-    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme="dark"\]:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] \{[\s\S]*?background:\s*rgba\(26, 29, 38, 0\.62\);/u,
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-glass-style='crystal'\],\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-glass-style='crystal'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
   )
   assert.match(
-    LEADING_HOME_BUTTON_CSS,
-    /html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme="dark"\]:not\(\[data-desktop-active="false"\]\)\) \[data-shell-leading\] button \{[\s\S]*?color:\s*#f1f5f9;/u,
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]\[data-glass-style='crystal'\],\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]\[data-glass-style='crystal'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
   )
+  assert.match(
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-glass-style='high-contrast'\],\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-glass-style='high-contrast'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
+  )
+  assert.match(
+    tokensCss,
+    /\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]\[data-glass-style='high-contrast'\],\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]\[data-glass-style='high-contrast'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{/u,
+  )
+
+  // desktop.css shares one capsule rule & button interaction rules (hover, active spring scale, focus-visible)
+  // across both .dsh-lp-toolbar and [data-shell-leading], while keeping auto-hide scoped to .dsh-lp-toolbar only.
+  assert.match(
+    desktopCss,
+    /\.dsh-lp-on-wallpaper \.dsh-lp-toolbar,\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] \{[\s\S]*?height:\s*34px;[\s\S]*?background:\s*var\(--lp-glass-bg\);/u,
+  )
+  assert.match(
+    desktopCss,
+    /\.dsh-lp-on-wallpaper \.dsh-lp-toolbar-btn,\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] button \{[\s\S]*?width:\s*28px;[\s\S]*?height:\s*28px;[\s\S]*?color:\s*#1e293b;/u,
+  )
+  assert.match(
+    desktopCss,
+    /\.dsh-lp-on-wallpaper \.dsh-lp-toolbar-btn:active,\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] button:active \{[\s\S]*?transform:\s*scale\(0\.93\);/u,
+  )
+  assert.match(
+    desktopCss,
+    /\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\] \.dsh-lp-toolbar-btn,\s*html:has\(\.dsh-lp-root\.dsh-lp-on-wallpaper\[data-color-scheme='dark'\]:not\(\[data-desktop-active='false'\]\)\) \[data-shell-leading\] button \{[\s\S]*?color:\s*#f1f5f9;/u,
+  )
+  assert.doesNotMatch(desktopCss, /\[data-auto-hide='true'\][\s\S]{0,120}\[data-shell-leading\]/u)
 })
 
 test('MyDesktopView differentiates top-right toolbar icons and exposes data-desktop-active', () => {

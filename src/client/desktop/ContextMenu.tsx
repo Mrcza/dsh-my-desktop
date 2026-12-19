@@ -6,7 +6,7 @@
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { WidgetSize } from '../../shared/types.ts'
+import type { GlassStylePreset, WidgetSize } from '../../shared/types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export type ContextMenuActionItem =
@@ -42,6 +42,7 @@ export interface ContextMenuState {
 export interface ContextMenuProps {
   readonly menu: ContextMenuState | null
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly onClose: () => void
   readonly t?: MyDesktopTranslateFn
 }
@@ -54,6 +55,7 @@ const VIEWPORT_MARGIN = 12
 export function ContextMenu({
   menu,
   colorScheme,
+  glassStyle = 'balanced',
   onClose,
 }: ContextMenuProps): React.ReactElement | null {
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -181,6 +183,7 @@ export function ContextMenu({
         aria-label={menu.ariaLabel}
         className="dsh-lp-context-menu"
         data-color-scheme={colorScheme}
+        data-glass-style={glassStyle}
         style={{ left, top }}
         onContextMenu={(event) => {
           event.preventDefault()

@@ -2,16 +2,18 @@
  * Glassmorphic desktop widget container (`WidgetCard`).
  *
  * Renders one placed `WidgetDesktopItem` via DSH's `my-desktop.widget` list slot,
- * wraps it in a per-instance `WidgetErrorBoundary` (also detecting DSH inner
- * SlotErrorBoundary abdication so crashing widgets always show Retry/Remove),
- * and provides a right-click (and hover `•••`) context menu strictly scoped to
- * that widget's declared `sizes`.
+ * wraps it in a per-instance `WidgetErrorBoundary` (with crash & retry state
+ * strictly isolated by `item.itemId`), forwards `t` on direct retry/fallback
+ * mounts, and provides a context menu for resizing, per-widget style options
+ * (such as Clock Digital/Analog dial), and removal.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  CLOCK_STYLES,
   MY_DESKTOP_WIDGET_SLOT,
   WIDGET_SIZE_SPANS,
+  type ClockStyle,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
   type WidgetDesktopItem,
@@ -22,9 +24,12 @@ import type {
   DshLayoutService,
   DshPluginNavigationService,
   RenderSlotFn,
+  TranslateFn,
 } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { CLOCK_WIDGET_ID } from './ClockWidget.tsx'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
+import { resolveClockStyle } from './widget-helpers.ts'
 import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetCardProps {
@@ -38,9 +43,15 @@ export interface WidgetCardProps {
   readonly renderSlot?: RenderSlotFn
   /** Standard props forwarded only when directly retrying an abdicated slot entry. */
   readonly standardProps?: DshGlobalStandardProps
+  /** Host slot `t` translator forwarded during direct retry / fallback rendering. */
+  readonly slotT?: TranslateFn
   readonly getLayout?: () => DshLayoutService | undefined
   readonly getPluginNavigation?: () => DshPluginNavigationService | undefined
   readonly onResize: (itemId: string, size: WidgetSize) => void
+  readonly onUpdateConfig?: (
+    itemId: string,
+    patch: Readonly<Record<string, string | number | boolean | null | undefined>>,
+  ) => void
   readonly onRemove: (itemId: string) => void
   /** Optional pointerdown hook forwarded from `DesktopGrid` drag engine. */
   readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
@@ -68,7 +79,9 @@ function clampMenuCoords(x: number, y: number, width: number, height: number): M
   }
 }
 
-type RawWidgetComponent = React.ComponentType<MyDesktopWidgetOwnerProps & DshGlobalStandardProps>
+type RawWidgetComponent = React.ComponentType<
+  MyDesktopWidgetOwnerProps & DshGlobalStandardProps & { readonly t?: TranslateFn }
+>
 
 function isReactComponentFn(value: unknown): value is RawWidgetComponent {
   return typeof value === 'function'
@@ -108,7 +121,7 @@ function MissingWidgetCard({
 }
 
 /**
- * Glassmorphic desktop widget card with isolated error boundary and size-aware context menu.
+ * Glassmorphic desktop widget card with per-instance error isolation and context menu.
  */
 export function WidgetCard({
   item,
@@ -118,9 +131,11 @@ export function WidgetCard({
   registry,
   renderSlot,
   standardProps,
+  slotT,
   getLayout,
   getPluginNavigation,
   onResize,
+  onUpdateConfig,
   onRemove,
   onPointerDown,
   isDragging = false,
@@ -143,7 +158,15 @@ export function WidgetCard({
   const menuRef = useRef<HTMLDivElement | null>(null)
   const menuReturnFocusRef = useRef<HTMLElement | null>(null)
 
-  const slotCrash = registry.getSlotCrash(item.widgetId)
+  useEffect(() => {
+    setRetryKey(0)
+    setDirectRetryMode(false)
+    return () => {
+      registry.clearInstanceState(item.itemId)
+    }
+  }, [registry, item.itemId])
+
+  const slotCrash = registry.getSlotCrash(item.widgetId, item.itemId)
   const slotAbdicated = registry.isSlotAbdicated(item.widgetId)
   const slotEntry = registry.getSlotEntry(item.widgetId)
 
@@ -163,36 +186,44 @@ export function WidgetCard({
 
   const ownerProps = useMemo<MyDesktopWidgetOwnerProps>(
     () => ({
+      itemId: item.itemId,
       size: item.size,
       cols,
       rows,
       colorScheme,
+      ...(item.config ? { config: item.config } : {}),
       openApp,
     }),
-    [item.size, cols, rows, colorScheme, openApp],
+    [item.itemId, item.size, item.config, cols, rows, colorScheme, openApp],
   )
 
   const handleRetry = useCallback((): void => {
-    registry.clearSlotCrash(item.widgetId)
+    registry.clearSlotCrash(item.widgetId, item.itemId)
     if (registry.isSlotAbdicated(item.widgetId)) {
       // DSH's SlotCore permanently abdicates a crashed StoredEntry for its registration
-      // lifetime; re-mount its component directly inside our WidgetErrorBoundary on retry.
+      // lifetime; re-mount its component directly inside our per-instance WidgetErrorBoundary.
       setDirectRetryMode(true)
     }
     setRetryKey((k) => k + 1)
-  }, [registry, item.widgetId])
+  }, [registry, item.widgetId, item.itemId])
 
   const handleRemove = useCallback((): void => {
     setMenuPos(null)
     onRemove(item.itemId)
   }, [onRemove, item.itemId])
 
-  const openMenuAt = useCallback((clientX: number, clientY: number): void => {
-    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-      menuReturnFocusRef.current = document.activeElement
-    }
-    setMenuPos(clampMenuCoords(clientX, clientY, 224, 240))
-  }, [])
+  const isClockWidget = item.widgetId === CLOCK_WIDGET_ID
+  const activeClockStyle: ClockStyle = resolveClockStyle(item.config)
+
+  const openMenuAt = useCallback(
+    (clientX: number, clientY: number): void => {
+      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+        menuReturnFocusRef.current = document.activeElement
+      }
+      setMenuPos(clampMenuCoords(clientX, clientY, 224, isClockWidget ? 308 : 240))
+    },
+    [isClockWidget],
+  )
 
   const handleContextMenu = useCallback(
     (event: React.MouseEvent<HTMLDivElement>): void => {
@@ -215,8 +246,6 @@ export function WidgetCard({
 
   useEffect(() => {
     if (menuPos === null) return undefined
-    // Move keyboard focus into the portaled menu so Escape/arrow users are not
-    // stranded on the card behind it.
     const focusTimer = window.setTimeout(() => {
       const first = menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
       first?.focus({ preventScroll: true })
@@ -268,28 +297,39 @@ export function WidgetCard({
   const allowedSizes: readonly WidgetSize[] = meta?.sizes ?? ['2x2']
 
   // When DSH's inner SlotErrorBoundary caught a throw and abdicated the slot entry
-  // (before the user clicked Retry), surface our localized crash fallback immediately.
+  // (before THIS instance retried), surface our localized crash fallback immediately.
   const externalError =
     !directRetryMode && (slotCrash !== undefined || slotAbdicated)
       ? (slotCrash?.message ?? t('widget.error.title'))
       : null
 
+  const forwardedTranslate: TranslateFn = slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params))
+
   const renderWidgetBody = (): React.ReactNode => {
     if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
       const DirectWidget = slotEntry.component
-      return <DirectWidget key={retryKey} {...standardProps} {...ownerProps} />
+      return (
+        <DirectWidget
+          key={`${item.itemId}:${retryKey}`}
+          {...standardProps}
+          {...ownerProps}
+          t={forwardedTranslate}
+        />
+      )
     }
 
     if (renderSlot) {
       return (
-        <React.Fragment key={retryKey}>
+        <React.Fragment key={`${item.itemId}:${retryKey}`}>
           {renderSlot(
             MY_DESKTOP_WIDGET_SLOT,
             {
+              itemId: ownerProps.itemId,
               size: ownerProps.size,
               cols: ownerProps.cols,
               rows: ownerProps.rows,
               colorScheme: ownerProps.colorScheme,
+              ...(ownerProps.config ? { config: ownerProps.config } : {}),
               openApp: ownerProps.openApp,
             },
             {
@@ -309,7 +349,14 @@ export function WidgetCard({
 
     if (slotEntry && isReactComponentFn(slotEntry.component)) {
       const FallbackWidget = slotEntry.component
-      return <FallbackWidget key={retryKey} {...standardProps} {...ownerProps} />
+      return (
+        <FallbackWidget
+          key={`${item.itemId}:${retryKey}`}
+          {...standardProps}
+          {...ownerProps}
+          t={forwardedTranslate}
+        />
+      )
     }
 
     return <MissingWidgetCard widgetId={item.widgetId} onRemove={handleRemove} t={t} />
@@ -345,6 +392,7 @@ export function WidgetCard({
 
       <div className="dsh-lp-widget-inner">
         <WidgetErrorBoundary
+          key={item.itemId}
           widgetId={item.widgetId}
           widgetTitle={widgetTitle}
           resetKey={retryKey}
@@ -411,6 +459,43 @@ export function WidgetCard({
                   )
                 })}
               </div>
+
+              {isClockWidget && onUpdateConfig && (
+                <>
+                  <div className="dsh-lp-widget-menu-divider" role="separator" />
+                  <div className="dsh-lp-widget-menu-section-title">{t('widget.clock.styleLabel')}</div>
+                  <div
+                    className="dsh-lp-widget-menu-sizes"
+                    role="group"
+                    aria-label={t('widget.clock.styleLabel')}
+                  >
+                    {CLOCK_STYLES.map((candidate) => {
+                      const active = candidate === activeClockStyle
+                      return (
+                        <button
+                          key={candidate}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
+                          onClick={() => {
+                            setMenuPos(null)
+                            if (!active) {
+                              onUpdateConfig(item.itemId, { clockStyle: candidate })
+                            }
+                          }}
+                        >
+                          <span>
+                            {candidate === 'analog'
+                              ? t('widget.clock.styleAnalog')
+                              : t('widget.clock.styleDigital')}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
 
               <div className="dsh-lp-widget-menu-divider" role="separator" />
 

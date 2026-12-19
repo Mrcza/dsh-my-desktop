@@ -18,7 +18,8 @@
 .dsh-lp-settings,
 .dsh-lp-settings-slot-host,
 .dsh-lp-shortcut-card,
-.dsh-lp-wp-controls {
+.dsh-lp-wp-controls,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] {
   /* ---- Typography ---- */
   --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
 
@@ -148,7 +149,9 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
 .dsh-lp-settings[data-color-scheme='dark'],
 .dsh-lp-settings-slot-host[data-color-scheme='dark'],
 .dsh-lp-shortcut-card[data-color-scheme='dark'],
-.dsh-lp-wp-controls[data-color-scheme='dark'] {
+.dsh-lp-wp-controls[data-color-scheme='dark'],
+html:has(body[data-ds-dark-theme] .dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] {
   --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);
   --lp-accent-soft: rgba(91, 140, 255, 0.18);
   --lp-live: #34d399;
@@ -200,7 +203,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
    refraction + 1px top specular inner rim + airy hairline border.
    ========================================================================== */
 
-.dsh-lp-root.dsh-lp-on-wallpaper {
+.dsh-lp-root.dsh-lp-on-wallpaper,
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [data-shell-leading] {
   --lp-tile-label-color: #ffffff;
   --lp-tile-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
   --lp-dot-inactive: rgba(15, 23, 42, 0.30);
@@ -227,7 +231,8 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
   --lp-ink-muted: rgba(15, 23, 42, 0.58);
 }
 
-.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'] {
+.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-desktop-active='false'])) [data-shell-leading] {
   --lp-dot-inactive: rgba(255, 255, 255, 0.38);
   --lp-dot-active: #ffffff;
 
@@ -333,6 +338,146 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
   --lp-cell-height: 86px;
   --lp-grid-col-gap: 28px;
   --lp-grid-row-gap: 16px;
+}
+
+/* ==========================================================================
+   Phase 3C — 3-Tier Glass Material Presets (`crystal` / `balanced` / `high-contrast`)
+   Applies live to widgets, Dock/page dots, folders, Spotlight, and all overlays.
+   `balanced` is the default token baseline above.
+   ========================================================================== */
+
+/* ---- Crystal: Higher translucency & deeper optical blur ---- */
+.dsh-lp-root[data-glass-style='crystal'],
+.dsh-lp-modal-backdrop[data-glass-style='crystal'],
+.dsh-lp-drawer-backdrop[data-glass-style='crystal'],
+.dsh-lp-context-menu[data-glass-style='crystal'],
+.dsh-lp-drag-ghost[data-glass-style='crystal'],
+.dsh-lp-spotlight-backdrop[data-glass-style='crystal'],
+.dsh-lp-widget-menu[data-glass-style='crystal'] {
+  --lp-glass-bg: rgba(255, 255, 255, 0.54);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --lp-glass-border: rgba(255, 255, 255, 0.56);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.76);
+  --lp-glass-blur: blur(40px) saturate(210%) brightness(1.06);
+  --lp-folder-glass: rgba(255, 255, 255, 0.36);
+  --lp-folder-border: rgba(255, 255, 255, 0.58);
+}
+
+.dsh-lp-root[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-modal-backdrop[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-drawer-backdrop[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-context-menu[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-drag-ghost[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-spotlight-backdrop[data-color-scheme='dark'][data-glass-style='crystal'],
+.dsh-lp-widget-menu[data-color-scheme='dark'][data-glass-style='crystal'] {
+  --lp-glass-bg: rgba(28, 32, 44, 0.44);
+  --lp-glass-bg-strong: rgba(24, 28, 38, 0.68);
+  --lp-glass-border: rgba(255, 255, 255, 0.16);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.28);
+  --lp-glass-blur: blur(42px) saturate(215%) brightness(1.1);
+  --lp-folder-glass: rgba(255, 255, 255, 0.10);
+  --lp-folder-border: rgba(255, 255, 255, 0.24);
+}
+
+.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='crystal'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='crystal']:not([data-desktop-active='false'])) [data-shell-leading] {
+  --lp-glass-bg: rgba(255, 255, 255, 0.34);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.58);
+  --lp-glass-border: rgba(255, 255, 255, 0.54);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.74);
+  --lp-glass-blur: blur(42px) saturate(215%) brightness(1.07);
+  --lp-folder-glass: rgba(255, 255, 255, 0.24);
+  --lp-folder-border: rgba(255, 255, 255, 0.52);
+}
+
+.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='crystal'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='crystal']:not([data-desktop-active='false'])) [data-shell-leading] {
+  --lp-glass-bg: rgba(24, 28, 40, 0.30);
+  --lp-glass-bg-strong: rgba(22, 26, 38, 0.58);
+  --lp-glass-border: rgba(255, 255, 255, 0.18);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.30);
+  --lp-glass-blur: blur(44px) saturate(220%) brightness(1.12);
+  --lp-folder-glass: rgba(20, 24, 34, 0.28);
+  --lp-folder-border: rgba(255, 255, 255, 0.24);
+}
+
+/* ---- High Contrast: Higher opacity & crisp borders for maximum legibility ---- */
+.dsh-lp-root[data-glass-style='high-contrast'],
+.dsh-lp-modal-backdrop[data-glass-style='high-contrast'],
+.dsh-lp-drawer-backdrop[data-glass-style='high-contrast'],
+.dsh-lp-context-menu[data-glass-style='high-contrast'],
+.dsh-lp-drag-ghost[data-glass-style='high-contrast'],
+.dsh-lp-spotlight-backdrop[data-glass-style='high-contrast'],
+.dsh-lp-widget-menu[data-glass-style='high-contrast'] {
+  --lp-glass-bg: rgba(255, 255, 255, 0.94);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.98);
+  --lp-glass-border: rgba(15, 23, 42, 0.16);
+  --lp-glass-border-strong: rgba(15, 23, 42, 0.26);
+  --lp-glass-blur: blur(18px) saturate(145%);
+  --lp-folder-glass: rgba(255, 255, 255, 0.84);
+  --lp-folder-border: rgba(15, 23, 42, 0.18);
+}
+
+.dsh-lp-root[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-modal-backdrop[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-drawer-backdrop[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-context-menu[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-drag-ghost[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-spotlight-backdrop[data-color-scheme='dark'][data-glass-style='high-contrast'],
+.dsh-lp-widget-menu[data-color-scheme='dark'][data-glass-style='high-contrast'] {
+  --lp-glass-bg: rgba(26, 30, 40, 0.92);
+  --lp-glass-bg-strong: rgba(22, 25, 34, 0.97);
+  --lp-glass-border: rgba(255, 255, 255, 0.20);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.32);
+  --lp-glass-blur: blur(18px) saturate(150%);
+  --lp-folder-glass: rgba(28, 32, 42, 0.84);
+  --lp-folder-border: rgba(255, 255, 255, 0.28);
+}
+
+.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='high-contrast'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='high-contrast']:not([data-desktop-active='false'])) [data-shell-leading] {
+  --lp-glass-bg: rgba(255, 255, 255, 0.86);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.95);
+  --lp-glass-border: rgba(15, 23, 42, 0.16);
+  --lp-glass-border-strong: rgba(15, 23, 42, 0.26);
+  --lp-glass-blur: blur(20px) saturate(155%);
+  --lp-folder-glass: rgba(255, 255, 255, 0.78);
+  --lp-folder-border: rgba(15, 23, 42, 0.20);
+}
+
+.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='high-contrast'],
+html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='high-contrast']:not([data-desktop-active='false'])) [data-shell-leading] {
+  --lp-glass-bg: rgba(22, 26, 36, 0.84);
+  --lp-glass-bg-strong: rgba(18, 22, 32, 0.94);
+  --lp-glass-border: rgba(255, 255, 255, 0.24);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.36);
+  --lp-glass-blur: blur(20px) saturate(160%);
+  --lp-folder-glass: rgba(22, 26, 36, 0.80);
+  --lp-folder-border: rgba(255, 255, 255, 0.30);
+}
+
+/* Widgets & Spotlight dock inside `.dsh-lp-root` must inherit `.dsh-lp-root`'s
+   live wallpaper & glass-style custom properties rather than shadowing them
+   with the standalone fallback declarations at the top of `tokens.css`. */
+body .dsh-lp-root .dsh-lp-widget-card,
+body .dsh-lp-root .dsh-lp-spotlight-dock,
+body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-widget-card,
+body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
+  --lp-glass-bg: inherit;
+  --lp-glass-bg-strong: inherit;
+  --lp-glass-bg-subtle: inherit;
+  --lp-glass-bg-hover: inherit;
+  --lp-glass-border: inherit;
+  --lp-glass-border-strong: inherit;
+  --lp-glass-blur: inherit;
+  --lp-glass-specular: inherit;
+  --lp-shadow-card: inherit;
+  --lp-widget-ink-shadow: inherit;
+  --lp-ink-primary: inherit;
+  --lp-ink-secondary: inherit;
+  --lp-ink-muted: inherit;
+  --lp-dot-inactive: inherit;
+  --lp-dot-active: inherit;
 }
 
 .dsh-lp-sr-only {

@@ -1,28 +1,46 @@
 /**
- * Sleek glass Widget Gallery Drawer (`WidgetGalleryDrawer`).
+ * Sleek glass Live Visual Preview Widget Gallery Drawer (`WidgetGalleryDrawer`).
  *
- * Discovers all registered `my-desktop.widget` entries (both explicit
- * `myDesktopWidgets.registerMeta` and fallback slot registrations), groups them
- * by plugin, renders proportional visual size badges for every declared size
- * (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), and adds widgets to the active
- * desktop page in one click.
+ * Mounts via `createPortal(..., document.body)` so `.dsh-lp-root`'s
+ * `isolation: isolate` never clips it, dismisses cleanly on backdrop
+ * `onPointerDown` (`target === currentTarget`), supports full keyboard
+ * ArrowLeft / ArrowRight navigation across size chips, and renders a
+ * proportionally scaled, safely isolated live visual preview of every widget
+ * at the currently selected size (plus Digital / Analog style preview for Clock).
  */
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import {
+  CLOCK_STYLES,
   WIDGET_SIZE_SPANS,
+  type ClockStyle,
+  type GlassStylePreset,
+  type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
+  type WidgetConfigMap,
   type WidgetSize,
 } from '../../shared/types.ts'
+import type { DshGlobalStandardProps, TranslateFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
+import { CLOCK_WIDGET_ID } from './ClockWidget.tsx'
+import { computeWidgetPreviewGeometry } from './widget-helpers.ts'
 import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
 export interface WidgetGalleryDrawerProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly registry: MyDesktopWidgetRegistryHandle
-  readonly onAddWidget: (widgetId: string, size: WidgetSize, title: string) => void
+  readonly onAddWidget: (
+    widgetId: string,
+    size: WidgetSize,
+    title: string,
+    config?: WidgetConfigMap,
+  ) => void
+  readonly standardProps?: DshGlobalStandardProps
+  readonly slotT?: TranslateFn
   readonly colorScheme?: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly t: MyDesktopTranslateFn
 }
 
@@ -31,6 +49,51 @@ interface WidgetGroup {
   readonly label: string
   readonly builtin: boolean
   readonly widgets: readonly ResolvedMyDesktopWidget[]
+}
+
+type RawPreviewComponent = React.ComponentType<
+  MyDesktopWidgetOwnerProps & DshGlobalStandardProps & { readonly t?: TranslateFn }
+>
+
+function isPreviewComponentFn(value: unknown): value is RawPreviewComponent {
+  return typeof value === 'function'
+}
+
+const NOOP = (): void => {}
+
+interface PreviewBoundaryProps {
+  readonly resetKey: string
+  readonly fallbackLabel: string
+  readonly children: React.ReactNode
+}
+
+interface PreviewBoundaryState {
+  readonly hasError: boolean
+}
+
+class PreviewErrorBoundary extends React.Component<PreviewBoundaryProps, PreviewBoundaryState> {
+  override state: PreviewBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): PreviewBoundaryState {
+    return { hasError: true }
+  }
+
+  override componentDidUpdate(prevProps: PreviewBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false })
+    }
+  }
+
+  override render(): React.ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div className="dsh-lp-gallery-preview-fallback">
+          <span>{this.props.fallbackLabel}</span>
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }
 
 /**
@@ -75,14 +138,108 @@ function formatPluginGroupLabel(pluginName: string | undefined, fallback: string
 }
 
 /**
- * Frosted glass drawer for browsing and placing desktop widgets.
+ * Proportionally scaled, non-interactive live visual preview of a widget inside
+ * the Widget Gallery card.
+ */
+function WidgetLivePreviewStage({
+  widget,
+  size,
+  config,
+  colorScheme,
+  registry,
+  standardProps,
+  forwardedTranslate,
+  t,
+}: {
+  readonly widget: ResolvedMyDesktopWidget
+  readonly size: WidgetSize
+  readonly config?: WidgetConfigMap
+  readonly colorScheme: 'light' | 'dark'
+  readonly registry: MyDesktopWidgetRegistryHandle
+  readonly standardProps?: DshGlobalStandardProps
+  readonly forwardedTranslate: TranslateFn
+  readonly t: MyDesktopTranslateFn
+}): React.ReactElement {
+  const geom = computeWidgetPreviewGeometry(size, 352, 168)
+  const slotEntry = registry.getSlotEntry(widget.id)
+  const PreviewComp =
+    slotEntry && isPreviewComponentFn(slotEntry.component) ? slotEntry.component : null
+  const resetKey = `${widget.id}:${size}:${config?.clockStyle ?? ''}`
+
+  return (
+    <div
+      className="dsh-lp-gallery-preview-stage"
+      data-color-scheme={colorScheme}
+      aria-label={t('widget.gallery.previewAria', {
+        title: widget.title,
+        size: formatSizeText(size),
+      })}
+    >
+      <div
+        className="dsh-lp-gallery-preview-viewport"
+        style={{
+          width: `${geom.scaledWidth}px`,
+          height: `${geom.scaledHeight}px`,
+        }}
+        aria-hidden="true"
+        inert
+      >
+        <div
+          className="dsh-lp-gallery-preview-scaler"
+          style={{
+            width: `${geom.naturalWidth}px`,
+            height: `${geom.naturalHeight}px`,
+            transform: `scale(${geom.scale})`,
+          }}
+        >
+          <div
+            className="dsh-lp-widget-card dsh-lp-gallery-preview-card"
+            data-widget-size={size}
+            data-color-scheme={colorScheme}
+          >
+            <div className="dsh-lp-widget-inner">
+              <PreviewErrorBoundary
+                resetKey={resetKey}
+                fallbackLabel={t('widget.gallery.previewFallback')}
+              >
+                {PreviewComp ? (
+                  <PreviewComp
+                    {...standardProps}
+                    itemId={`preview:${widget.id}`}
+                    size={size}
+                    cols={geom.cols}
+                    rows={geom.rows}
+                    colorScheme={colorScheme}
+                    {...(config ? { config } : {})}
+                    openApp={NOOP}
+                    t={forwardedTranslate}
+                  />
+                ) : (
+                  <div className="dsh-lp-gallery-preview-fallback">
+                    <span>{widget.title}</span>
+                  </div>
+                )}
+              </PreviewErrorBoundary>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Frosted glass drawer for browsing live widget previews and placing widgets.
  */
 export function WidgetGalleryDrawer({
   open,
   onClose,
   registry,
   onAddWidget,
+  standardProps,
+  slotT,
   colorScheme = 'dark',
+  glassStyle = 'balanced',
   t,
 }: WidgetGalleryDrawerProps): React.ReactElement | null {
   const widgets = useSyncExternalStore(
@@ -91,8 +248,12 @@ export function WidgetGalleryDrawer({
     () => registry.getSnapshot(),
   )
 
-  const [selectedSizeByWidget, setSelectedSizeByWidget] = useState<Readonly<Record<string, WidgetSize>>>({})
+  const [selectedSizeByWidget, setSelectedSizeByWidget] = useState<
+    Readonly<Record<string, WidgetSize>>
+  >({})
+  const [selectedClockStyle, setSelectedClockStyle] = useState<ClockStyle>('digital')
   const drawerRef = useRef<HTMLElement | null>(null)
+  const sizeChipRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   useFocusTrap(open, drawerRef)
 
   useEffect(() => {
@@ -153,14 +314,53 @@ export function WidgetGalleryDrawer({
     return result
   }, [widgets, t])
 
+  const forwardedTranslate: TranslateFn = useMemo(
+    () => slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params)),
+    [slotT, t],
+  )
+
   if (!open) return null
 
-  return (
+  const handleSizeRadioKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    widget: ResolvedMyDesktopWidget,
+    currentIndex: number,
+  ): void => {
+    const count = widget.sizes.length
+    if (count <= 1) return
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % count
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + count) % count
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = count - 1
+    }
+    if (nextIndex === null) return
+    const nextSize = widget.sizes[nextIndex]
+    if (!nextSize) return
+    event.preventDefault()
+    event.stopPropagation()
+    setSelectedSizeByWidget((prev) => ({
+      ...prev,
+      [widget.id]: nextSize,
+    }))
+    sizeChipRefs.current.get(`${widget.id}:${nextSize}`)?.focus()
+  }
+
+  const drawerContent = (
     <div
       className="dsh-lp-drawer-backdrop"
       role="presentation"
       data-color-scheme={colorScheme}
-      onClick={onClose}
+      data-glass-style={glassStyle}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose()
+        }
+      }}
     >
       <aside
         ref={drawerRef}
@@ -168,9 +368,6 @@ export function WidgetGalleryDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={t('widget.gallery.title')}
-        onClick={(event) => {
-          event.stopPropagation()
-        }}
       >
         <header className="dsh-lp-drawer-header">
           <div className="dsh-lp-drawer-title-group">
@@ -211,6 +408,10 @@ export function WidgetGalleryDrawer({
                       chosen !== undefined && widget.sizes.includes(chosen)
                         ? chosen
                         : widget.defaultSize
+                    const isClock = widget.id === CLOCK_WIDGET_ID
+                    const previewConfig: WidgetConfigMap | undefined = isClock
+                      ? { clockStyle: selectedClockStyle }
+                      : undefined
 
                     return (
                       <article key={widget.id} className="dsh-lp-gallery-card">
@@ -225,27 +426,69 @@ export function WidgetGalleryDrawer({
                             type="button"
                             className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
                             onClick={() => {
-                              onAddWidget(widget.id, activeSize, widget.title)
-                              onClose()
+                              onAddWidget(widget.id, activeSize, widget.title, previewConfig)
                             }}
                           >
                             + {t('widget.gallery.add')}
                           </button>
                         </div>
 
+                        <WidgetLivePreviewStage
+                          widget={widget}
+                          size={activeSize}
+                          config={previewConfig}
+                          colorScheme={colorScheme}
+                          registry={registry}
+                          standardProps={standardProps}
+                          forwardedTranslate={forwardedTranslate}
+                          t={t}
+                        />
+
+                        {isClock && (
+                          <div
+                            className="dsh-lp-gallery-style-row"
+                            role="radiogroup"
+                            aria-label={t('widget.clock.styleLabel')}
+                          >
+                            {CLOCK_STYLES.map((candidate) => {
+                              const active = candidate === selectedClockStyle
+                              return (
+                                <button
+                                  key={candidate}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  className={`dsh-lp-gallery-style-pill${active ? ' is-selected' : ''}`}
+                                  onClick={() => {
+                                    setSelectedClockStyle(candidate)
+                                  }}
+                                >
+                                  {candidate === 'analog'
+                                    ? t('widget.clock.styleAnalog')
+                                    : t('widget.clock.styleDigital')}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+
                         <div
                           className="dsh-lp-gallery-sizes"
                           role="radiogroup"
                           aria-label={t('menu.resizeWidget')}
                         >
-                          {widget.sizes.map((size) => {
+                          {widget.sizes.map((size, idx) => {
                             const selected = size === activeSize
                             return (
                               <button
                                 key={size}
+                                ref={(el) => {
+                                  sizeChipRefs.current.set(`${widget.id}:${size}`, el)
+                                }}
                                 type="button"
                                 role="radio"
                                 aria-checked={selected}
+                                tabIndex={selected ? 0 : -1}
                                 className={`dsh-lp-gallery-size-chip${selected ? ' is-selected' : ''}`}
                                 onClick={() => {
                                   setSelectedSizeByWidget((prev) => ({
@@ -253,9 +496,14 @@ export function WidgetGalleryDrawer({
                                     [widget.id]: size,
                                   }))
                                 }}
+                                onKeyDown={(event) => {
+                                  handleSizeRadioKeyDown(event, widget, idx)
+                                }}
                               >
                                 <SizeGridBadge size={size} />
-                                <span className="dsh-lp-gallery-size-text">{formatSizeText(size)}</span>
+                                <span className="dsh-lp-gallery-size-text">
+                                  {formatSizeText(size)}
+                                </span>
                               </button>
                             )
                           })}
@@ -271,4 +519,6 @@ export function WidgetGalleryDrawer({
       </aside>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(drawerContent, document.body) : drawerContent
 }
