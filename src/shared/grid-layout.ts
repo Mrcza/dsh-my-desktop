@@ -91,21 +91,24 @@ function normalizeItemForPlacement(item: DesktopItem, col: number, row: number):
 }
 
 /**
- * Compute responsive grid dimensions for a desktop container width and optional
- * stage height.
+ * Compute responsive grid dimensions for a desktop container width, optional
+ * stage height, and user-selected maximum column ceiling (`6` or `8`).
  *
- * When `height` is omitted, returns the classic width-only `(5x4 | 4x4 | 3x4)`
- * grid dimensions. When `height` is provided, computes the maximum number of
- * rows that fit cleanly without vertical scrolling or bottom-row clipping
- * (wide 5-column screens cap at `CANONICAL_GRID_ROWS` = 4; narrower portrait
- * viewports expand up to 5–6 rows when vertical space allows, or shrink down
- * to 2 rows on short viewports so excess items paginate horizontally).
+ * When `height` is omitted, returns width-only `(cols x 4)` dimensions.
+ * When `height` is provided, computes the maximum number of rows that fit
+ * cleanly without vertical scrolling or bottom-row clipping.
  *
  * @param width - Desktop container width in CSS pixels.
  * @param height - Optional desktop stage viewport height in CSS pixels.
+ * @param maxCols - User-selected column ceiling (`6` default, or `8` wide mode).
  * @returns Active `(cols, rows)` dimensions.
  */
-export function getGridDimensions(width: number, height?: number): GridDimensions {
+export function getGridDimensions(
+  width: number,
+  height?: number,
+  maxCols: number = CANONICAL_GRID_COLS,
+): GridDimensions {
+  const ceiling = maxCols >= 8 ? 8 : CANONICAL_GRID_COLS
   let cols: number
   if (!Number.isFinite(width) || width < GRID_BREAKPOINTS.mediumMinWidth) {
     cols = 3
@@ -113,6 +116,10 @@ export function getGridDimensions(width: number, height?: number): GridDimension
     cols = 4
   } else if (width < GRID_BREAKPOINTS.extraWideMinWidth) {
     cols = 5
+  } else if (ceiling >= 8 && width >= GRID_BREAKPOINTS.ultraWide8MinWidth) {
+    cols = 8
+  } else if (ceiling >= 8 && width >= GRID_BREAKPOINTS.ultraWide7MinWidth) {
+    cols = 7
   } else {
     cols = CANONICAL_GRID_COLS
   }
@@ -126,8 +133,16 @@ export function getGridDimensions(width: number, height?: number): GridDimension
   // Match actual CSS cell height, row gap, and slide vertical padding (+ safety margin)
   // so bottom-row 2-line labels never clip behind the page dots.
   const verticalPadding = isCompact ? 22 : 24
-  const rowGap = isCompact ? 16 : isMedium ? 20 : 22
-  const minRowHeight = isCompact ? 100 : isMedium ? 108 : 112
+  const rowGap = isCompact ? 16 : isMedium || cols >= 7 ? 20 : 22
+  const minRowHeight = isCompact
+    ? 100
+    : isMedium
+      ? 108
+      : cols >= 8
+        ? 104
+        : cols === 7
+          ? 106
+          : 112
   const maxRows = cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
 
   const availableHeight = Math.max(0, height - verticalPadding)
@@ -140,10 +155,14 @@ export function getGridDimensions(width: number, height?: number): GridDimension
  * Compute responsive column count for a desktop container width.
  *
  * @param width - Desktop container width in CSS pixels.
- * @returns Active column count (`5`, `4`, or `3`).
+ * @param maxCols - Optional user-selected column ceiling (`6` or `8`).
+ * @returns Active column count (`8`, `7`, `6`, `5`, `4`, or `3`).
  */
-export function getGridColumns(width: number): number {
-  return getGridDimensions(width).cols
+export function getGridColumns(
+  width: number,
+  maxCols: number = CANONICAL_GRID_COLS,
+): number {
+  return getGridDimensions(width, undefined, maxCols).cols
 }
 
 /**

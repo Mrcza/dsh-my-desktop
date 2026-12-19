@@ -52,14 +52,25 @@ export type WallpaperMime = (typeof WALLPAPER_ALLOWED_MIMES)[number]
 // Grid geometry and widget sizes
 // ---------------------------------------------------------------------------
 
-/** Canonical persisted desktop column count (wide layout authority). */
+/** Canonical default desktop column count (6-column standard layout authority). */
 export const CANONICAL_GRID_COLS = 6 as const
+
+/** Upper bound of supported desktop column counts (8-column wide mode). */
+export const MAX_GRID_COLS = 8 as const
+
+/** User-selectable maximum desktop column limits exposed in Desktop Settings. */
+export const MAX_GRID_COLUMNS_OPTIONS = [6, 8] as const
+
+/** Allowed maximum desktop column setting value. */
+export type MaxGridColumns = (typeof MAX_GRID_COLUMNS_OPTIONS)[number]
 
 /** Canonical desktop row count per page. */
 export const CANONICAL_GRID_ROWS = 4 as const
 
 /** Responsive container-width breakpoints matching the iPadOS grid spec. */
 export const GRID_BREAKPOINTS = {
+  ultraWide8MinWidth: 1340,
+  ultraWide7MinWidth: 1240,
   extraWideMinWidth: 1160,
   wideMinWidth: 940,
   mediumMinWidth: 720,
@@ -429,6 +440,7 @@ export type ShortcutConflictClassification =
 /** Exact volatile fields stored in DSH Host Config (`dsh-my-desktop`). */
 export interface MyDesktopHostConfig {
   readonly openOnStartup: boolean
+  readonly maxColumns: MaxGridColumns
   readonly layoutJson: string
   readonly backgroundJson: string
   readonly iconOverridesJson: string
@@ -439,6 +451,7 @@ export interface MyDesktopHostConfig {
 /** Parsed, validated in-memory MyDesktop state snapshot. */
 export interface MyDesktopConfigSnapshot {
   readonly openOnStartup: boolean
+  readonly maxColumns: MaxGridColumns
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
   readonly iconOverrides: IconOverridesMap

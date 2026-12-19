@@ -12,9 +12,11 @@
  */
 import React, { useEffect, useRef } from 'react'
 import {
+  MAX_GRID_COLUMNS_OPTIONS,
   MY_DESKTOP_PANEL_ID,
   type BackgroundConfig,
   type DisplacedShortcutRecord,
+  type MaxGridColumns,
 } from '../../shared/types.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
@@ -27,6 +29,8 @@ export interface SettingsSectionProps {
   readonly mode?: 'page' | 'drawer'
   readonly openOnStartup: boolean
   readonly onSetOpenOnStartup: (value: boolean) => void
+  readonly maxColumns: MaxGridColumns
+  readonly onSetMaxColumns: (value: MaxGridColumns) => void
   readonly background: BackgroundConfig
   readonly wallpaperMissing?: boolean
   readonly onUpdateBackground: (patch: Partial<BackgroundConfig>) => void
@@ -48,6 +52,8 @@ export function SettingsSection({
   mode = 'page',
   openOnStartup,
   onSetOpenOnStartup,
+  maxColumns,
+  onSetMaxColumns,
   background,
   wallpaperMissing = false,
   onUpdateBackground,
@@ -131,6 +137,40 @@ export function SettingsSection({
             >
               <span className="dsh-lp-switch-thumb" />
             </button>
+          </div>
+        </section>
+
+        {/* Desktop layout column ceiling */}
+        <section className="dsh-lp-settings-group">
+          <h3 className="dsh-lp-settings-group-title">{t('settings.layoutTitle')}</h3>
+          <div className="dsh-lp-settings-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="dsh-lp-toggle-copy">
+              <div className="dsh-lp-toggle-title">{t('settings.maxColumns')}</div>
+              <div className="dsh-lp-toggle-desc">{t('settings.maxColumnsDesc')}</div>
+            </div>
+            <div
+              className="dsh-lp-segmented"
+              role="radiogroup"
+              aria-label={t('settings.maxColumns')}
+            >
+              {MAX_GRID_COLUMNS_OPTIONS.map((colsOption) => {
+                const active = maxColumns === colsOption
+                return (
+                  <button
+                    key={colsOption}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`dsh-lp-segmented-btn${active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      onSetMaxColumns(colsOption)
+                    }}
+                  >
+                    {t(colsOption === 8 ? 'settings.maxColumns.8' : 'settings.maxColumns.6')}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </section>
 

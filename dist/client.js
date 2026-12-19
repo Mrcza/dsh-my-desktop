@@ -55,8 +55,12 @@ var WALLPAPER_ALLOWED_MIMES = [
   "image/avif"
 ];
 var CANONICAL_GRID_COLS = 6;
+var MAX_GRID_COLS = 8;
+var MAX_GRID_COLUMNS_OPTIONS = [6, 8];
 var CANONICAL_GRID_ROWS = 4;
 var GRID_BREAKPOINTS = {
+  ultraWide8MinWidth: 1340,
+  ultraWide7MinWidth: 1240,
   extraWideMinWidth: 1160,
   wideMinWidth: 940,
   mediumMinWidth: 720
@@ -220,6 +224,11 @@ var ZH_DICTIONARY = {
   "settings.startupTitle": "\u542F\u52A8\u884C\u4E3A",
   "settings.openOnStartup": "\u542F\u52A8\u65F6\u81EA\u52A8\u8FDB\u5165\u684C\u9762",
   "settings.openOnStartupDesc": "\u6253\u5F00 DeepSeek Harness \u65F6\u81EA\u52A8\u663E\u793A\u5E94\u7528\u684C\u9762\uFF0C\u800C\u975E\u76F4\u63A5\u8FDB\u5165\u5BF9\u8BDD\u533A",
+  "settings.layoutTitle": "\u684C\u9762\u5E03\u5C40",
+  "settings.maxColumns": "\u6700\u5927\u663E\u793A\u5217\u6570",
+  "settings.maxColumnsDesc": "\u5728\u5BBD\u5C4F\u4E0B\u63A7\u5236\u5355\u9875\u6700\u591A\u5C55\u793A\u7684\u5217\u6570\uFF1B\u7A84\u5C4F\u4F1A\u81EA\u52A8\u54CD\u5E94\u6536\u7F29\uFF0C\u4E0D\u4E22\u5931\u5DF2\u6709\u6392\u5217\u3002",
+  "settings.maxColumns.6": "\u6700\u591A 6 \u5217\uFF08\u6807\u51C6\uFF09",
+  "settings.maxColumns.8": "\u6700\u591A 8 \u5217\uFF08\u5BBD\u5C4F\uFF09",
   "settings.backgroundTitle": "\u80CC\u666F\u4E0E\u672C\u673A\u58C1\u7EB8",
   "settings.modePreset": "\u5185\u7F6E\u80CC\u666F",
   "settings.modeImage": "\u672C\u673A\u58C1\u7EB8",
@@ -422,6 +431,11 @@ var EN_DICTIONARY = {
   "settings.startupTitle": "Startup",
   "settings.openOnStartup": "Open MyDesktop on startup",
   "settings.openOnStartupDesc": "Start on the app desktop instead of a blank conversation when launching DSH",
+  "settings.layoutTitle": "Desktop layout",
+  "settings.maxColumns": "Maximum columns",
+  "settings.maxColumnsDesc": "Cap the maximum columns shown on wide screens; narrower viewports adapt automatically without losing placements.",
+  "settings.maxColumns.6": "Up to 6 columns",
+  "settings.maxColumns.8": "Up to 8 columns",
   "settings.backgroundTitle": "Background & wallpaper",
   "settings.modePreset": "Built-in preset",
   "settings.modeImage": "Local wallpaper",
@@ -1356,7 +1370,8 @@ function normalizeItemForPlacement(item, col, row) {
     row
   };
 }
-function getGridDimensions(width, height) {
+function getGridDimensions(width, height, maxCols = CANONICAL_GRID_COLS) {
+  const ceiling = maxCols >= 8 ? 8 : CANONICAL_GRID_COLS;
   let cols;
   if (!Number.isFinite(width) || width < GRID_BREAKPOINTS.mediumMinWidth) {
     cols = 3;
@@ -1364,6 +1379,10 @@ function getGridDimensions(width, height) {
     cols = 4;
   } else if (width < GRID_BREAKPOINTS.extraWideMinWidth) {
     cols = 5;
+  } else if (ceiling >= 8 && width >= GRID_BREAKPOINTS.ultraWide8MinWidth) {
+    cols = 8;
+  } else if (ceiling >= 8 && width >= GRID_BREAKPOINTS.ultraWide7MinWidth) {
+    cols = 7;
   } else {
     cols = CANONICAL_GRID_COLS;
   }
@@ -1373,8 +1392,8 @@ function getGridDimensions(width, height) {
   const isCompact = cols <= 3;
   const isMedium = cols === 4;
   const verticalPadding = isCompact ? 22 : 24;
-  const rowGap = isCompact ? 16 : isMedium ? 20 : 22;
-  const minRowHeight = isCompact ? 100 : isMedium ? 108 : 112;
+  const rowGap = isCompact ? 16 : isMedium || cols >= 7 ? 20 : 22;
+  const minRowHeight = isCompact ? 100 : isMedium ? 108 : cols >= 8 ? 104 : cols === 7 ? 106 : 112;
   const maxRows = cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5;
   const availableHeight = Math.max(0, height - verticalPadding);
   const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap));
@@ -3070,6 +3089,9 @@ var PHYSICAL_MODIFIER_ORDER = ["control", "alt", "shift", "meta"];
 var PHYSICAL_MODIFIER_SET = new Set(PHYSICAL_MODIFIER_ORDER);
 var MAX_CUSTOM_TITLE_LENGTH = 80;
 var MAX_FOLDER_TITLE_LENGTH = 80;
+function sanitizeMaxColumns(value) {
+  return value === 8 ? 8 : CANONICAL_GRID_COLS;
+}
 function isPlainRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -3090,6 +3112,13 @@ function clampCoord(value, max) {
   if (floored > max) return max;
   return floored;
 }
+function sanitizeColCoord(value, fallbackMax, absoluteMax) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  const floored = Math.floor(value);
+  if (floored < 0) return 0;
+  if (floored <= absoluteMax) return floored;
+  return fallbackMax;
+}
 function dedupeNonEmptyStrings(value) {
   if (!Array.isArray(value)) return [];
   const seen = /* @__PURE__ */ new Set();
@@ -3103,7 +3132,7 @@ function dedupeNonEmptyStrings(value) {
   }
   return result;
 }
-function sanitizeDesktopItem(raw, seenItemIds, seenAppIds) {
+function sanitizeDesktopItem(raw, seenItemIds, seenAppIds, fallbackCols) {
   if (!isPlainRecord(raw)) return null;
   const kind = raw.kind;
   const itemId = typeof raw.itemId === "string" ? raw.itemId.trim() : "";
@@ -3115,7 +3144,7 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds) {
     const app = {
       kind: "app",
       itemId,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1)
     };
     return app;
@@ -3135,7 +3164,7 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds) {
       kind: "folder",
       itemId,
       title,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
       children: rawChildren
     };
@@ -3145,21 +3174,21 @@ function sanitizeDesktopItem(raw, seenItemIds, seenAppIds) {
     const widgetId = typeof raw.widgetId === "string" ? raw.widgetId.trim() : "";
     if (widgetId.length === 0) return null;
     const size = normalizeWidgetSize(raw.size);
-    const span = getItemSpan({ kind: "widget", size }, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS);
+    const span = getItemSpan({ kind: "widget", size }, MAX_GRID_COLS, CANONICAL_GRID_ROWS);
     seenItemIds.add(itemId);
     const widget = {
       kind: "widget",
       itemId,
       widgetId,
       size,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - span.cols),
+      col: sanitizeColCoord(raw.col, Math.max(0, fallbackCols - span.cols), MAX_GRID_COLS - span.cols),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - span.rows)
     };
     return widget;
   }
   return null;
 }
-function sanitizeLayoutValue(value) {
+function sanitizeLayoutValue(value, fallbackCols = CANONICAL_GRID_COLS) {
   if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
     return createEmptyLayout("page-1");
   }
@@ -3174,7 +3203,7 @@ function sanitizeLayoutValue(value) {
     seenPageIds.add(pageId);
     const items = [];
     for (const rawItem of rawPage.items) {
-      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds);
+      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds, fallbackCols);
       if (sanitized !== null) {
         items.push(sanitized);
       }
@@ -3187,9 +3216,10 @@ function sanitizeLayoutValue(value) {
   let layout = dissolveSingleChildFolders({ version: 1, pages });
   for (let i = 0; i < layout.pages.length; i += 1) {
     const page = layout.pages[i];
-    if (!page || !hasPageCollisions(page.items, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)) {
+    if (!page || !hasPageCollisions(page.items, MAX_GRID_COLS, CANONICAL_GRID_ROWS)) {
       continue;
     }
+    const healCols = page.items.some((it) => it.col + getItemSpan(it, MAX_GRID_COLS, CANONICAL_GRID_ROWS).cols > fallbackCols) ? MAX_GRID_COLS : fallbackCols;
     const itemsToPlace = [...page.items];
     const clearedPages = layout.pages.map((p, idx) => idx === i ? { id: p.id, items: [] } : p);
     layout = { version: 1, pages: clearedPages };
@@ -3200,7 +3230,7 @@ function sanitizeLayoutValue(value) {
         item,
         item.col,
         item.row,
-        CANONICAL_GRID_COLS,
+        healCols,
         CANONICAL_GRID_ROWS
       );
     }
@@ -3282,15 +3312,13 @@ function sanitizeDisplacedShortcutsValue(value) {
 function createDefaultSnapshot() {
   return {
     openOnStartup: false,
+    maxColumns: CANONICAL_GRID_COLS,
     layout: createEmptyLayout("page-1"),
     background: { ...DEFAULT_BACKGROUND_CONFIG },
     iconOverrides: {},
     visibility: { hiddenIds: [], shownBackgroundIds: [] },
     displacedShortcuts: []
   };
-}
-function parseLayoutJson(raw) {
-  return sanitizeLayoutValue(safeJsonParse(raw));
 }
 function serializeLayoutJson(layout) {
   return JSON.stringify(sanitizeLayoutValue(layout));
@@ -3323,9 +3351,11 @@ function parseHostConfig(raw) {
   if (!isPlainRecord(raw)) {
     return createDefaultSnapshot();
   }
+  const maxColumns = sanitizeMaxColumns(raw.maxColumns);
   return {
     openOnStartup: typeof raw.openOnStartup === "boolean" ? raw.openOnStartup : false,
-    layout: parseLayoutJson(raw.layoutJson),
+    maxColumns,
+    layout: sanitizeLayoutValue(safeJsonParse(raw.layoutJson), maxColumns),
     background: parseBackgroundJson(raw.backgroundJson),
     iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
     visibility: parseVisibilityJson(raw.visibilityJson),
@@ -3333,9 +3363,11 @@ function parseHostConfig(raw) {
   };
 }
 function serializeSnapshotToHostConfig(snapshot) {
+  const maxColumns = sanitizeMaxColumns(snapshot.maxColumns);
   return {
     openOnStartup: Boolean(snapshot.openOnStartup),
-    layoutJson: serializeLayoutJson(snapshot.layout),
+    maxColumns,
+    layoutJson: JSON.stringify(sanitizeLayoutValue(snapshot.layout, maxColumns)),
     backgroundJson: serializeBackgroundJson(snapshot.background),
     iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
     visibilityJson: serializeVisibilityJson(snapshot.visibility),
@@ -3348,9 +3380,11 @@ function parseWarmCacheJson(raw) {
   if (!isPlainRecord(parsed.snapshot)) return null;
   const savedAt = typeof parsed.savedAt === "number" && Number.isFinite(parsed.savedAt) && parsed.savedAt >= 0 ? Math.floor(parsed.savedAt) : 0;
   const rawSnap = parsed.snapshot;
+  const maxColumns = sanitizeMaxColumns(rawSnap.maxColumns);
   const snapshot = {
     openOnStartup: typeof rawSnap.openOnStartup === "boolean" ? rawSnap.openOnStartup : false,
-    layout: sanitizeLayoutValue(rawSnap.layout),
+    maxColumns,
+    layout: sanitizeLayoutValue(rawSnap.layout, maxColumns),
     background: sanitizeBackgroundConfig(rawSnap.background),
     iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
     visibility: sanitizeVisibilityValue(rawSnap.visibility),
@@ -3364,12 +3398,14 @@ function parseWarmCacheJson(raw) {
 }
 function serializeWarmCache(snapshot, savedAt = Date.now()) {
   const safeSavedAt = Number.isFinite(savedAt) && savedAt >= 0 ? Math.floor(savedAt) : 0;
+  const maxColumns = sanitizeMaxColumns(snapshot.maxColumns);
   const payload = {
     version: 1,
     savedAt: safeSavedAt,
     snapshot: {
       openOnStartup: Boolean(snapshot.openOnStartup),
-      layout: sanitizeLayoutValue(snapshot.layout),
+      maxColumns,
+      layout: sanitizeLayoutValue(snapshot.layout, maxColumns),
       background: sanitizeBackgroundConfig(snapshot.background),
       iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
       visibility: sanitizeVisibilityValue(snapshot.visibility),
@@ -3417,6 +3453,7 @@ function generateInstanceUuid() {
 function extractConfigSnapshot(state) {
   return {
     openOnStartup: state.openOnStartup,
+    maxColumns: state.maxColumns,
     layout: state.layout,
     background: state.background,
     iconOverrides: state.iconOverrides,
@@ -3518,7 +3555,7 @@ function findContainingTopLevelItem(layout, itemId) {
   }
   return null;
 }
-function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = /* @__PURE__ */ new Set()) {
+function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = /* @__PURE__ */ new Set(), cols) {
   const containing = findContainingTopLevelItem(previous, itemId);
   if (!containing) return current;
   if (containing.item.kind === "app") {
@@ -3528,7 +3565,9 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
       containing.pageIndex,
       containing.item,
       containing.item.col,
-      containing.item.row
+      containing.item.row,
+      cols,
+      CANONICAL_GRID_ROWS
     );
   }
   if (containing.item.kind !== "folder") return current;
@@ -3566,7 +3605,9 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
         containing.pageIndex,
         { kind: "app", itemId, col: prevFolder.col, row: prevFolder.row },
         prevFolder.col,
-        prevFolder.row
+        prevFolder.row,
+        cols,
+        CANONICAL_GRID_ROWS
       )
     );
   }
@@ -3577,12 +3618,14 @@ function restoreHiddenAppLayout(current, previous, itemId, currentlyHiddenIds = 
       containing.pageIndex,
       { ...prevFolder, children: survivingChildren },
       prevFolder.col,
-      prevFolder.row
+      prevFolder.row,
+      cols,
+      CANONICAL_GRID_ROWS
     )
   );
 }
 function hostConfigsEqual(a, b) {
-  return a.openOnStartup === b.openOnStartup && a.layoutJson === b.layoutJson && a.backgroundJson === b.backgroundJson && a.iconOverridesJson === b.iconOverridesJson && a.visibilityJson === b.visibilityJson && a.displacedShortcutsJson === b.displacedShortcutsJson;
+  return a.openOnStartup === b.openOnStartup && a.maxColumns === b.maxColumns && a.layoutJson === b.layoutJson && a.backgroundJson === b.backgroundJson && a.iconOverridesJson === b.iconOverridesJson && a.visibilityJson === b.visibilityJson && a.displacedShortcutsJson === b.displacedShortcutsJson;
 }
 function createMyDesktopStore(ctx, options) {
   const storage = options?.storage !== void 0 ? options.storage : getBrowserStorage();
@@ -3847,6 +3890,11 @@ function createMyDesktopStore(ctx, options) {
       if (state.openOnStartup === next) return;
       commitLocalChange({ openOnStartup: next }, ["openOnStartup"]);
     },
+    setMaxColumns(value) {
+      const next = sanitizeMaxColumns(value);
+      if (state.maxColumns === next) return;
+      commitLocalChange({ maxColumns: next }, ["maxColumns"]);
+    },
     setLayout(nextLayout, nextPageIndex) {
       const prevJson = serializeLayoutJson(state.layout);
       const nextJson = serializeLayoutJson(nextLayout);
@@ -3890,12 +3938,18 @@ function createMyDesktopStore(ctx, options) {
           if (!app.defaultVisible && !shownBgSet.has(app.itemId)) continue;
           if (presentAppIds.has(app.itemId)) continue;
           presentAppIds.add(app.itemId);
-          nextLayout = placeItemInFirstFreeSlot(nextLayout, {
-            kind: "app",
-            itemId: app.itemId,
-            col: 0,
-            row: 0
-          });
+          nextLayout = placeItemInFirstFreeSlot(
+            nextLayout,
+            {
+              kind: "app",
+              itemId: app.itemId,
+              col: 0,
+              row: 0
+            },
+            void 0,
+            state.maxColumns,
+            CANONICAL_GRID_ROWS
+          );
           added = true;
         }
         if (added) {
@@ -3910,7 +3964,9 @@ function createMyDesktopStore(ctx, options) {
         state.layout,
         apps,
         state.visibility,
-        reconcileOpts?.registeredWidgetIds
+        reconcileOpts?.registeredWidgetIds,
+        state.maxColumns,
+        CANONICAL_GRID_ROWS
       );
       if (serializeLayoutJson(reconciled) === serializeLayoutJson(state.layout)) {
         return;
@@ -3920,7 +3976,7 @@ function createMyDesktopStore(ctx, options) {
     compactLayout(compactOptions) {
       const prevLayout = state.layout;
       const prevPageIndex = state.activePageIndex;
-      const nextLayout = compactLayout(prevLayout);
+      const nextLayout = compactLayout(prevLayout, state.maxColumns, CANONICAL_GRID_ROWS);
       if (serializeLayoutJson(nextLayout) === serializeLayoutJson(prevLayout)) {
         if (compactOptions?.alreadyCompactText) {
           showToast({
@@ -3948,7 +4004,7 @@ function createMyDesktopStore(ctx, options) {
       return true;
     },
     resetLayout(apps) {
-      const fresh = resetLayoutToDefault(apps, state.visibility);
+      const fresh = resetLayoutToDefault(apps, state.visibility, state.maxColumns, CANONICAL_GRID_ROWS);
       commitLocalChange({ layout: fresh, activePageIndex: 0 }, ["layoutJson"]);
     },
     hideApp(itemId, undoLabel, hiddenText, hideOptions) {
@@ -3977,7 +4033,8 @@ function createMyDesktopStore(ctx, options) {
             state.layout,
             prevLayout,
             itemId,
-            currentlyHidden
+            currentlyHidden,
+            state.maxColumns
           );
           const shownSet = new Set(state.visibility.shownBackgroundIds);
           if (prevVisibility.shownBackgroundIds.includes(itemId) || isNonDefaultVisible) {
@@ -4002,12 +4059,18 @@ function createMyDesktopStore(ctx, options) {
         ...state.visibility,
         hiddenIds: nextHidden
       };
-      const nextLayout = isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(state.layout, {
-        kind: "app",
-        itemId,
-        col: 0,
-        row: 0
-      });
+      const nextLayout = isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
+        state.layout,
+        {
+          kind: "app",
+          itemId,
+          col: 0,
+          row: 0
+        },
+        void 0,
+        state.maxColumns,
+        CANONICAL_GRID_ROWS
+      );
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ["layoutJson", "visibilityJson"]
@@ -4020,12 +4083,18 @@ function createMyDesktopStore(ctx, options) {
         hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
         shownBackgroundIds: shown ? hasShown ? state.visibility.shownBackgroundIds : [...state.visibility.shownBackgroundIds, itemId] : state.visibility.shownBackgroundIds.filter((id) => id !== itemId)
       };
-      const nextLayout = shown ? isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(state.layout, {
-        kind: "app",
-        itemId,
-        col: 0,
-        row: 0
-      }) : removeAppEverywhere(state.layout, itemId);
+      const nextLayout = shown ? isAppPresentAnywhere(state.layout, itemId) ? state.layout : placeItemInFirstFreeSlot(
+        state.layout,
+        {
+          kind: "app",
+          itemId,
+          col: 0,
+          row: 0
+        },
+        void 0,
+        state.maxColumns,
+        CANONICAL_GRID_ROWS
+      ) : removeAppEverywhere(state.layout, itemId);
       commitLocalChange(
         { layout: nextLayout, visibility: nextVisibility },
         ["layoutJson", "visibilityJson"]
@@ -4044,12 +4113,18 @@ function createMyDesktopStore(ctx, options) {
             shownBgSet.add(app.itemId);
           }
           if (!isAppPresentAnywhere(nextLayout, app.itemId)) {
-            nextLayout = placeItemInFirstFreeSlot(nextLayout, {
-              kind: "app",
-              itemId: app.itemId,
-              col: 0,
-              row: 0
-            });
+            nextLayout = placeItemInFirstFreeSlot(
+              nextLayout,
+              {
+                kind: "app",
+                itemId: app.itemId,
+                col: 0,
+                row: 0
+              },
+              void 0,
+              state.maxColumns,
+              CANONICAL_GRID_ROWS
+            );
           }
         } else {
           if (!app.defaultVisible) {
@@ -4099,7 +4174,13 @@ function createMyDesktopStore(ctx, options) {
         row: 0
       };
       const targetPage = pageIndex ?? state.activePageIndex;
-      const nextLayout = placeItemInFirstFreeSlot(state.layout, widgetItem, targetPage);
+      const nextLayout = placeItemInFirstFreeSlot(
+        state.layout,
+        widgetItem,
+        targetPage,
+        state.maxColumns,
+        CANONICAL_GRID_ROWS
+      );
       const placed = findItemLocation(nextLayout, itemId);
       commitLocalChange(
         {
@@ -4111,7 +4192,13 @@ function createMyDesktopStore(ctx, options) {
       return itemId;
     },
     resizeWidget(itemId, newSize) {
-      const nextLayout = resizeWidget(state.layout, itemId, newSize);
+      const nextLayout = resizeWidget(
+        state.layout,
+        itemId,
+        newSize,
+        state.maxColumns,
+        CANONICAL_GRID_ROWS
+      );
       if (nextLayout === state.layout) return;
       commitLocalChange({ layout: nextLayout }, ["layoutJson"]);
     },
@@ -4134,7 +4221,9 @@ function createMyDesktopStore(ctx, options) {
               prevLocation.pageIndex,
               prevLocation.item,
               prevLocation.item.col,
-              prevLocation.item.row
+              prevLocation.item.row,
+              state.maxColumns,
+              CANONICAL_GRID_ROWS
             );
           }
           commitLocalChange({ layout: restored }, ["layoutJson"]);
@@ -6244,13 +6333,13 @@ function computeCellFromPoint(gridEl, clientX, clientY, visibleCols, visibleRows
     row: Math.max(0, Math.min(visibleRows - 1, rawRow))
   };
 }
-function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visibleCols, visibleRows) {
+function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visibleCols, visibleRows, canonicalCols = CANONICAL_GRID_COLS) {
   const slice = projectedPages[displayPageIndex];
   const canonicalPageIndex = slice?.sourcePageIndex ?? Math.max(0, displayPageIndex);
-  if (visibleCols >= CANONICAL_GRID_COLS && visibleRows >= CANONICAL_GRID_ROWS) {
+  if (visibleCols >= canonicalCols && visibleRows >= CANONICAL_GRID_ROWS) {
     return {
       canonicalPageIndex,
-      col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, cell.col)),
+      col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
       row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row))
     };
   }
@@ -6261,22 +6350,22 @@ function mapDisplayCellToCanonical(projectedPages, displayPageIndex, cell, visib
     if (occupant) {
       return {
         canonicalPageIndex,
-        col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, occupant.item.col)),
+        col: Math.max(0, Math.min(canonicalCols - 1, occupant.item.col)),
         row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, occupant.item.row))
       };
     }
     const linearIdx = slice.subPageIndex * visibleCols * visibleRows + cell.row * visibleCols + cell.col;
-    const maxCanonicalSlot = CANONICAL_GRID_COLS * CANONICAL_GRID_ROWS - 1;
+    const maxCanonicalSlot = canonicalCols * CANONICAL_GRID_ROWS - 1;
     const clamped = Math.max(0, Math.min(maxCanonicalSlot, linearIdx));
     return {
       canonicalPageIndex,
-      col: clamped % CANONICAL_GRID_COLS,
-      row: Math.floor(clamped / CANONICAL_GRID_COLS)
+      col: clamped % canonicalCols,
+      row: Math.floor(clamped / canonicalCols)
     };
   }
   return {
     canonicalPageIndex,
-    col: Math.max(0, Math.min(CANONICAL_GRID_COLS - 1, cell.col)),
+    col: Math.max(0, Math.min(canonicalCols - 1, cell.col)),
     row: Math.max(0, Math.min(CANONICAL_GRID_ROWS - 1, cell.row))
   };
 }
@@ -6377,6 +6466,7 @@ function useDesktopDrag(options) {
   );
   const refreshPreview = (0, import_react12.useCallback)(
     (drag) => {
+      const canonicalCols = optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS;
       const workingBase = computeWorkingLayout(baseLayoutRef.current, drag.hasTempTrailingPage);
       if (drag.armedMerge !== null || drag.mergeCandidate !== null) {
         previewRef.current = workingBase;
@@ -6393,7 +6483,7 @@ function useDesktopDrag(options) {
             col: drag.targetCol,
             row: drag.targetRow
           },
-          CANONICAL_GRID_COLS,
+          canonicalCols,
           CANONICAL_GRID_ROWS
         );
         previewRef.current = extractedPreview;
@@ -6406,7 +6496,7 @@ function useDesktopDrag(options) {
         drag.canonicalPageIndex,
         drag.targetCol,
         drag.targetRow,
-        CANONICAL_GRID_COLS,
+        canonicalCols,
         CANONICAL_GRID_ROWS
       );
       previewRef.current = nextPreview;
@@ -6697,7 +6787,8 @@ function useDesktopDrag(options) {
         active.currentPageIndex,
         cell,
         optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows
+        optionsRef.current.visibleRows,
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS
       );
       const live = activeRef.current;
       if (!live) return;
@@ -6753,7 +6844,7 @@ function useDesktopDrag(options) {
           col: active.targetCol,
           row: active.targetRow
         },
-        CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
         CANONICAL_GRID_ROWS
       );
     } else {
@@ -6763,7 +6854,7 @@ function useDesktopDrag(options) {
         active.canonicalPageIndex,
         active.targetCol,
         active.targetRow,
-        CANONICAL_GRID_COLS,
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS,
         CANONICAL_GRID_ROWS
       );
     }
@@ -6889,7 +6980,8 @@ function useDesktopDrag(options) {
         startDisplayPage,
         cell,
         optionsRef.current.visibleCols,
-        optionsRef.current.visibleRows
+        optionsRef.current.visibleRows,
+        optionsRef.current.canonicalCols ?? CANONICAL_GRID_COLS
       );
       const started = {
         pointerId: args.pointerId,
@@ -7066,7 +7158,7 @@ function MyDesktopView({
   const gridRefs = (0, import_react13.useRef)(/* @__PURE__ */ new Map());
   const lastWheelFlipRef = (0, import_react13.useRef)(0);
   const [gridDims, setGridDims] = (0, import_react13.useState)({
-    cols: CANONICAL_GRID_COLS,
+    cols: state.maxColumns,
     rows: CANONICAL_GRID_ROWS
   });
   const [displayPageIndex, setDisplayPageIndex] = (0, import_react13.useState)(state.activePageIndex);
@@ -7082,7 +7174,8 @@ function MyDesktopView({
       const stageHeight = stageEl?.getBoundingClientRect().height;
       const next = getGridDimensions(
         width,
-        stageHeight && stageHeight > 0 ? stageHeight : void 0
+        stageHeight && stageHeight > 0 ? stageHeight : void 0,
+        state.maxColumns
       );
       setGridDims(
         (prev) => prev.cols === next.cols && prev.rows === next.rows ? prev : next
@@ -7103,7 +7196,7 @@ function MyDesktopView({
       observer.disconnect();
       if (raf !== null) cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [state.maxColumns]);
   (0, import_react13.useEffect)(() => {
     store.reconcileWithApps(discoveredApps, {
       // Never prune saved Class B/C entries until a real `listBundles` response
@@ -7168,6 +7261,7 @@ function MyDesktopView({
     activePageIndex: displayPageIndex,
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
+    canonicalCols: state.maxColumns,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t("folder.defaultTitle"),
@@ -7347,7 +7441,9 @@ function MyDesktopView({
                   location.item,
                   location.pageIndex,
                   prev.col,
-                  prev.row
+                  prev.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
                 )
               );
             }
@@ -7365,7 +7461,9 @@ function MyDesktopView({
                   location.item,
                   location.pageIndex,
                   next.col,
-                  next.row
+                  next.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
                 )
               );
             }
@@ -7378,7 +7476,14 @@ function MyDesktopView({
             label: t("menu.movePrevPage"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => moveItemAcrossPages(cur, app.itemId, location.pageIndex - 1)
+                (cur) => moveItemAcrossPages(
+                  cur,
+                  app.itemId,
+                  location.pageIndex - 1,
+                  void 0,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7390,7 +7495,14 @@ function MyDesktopView({
             label: t("menu.moveNextPage"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => moveItemAcrossPages(cur, app.itemId, location.pageIndex + 1)
+                (cur) => moveItemAcrossPages(
+                  cur,
+                  app.itemId,
+                  location.pageIndex + 1,
+                  void 0,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7486,7 +7598,15 @@ function MyDesktopView({
             label: t("menu.moveEarlier"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => computeDragPreview(cur, location.item, location.pageIndex, prev.col, prev.row)
+                (cur) => computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  prev.col,
+                  prev.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7498,7 +7618,15 @@ function MyDesktopView({
             label: t("menu.moveLater"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => computeDragPreview(cur, location.item, location.pageIndex, next.col, next.row)
+                (cur) => computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  next.col,
+                  next.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7510,7 +7638,14 @@ function MyDesktopView({
             label: t("menu.movePrevPage"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => moveItemAcrossPages(cur, folder.itemId, location.pageIndex - 1)
+                (cur) => moveItemAcrossPages(
+                  cur,
+                  folder.itemId,
+                  location.pageIndex - 1,
+                  void 0,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7522,7 +7657,14 @@ function MyDesktopView({
             label: t("menu.moveNextPage"),
             onSelect: () => {
               store.updateLayout(
-                (cur) => moveItemAcrossPages(cur, folder.itemId, location.pageIndex + 1)
+                (cur) => moveItemAcrossPages(
+                  cur,
+                  folder.itemId,
+                  location.pageIndex + 1,
+                  void 0,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS
+                )
               );
             }
           });
@@ -7996,7 +8138,7 @@ function MyDesktopView({
 }
 
 // src/client/styles/tokens.css
-var tokens_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Phase 1 Single Design Token Source (`tokens.css`)\n   Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.\n   Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).\n   ========================================================================== */\n\n.dsh-lp-root,\n.dsh-lp-modal-backdrop,\n.dsh-lp-drawer-backdrop,\n.dsh-lp-context-menu-backdrop,\n.dsh-lp-context-menu,\n.dsh-lp-drag-ghost,\n.dsh-lp-spotlight-dock,\n.dsh-lp-spotlight-backdrop,\n.dsh-lp-widget-card,\n.dsh-lp-widget-menu-backdrop,\n.dsh-lp-widget-menu,\n.dsh-lp-settings,\n.dsh-lp-settings-slot-host,\n.dsh-lp-shortcut-card,\n.dsh-lp-wp-controls {\n  /* ---- Typography ---- */\n  --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;\n\n  /* ---- Motion & Spring Curves ---- */\n  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);\n  --lp-ease-snappy: cubic-bezier(0.2, 0.88, 0.32, 1.06);\n  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n\n  /* ---- Radii ---- */\n  --lp-radius-xs: 8px;\n  --lp-radius-sm: 10px;\n  --lp-radius-md: 14px;\n  --lp-radius-lg: 20px;\n  --lp-radius-xl: 24px;\n  --lp-radius-pill: 999px;\n\n  /* ---- Widget Card Squircle & Concentric Geometry ---- */\n  --lp-widget-radius: 24px;\n  --lp-widget-radius-squircle: 44px;\n  --lp-widget-padding: 16px;\n  --lp-widget-inner-radius: 12px;\n  --lp-widget-inner-radius-squircle: 20px;\n\n  /* ---- Complete Z-Index Ladder (Single Source of Truth) ---- */\n  --lp-z-bg: 0;\n  --lp-z-stage: 10;\n  --lp-z-header: 20;\n  --lp-z-footer: 25;\n  --lp-z-edge-zone: 30;\n  --lp-z-toast: 60;\n  --lp-z-spotlight: 80;\n  --lp-z-folder: 90;\n  --lp-z-drawer: 100;\n  --lp-z-modal: 110;\n  --lp-z-conflict-modal: 120;\n  --lp-z-context-menu: 130;\n  --lp-z-drag-ghost: 140;\n\n  /* ---- Semantic & Accent Colors (Light) ---- */\n  --lp-accent: var(--dsw-alias-state-business-primary, #2563eb);\n  --lp-accent-soft: rgba(37, 99, 235, 0.12);\n  --lp-accent-ink: #ffffff;\n  --lp-wallpaper-accent: var(--lp-accent);\n  --lp-live: #10b981;\n  --lp-danger: var(--dsw-alias-state-error-primary, #dc2626);\n  --lp-danger-soft: rgba(220, 38, 38, 0.11);\n  --lp-warn: #d97706;\n  --lp-warn-soft: rgba(217, 119, 6, 0.13);\n  --lp-success: var(--dsw-alias-state-success-primary, #059669);\n  --lp-success-soft: rgba(5, 150, 105, 0.12);\n\n  /* ---- Ink Tokens (Light) ---- */\n  --lp-ink-primary: var(--dsw-alias-label-primary, #111827);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #4b5563);\n  /* Keep muted/caption copy legible (>= 4.5:1) over translucent glass. */\n  --lp-ink-muted: var(--dsw-alias-label-secondary, #525965);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-tile-label-shadow: none;\n  --lp-widget-ink-shadow: none;\n\n  /* ---- Surface & Glass Material Tokens (Light Preset \u2014 Clean Elevated Canvas) ---- */\n  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);\n  --lp-glass-bg: rgba(255, 255, 255, 0.86);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.94);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.04);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.075);\n  --lp-glass-border: rgba(15, 23, 42, 0.075);\n  --lp-glass-border-strong: rgba(15, 23, 42, 0.14);\n  --lp-glass-blur: blur(24px) saturate(175%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.90),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.03);\n\n  /* ---- Shadows (Light) ---- */\n  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);\n  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);\n  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.20), 0 8px 24px -6px rgba(15, 23, 42, 0.09);\n  --lp-shadow-card: 0 6px 22px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);\n  --lp-shadow-float: 0 24px 64px -10px rgba(15, 23, 42, 0.20), 0 6px 18px rgba(15, 23, 42, 0.08);\n  --lp-icon-shadow: 0 2px 5px rgba(15, 23, 42, 0.10), 0 6px 14px -4px rgba(15, 23, 42, 0.14);\n  --lp-icon-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.12), 0 12px 24px -6px rgba(15, 23, 42, 0.18);\n  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);\n\n  /* ---- Desktop Grid Geometry (5-col iPadOS Standard) ---- */\n  --lp-icon-size: 68px;\n  --lp-cell-width: 100px;\n  --lp-cell-height: 112px;\n  --lp-grid-col-gap: 44px;\n  --lp-grid-row-gap: 22px;\n  --lp-cell-inset-x: calc((var(--lp-cell-width) - var(--lp-icon-size)) / 2);\n  --lp-widget-pad-top: 6px;\n  --lp-widget-pad-bottom: 22px;\n\n  /* ---- Desktop Specifics ---- */\n  --lp-folder-glass: rgba(255, 255, 255, 0.54);\n  --lp-folder-border: rgba(255, 255, 255, 0.68);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.22);\n  --lp-dot-active: rgba(15, 23, 42, 0.78);\n  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);\n  --lp-backdrop: rgba(15, 23, 42, 0.28);\n  --lp-blur-px: 0px;\n}\n\n/* ---- Dark Theme Tokens ---- */\nbody[data-ds-dark-theme] .dsh-lp-root,\nbody[data-ds-dark-theme] .dsh-lp-modal-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-drawer-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-context-menu,\nbody[data-ds-dark-theme] .dsh-lp-drag-ghost,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-dock,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-widget-card,\nbody[data-ds-dark-theme] .dsh-lp-widget-menu,\nbody[data-ds-dark-theme] .dsh-lp-settings,\nbody[data-ds-dark-theme] .dsh-lp-settings-slot-host,\nbody[data-ds-dark-theme] .dsh-lp-shortcut-card,\nbody[data-ds-dark-theme] .dsh-lp-wp-controls,\n.dsh-lp-root[data-color-scheme='dark'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'],\n.dsh-lp-drawer-backdrop[data-color-scheme='dark'],\n.dsh-lp-context-menu[data-color-scheme='dark'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'],\n.dsh-lp-spotlight-dock[data-color-scheme='dark'],\n.dsh-lp-spotlight-backdrop[data-color-scheme='dark'],\n.dsh-lp-widget-card[data-color-scheme='dark'],\n.dsh-lp-widget-menu[data-color-scheme='dark'],\n.dsh-lp-settings[data-color-scheme='dark'],\n.dsh-lp-settings-slot-host[data-color-scheme='dark'],\n.dsh-lp-shortcut-card[data-color-scheme='dark'],\n.dsh-lp-wp-controls[data-color-scheme='dark'] {\n  --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);\n  --lp-accent-soft: rgba(91, 140, 255, 0.18);\n  --lp-live: #34d399;\n  --lp-danger: #f87171;\n  --lp-danger-soft: rgba(248, 113, 113, 0.15);\n  --lp-warn: #fbbf24;\n  --lp-warn-soft: rgba(251, 191, 36, 0.16);\n  --lp-success: #34d399;\n  --lp-success-soft: rgba(52, 211, 153, 0.16);\n\n  --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);\n  --lp-ink-muted: var(--dsw-alias-label-tertiary, #94a3b8);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-widget-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);\n\n  --lp-surface-base: var(--dsw-alias-bg-base, #151618);\n  --lp-glass-bg: rgba(34, 38, 48, 0.78);\n  --lp-glass-bg-strong: rgba(28, 31, 40, 0.90);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.065);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.11);\n  --lp-glass-border: rgba(255, 255, 255, 0.095);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.18);\n  --lp-glass-blur: blur(26px) saturate(180%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.13),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.26);\n\n  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.14);\n  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.42), 0 4px 14px -2px rgba(0, 0, 0, 0.24);\n  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.58), 0 10px 26px -6px rgba(0, 0, 0, 0.32);\n  --lp-shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.34), 0 1px 4px rgba(0, 0, 0, 0.18);\n  --lp-shadow-float: 0 28px 72px -10px rgba(0, 0, 0, 0.60), 0 8px 24px rgba(0, 0, 0, 0.34);\n  --lp-icon-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 18px -4px rgba(0, 0, 0, 0.36);\n  --lp-icon-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.34), 0 14px 26px -6px rgba(0, 0, 0, 0.44);\n  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);\n\n  --lp-folder-glass: rgba(255, 255, 255, 0.14);\n  --lp-folder-border: rgba(255, 255, 255, 0.22);\n  --lp-dot-inactive: rgba(255, 255, 255, 0.30);\n  --lp-dot-active: rgba(255, 255, 255, 0.94);\n  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);\n  --lp-backdrop: rgba(0, 0, 0, 0.50);\n}\n\n/* ==========================================================================\n   Wallpaper Mode \u2014 Apple iPadOS 18 / visionOS Liquid Frosted Glass Optics\n   Translucent optical glass (0.56 light / 0.46 dark) + deep blur/saturation\n   refraction + 1px top specular inner rim + airy hairline border.\n   ========================================================================== */\n\n.dsh-lp-root.dsh-lp-on-wallpaper {\n  --lp-tile-label-color: #ffffff;\n  --lp-tile-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.30);\n  --lp-dot-active: rgba(15, 23, 42, 0.86);\n\n  /* Light Liquid Frosted Glass */\n  --lp-glass-bg: rgba(255, 255, 255, 0.56);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.76);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.045);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.085);\n  --lp-glass-border: rgba(255, 255, 255, 0.48);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.68);\n  --lp-glass-blur: blur(32px) saturate(190%) brightness(1.04);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.78),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06);\n  --lp-shadow-card:\n    0 14px 36px -10px rgba(15, 23, 42, 0.20),\n    0 2px 8px rgba(15, 23, 42, 0.07);\n  --lp-widget-ink-shadow: 0 1px 0 rgba(255, 255, 255, 0.30);\n\n  --lp-ink-primary: #0f172a;\n  --lp-ink-secondary: rgba(15, 23, 42, 0.74);\n  --lp-ink-muted: rgba(15, 23, 42, 0.58);\n}\n\n.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'] {\n  --lp-dot-inactive: rgba(255, 255, 255, 0.38);\n  --lp-dot-active: #ffffff;\n\n  /* Dark Liquid Frosted Glass */\n  --lp-glass-bg: rgba(30, 34, 46, 0.46);\n  --lp-glass-bg-strong: rgba(28, 32, 44, 0.74);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.07);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.13);\n  --lp-glass-border: rgba(255, 255, 255, 0.14);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.24);\n  --lp-glass-blur: blur(34px) saturate(195%) brightness(1.08);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.30);\n  --lp-shadow-card:\n    0 18px 42px -10px rgba(0, 0, 0, 0.48),\n    0 2px 10px rgba(0, 0, 0, 0.22);\n  --lp-widget-ink-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);\n\n  --lp-ink-primary: #f8fafc;\n  --lp-ink-secondary: rgba(241, 245, 249, 0.80);\n  --lp-ink-muted: rgba(203, 213, 225, 0.70);\n}\n\n/* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */\n.dsh-lp-root.dsh-lp-on-wallpaper[data-wallpaper-tone='light-photo'][data-wallpaper-low-scrim='true'] {\n  --lp-tile-label-shadow:\n    0 1px 2px rgba(10, 16, 28, 0.54),\n    0 2px 10px rgba(10, 16, 28, 0.34);\n}\n\n.dsh-lp-root[data-cols='4'] {\n  --lp-cell-width: 98px;\n  --lp-cell-height: 108px;\n  --lp-grid-col-gap: 36px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='3'],\n.dsh-lp-root[data-compact='true'] {\n  --lp-icon-size: 58px;\n  --lp-cell-width: 88px;\n  --lp-cell-height: 98px;\n  --lp-grid-col-gap: 30px;\n  --lp-grid-row-gap: 16px;\n}\n\n.dsh-lp-sr-only {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n";
+var tokens_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Phase 1 Single Design Token Source (`tokens.css`)\n   Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.\n   Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).\n   ========================================================================== */\n\n.dsh-lp-root,\n.dsh-lp-modal-backdrop,\n.dsh-lp-drawer-backdrop,\n.dsh-lp-context-menu-backdrop,\n.dsh-lp-context-menu,\n.dsh-lp-drag-ghost,\n.dsh-lp-spotlight-dock,\n.dsh-lp-spotlight-backdrop,\n.dsh-lp-widget-card,\n.dsh-lp-widget-menu-backdrop,\n.dsh-lp-widget-menu,\n.dsh-lp-settings,\n.dsh-lp-settings-slot-host,\n.dsh-lp-shortcut-card,\n.dsh-lp-wp-controls {\n  /* ---- Typography ---- */\n  --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;\n\n  /* ---- Motion & Spring Curves ---- */\n  --lp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);\n  --lp-ease-snappy: cubic-bezier(0.2, 0.88, 0.32, 1.06);\n  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n\n  /* ---- Radii ---- */\n  --lp-radius-xs: 8px;\n  --lp-radius-sm: 10px;\n  --lp-radius-md: 14px;\n  --lp-radius-lg: 20px;\n  --lp-radius-xl: 24px;\n  --lp-radius-pill: 999px;\n\n  /* ---- Widget Card Squircle & Concentric Geometry ---- */\n  --lp-widget-radius: 24px;\n  --lp-widget-radius-squircle: 44px;\n  --lp-widget-padding: 16px;\n  --lp-widget-inner-radius: 12px;\n  --lp-widget-inner-radius-squircle: 20px;\n\n  /* ---- Complete Z-Index Ladder (Single Source of Truth) ---- */\n  --lp-z-bg: 0;\n  --lp-z-stage: 10;\n  --lp-z-header: 20;\n  --lp-z-footer: 25;\n  --lp-z-edge-zone: 30;\n  --lp-z-toast: 60;\n  --lp-z-spotlight: 80;\n  --lp-z-folder: 90;\n  --lp-z-drawer: 100;\n  --lp-z-modal: 110;\n  --lp-z-conflict-modal: 120;\n  --lp-z-context-menu: 130;\n  --lp-z-drag-ghost: 140;\n\n  /* ---- Semantic & Accent Colors (Light) ---- */\n  --lp-accent: var(--dsw-alias-state-business-primary, #2563eb);\n  --lp-accent-soft: rgba(37, 99, 235, 0.12);\n  --lp-accent-ink: #ffffff;\n  --lp-wallpaper-accent: var(--lp-accent);\n  --lp-live: #10b981;\n  --lp-danger: var(--dsw-alias-state-error-primary, #dc2626);\n  --lp-danger-soft: rgba(220, 38, 38, 0.11);\n  --lp-warn: #d97706;\n  --lp-warn-soft: rgba(217, 119, 6, 0.13);\n  --lp-success: var(--dsw-alias-state-success-primary, #059669);\n  --lp-success-soft: rgba(5, 150, 105, 0.12);\n\n  /* ---- Ink Tokens (Light) ---- */\n  --lp-ink-primary: var(--dsw-alias-label-primary, #111827);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #4b5563);\n  /* Keep muted/caption copy legible (>= 4.5:1) over translucent glass. */\n  --lp-ink-muted: var(--dsw-alias-label-secondary, #525965);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-tile-label-shadow: none;\n  --lp-widget-ink-shadow: none;\n\n  /* ---- Surface & Glass Material Tokens (Light Preset \u2014 Clean Elevated Canvas) ---- */\n  --lp-surface-base: var(--dsw-alias-bg-base, #f7f8fa);\n  --lp-glass-bg: rgba(255, 255, 255, 0.86);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.94);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.04);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.075);\n  --lp-glass-border: rgba(15, 23, 42, 0.075);\n  --lp-glass-border-strong: rgba(15, 23, 42, 0.14);\n  --lp-glass-blur: blur(24px) saturate(175%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.90),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.03);\n\n  /* ---- Shadows (Light) ---- */\n  --lp-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);\n  --lp-shadow-md: 0 12px 32px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);\n  --lp-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.20), 0 8px 24px -6px rgba(15, 23, 42, 0.09);\n  --lp-shadow-card: 0 6px 22px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);\n  --lp-shadow-float: 0 24px 64px -10px rgba(15, 23, 42, 0.20), 0 6px 18px rgba(15, 23, 42, 0.08);\n  --lp-icon-shadow: 0 2px 5px rgba(15, 23, 42, 0.10), 0 6px 14px -4px rgba(15, 23, 42, 0.14);\n  --lp-icon-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.12), 0 12px 24px -6px rgba(15, 23, 42, 0.18);\n  --lp-icon-shadow-drag: 0 28px 50px -10px rgba(15, 23, 42, 0.36), 0 12px 20px -6px rgba(15, 23, 42, 0.22);\n\n  /* ---- Desktop Grid Geometry (5-col iPadOS Standard) ---- */\n  --lp-icon-size: 68px;\n  --lp-cell-width: 100px;\n  --lp-cell-height: 112px;\n  --lp-grid-col-gap: 44px;\n  --lp-grid-row-gap: 22px;\n  --lp-cell-inset-x: calc((var(--lp-cell-width) - var(--lp-icon-size)) / 2);\n  --lp-widget-pad-top: 6px;\n  --lp-widget-pad-bottom: 22px;\n\n  /* ---- Desktop Specifics ---- */\n  --lp-folder-glass: rgba(255, 255, 255, 0.54);\n  --lp-folder-border: rgba(255, 255, 255, 0.68);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.22);\n  --lp-dot-active: rgba(15, 23, 42, 0.78);\n  --lp-dotgrid-color: rgba(15, 23, 42, 0.11);\n  --lp-backdrop: rgba(15, 23, 42, 0.28);\n  --lp-blur-px: 0px;\n}\n\n/* ---- Dark Theme Tokens ---- */\nbody[data-ds-dark-theme] .dsh-lp-root,\nbody[data-ds-dark-theme] .dsh-lp-modal-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-drawer-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-context-menu,\nbody[data-ds-dark-theme] .dsh-lp-drag-ghost,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-dock,\nbody[data-ds-dark-theme] .dsh-lp-spotlight-backdrop,\nbody[data-ds-dark-theme] .dsh-lp-widget-card,\nbody[data-ds-dark-theme] .dsh-lp-widget-menu,\nbody[data-ds-dark-theme] .dsh-lp-settings,\nbody[data-ds-dark-theme] .dsh-lp-settings-slot-host,\nbody[data-ds-dark-theme] .dsh-lp-shortcut-card,\nbody[data-ds-dark-theme] .dsh-lp-wp-controls,\n.dsh-lp-root[data-color-scheme='dark'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'],\n.dsh-lp-drawer-backdrop[data-color-scheme='dark'],\n.dsh-lp-context-menu[data-color-scheme='dark'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'],\n.dsh-lp-spotlight-dock[data-color-scheme='dark'],\n.dsh-lp-spotlight-backdrop[data-color-scheme='dark'],\n.dsh-lp-widget-card[data-color-scheme='dark'],\n.dsh-lp-widget-menu[data-color-scheme='dark'],\n.dsh-lp-settings[data-color-scheme='dark'],\n.dsh-lp-settings-slot-host[data-color-scheme='dark'],\n.dsh-lp-shortcut-card[data-color-scheme='dark'],\n.dsh-lp-wp-controls[data-color-scheme='dark'] {\n  --lp-accent: var(--dsw-alias-state-business-primary, #5b8cff);\n  --lp-accent-soft: rgba(91, 140, 255, 0.18);\n  --lp-live: #34d399;\n  --lp-danger: #f87171;\n  --lp-danger-soft: rgba(248, 113, 113, 0.15);\n  --lp-warn: #fbbf24;\n  --lp-warn-soft: rgba(251, 191, 36, 0.16);\n  --lp-success: #34d399;\n  --lp-success-soft: rgba(52, 211, 153, 0.16);\n\n  --lp-ink-primary: var(--dsw-alias-label-primary, #f3f4f6);\n  --lp-ink-secondary: var(--dsw-alias-label-secondary, #cbd5e1);\n  --lp-ink-muted: var(--dsw-alias-label-tertiary, #94a3b8);\n  --lp-tile-label-color: var(--lp-ink-primary);\n  --lp-widget-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);\n\n  --lp-surface-base: var(--dsw-alias-bg-base, #151618);\n  --lp-glass-bg: rgba(34, 38, 48, 0.78);\n  --lp-glass-bg-strong: rgba(28, 31, 40, 0.90);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.065);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.11);\n  --lp-glass-border: rgba(255, 255, 255, 0.095);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.18);\n  --lp-glass-blur: blur(26px) saturate(180%);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.13),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.26);\n\n  --lp-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.14);\n  --lp-shadow-md: 0 16px 38px -6px rgba(0, 0, 0, 0.42), 0 4px 14px -2px rgba(0, 0, 0, 0.24);\n  --lp-shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.58), 0 10px 26px -6px rgba(0, 0, 0, 0.32);\n  --lp-shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.34), 0 1px 4px rgba(0, 0, 0, 0.18);\n  --lp-shadow-float: 0 28px 72px -10px rgba(0, 0, 0, 0.60), 0 8px 24px rgba(0, 0, 0, 0.34);\n  --lp-icon-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 18px -4px rgba(0, 0, 0, 0.36);\n  --lp-icon-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.34), 0 14px 26px -6px rgba(0, 0, 0, 0.44);\n  --lp-icon-shadow-drag: 0 30px 58px -10px rgba(0, 0, 0, 0.68), 0 14px 24px -6px rgba(0, 0, 0, 0.42);\n\n  --lp-folder-glass: rgba(255, 255, 255, 0.14);\n  --lp-folder-border: rgba(255, 255, 255, 0.22);\n  --lp-dot-inactive: rgba(255, 255, 255, 0.30);\n  --lp-dot-active: rgba(255, 255, 255, 0.94);\n  --lp-dotgrid-color: rgba(255, 255, 255, 0.11);\n  --lp-backdrop: rgba(0, 0, 0, 0.50);\n}\n\n/* ==========================================================================\n   Wallpaper Mode \u2014 Apple iPadOS 18 / visionOS Liquid Frosted Glass Optics\n   Translucent optical glass (0.56 light / 0.46 dark) + deep blur/saturation\n   refraction + 1px top specular inner rim + airy hairline border.\n   ========================================================================== */\n\n.dsh-lp-root.dsh-lp-on-wallpaper {\n  --lp-tile-label-color: #ffffff;\n  --lp-tile-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);\n  --lp-dot-inactive: rgba(15, 23, 42, 0.30);\n  --lp-dot-active: rgba(15, 23, 42, 0.86);\n\n  /* Light Liquid Frosted Glass */\n  --lp-glass-bg: rgba(255, 255, 255, 0.56);\n  --lp-glass-bg-strong: rgba(255, 255, 255, 0.76);\n  --lp-glass-bg-subtle: rgba(15, 23, 42, 0.045);\n  --lp-glass-bg-hover: rgba(15, 23, 42, 0.085);\n  --lp-glass-border: rgba(255, 255, 255, 0.48);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.68);\n  --lp-glass-blur: blur(32px) saturate(190%) brightness(1.04);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.78),\n    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06);\n  --lp-shadow-card:\n    0 14px 36px -10px rgba(15, 23, 42, 0.20),\n    0 2px 8px rgba(15, 23, 42, 0.07);\n  --lp-widget-ink-shadow: 0 1px 0 rgba(255, 255, 255, 0.30);\n\n  --lp-ink-primary: #0f172a;\n  --lp-ink-secondary: rgba(15, 23, 42, 0.74);\n  --lp-ink-muted: rgba(15, 23, 42, 0.58);\n}\n\n.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'] {\n  --lp-dot-inactive: rgba(255, 255, 255, 0.38);\n  --lp-dot-active: #ffffff;\n\n  /* Dark Liquid Frosted Glass */\n  --lp-glass-bg: rgba(30, 34, 46, 0.46);\n  --lp-glass-bg-strong: rgba(28, 32, 44, 0.74);\n  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.07);\n  --lp-glass-bg-hover: rgba(255, 255, 255, 0.13);\n  --lp-glass-border: rgba(255, 255, 255, 0.14);\n  --lp-glass-border-strong: rgba(255, 255, 255, 0.24);\n  --lp-glass-blur: blur(34px) saturate(195%) brightness(1.08);\n  --lp-glass-specular:\n    inset 0 1px 0 rgba(255, 255, 255, 0.22),\n    inset 0 -0.5px 0 rgba(0, 0, 0, 0.30);\n  --lp-shadow-card:\n    0 18px 42px -10px rgba(0, 0, 0, 0.48),\n    0 2px 10px rgba(0, 0, 0, 0.22);\n  --lp-widget-ink-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);\n\n  --lp-ink-primary: #f8fafc;\n  --lp-ink-secondary: rgba(241, 245, 249, 0.80);\n  --lp-ink-muted: rgba(203, 213, 225, 0.70);\n}\n\n/* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */\n.dsh-lp-root.dsh-lp-on-wallpaper[data-wallpaper-tone='light-photo'][data-wallpaper-low-scrim='true'] {\n  --lp-tile-label-shadow:\n    0 1px 2px rgba(10, 16, 28, 0.54),\n    0 2px 10px rgba(10, 16, 28, 0.34);\n}\n\n.dsh-lp-root[data-cols='8'] {\n  --lp-icon-size: 64px;\n  --lp-cell-width: 94px;\n  --lp-cell-height: 104px;\n  --lp-grid-col-gap: 36px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='7'] {\n  --lp-icon-size: 64px;\n  --lp-cell-width: 96px;\n  --lp-cell-height: 106px;\n  --lp-grid-col-gap: 38px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='4'] {\n  --lp-cell-width: 98px;\n  --lp-cell-height: 108px;\n  --lp-grid-col-gap: 36px;\n  --lp-grid-row-gap: 20px;\n}\n\n.dsh-lp-root[data-cols='3'],\n.dsh-lp-root[data-compact='true'] {\n  --lp-icon-size: 58px;\n  --lp-cell-width: 88px;\n  --lp-cell-height: 98px;\n  --lp-grid-col-gap: 30px;\n  --lp-grid-row-gap: 16px;\n}\n\n.dsh-lp-sr-only {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n";
 
 // src/client/styles/desktop.css
 var desktop_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Desktop Canvas, Wallpaper, Grid, Icons & Shared Primitives\n   ========================================================================== */\n\n.dsh-lp-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: hidden;\n  background-color: var(--lp-surface-base);\n  color: var(--lp-ink-primary);\n  user-select: none;\n  -webkit-user-select: none;\n  -webkit-app-region: drag;\n  font-family: var(--lp-font);\n  isolation: isolate;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\n/* ==========================================================================\n   Background & Local Wallpaper Layer\n   ========================================================================== */\n\n.dsh-lp-bg-layer {\n  position: absolute;\n  inset: 0;\n  z-index: var(--lp-z-bg);\n  overflow: hidden;\n  pointer-events: none;\n}\n\n.dsh-lp-preset-minimal {\n  position: absolute;\n  inset: 0;\n  background: linear-gradient(\n    180deg,\n    var(--lp-surface-base) 0%,\n    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink-primary)) 100%\n  );\n}\n\n.dsh-lp-preset-glow {\n  position: absolute;\n  inset: 0;\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),\n    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),\n    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),\n    var(--lp-surface-base);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-preset-glow,\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-glow {\n  background:\n    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),\n    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),\n    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),\n    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),\n    var(--lp-surface-base);\n}\n\n.dsh-lp-preset-dotgrid {\n  position: absolute;\n  inset: 0;\n  background-color: var(--lp-surface-base);\n  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);\n  background-size: 24px 24px;\n  background-position: center center;\n}\n\n.dsh-lp-wallpaper-canvas {\n  position: absolute;\n  inset: calc(-2.5 * var(--lp-blur-px, 0px));\n  will-change: opacity, filter;\n  transition:\n    opacity 380ms var(--lp-ease-out),\n    filter 180ms ease;\n}\n\n.dsh-lp-wallpaper-canvas.is-previous {\n  z-index: 0;\n}\n\n.dsh-lp-wallpaper-canvas.is-current {\n  z-index: 1;\n}\n\n.dsh-lp-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  background-color: #000000;\n  transition: opacity 220ms ease;\n}\n\n/* Subtle atmospheric edge & lower-region vignette activated automatically on\n   bright snow/sky photographs when user scrim is low, protecting white desktop\n   labels without muddying the photograph. */\n.dsh-lp-wallpaper-vignette {\n  position: absolute;\n  inset: 0;\n  z-index: 3;\n  pointer-events: none;\n  opacity: 0;\n  background:\n    linear-gradient(\n      180deg,\n      rgba(10, 16, 28, 0.14) 0%,\n      rgba(10, 16, 28, 0.02) 24%,\n      rgba(10, 16, 28, 0.04) 44%,\n      rgba(10, 16, 28, 0.18) 68%,\n      rgba(10, 16, 28, 0.34) 86%,\n      rgba(10, 16, 28, 0.42) 100%\n    ),\n    radial-gradient(\n      120% 95% at 50% 42%,\n      transparent 54%,\n      rgba(10, 16, 28, 0.22) 100%\n    );\n  transition: opacity 320ms var(--lp-ease-out);\n}\n\n.dsh-lp-wallpaper-vignette[data-active='true'] {\n  opacity: 1;\n}\n\n/* ==========================================================================\n   Top Titlebar-Aligned Toolbar (Frameless on Canvas, Liquid Glass on Wallpaper)\n   ========================================================================== */\n\n.dsh-lp-header {\n  position: relative;\n  z-index: var(--lp-z-header);\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 8px;\n  /* Sit on the exact same top titlebar row (top: 10px) as DSH's [data-shell-leading] controls */\n  padding-top: 10px;\n  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 16px);\n  padding-right: 16px;\n  padding-bottom: 4px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-header {\n  padding-top: 10px;\n}\n\n/* Default non-wallpaper mode: frameless 28\xD728 native-matched icon row\n   mirroring DSH's top-left sidebar toggle & new-chat buttons. */\n.dsh-lp-toolbar {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 0;\n  border-radius: var(--dsw-radius-sm, 6px);\n  border: 1px solid transparent;\n  background: transparent;\n  box-shadow: none;\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;\n}\n\n.dsh-lp-toolbar-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border: none;\n  border-radius: var(--dsw-radius-sm, 6px);\n  background: transparent;\n  color: var(--dsw-alias-label-secondary, var(--lp-ink-secondary));\n  cursor: pointer;\n  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--lp-ease-spring);\n}\n\n.dsh-lp-toolbar-btn:hover {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-glass-bg-hover));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-toolbar-btn[data-active='true'] {\n  background: var(--dsw-alias-interactive-bg-hover, var(--lp-accent-soft));\n  color: var(--dsw-alias-label-primary, var(--lp-ink-primary));\n}\n\n.dsh-lp-toolbar-btn:active {\n  transform: scale(0.93);\n}\n\n.dsh-lp-toolbar-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n/* Wallpaper mode: upgrade to a compact Apple liquid frosted glass capsule\n   harmonized with the top-left [data-shell-leading] glass capsule. */\n.dsh-lp-on-wallpaper .dsh-lp-toolbar {\n  gap: 4px;\n  height: 34px;\n  padding: 2px 3px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border-color: var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn {\n  width: 28px;\n  height: 28px;\n  border-radius: 50%;\n  corner-shape: round;\n  color: #1e293b;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn svg {\n  color: inherit;\n  opacity: 1;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.45);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.62);\n  color: #0f172a;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn {\n  color: #f1f5f9;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn:hover {\n  background: rgba(255, 255, 255, 0.14);\n  color: #ffffff;\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[aria-expanded='true'],\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-toolbar-btn[data-active='true'] {\n  background: rgba(255, 255, 255, 0.2);\n  color: #ffffff;\n}\n\n/* ==========================================================================\n   Main Carousel Stage & Responsive Grid\n   ========================================================================== */\n\n.dsh-lp-stage {\n  position: relative;\n  z-index: var(--lp-z-stage);\n  flex: 1 1 auto;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  overflow: hidden;\n  transition: transform 320ms var(--lp-ease-spring), opacity 240ms ease, filter 280ms ease;\n}\n\n.dsh-lp-stage[data-dimmed='true'] {\n  transform: scale(0.985);\n  opacity: 0.42;\n  filter: blur(2.5px);\n  pointer-events: none;\n}\n\n.dsh-lp-carousel-viewport {\n  position: relative;\n  width: 100%;\n  flex: 1 1 auto;\n  min-height: 0;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n}\n\n.dsh-lp-carousel-track {\n  display: flex;\n  width: 100%;\n  height: 100%;\n  will-change: transform;\n  transition: transform 400ms var(--lp-ease-spring);\n}\n\n.dsh-lp-page-slide {\n  flex: 0 0 100%;\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 10px 44px 16px;\n  box-sizing: border-box;\n  overflow: hidden;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-page-slide {\n  padding: 8px 20px 14px;\n}\n\n.dsh-lp-grid {\n  --dsh-lp-cols: 5;\n  --dsh-lp-rows: 4;\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(var(--dsh-lp-cols), minmax(0, var(--lp-cell-width)));\n  grid-template-rows: repeat(var(--dsh-lp-rows), minmax(0, var(--lp-cell-height)));\n  column-gap: var(--lp-grid-col-gap);\n  row-gap: var(--lp-grid-row-gap);\n  width: fit-content;\n  max-width: 100%;\n  height: fit-content;\n  max-height: 100%;\n  box-sizing: border-box;\n  align-items: stretch;\n  justify-items: stretch;\n}\n\n.dsh-lp-grid-cell {\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  min-width: 0;\n  min-height: 0;\n  padding-top: 2px;\n  box-sizing: border-box;\n  transition: transform 240ms var(--lp-ease-spring), opacity 180ms ease;\n}\n\n.dsh-lp-grid-cell-widget {\n  align-items: stretch;\n  justify-content: stretch;\n  /* Horizontal inset matches 1x1 icon squircle edges (`(cellWidth - iconSize) / 2`);\n     top matches icon squircle top (`cell 2px + tile 4px = 6px`) and bottom balances 2x2 to ~1:1. */\n  padding: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n  box-sizing: border-box;\n}\n\n.dsh-lp-grid-cell[data-drag-origin='true'] {\n  opacity: 0.24;\n  transform: scale(0.95);\n}\n\n.dsh-lp-placeholder-outline {\n  position: absolute;\n  inset: 4px 10px 6px;\n  border-radius: var(--lp-widget-radius);\n  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 45%, transparent);\n  background: color-mix(in srgb, var(--lp-accent) 6%, transparent);\n  pointer-events: none;\n}\n\n.dsh-lp-grid-cell-widget .dsh-lp-placeholder-outline {\n  inset: var(--lp-widget-pad-top) var(--lp-cell-inset-x) var(--lp-widget-pad-bottom);\n}\n\n/* ==========================================================================\n   App Icon Tile & iPadOS Continuous-Curve Squircle\n   ========================================================================== */\n\n.dsh-lp-tile {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: flex-start;\n  gap: 7px;\n  width: 100%;\n  max-width: var(--lp-cell-width);\n  padding: 4px 2px;\n  border: none;\n  border-radius: 18px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  outline: none;\n  transition: transform 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile {\n  gap: 5px;\n}\n\n.dsh-lp-tile:focus-visible .dsh-lp-squircle,\n.dsh-lp-tile:focus-visible .dsh-lp-folder-squircle {\n  outline: 2.5px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-squircle-wrap {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-squircle {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  overflow: hidden;\n  color: #ffffff;\n  box-shadow:\n    inset 0 0.5px 0 rgba(255, 255, 255, 0.38),\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),\n    var(--lp-icon-shadow);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out);\n  will-change: transform;\n}\n\n.dsh-lp-squircle::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  corner-shape: inherit;\n  background: linear-gradient(\n    180deg,\n    rgba(255, 255, 255, 0.14) 0%,\n    rgba(255, 255, 255, 0) 42%\n  );\n  pointer-events: none;\n}\n\n.dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, #ffffff 0%, #f4f6f9 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(15, 23, 42, 0.08),\n    var(--lp-icon-shadow);\n}\n\nbody[data-ds-dark-theme] .dsh-lp-squircle[data-custom-icon='true'],\nbody[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-modal-backdrop[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-squircle[data-custom-icon='true'],\n.dsh-lp-drag-ghost[data-color-scheme='dark'] .dsh-lp-mini-squircle[data-custom-icon='true'] {\n  background: linear-gradient(180deg, rgba(48, 52, 64, 0.94) 0%, rgba(34, 37, 46, 0.94) 100%);\n  box-shadow:\n    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),\n    var(--lp-icon-shadow);\n}\n\n.dsh-lp-squircle-custom-img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-custom-img[data-padded='true'] {\n  width: 72%;\n  height: 72%;\n  object-fit: contain;\n}\n\n.dsh-lp-squircle-glyph {\n  position: relative;\n  z-index: 1;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: #ffffff;\n  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.10));\n  pointer-events: none;\n}\n\n.dsh-lp-squircle-glyph svg[stroke]:not([stroke='none']),\n.dsh-lp-squircle-glyph svg [stroke]:not([stroke='none']) {\n  stroke-width: 1.85;\n}\n\n.dsh-lp-squircle-monogram {\n  position: relative;\n  z-index: 1;\n  font-family: 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', system-ui, sans-serif;\n  font-size: 25px;\n  font-weight: 600;\n  letter-spacing: -0.03em;\n  line-height: 1;\n  color: #ffffff;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-squircle-monogram {\n  font-size: 22px;\n}\n\n@media (hover: hover) {\n  .dsh-lp-tile:hover .dsh-lp-squircle,\n  .dsh-lp-tile:hover .dsh-lp-folder-squircle {\n    transform: translateY(-1.5px) scale(1.03);\n    box-shadow:\n      inset 0 0.5px 0 rgba(255, 255, 255, 0.42),\n      inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),\n      var(--lp-icon-shadow-hover);\n  }\n}\n\n.dsh-lp-tile:active .dsh-lp-squircle,\n.dsh-lp-tile:active .dsh-lp-folder-squircle {\n  transform: scale(0.95);\n}\n\n.dsh-lp-tile-label {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  line-clamp: 2;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 100%;\n  padding: 0 2px;\n  box-sizing: border-box;\n  font-size: 12px;\n  font-weight: 500;\n  line-height: 1.25;\n  letter-spacing: -0.01em;\n  text-align: center;\n  color: var(--lp-tile-label-color);\n  text-shadow: var(--lp-tile-label-shadow);\n  word-break: break-word;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-tile-label {\n  font-size: 11.5px;\n  line-height: 1.24;\n  letter-spacing: -0.01em;\n}\n\n/* ==========================================================================\n   Folder Tile (Live 2\xD72 Miniature Grid) & Merge Halo\n   ========================================================================== */\n\n.dsh-lp-folder-squircle {\n  position: relative;\n  display: grid;\n  grid-template-columns: repeat(2, 1fr);\n  grid-template-rows: repeat(2, 1fr);\n  gap: 4px;\n  padding: 7px;\n  box-sizing: border-box;\n  width: var(--lp-icon-size);\n  height: var(--lp-icon-size);\n  border-radius: 22.37%;\n  background: var(--lp-folder-glass);\n  border: 1px solid var(--lp-folder-border);\n  box-shadow:\n    inset 0 1px 0.75px rgba(255, 255, 255, 0.44),\n    var(--lp-icon-shadow);\n  backdrop-filter: blur(20px) saturate(180%);\n  -webkit-backdrop-filter: blur(20px) saturate(180%);\n  transition: transform 240ms var(--lp-ease-spring), box-shadow 240ms var(--lp-ease-out), border-color 180ms ease;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-folder-squircle {\n  background: rgba(255, 255, 255, 0.34);\n  border-color: rgba(255, 255, 255, 0.48);\n}\n\n.dsh-lp-on-wallpaper[data-color-scheme='dark'] .dsh-lp-folder-squircle {\n  background: rgba(26, 29, 38, 0.44);\n  border-color: rgba(255, 255, 255, 0.22);\n}\n\n.dsh-lp-mini-squircle {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 100%;\n  height: 100%;\n  border-radius: 24%;\n  overflow: hidden;\n  color: #ffffff;\n  font-size: 9px;\n  font-weight: 700;\n  box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);\n}\n\n.dsh-lp-mini-squircle img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}\n\n.dsh-lp-merge-ring {\n  position: absolute;\n  inset: -9px;\n  border-radius: 26%;\n  background: rgba(255, 255, 255, 0.26);\n  border: 2px solid color-mix(in srgb, var(--lp-accent) 76%, #ffffff);\n  box-shadow:\n    0 0 0 6px color-mix(in srgb, var(--lp-accent) 18%, transparent),\n    inset 0 1px 1px rgba(255, 255, 255, 0.65);\n  backdrop-filter: blur(14px) saturate(170%);\n  -webkit-backdrop-filter: blur(14px) saturate(170%);\n  pointer-events: none;\n  animation: dsh-lp-merge-pop 220ms var(--lp-ease-spring) forwards;\n}\n\n/* CSS Borders Level 4: corner-shape: squircle pulls curvature inward, requiring\n   ~1.841x border-radius compensation to match iOS continuous-corner fullness. */\n@supports (corner-shape: squircle) {\n  .dsh-lp-squircle,\n  .dsh-lp-folder-squircle {\n    corner-shape: squircle;\n    border-radius: 41.2%; /* 22.37% * 1.841 \u2248 41.2% */\n  }\n\n  .dsh-lp-mini-squircle {\n    corner-shape: squircle;\n    border-radius: 44%; /* 24% * 1.841 \u2248 44.2% */\n  }\n\n  .dsh-lp-merge-ring {\n    corner-shape: squircle;\n    border-radius: 47.9%; /* 26% * 1.841 \u2248 47.9% */\n  }\n}\n\n.dsh-lp-merge-badge {\n  position: absolute;\n  top: -32px;\n  left: 50%;\n  transform: translateX(-50%);\n  padding: 3px 10px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  white-space: nowrap;\n  font-size: 11px;\n  font-weight: 600;\n  color: #ffffff;\n  background: rgba(20, 24, 34, 0.86);\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);\n  pointer-events: none;\n  z-index: 5;\n  animation: dsh-lp-fade-in 140ms ease;\n}\n\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-squircle,\n.dsh-lp-tile[data-merge-target='true'] .dsh-lp-folder-squircle {\n  transform: scale(0.9);\n}\n\n/* ==========================================================================\n   Edge-Drag Page Flip Hotzones & Drag Ghost\n   ========================================================================== */\n\n.dsh-lp-edge-zone {\n  position: absolute;\n  top: 72px;\n  bottom: 108px;\n  width: 48px;\n  z-index: var(--lp-z-edge-zone);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 180ms ease, background-color 180ms ease;\n}\n\n.dsh-lp-edge-zone-left {\n  left: 0;\n  border-radius: 0 20px 20px 0;\n}\n\n.dsh-lp-edge-zone-right {\n  right: 0;\n  border-radius: 20px 0 0 20px;\n}\n\n.dsh-lp-edge-zone[data-visible='true'] {\n  opacity: 0.65;\n}\n\n.dsh-lp-edge-zone[data-armed='true'] {\n  opacity: 1;\n  background: color-mix(in srgb, var(--lp-accent) 16%, var(--lp-glass-bg));\n  backdrop-filter: blur(12px);\n  -webkit-backdrop-filter: blur(12px);\n  box-shadow: var(--lp-shadow-sm);\n}\n\n.dsh-lp-edge-pill {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  color: var(--lp-ink-primary);\n  font-size: 10px;\n  font-weight: 600;\n}\n\n.dsh-lp-on-wallpaper .dsh-lp-edge-pill {\n  color: #ffffff;\n  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);\n}\n\n.dsh-lp-drag-ghost {\n  position: fixed;\n  top: 0;\n  left: 0;\n  z-index: var(--lp-z-drag-ghost);\n  pointer-events: none;\n  will-change: transform;\n  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.28));\n}\n\n.dsh-lp-drag-ghost .dsh-lp-squircle,\n.dsh-lp-drag-ghost .dsh-lp-folder-squircle {\n  box-shadow:\n    inset 0 1px 1px rgba(255, 255, 255, 0.5),\n    var(--lp-icon-shadow-drag);\n}\n\n.dsh-lp-drag-ghost[data-merge-armed='true'] .dsh-lp-tile-label {\n  opacity: 0;\n}\n\n/* ==========================================================================\n   Bottom Fixed Dock: Page Dots + Spotlight Slot\n   ========================================================================== */\n\n.dsh-lp-footer {\n  position: relative;\n  z-index: var(--lp-z-footer);\n  flex: none;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 14px;\n  padding: 10px 20px 24px;\n  box-sizing: border-box;\n  pointer-events: none;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-footer {\n  gap: 10px;\n  padding: 8px 16px 18px;\n}\n\n.dsh-lp-page-dots {\n  display: inline-flex;\n  align-items: center;\n  gap: 0;\n  padding: 3px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-sm);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  pointer-events: auto;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-page-dot {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  cursor: pointer;\n}\n\n.dsh-lp-page-dot::before {\n  content: '';\n  display: block;\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-dot-inactive);\n  transition: width 240ms var(--lp-ease-spring), background-color 180ms ease, transform 140ms ease;\n}\n\n.dsh-lp-page-dot:hover::before {\n  transform: scale(1.22);\n}\n\n.dsh-lp-page-dot[aria-selected='true']::before {\n  width: 20px;\n  background: var(--lp-dot-active);\n}\n\n.dsh-lp-page-dot:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: -2px;\n}\n\n.dsh-lp-spotlight-slot {\n  width: 100%;\n  display: flex;\n  justify-content: center;\n  pointer-events: auto;\n}\n\n/* ==========================================================================\n   Empty State & Shared Widget Surface Fallback\n   ========================================================================== */\n\n.dsh-lp-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  padding: 28px 32px;\n  max-width: 380px;\n  text-align: center;\n  border-radius: var(--lp-radius-xl);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-empty-title {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-empty-desc {\n  margin: 0;\n  font-size: 13px;\n  line-height: 1.5;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-widget-surface {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  border-radius: var(--lp-widget-radius);\n  overflow: hidden;\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-card);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  box-sizing: border-box;\n  -webkit-app-region: no-drag;\n  transition: transform 220ms var(--lp-ease-spring), box-shadow 220ms ease, border-color 180ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-placeholder-outline,\n  .dsh-lp-widget-surface {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n/* ==========================================================================\n   Unified Interactive Primitives (Buttons, Close, Switches, Segmented, Toast)\n   ========================================================================== */\n\n.dsh-lp-pill-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid transparent;\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;\n}\n\n.dsh-lp-pill-btn:active:not(:disabled) {\n  transform: scale(0.97);\n}\n\n.dsh-lp-pill-btn:disabled {\n  opacity: 0.45;\n  cursor: not-allowed;\n}\n\n.dsh-lp-pill-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-pill-btn--xs {\n  padding: 4px 10px;\n  font-size: 11.5px;\n  line-height: 16px;\n}\n\n.dsh-lp-pill-btn--primary {\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.26);\n}\n\n.dsh-lp-pill-btn--primary:hover:not(:disabled) {\n  filter: brightness(1.07);\n}\n\n.dsh-lp-pill-btn--subtle {\n  background: var(--lp-glass-bg-subtle);\n  border-color: var(--lp-glass-border);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--subtle:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-pill-btn--subtle.is-recording {\n  background: var(--lp-accent-soft);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent);\n}\n\n.dsh-lp-pill-btn--ghost {\n  background: transparent;\n  border-color: transparent;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-pill-btn--ghost:hover:not(:disabled) {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pill-btn--danger {\n  background: var(--lp-danger-soft);\n  border-color: transparent;\n  color: var(--lp-danger);\n}\n\n.dsh-lp-pill-btn--danger:hover:not(:disabled) {\n  background: rgba(220, 38, 38, 0.2);\n}\n\n.dsh-lp-pill-btn--danger-solid {\n  background: var(--lp-danger);\n  color: #ffffff;\n}\n\n.dsh-lp-pill-btn--danger-solid:hover:not(:disabled) {\n  filter: brightness(1.06);\n}\n\n.dsh-lp-icon-close-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-icon-close-btn:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-icon-close-btn:active {\n  transform: scale(0.94);\n}\n\n.dsh-lp-icon-close-btn:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  width: 42px;\n  height: 24px;\n  padding: 2px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-border-strong);\n  cursor: pointer;\n  flex: none;\n  transition: background 180ms ease;\n}\n\n.dsh-lp-switch.is-on {\n  background: var(--lp-accent);\n}\n\n.dsh-lp-switch.is-disabled {\n  opacity: 0.6;\n}\n\n.dsh-lp-switch:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-switch-thumb {\n  width: 20px;\n  height: 20px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: #ffffff;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);\n  transform: translateX(0);\n  transition: transform 200ms var(--lp-ease-spring);\n}\n\n.dsh-lp-switch.is-on .dsh-lp-switch-thumb {\n  transform: translateX(18px);\n}\n\n.dsh-lp-segmented {\n  display: inline-grid;\n  grid-auto-flow: column;\n  grid-auto-columns: 1fr;\n  gap: 3px;\n  padding: 3px;\n  border-radius: 12px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  width: 100%;\n  box-sizing: border-box;\n}\n\n.dsh-lp-segmented-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border: none;\n  border-radius: 9px;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-segmented-btn:hover:not(.is-active) {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-segmented-btn.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.dsh-lp-inline-notice {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 9px 12px;\n  border-radius: 12px;\n  font-size: 12.5px;\n  line-height: 18px;\n  font-weight: 500;\n}\n\n.dsh-lp-inline-notice.is-error {\n  background: var(--lp-danger-soft);\n  color: var(--lp-danger);\n  border: 1px solid rgba(220, 38, 38, 0.22);\n}\n\n.dsh-lp-inline-notice.is-warn {\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n  border: 1px solid rgba(217, 119, 6, 0.25);\n}\n\n.dsh-lp-inline-notice.is-success {\n  background: var(--lp-success-soft);\n  color: var(--lp-success);\n  border: 1px solid rgba(5, 150, 105, 0.24);\n}\n\n.dsh-lp-inline-notice.is-info {\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  border: 1px solid rgba(37, 99, 235, 0.24);\n}\n\n/* In-Desktop Floating Toast / Undo Banner */\n.dsh-lp-toast {\n  position: absolute;\n  top: calc(var(--dsh-frame-top-clearance, 0px) + 16px);\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: var(--lp-z-toast);\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(460px, 88vw);\n  padding: 8px 14px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  font-size: 13px;\n  font-weight: 500;\n  -webkit-app-region: no-drag;\n  animation: dsh-lp-toast-in 220ms var(--lp-ease-spring);\n}\n\n.dsh-lp-settings-slot-host {\n  position: relative;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast[data-tone='danger'],\n.dsh-lp-toast.is-danger {\n  border-color: color-mix(in srgb, var(--lp-danger) 36%, transparent);\n}\n\n.dsh-lp-toast[data-tone='success'],\n.dsh-lp-toast.is-success {\n  border-color: color-mix(in srgb, var(--lp-success) 36%, transparent);\n}\n\n.dsh-lp-toast-text {\n  min-width: 0;\n  line-height: 1.35;\n}\n\n.dsh-lp-toast-undo {\n  padding: 3px 10px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 650;\n  cursor: pointer;\n}\n\n.dsh-lp-toast-undo:hover {\n  background: color-mix(in srgb, var(--lp-accent) 24%, transparent);\n}\n\n.dsh-lp-toast-dismiss {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  padding: 0;\n  border: none;\n  border-radius: 50%;\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 15px;\n  line-height: 1;\n  cursor: pointer;\n  transition: background-color 120ms ease, color 120ms ease;\n}\n\n.dsh-lp-toast-dismiss:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-toast-dismiss:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ==========================================================================\n   Shared Keyframes\n   ========================================================================== */\n\n@keyframes dsh-lp-merge-pop {\n  from { opacity: 0; transform: scale(0.84); }\n  to { opacity: 1; transform: scale(1); }\n}\n\n@keyframes dsh-lp-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes dsh-lp-spring-in {\n  from { opacity: 0; transform: scale(0.88) translateY(8px); }\n  to { opacity: 1; transform: scale(1) translateY(0); }\n}\n\n@keyframes dsh-lp-toast-in {\n  from { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }\n  to { opacity: 1; transform: translate(-50%, 0) scale(1); }\n}\n\n@keyframes dsh-lp-pulse-ring {\n  0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28); }\n  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.08); }\n}\n\n@keyframes dsh-lp-drawer-in {\n  from { transform: translate3d(28px, 0, 0); opacity: 0; }\n  to { transform: translate3d(0, 0, 0); opacity: 1; }\n}\n\n@keyframes dsh-lp-modal-in {\n  from { transform: scale(0.95) translateY(8px); opacity: 0; }\n  to { transform: scale(1) translateY(0); opacity: 1; }\n}\n";
@@ -12013,6 +12155,8 @@ function SettingsSection({
   mode = "page",
   openOnStartup,
   onSetOpenOnStartup,
+  maxColumns,
+  onSetMaxColumns,
   background,
   wallpaperMissing = false,
   onUpdateBackground,
@@ -12092,6 +12236,40 @@ function SettingsSection({
                     onSetOpenOnStartup(!openOnStartup);
                   },
                   children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.layoutTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card", style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.maxColumns") }),
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.maxColumnsDesc") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                "div",
+                {
+                  className: "dsh-lp-segmented",
+                  role: "radiogroup",
+                  "aria-label": t("settings.maxColumns"),
+                  children: MAX_GRID_COLUMNS_OPTIONS.map((colsOption) => {
+                    const active = maxColumns === colsOption;
+                    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        role: "radio",
+                        "aria-checked": active,
+                        className: `dsh-lp-segmented-btn${active ? " is-active" : ""}`,
+                        onClick: () => {
+                          onSetMaxColumns(colsOption);
+                        },
+                        children: t(colsOption === 8 ? "settings.maxColumns.8" : "settings.maxColumns.6")
+                      },
+                      colsOption
+                    );
+                  })
                 }
               )
             ] })
@@ -12457,6 +12635,10 @@ function MyDesktopMainBridge({
         onSetOpenOnStartup: (value) => {
           store.setOpenOnStartup(value);
         },
+        maxColumns: state.maxColumns,
+        onSetMaxColumns: (value) => {
+          store.setMaxColumns(value);
+        },
         background: state.background,
         wallpaperMissing: state.wallpaperMissing,
         onUpdateBackground: (patch) => {
@@ -12600,6 +12782,10 @@ function MyDesktopSettingsBridge({
         openOnStartup: state.openOnStartup,
         onSetOpenOnStartup: (value) => {
           store.setOpenOnStartup(value);
+        },
+        maxColumns: state.maxColumns,
+        onSetMaxColumns: (value) => {
+          store.setMaxColumns(value);
         },
         background: state.background,
         wallpaperMissing: state.wallpaperMissing,

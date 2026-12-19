@@ -6,11 +6,12 @@
  * live-sync through DSH `configForms` without restarting the plugin.
  */
 import z, { type Schema, type SchemasteryFactory } from '@deepseek-ai/schemastery'
-import type { MyDesktopHostConfig } from '../shared/types.ts'
+import { CANONICAL_GRID_COLS, type MyDesktopHostConfig } from '../shared/types.ts'
 
 /** Canonical default values for every volatile Host Config field. */
 export const DEFAULT_MY_DESKTOP_HOST_CONFIG: MyDesktopHostConfig = {
   openOnStartup: false,
+  maxColumns: CANONICAL_GRID_COLS,
   layoutJson: '',
   backgroundJson: '',
   iconOverridesJson: '{}',
@@ -35,10 +36,15 @@ export function createMyDesktopConfigSchema(
       .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.openOnStartup)
       .description('Automatically open the MyDesktop desktop on DSH startup.')
       .volatile(),
+    maxColumns: schemastery
+      .union([schemastery.const(6), schemastery.const(8)] as const)
+      .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns)
+      .description('Maximum number of desktop columns shown on wide screens (6 or 8).')
+      .volatile(),
     layoutJson: schemastery
       .string()
       .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson)
-      .description('Serialized DesktopLayoutV1 JSON persisted in canonical 5x4 coordinates.')
+      .description('Serialized DesktopLayoutV1 JSON persisted in canonical grid coordinates.')
       .volatile(),
     backgroundJson: schemastery
       .string()

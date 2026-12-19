@@ -9,11 +9,13 @@ var WALLPAPER_ALLOWED_MIMES = [
   "image/gif",
   "image/avif"
 ];
+var CANONICAL_GRID_COLS = 6;
 
 // src/host/config-schema.ts
 import z from "@deepseek-ai/schemastery";
 var DEFAULT_MY_DESKTOP_HOST_CONFIG = {
   openOnStartup: false,
+  maxColumns: CANONICAL_GRID_COLS,
   layoutJson: "",
   backgroundJson: "",
   iconOverridesJson: "{}",
@@ -23,7 +25,8 @@ var DEFAULT_MY_DESKTOP_HOST_CONFIG = {
 function createMyDesktopConfigSchema(schemastery) {
   return schemastery.object({
     openOnStartup: schemastery.boolean().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.openOnStartup).description("Automatically open the MyDesktop desktop on DSH startup.").volatile(),
-    layoutJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical 5x4 coordinates.").volatile(),
+    maxColumns: schemastery.union([schemastery.const(6), schemastery.const(8)]).default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns).description("Maximum number of desktop columns shown on wide screens (6 or 8).").volatile(),
+    layoutJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical grid coordinates.").volatile(),
     backgroundJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).").volatile(),
     iconOverridesJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.iconOverridesJson).description("Serialized per-app icon title and palette overrides JSON.").volatile(),
     visibilityJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.visibilityJson).description("Serialized hidden app and opted-in background plugin visibility lists JSON.").volatile(),

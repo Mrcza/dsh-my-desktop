@@ -259,6 +259,22 @@ body[data-ds-dark-theme] .dsh-lp-wp-controls,
     0 2px 10px rgba(10, 16, 28, 0.34);
 }
 
+.dsh-lp-root[data-cols='8'] {
+  --lp-icon-size: 64px;
+  --lp-cell-width: 94px;
+  --lp-cell-height: 104px;
+  --lp-grid-col-gap: 36px;
+  --lp-grid-row-gap: 20px;
+}
+
+.dsh-lp-root[data-cols='7'] {
+  --lp-icon-size: 64px;
+  --lp-cell-width: 96px;
+  --lp-cell-height: 106px;
+  --lp-grid-col-gap: 38px;
+  --lp-grid-row-gap: 20px;
+}
+
 .dsh-lp-root[data-cols='4'] {
   --lp-cell-width: 98px;
   --lp-cell-height: 108px;

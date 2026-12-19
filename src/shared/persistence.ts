@@ -10,6 +10,7 @@
 import {
   CANONICAL_GRID_COLS,
   CANONICAL_GRID_ROWS,
+  MAX_GRID_COLS,
 } from './types.ts'
 import type {
   AppDesktopItem,
@@ -21,6 +22,7 @@ import type {
   FolderDesktopItem,
   IconOverride,
   IconOverridesMap,
+  MaxGridColumns,
   MyDesktopConfigSnapshot,
   MyDesktopHostConfig,
   MyDesktopWarmCacheV1,
@@ -50,11 +52,17 @@ const MAX_FOLDER_TITLE_LENGTH = 80
 /** Default volatile Host Config field values matching `src/host/config-schema.ts`. */
 export const DEFAULT_HOST_CONFIG: MyDesktopHostConfig = {
   openOnStartup: false,
+  maxColumns: CANONICAL_GRID_COLS,
   layoutJson: '',
   backgroundJson: '',
   iconOverridesJson: '{}',
   visibilityJson: '{}',
   displacedShortcutsJson: '[]',
+}
+
+/** Sanitize an untrusted `maxColumns` setting into `6` or `8` (default `6`). */
+export function sanitizeMaxColumns(value: unknown): MaxGridColumns {
+  return value === 8 ? 8 : CANONICAL_GRID_COLS
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -81,6 +89,19 @@ function clampCoord(value: unknown, max: number): number {
   return floored
 }
 
+/**
+ * Clamp a persisted column coordinate: preserves valid 8-column placements
+ * (`0..MAX_GRID_COLS - spanCols`) losslessly when switching between 8 and 6
+ * columns, while clamping corrupt/out-of-bounds values to `fallbackMax`.
+ */
+function sanitizeColCoord(value: unknown, fallbackMax: number, absoluteMax: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  const floored = Math.floor(value)
+  if (floored < 0) return 0
+  if (floored <= absoluteMax) return floored
+  return fallbackMax
+}
+
 function dedupeNonEmptyStrings(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
@@ -99,6 +120,7 @@ function sanitizeDesktopItem(
   raw: unknown,
   seenItemIds: Set<string>,
   seenAppIds: Set<string>,
+  fallbackCols: number,
 ): DesktopItem | null {
   if (!isPlainRecord(raw)) return null
   const kind = raw.kind
@@ -112,7 +134,7 @@ function sanitizeDesktopItem(
     const app: AppDesktopItem = {
       kind: 'app',
       itemId,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
     }
     return app
@@ -138,7 +160,7 @@ function sanitizeDesktopItem(
       kind: 'folder',
       itemId,
       title,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - 1),
+      col: sanitizeColCoord(raw.col, fallbackCols - 1, MAX_GRID_COLS - 1),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - 1),
       children: rawChildren,
     }
@@ -149,14 +171,14 @@ function sanitizeDesktopItem(
     const widgetId = typeof raw.widgetId === 'string' ? raw.widgetId.trim() : ''
     if (widgetId.length === 0) return null
     const size = normalizeWidgetSize(raw.size)
-    const span = getItemSpan({ kind: 'widget', size }, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)
+    const span = getItemSpan({ kind: 'widget', size }, MAX_GRID_COLS, CANONICAL_GRID_ROWS)
     seenItemIds.add(itemId)
     const widget: WidgetDesktopItem = {
       kind: 'widget',
       itemId,
       widgetId,
       size,
-      col: clampCoord(raw.col, CANONICAL_GRID_COLS - span.cols),
+      col: sanitizeColCoord(raw.col, Math.max(0, fallbackCols - span.cols), MAX_GRID_COLS - span.cols),
       row: clampCoord(raw.row, CANONICAL_GRID_ROWS - span.rows),
     }
     return widget
@@ -165,7 +187,7 @@ function sanitizeDesktopItem(
   return null
 }
 
-function sanitizeLayoutValue(value: unknown): DesktopLayoutV1 {
+function sanitizeLayoutValue(value: unknown, fallbackCols: number = CANONICAL_GRID_COLS): DesktopLayoutV1 {
   if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
     return createEmptyLayout('page-1')
   }
@@ -183,7 +205,7 @@ function sanitizeLayoutValue(value: unknown): DesktopLayoutV1 {
 
     const items: DesktopItem[] = []
     for (const rawItem of rawPage.items) {
-      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds)
+      const sanitized = sanitizeDesktopItem(rawItem, seenItemIds, seenAppIds, fallbackCols)
       if (sanitized !== null) {
         items.push(sanitized)
       }
@@ -197,12 +219,16 @@ function sanitizeLayoutValue(value: unknown): DesktopLayoutV1 {
 
   let layout = dissolveSingleChildFolders({ version: 1, pages })
 
-  // Heal any persisted collisions without touching valid collision-free pages.
+  // Heal any persisted collisions without touching valid collision-free pages
+  // (allow up to MAX_GRID_COLS so valid 8-column placements survive 8 <-> 6 switches).
   for (let i = 0; i < layout.pages.length; i += 1) {
     const page = layout.pages[i]
-    if (!page || !hasPageCollisions(page.items, CANONICAL_GRID_COLS, CANONICAL_GRID_ROWS)) {
+    if (!page || !hasPageCollisions(page.items, MAX_GRID_COLS, CANONICAL_GRID_ROWS)) {
       continue
     }
+    const healCols = page.items.some((it) => it.col + getItemSpan(it, MAX_GRID_COLS, CANONICAL_GRID_ROWS).cols > fallbackCols)
+      ? MAX_GRID_COLS
+      : fallbackCols
     const itemsToPlace = [...page.items]
     const clearedPages = layout.pages.map((p, idx) => (idx === i ? { id: p.id, items: [] } : p))
     layout = { version: 1, pages: clearedPages }
@@ -213,7 +239,7 @@ function sanitizeLayoutValue(value: unknown): DesktopLayoutV1 {
         item,
         item.col,
         item.row,
-        CANONICAL_GRID_COLS,
+        healCols,
         CANONICAL_GRID_ROWS,
       )
     }
@@ -316,6 +342,7 @@ function sanitizeDisplacedShortcutsValue(value: unknown): DisplacedShortcutRecor
 export function createDefaultSnapshot(): MyDesktopConfigSnapshot {
   return {
     openOnStartup: false,
+    maxColumns: CANONICAL_GRID_COLS,
     layout: createEmptyLayout('page-1'),
     background: { ...DEFAULT_BACKGROUND_CONFIG },
     iconOverrides: {},
@@ -439,9 +466,11 @@ export function parseHostConfig(
   if (!isPlainRecord(raw)) {
     return createDefaultSnapshot()
   }
+  const maxColumns = sanitizeMaxColumns(raw.maxColumns)
   return {
     openOnStartup: typeof raw.openOnStartup === 'boolean' ? raw.openOnStartup : false,
-    layout: parseLayoutJson(raw.layoutJson),
+    maxColumns,
+    layout: sanitizeLayoutValue(safeJsonParse(raw.layoutJson), maxColumns),
     background: parseBackgroundJson(raw.backgroundJson),
     iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
     visibility: parseVisibilityJson(raw.visibilityJson),
@@ -459,9 +488,11 @@ export function parseHostConfig(
 export function serializeSnapshotToHostConfig(
   snapshot: MyDesktopConfigSnapshot,
 ): MyDesktopHostConfig {
+  const maxColumns = sanitizeMaxColumns(snapshot.maxColumns)
   return {
     openOnStartup: Boolean(snapshot.openOnStartup),
-    layoutJson: serializeLayoutJson(snapshot.layout),
+    maxColumns,
+    layoutJson: JSON.stringify(sanitizeLayoutValue(snapshot.layout, maxColumns)),
     backgroundJson: serializeBackgroundJson(snapshot.background),
     iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
     visibilityJson: serializeVisibilityJson(snapshot.visibility),
@@ -487,9 +518,11 @@ export function parseWarmCacheJson(raw: unknown): MyDesktopWarmCacheV1 | null {
       : 0
 
   const rawSnap = parsed.snapshot
+  const maxColumns = sanitizeMaxColumns(rawSnap.maxColumns)
   const snapshot: MyDesktopConfigSnapshot = {
     openOnStartup: typeof rawSnap.openOnStartup === 'boolean' ? rawSnap.openOnStartup : false,
-    layout: sanitizeLayoutValue(rawSnap.layout),
+    maxColumns,
+    layout: sanitizeLayoutValue(rawSnap.layout, maxColumns),
     background: sanitizeBackgroundConfig(rawSnap.background),
     iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
     visibility: sanitizeVisibilityValue(rawSnap.visibility),
@@ -516,12 +549,14 @@ export function serializeWarmCache(
   savedAt: number = Date.now(),
 ): string {
   const safeSavedAt = Number.isFinite(savedAt) && savedAt >= 0 ? Math.floor(savedAt) : 0
+  const maxColumns = sanitizeMaxColumns(snapshot.maxColumns)
   const payload: MyDesktopWarmCacheV1 = {
     version: 1,
     savedAt: safeSavedAt,
     snapshot: {
       openOnStartup: Boolean(snapshot.openOnStartup),
-      layout: sanitizeLayoutValue(snapshot.layout),
+      maxColumns,
+      layout: sanitizeLayoutValue(snapshot.layout, maxColumns),
       background: sanitizeBackgroundConfig(snapshot.background),
       iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
       visibility: sanitizeVisibilityValue(snapshot.visibility),

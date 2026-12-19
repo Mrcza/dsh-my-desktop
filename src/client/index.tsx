@@ -381,6 +381,10 @@ function MyDesktopMainBridge({
         onSetOpenOnStartup={(value) => {
           store.setOpenOnStartup(value)
         }}
+        maxColumns={state.maxColumns}
+        onSetMaxColumns={(value) => {
+          store.setMaxColumns(value)
+        }}
         background={state.background}
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
@@ -546,6 +550,10 @@ function MyDesktopSettingsBridge({
         openOnStartup={state.openOnStartup}
         onSetOpenOnStartup={(value) => {
           store.setOpenOnStartup(value)
+        }}
+        maxColumns={state.maxColumns}
+        onSetMaxColumns={(value) => {
+          store.setMaxColumns(value)
         }}
         background={state.background}
         wallpaperMissing={state.wallpaperMissing}

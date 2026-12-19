@@ -14,7 +14,6 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  CANONICAL_GRID_COLS,
   CANONICAL_GRID_ROWS,
   MY_DESKTOP_PANEL_ID,
   type DiscoveredApp,
@@ -260,7 +259,7 @@ export function MyDesktopView({
   const lastWheelFlipRef = useRef(0)
 
   const [gridDims, setGridDims] = useState<GridDimensions>({
-    cols: CANONICAL_GRID_COLS,
+    cols: state.maxColumns,
     rows: CANONICAL_GRID_ROWS,
   })
   const [displayPageIndex, setDisplayPageIndex] = useState<number>(state.activePageIndex)
@@ -281,6 +280,7 @@ export function MyDesktopView({
       const next = getGridDimensions(
         width,
         stageHeight && stageHeight > 0 ? stageHeight : undefined,
+        state.maxColumns,
       )
       setGridDims((prev) =>
         prev.cols === next.cols && prev.rows === next.rows ? prev : next,
@@ -302,7 +302,7 @@ export function MyDesktopView({
       observer.disconnect()
       if (raf !== null) cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [state.maxColumns])
 
   // Reconcile layout whenever discovered apps, visibility, or hydration state changes.
   useEffect(() => {
@@ -386,6 +386,7 @@ export function MyDesktopView({
     activePageIndex: displayPageIndex,
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
+    canonicalCols: state.maxColumns,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t('folder.defaultTitle'),
@@ -601,6 +602,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   prev.col,
                   prev.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
                 ),
               )
             },
@@ -619,6 +622,8 @@ export function MyDesktopView({
                   location.pageIndex,
                   next.col,
                   next.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
                 ),
               )
             },
@@ -631,7 +636,14 @@ export function MyDesktopView({
             label: t('menu.movePrevPage'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                moveItemAcrossPages(cur, app.itemId, location.pageIndex - 1),
+                moveItemAcrossPages(
+                  cur,
+                  app.itemId,
+                  location.pageIndex - 1,
+                  undefined,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })
@@ -643,7 +655,14 @@ export function MyDesktopView({
             label: t('menu.moveNextPage'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                moveItemAcrossPages(cur, app.itemId, location.pageIndex + 1),
+                moveItemAcrossPages(
+                  cur,
+                  app.itemId,
+                  location.pageIndex + 1,
+                  undefined,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })
@@ -753,7 +772,15 @@ export function MyDesktopView({
             label: t('menu.moveEarlier'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                computeDragPreview(cur, location.item, location.pageIndex, prev.col, prev.row),
+                computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  prev.col,
+                  prev.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })
@@ -765,7 +792,15 @@ export function MyDesktopView({
             label: t('menu.moveLater'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                computeDragPreview(cur, location.item, location.pageIndex, next.col, next.row),
+                computeDragPreview(
+                  cur,
+                  location.item,
+                  location.pageIndex,
+                  next.col,
+                  next.row,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })
@@ -777,7 +812,14 @@ export function MyDesktopView({
             label: t('menu.movePrevPage'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                moveItemAcrossPages(cur, folder.itemId, location.pageIndex - 1),
+                moveItemAcrossPages(
+                  cur,
+                  folder.itemId,
+                  location.pageIndex - 1,
+                  undefined,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })
@@ -789,7 +831,14 @@ export function MyDesktopView({
             label: t('menu.moveNextPage'),
             onSelect: () => {
               store.updateLayout((cur) =>
-                moveItemAcrossPages(cur, folder.itemId, location.pageIndex + 1),
+                moveItemAcrossPages(
+                  cur,
+                  folder.itemId,
+                  location.pageIndex + 1,
+                  undefined,
+                  store.getSnapshot().maxColumns,
+                  CANONICAL_GRID_ROWS,
+                ),
               )
             },
           })

@@ -302,9 +302,31 @@ test('iPadOS desktop grid geometry: fixed square-ish tracks, centered stage, and
     `5-col 2x2 widget ratio ${ratio2x2.toFixed(3)} (${w2x2}x${h2x2}) out of 0.95..1.08`,
   )
 
-  // 4-col and 3-col compact geometry overrides exist
+  // 8-col, 7-col, 4-col, and 3-col geometry overrides exist and satisfy iPadOS alignment & 2x2 square ratio
+  assert.match(tokensCss, /\.dsh-lp-root\[data-cols='8'\]\s*\{/u)
+  assert.match(tokensCss, /\.dsh-lp-root\[data-cols='7'\]\s*\{/u)
   assert.match(tokensCss, /\.dsh-lp-root\[data-cols='4'\]\s*\{/u)
   assert.match(tokensCss, /\.dsh-lp-root\[data-cols='3'\],\s*\.dsh-lp-root\[data-compact='true'\]\s*\{/u)
+
+  for (const cols of [7, 8]) {
+    const block =
+      tokensCss.match(new RegExp(`\\.dsh-lp-root\\[data-cols='${cols}'\\]\\s*\\{([^}]*)\\}`, 'u'))?.[1] ??
+      ''
+    const cIcon = px(block, '--lp-icon-size')
+    const cW = px(block, '--lp-cell-width')
+    const cH = px(block, '--lp-cell-height')
+    const cColGap = px(block, '--lp-grid-col-gap')
+    const cRowGap = px(block, '--lp-grid-row-gap')
+    const cInsetX = (cW - cIcon) / 2
+    assert.ok(cInsetX >= 14 && cInsetX <= 16, `${cols}-col insetX ${cInsetX}px should stay in 14..16px`)
+    const cW2x2 = 2 * cW + cColGap - 2 * cInsetX
+    const cH2x2 = 2 * cH + cRowGap - padTop - padBottom
+    const cRatio = cW2x2 / cH2x2
+    assert.ok(
+      cRatio >= 0.95 && cRatio <= 1.08,
+      `${cols}-col 2x2 widget ratio ${cRatio.toFixed(3)} (${cW2x2}x${cH2x2}) out of 0.95..1.08`,
+    )
+  }
 
   // Fixed-track fit-content stage with safe minmax shrink & aligned widget padding
   const gridBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-grid \{([^}]*)\}/u)?.[1] ?? ''
