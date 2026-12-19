@@ -186,7 +186,8 @@ test('Phase 1 CSS architecture: single Z-index ladder, dead selectors removed, S
   assert.doesNotMatch(allCss, /\.dsh-lp-modal-close\b/u)
   assert.doesNotMatch(allCss, /\.dsh-lp-btn\b/u)
   assert.doesNotMatch(spotlightCss, /\.dsh-lp-spotlight-sheet-bar\b/u)
-  assert.match(spotlightCss, /\.dsh-lp-spotlight-float-close\b/u)
+  assert.match(spotlightCss, /\.dsh-lp-spotlight-topbar\b/u)
+  assert.match(spotlightCss, /\.dsh-lp-spotlight-close-btn\b/u)
 
   // Pulse 2x1 clearance & dark host selectors remain intact.
   const pulse2x1 = widgetsCss.match(/\.dsh-lp-pulse--2x1\s*\{([^}]*)\}/u)?.[1] ?? ''

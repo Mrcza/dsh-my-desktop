@@ -5,12 +5,11 @@
  * Guarantees:
  * - Zero leaked `SessionReference` handles across workspace switches, submission
  *   handoff, collapse, or unmount.
- * - Zero-workspace safety: resolves cleanly to `sessionRef: null` so DSH's native
- *   Hero workspace picker renders without crashing.
- * - Draft-preserving workspace switching via `uiWorkspace.connectWorkspace(...)`:
- *   retains the new blank session BEFORE calling `adopt(nextId)` and releases the
- *   previous session AFTER, matching DSH's `moveDraft` contract without closing
- *   MyDesktop.
+ * - Delayed workspace hydration recovery: when `workspaces.list` is still
+ *   `pending` / `loading`, subscribes and automatically resolves once hydrated
+ *   instead of getting stuck in `no-workspace`.
+ * - Bounded `handedOffIdsRef` capacity (`MAX_HANDED_OFF_SESSION_IDS = 128`).
+ * - Fully localized zh/en error messages (zero hardcoded English strings).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
@@ -24,6 +23,14 @@ import type {
   DshWorkspacesClientService,
   WorkspaceSelectedHandler,
 } from '../dsh-types.ts'
+import { createFallbackTranslate, type MyDesktopTranslateFn } from '../i18n/index.ts'
+import {
+  MAX_HANDED_OFF_SESSION_IDS,
+  isWorkspaceSnapshotPending,
+  recordHandedOffSessionId,
+  resolveBlankSessionError,
+  subscribeUntilWorkspacesHydrated,
+} from './blank-session-logic.ts'
 
 export const MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE = 'my-desktop-spotlight' as const
 
@@ -33,6 +40,7 @@ export interface UseEmbeddedBlankSessionOptions {
   readonly getUiWorkspace: () => DshUiWorkspaceService | undefined
   readonly getLayout: () => DshLayoutService | undefined
   readonly onSubmitted?: (sessionId: string) => void
+  readonly t?: MyDesktopTranslateFn
 }
 
 export type EmbeddedBlankSessionStatus = 'idle' | 'loading' | 'ready' | 'no-workspace' | 'error'
@@ -101,6 +109,8 @@ function safeRelease(ref: DshSessionReference | null): void {
   }
 }
 
+const DEFAULT_TRANSLATE: MyDesktopTranslateFn = createFallbackTranslate('zh')
+
 /**
  * Manage a single retained blank session for MyDesktop's Spotlight composer.
  */
@@ -110,6 +120,7 @@ export function useEmbeddedBlankSession({
   getUiWorkspace,
   getLayout,
   onSubmitted,
+  t = DEFAULT_TRANSLATE,
 }: UseEmbeddedBlankSessionOptions): UseEmbeddedBlankSessionResult {
   const [sessionRef, setSessionRef] = useState<DshSessionReference | null>(null)
   const [status, setStatus] = useState<EmbeddedBlankSessionStatus>('idle')
@@ -120,10 +131,20 @@ export function useEmbeddedBlankSession({
   const opSeqRef = useRef(0)
   const handedOffIdsRef = useRef<Set<string>>(new Set())
   const inflightEnsureRef = useRef<Promise<void> | null>(null)
+  const hydrationUnsubRef = useRef<(() => void) | null>(null)
   const onSubmittedRef = useRef(onSubmitted)
   onSubmittedRef.current = onSubmitted
+  const tRef = useRef<MyDesktopTranslateFn>(t)
+  tRef.current = t
+
+  const clearHydrationWatcher = useCallback((): void => {
+    const unsub = hydrationUnsubRef.current
+    hydrationUnsubRef.current = null
+    if (unsub) unsub()
+  }, [])
 
   const releaseSession = useCallback((): void => {
+    clearHydrationWatcher()
     const prev = activeRef.current
     activeRef.current = null
     safeRelease(prev)
@@ -131,31 +152,34 @@ export function useEmbeddedBlankSession({
       setSessionRef(null)
       setStatus('idle')
     }
-  }, [])
+  }, [clearHydrationWatcher])
 
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
       opSeqRef.current += 1
+      clearHydrationWatcher()
       const prev = activeRef.current
       activeRef.current = null
       safeRelease(prev)
     }
-  }, [])
+  }, [clearHydrationWatcher])
 
   const retainFresh = useCallback(
     (targetSessionId: string): DshSessionReference => {
       const sessions = getSessions()
       if (!sessions || typeof sessions.retain !== 'function') {
-        throw new Error('DSH sessions service is unavailable')
+        throw new Error(resolveBlankSessionError('sessionsUnavailable', tRef.current))
       }
       const nextRef = sessions.retain(targetSessionId, {
         source: MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE,
         facets: { conversation: true },
       })
       if (!isValidReference(nextRef)) {
-        throw new Error(`sessions.retain("${targetSessionId}") returned an invalid reference`)
+        throw new Error(
+          resolveBlankSessionError('invalidSessionRef', tRef.current, { id: targetSessionId }),
+        )
       }
       return nextRef
     },
@@ -189,10 +213,42 @@ export function useEmbeddedBlankSession({
       const wsSnapshot: DshWorkspaceSnapshot | undefined = workspacesService?.list.getSnapshot()
       const sessionsSnapshot: DshSessionListState | undefined = sessionsService?.list.getSnapshot()
 
+      // If workspaces.list is still hydrating (`pending` / `loading`), wait and auto-recover
+      // instead of getting stuck in `no-workspace`.
+      if (isWorkspaceSnapshotPending(wsSnapshot)) {
+        if (mountedRef.current && opSeqRef.current === seq) {
+          setErrorMessage(null)
+          setStatus('loading')
+        }
+        clearHydrationWatcher()
+        hydrationUnsubRef.current = subscribeUntilWorkspacesHydrated(workspacesService, () => {
+          hydrationUnsubRef.current = null
+          if (!mountedRef.current || activeRef.current !== null) return
+          void ensureBlankSession()
+        })
+        return
+      }
+
+      clearHydrationWatcher()
+
       if (!wsSnapshot || wsSnapshot.items.length === 0) {
         if (mountedRef.current && opSeqRef.current === seq) {
           setErrorMessage(null)
           setStatus('no-workspace')
+        }
+        // Watch for workspaces becoming non-empty later (e.g., first workspace added).
+        if (workspacesService && typeof workspacesService.list.subscribe === 'function') {
+          hydrationUnsubRef.current = workspacesService.list.subscribe(() => {
+            if (!mountedRef.current || activeRef.current !== null) {
+              clearHydrationWatcher()
+              return
+            }
+            const nextSnap = workspacesService.list.getSnapshot()
+            if (nextSnap.items.length > 0) {
+              clearHydrationWatcher()
+              void ensureBlankSession()
+            }
+          })
         }
         return
       }
@@ -252,16 +308,17 @@ export function useEmbeddedBlankSession({
     })
     inflightEnsureRef.current = promise
     return promise
-  }, [getSessions, getWorkspaces, getUiWorkspace, retainFresh, releaseSession])
+  }, [getSessions, getWorkspaces, getUiWorkspace, retainFresh, releaseSession, clearHydrationWatcher])
 
   const handleWorkspaceSelected: WorkspaceSelectedHandler = useCallback(
     async (workspaceId, adopt) => {
       const uiWorkspace = getUiWorkspace()
       if (!uiWorkspace) {
-        throw new Error('DSH uiWorkspace service is unavailable')
+        throw new Error(resolveBlankSessionError('uiWorkspaceUnavailable', tRef.current))
       }
 
       const seq = (opSeqRef.current += 1)
+      clearHydrationWatcher()
       setErrorMessage(null)
 
       const nextSessionId = await uiWorkspace.connectWorkspace(workspaceId)
@@ -294,14 +351,19 @@ export function useEmbeddedBlankSession({
       setErrorMessage(null)
       safeRelease(prevRef)
     },
-    [getUiWorkspace, retainFresh],
+    [getUiWorkspace, retainFresh, clearHydrationWatcher],
   )
 
   const handleSessionSubmitted = useCallback(
     (submittedSessionId: string): void => {
       if (handedOffIdsRef.current.has(submittedSessionId)) return
-      handedOffIdsRef.current.add(submittedSessionId)
+      recordHandedOffSessionId(
+        handedOffIdsRef.current,
+        submittedSessionId,
+        MAX_HANDED_OFF_SESSION_IDS,
+      )
       opSeqRef.current += 1
+      clearHydrationWatcher()
 
       // Acquire DSH's mainView retain FIRST via openSession so there is zero
       // retention gap when we release our spotlight reference.
@@ -317,7 +379,7 @@ export function useEmbeddedBlankSession({
       safeRelease(prev)
       onSubmittedRef.current?.(submittedSessionId)
     },
-    [getUiWorkspace, getLayout],
+    [getUiWorkspace, getLayout, clearHydrationWatcher],
   )
 
   return {

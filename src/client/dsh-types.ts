@@ -314,6 +314,39 @@ export interface DshSessionListState {
   readonly phase: 'pending' | 'ready' | string
 }
 
+/** Minimal question item shape used to detect approval-intent questions (e.g. CUA app access). */
+export interface DshSessionPendingQuestionItem {
+  readonly id?: string
+  readonly intent?: {
+    readonly kind?: string
+  }
+}
+
+/** Pending user interaction published on a Session by `ui-approval` / `ui-question` / `plan-review`. */
+export interface DshSessionPendingInteraction {
+  readonly key: string
+  readonly kind: string
+  readonly sessionId: string
+  readonly toolName?: string
+  readonly reason?: string
+  readonly questions?: readonly DshSessionPendingQuestionItem[]
+}
+
+/** Unified UI status for one Session from `useSessionStatus` (`@deepseek-ai/dsh-client-ui-session`). */
+export interface DshSessionStatus {
+  readonly running: boolean | undefined
+  readonly pendingInteraction: DshSessionPendingInteraction | undefined
+  readonly completionUnread: boolean
+}
+
+/** Current UI status map indexed by Session ID. */
+export type DshSessionStatusSnapshot = ReadonlyMap<string, DshSessionStatus>
+
+/** Optional `ctx.get('uiSession')` service slice exposing `sessionStatus`. */
+export interface DshUiSessionService {
+  readonly sessionStatus: ObservableSnapshot<DshSessionStatusSnapshot>
+}
+
 /** Snapshot returned by `useSession` inside a `session` / `session-maybe` scope. */
 export interface DshSessionSnapshot {
   readonly sessionId: string
@@ -510,6 +543,7 @@ export interface DshClientContext {
   get(name: 'theme'): DshThemeService | undefined
   get(name: 'shortcuts'): DshShortcutsService | undefined
   get(name: 'sessions'): DshSessionsClientService | undefined
+  get(name: 'uiSession'): DshUiSessionService | undefined
   get(name: 'workspaces'): DshWorkspacesClientService | undefined
   get(name: 'uiWorkspace'): DshUiWorkspaceService | undefined
   get(name: 'remote'): DshRemoteClientService | undefined
@@ -528,6 +562,7 @@ export interface DshClientContext {
 export interface DshGlobalStandardProps {
   readonly useTheme?: SnapshotSelectorHook<DshThemeSnapshot>
   readonly useSessions?: SnapshotSelectorHook<DshSessionListState>
+  readonly useSessionStatus?: SnapshotSelectorHook<DshSessionStatusSnapshot>
   readonly useWorkspaces?: SnapshotSelectorHook<DshWorkspaceSnapshot>
   readonly usePanelInfo?: SnapshotSelectorHook<DshPanelInfo>
   readonly renderFactorySlot?: RenderFactorySlotFn

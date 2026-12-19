@@ -42,6 +42,9 @@ import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { WallpaperControls } from './WallpaperControls.tsx'
 
+// Temporarily hide the Profile Backup & Sharing card from the settings UI.
+const SHOW_PROFILE_BACKUP_UI = false
+
 export interface SettingsSectionProps {
   /** `'page'` inside DSH Settings, `'drawer'` inside MyDesktop quick settings. */
   readonly mode?: 'page' | 'drawer'
@@ -831,7 +834,7 @@ export function SettingsSection({
         )}
 
         {/* 7. Profile Backup & Sharing (Export / Import JSON) */}
-        {(onExportProfile || onImportProfile) && (
+        {SHOW_PROFILE_BACKUP_UI && (onExportProfile || onImportProfile) && (
           <section className="dsh-lp-settings-group">
             <h3 className="dsh-lp-settings-group-title">{t('settings.backupTitle')}</h3>
             <div className="dsh-lp-settings-card dsh-lp-toggle-stack">

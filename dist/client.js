@@ -35,7 +35,7 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react27 = require("react");
+var import_react28 = require("react");
 
 // src/shared/types.ts
 var MY_DESKTOP_NAMESPACE = "dsh-my-desktop";
@@ -173,13 +173,27 @@ var ZH_DICTIONARY = {
   "toast.saveFailed": "\u684C\u9762\u914D\u7F6E\u4FDD\u5B58\u5931\u8D25\uFF0C\u5DF2\u4FDD\u7559\u672C\u5730\u66F4\u6539",
   "toast.wallpaperMissing": "\u672C\u673A\u58C1\u7EB8\u6587\u4EF6\u4E0D\u5B58\u5728\uFF0C\u5DF2\u56DE\u9000\u81F3\u5185\u7F6E\u80CC\u666F",
   // Spotlight chat pill & embedded composer
-  "spotlight.placeholder": "\u8F93\u5165\u4EFB\u52A1\u6216\u5F00\u59CB\u65B0\u5BF9\u8BDD\u2026",
+  "spotlight.placeholder": "\u8F93\u5165\u4EFB\u52A1\u3001\u641C\u7D22\u5E94\u7528\u6216\u5F00\u59CB\u65B0\u5BF9\u8BDD\u2026",
   "spotlight.draftPrefix": "\u8349\u7A3F\uFF1A",
-  "spotlight.openAria": "\u5C55\u5F00\u5BF9\u8BDD\u8F93\u5165\u6846",
-  "spotlight.closeAria": "\u6536\u8D77\u5BF9\u8BDD\u8F93\u5165\u6846",
+  "spotlight.openAria": "\u5C55\u5F00\u5BF9\u8BDD\u4E0E\u5FEB\u641C\u9762\u677F",
+  "spotlight.closeAria": "\u6536\u8D77\u9762\u677F",
   "spotlight.escHint": "Esc \u6536\u8D77",
   "spotlight.noWorkspaceHint": "\u8BF7\u9009\u62E9\u4E00\u4E2A\u5DE5\u4F5C\u533A\u4EE5\u5F00\u59CB\u5BF9\u8BDD",
   "spotlight.loading": "\u6B63\u5728\u51C6\u5907\u5BF9\u8BDD\u2026",
+  "spotlight.mode.chat": "AI \u5BF9\u8BDD",
+  "spotlight.mode.search": "\u5FEB\u901F\u68C0\u7D22",
+  "spotlight.search.placeholder": "\u641C\u7D22\u63D2\u4EF6\u3001\u6700\u8FD1\u4F1A\u8BDD\u6216\u5DE5\u4F5C\u533A\u2026",
+  "spotlight.search.clearAria": "\u6E05\u7A7A\u641C\u7D22",
+  "spotlight.search.empty": "\u672A\u627E\u5230\u5339\u914D\u7684\u5E94\u7528\u3001\u4F1A\u8BDD\u6216\u5DE5\u4F5C\u533A",
+  "spotlight.search.quickJump": "\u5FEB\u6377\u76F4\u8FBE",
+  "spotlight.search.resultsCount": "{count} \u9879\u7ED3\u679C",
+  "spotlight.search.kind.app": "\u5E94\u7528",
+  "spotlight.search.kind.session": "\u4F1A\u8BDD",
+  "spotlight.search.kind.workspace": "\u5DE5\u4F5C\u533A",
+  "spotlight.search.navHint": "\u2191\u2193 \u9009\u62E9 \xB7 \u21B5 \u76F4\u8FBE \xB7 Esc \u6536\u8D77",
+  "spotlight.error.sessionsUnavailable": "\u4F1A\u8BDD\u670D\u52A1\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
+  "spotlight.error.invalidSessionRef": "\u65E0\u6CD5\u7ED1\u5B9A\u76EE\u6807\u4F1A\u8BDD\uFF08{id}\uFF09\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00",
+  "spotlight.error.uiWorkspaceUnavailable": "\u5DE5\u4F5C\u533A\u670D\u52A1\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
   // Widgets
   "widget.gallery.title": "\u6DFB\u52A0\u5C0F\u7EC4\u4EF6",
   "widget.menuAria": "{title} \u83DC\u5355",
@@ -223,6 +237,16 @@ var ZH_DICTIONARY = {
   "widget.pulse.quickLaunch": "\u5FEB\u901F\u8FDB\u5165\u5DE5\u4F5C\u533A",
   "widget.pulse.newChat": "\u65B0\u5EFA\u5BF9\u8BDD",
   "widget.pulse.noWorkspaces": "\u5C1A\u672A\u6253\u5F00\u4EFB\u4F55\u5DE5\u4F5C\u533A",
+  "widget.approvals.title": "\u7B49\u5F85\u5BA1\u6279",
+  "widget.approvals.description": "\u5B9E\u65F6\u6C47\u805A\u9700\u8981\u5BA1\u6279\u7684\u4F1A\u8BDD\uFF0C\u70B9\u51FB\u76F4\u8FBE\u5BF9\u5E94\u5BF9\u8BDD\u5904\u7406",
+  "widget.approvals.badge": "\u5F85\u5BA1\u6279",
+  "widget.approvals.countBadge": "{count} \u5F85\u5BA1\u6279",
+  "widget.approvals.emptyTitle": "\u6682\u65E0\u5F85\u5BA1\u6279\u4F1A\u8BDD",
+  "widget.approvals.emptyDesc": "\u6240\u6709\u8FD0\u884C\u4E2D\u7684\u4F1A\u8BDD\u5747\u65E0\u9700\u4EBA\u5DE5\u786E\u8BA4",
+  "widget.approvals.openAria": "\u8FDB\u5165\u5F85\u5BA1\u6279\u4F1A\u8BDD\u300C{title}\u300D",
+  "widget.approvals.previewTitle1": "\u90E8\u7F72\u751F\u4EA7\u73AF\u5883\u914D\u7F6E\u53D8\u66F4",
+  "widget.approvals.previewTitle2": "\u6E05\u7406\u65E7\u7248\u6784\u5EFA\u7F13\u5B58\u4E0E\u65E5\u5FD7",
+  "widget.approvals.previewTitle3": "\u66F4\u65B0\u6570\u636E\u5E93\u8FDE\u63A5\u6C60\u53C2\u6570",
   // Shortcuts
   "shortcut.commandLabel": "\u8FD4\u56DE\u684C\u9762",
   "shortcut.sectionTitle": "\u8FD4\u56DE\u684C\u9762\u5FEB\u6377\u952E",
@@ -466,13 +490,27 @@ var EN_DICTIONARY = {
   "toast.saveFailed": "Could not save desktop config; local changes kept",
   "toast.wallpaperMissing": "Wallpaper file missing; showing built-in background",
   // Spotlight chat pill & embedded composer
-  "spotlight.placeholder": "Ask anything or start a new chat\u2026",
+  "spotlight.placeholder": "Ask anything, search apps, or start a chat\u2026",
   "spotlight.draftPrefix": "Draft: ",
-  "spotlight.openAria": "Expand chat composer",
-  "spotlight.closeAria": "Collapse chat composer",
+  "spotlight.openAria": "Expand chat & quick search",
+  "spotlight.closeAria": "Collapse Spotlight",
   "spotlight.escHint": "Esc to collapse",
   "spotlight.noWorkspaceHint": "Select a workspace to start chatting",
   "spotlight.loading": "Preparing conversation\u2026",
+  "spotlight.mode.chat": "AI Chat",
+  "spotlight.mode.search": "Quick Search",
+  "spotlight.search.placeholder": "Search plugins, recent sessions, or workspaces\u2026",
+  "spotlight.search.clearAria": "Clear search",
+  "spotlight.search.empty": "No matching apps, sessions, or workspaces",
+  "spotlight.search.quickJump": "Quick jump",
+  "spotlight.search.resultsCount": "{count} results",
+  "spotlight.search.kind.app": "App",
+  "spotlight.search.kind.session": "Session",
+  "spotlight.search.kind.workspace": "Workspace",
+  "spotlight.search.navHint": "\u2191\u2193 Navigate \xB7 \u21B5 Open \xB7 Esc Close",
+  "spotlight.error.sessionsUnavailable": "Session service is unavailable. Please try again shortly.",
+  "spotlight.error.invalidSessionRef": "Could not attach to session ({id}). Please reopen Spotlight.",
+  "spotlight.error.uiWorkspaceUnavailable": "Workspace service is unavailable. Please try again shortly.",
   // Widgets
   "widget.gallery.title": "Add widgets",
   "widget.menuAria": "{title} menu",
@@ -516,6 +554,16 @@ var EN_DICTIONARY = {
   "widget.pulse.quickLaunch": "Quick workspaces",
   "widget.pulse.newChat": "New chat",
   "widget.pulse.noWorkspaces": "No workspaces yet",
+  "widget.approvals.title": "Pending Approvals",
+  "widget.approvals.description": "Surface sessions waiting for your approval and jump straight in",
+  "widget.approvals.badge": "Approval",
+  "widget.approvals.countBadge": "{count} pending",
+  "widget.approvals.emptyTitle": "No pending approvals",
+  "widget.approvals.emptyDesc": "All sessions are clear of approval requests",
+  "widget.approvals.openAria": "Open session awaiting approval: {title}",
+  "widget.approvals.previewTitle1": "Deploy production config changes",
+  "widget.approvals.previewTitle2": "Clean up legacy build cache & logs",
+  "widget.approvals.previewTitle3": "Update database pool settings",
   // Shortcuts
   "shortcut.commandLabel": "Open MyDesktop",
   "shortcut.sectionTitle": "MyDesktop shortcut",
@@ -8599,7 +8647,7 @@ function MyDesktopView({
   onOpenManager
 }) {
   const state = useMyDesktopStore(store);
-  const { isZh, t } = useMyDesktopLocale(ctx.locale, slotT);
+  const { isZh, localeId, t } = useMyDesktopLocale(ctx.locale, slotT);
   const {
     apps: discoveredApps,
     loadingBundles,
@@ -8617,6 +8665,7 @@ function MyDesktopView({
   const [uncontrolledSettingsOpen, setUncontrolledSettingsOpen] = (0, import_react13.useState)(false);
   const [uncontrolledManagerOpen, setUncontrolledManagerOpen] = (0, import_react13.useState)(false);
   const [spotlightExpanded, setSpotlightExpanded] = (0, import_react13.useState)(false);
+  const [spotlightInitialMode, setSpotlightInitialMode] = (0, import_react13.useState)("chat");
   (0, import_react13.useEffect)(() => {
     if (!showSpotlight && spotlightExpanded) {
       setSpotlightExpanded(false);
@@ -8841,6 +8890,7 @@ function MyDesktopView({
       if (showSpotlight && renderSpotlight && (isSlash || isCmdK)) {
         event.preventDefault();
         setEditMode(false);
+        setSpotlightInitialMode(isCmdK ? "search" : "chat");
         setSpotlightExpanded(true);
         return;
       }
@@ -9783,6 +9833,7 @@ function MyDesktopView({
                 colorScheme,
                 glassStyle,
                 expanded: spotlightExpanded,
+                initialMode: spotlightInitialMode,
                 onExpandedChange: (expanded) => {
                   if (expanded) {
                     setGalleryOpen(false);
@@ -9790,10 +9841,16 @@ function MyDesktopView({
                     setManagerOpen(false);
                     setOpenFolderState(null);
                     setContextMenu(null);
+                  } else {
+                    setSpotlightInitialMode("chat");
                   }
                   setSpotlightExpanded(expanded);
                 },
-                isDesktopActive
+                isDesktopActive,
+                discoveredApps,
+                iconOverrides: state.iconOverrides,
+                onActivateApp: openAppTarget,
+                localeId
               }) })
             ]
           }
@@ -11979,10 +12036,10 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 `;
 
 // src/client/styles/widgets.css
-var widgets_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Open Widget Ecosystem & Built-in Boutique Widgets\n   True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.\n   ========================================================================== */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  text-shadow: var(--lp-widget-ink-shadow);\n  overflow: hidden;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 200ms var(--lp-ease-spring),\n    box-shadow 200ms ease,\n    border-color 180ms ease,\n    background-color 200ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-card {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card button,\n.dsh-lp-widget-card a,\n.dsh-lp-widget-card input,\n.dsh-lp-widget-card textarea,\n.dsh-lp-widget-card select,\n.dsh-lp-widget-card [data-no-drag='true'],\n.dsh-lp-widget-card [data-lp-widget-scroll='true'] {\n  touch-action: manipulation;\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 0;\n  right: 0;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  pointer-events: auto;\n  cursor: pointer;\n  transition: opacity 180ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn::before {\n  content: '';\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  width: 24px;\n  height: 24px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  z-index: 0;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn > svg {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'],\n.dsh-lp-widget-more-btn:hover,\n.dsh-lp-widget-more-btn:focus-visible {\n  opacity: 0.9;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 0.45;\n  }\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-more-btn:hover::before {\n  border-color: var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-more-btn:focus-visible {\n  outline: none;\n}\n\n.dsh-lp-widget-more-btn:focus-visible::before {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ErrorBoundary Crash Fallback */\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget Context Menu */\n.dsh-lp-widget-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover,\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* ==========================================================================\n   Built-in Widget 1: Clock & Date (`my-desktop:clock`)\n   ========================================================================== */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.30;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.22), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: nowrap;\n}\n\n.dsh-lp-clock-greeting {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  min-width: 0;\n  overflow: hidden;\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-seconds {\n  flex: none;\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  white-space: nowrap;\n  transition: opacity 160ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock-seconds {\n  opacity: 0;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock-header {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(38px, 4.4vw, 50px);\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.42;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: calc(100% - 12px);\n  margin: 0 auto;\n  height: 2.5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.68;\n}\n\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock--2x1 {\n  padding-right: 42px;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock--2x1 {\n    padding-right: 42px;\n  }\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 34px;\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n  text-align: right;\n}\n\n.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {\n  justify-content: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 {\n  padding: 10px 34px 10px 12px;\n  gap: 6px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-time-row {\n  font-size: 22px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-greeting-row {\n  font-size: 11px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-date,\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-weekday {\n  font-size: 10.5px;\n}\n\n/* Apple Classic Analog Clock Dial (`clockStyle: 'analog'`) */\n.dsh-lp-clock--analog {\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-clock--analog-2x2 {\n  padding: 10px;\n}\n\n.dsh-lp-clock--analog-1x2 {\n  justify-content: space-between;\n  padding: 12px 10px 13px;\n  gap: 8px;\n}\n\n.dsh-lp-clock--analog-2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 10px 18px 10px 12px;\n}\n\n.dsh-lp-analog-frame {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex: none;\n}\n\n.dsh-lp-analog-frame.is-hero {\n  width: min(100%, 192px);\n  height: min(100%, 192px);\n  aspect-ratio: 1 / 1;\n}\n\n.dsh-lp-analog-frame.is-compact {\n  width: 88px;\n  height: 88px;\n}\n\n.dsh-lp-analog-frame.is-strip {\n  width: 76px;\n  height: 76px;\n}\n\n.dsh-lp-analog-svg {\n  width: 100%;\n  height: 100%;\n  display: block;\n  overflow: visible;\n  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.14));\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-svg {\n  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.42));\n}\n\n.dsh-lp-analog-dial-bg {\n  fill: rgba(255, 255, 255, 0.92);\n}\n\n.dsh-lp-analog-dial-ring {\n  fill: none;\n  stroke: rgba(15, 23, 42, 0.08);\n  stroke-width: 1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-bg {\n  fill: rgba(24, 26, 33, 0.94);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-ring {\n  stroke: rgba(255, 255, 255, 0.12);\n}\n\n.dsh-lp-analog-tick {\n  stroke: rgba(15, 23, 42, 0.24);\n  stroke-width: 1.15;\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-tick.is-hour {\n  stroke: rgba(15, 23, 42, 0.78);\n  stroke-width: 2.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick {\n  stroke: rgba(255, 255, 255, 0.24);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick.is-hour {\n  stroke: rgba(255, 255, 255, 0.84);\n}\n\n.dsh-lp-analog-numeral {\n  fill: #111318;\n  font-size: 13.5px;\n  font-weight: 600;\n  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'SF Pro Display', system-ui, sans-serif;\n  letter-spacing: -0.02em;\n  user-select: none;\n}\n\n.dsh-lp-analog-svg.is-compact .dsh-lp-analog-numeral {\n  font-size: 16px;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-numeral {\n  fill: #f4f6fb;\n}\n\n.dsh-lp-analog-hand {\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-hand.is-hour {\n  stroke: #111318;\n  stroke-width: 4.4;\n}\n\n.dsh-lp-analog-hand.is-minute {\n  stroke: #1c1f26;\n  stroke-width: 3.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-hour {\n  stroke: #f8fafc;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-minute {\n  stroke: #e2e8f0;\n}\n\n.dsh-lp-analog-hand.is-second {\n  stroke: #ff6b2c;\n  stroke-width: 1.5;\n}\n\n.dsh-lp-analog-second-tail {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-outer {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-inner {\n  fill: #ffffff;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-pinion-inner {\n  fill: #181a21;\n}\n\n/* ==========================================================================\n   Shared Widget Header & Built-in Widget 2: Recent Sessions\n   ========================================================================== */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex: none;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-head,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-head,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-widget-head {\n  padding-right: 28px;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-head {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 3px 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 4px 8px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  border: none;\n  border-radius: var(--lp-widget-inner-radius);\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-recent-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-recent-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-recent-empty-cta {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 5px 13px;\n  margin-top: 2px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent-empty-cta:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-empty-cta:active {\n  transform: scale(0.97);\n}\n\n.dsh-lp-recent-empty-cta:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty {\n  flex-direction: row;\n  justify-content: space-between;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-copy {\n  flex: 1;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-cta {\n  margin-top: 0;\n  padding: 4px 10px;\n  flex: none;\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* ==========================================================================\n   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)\n   ========================================================================== */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 16px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 48px 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse--2x1 .dsh-lp-pulse-kpi-val {\n  font-size: 18px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 11px 12px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  border: none;\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 22px;\n  line-height: 1.1;\n  font-weight: 650;\n  letter-spacing: -0.03em;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  opacity: 0.86;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: var(--lp-ink-muted);\n  opacity: 0.88;\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 11px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px 8px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: var(--lp-widget-inner-radius);\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-recent-row,\n  .dsh-lp-recent-empty-icon,\n  .dsh-lp-skeleton-bar,\n  .dsh-lp-pulse-kpi,\n  .dsh-lp-pulse-activity-row {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-inner-radius-squircle);\n  }\n\n  .dsh-lp-recent.is-compact .dsh-lp-recent-row {\n    corner-shape: squircle;\n    border-radius: 16px;\n  }\n}\n";
+var widgets_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Open Widget Ecosystem & Built-in Boutique Widgets\n   True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.\n   ========================================================================== */\n\n.dsh-lp-widget-card {\n  position: relative;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg);\n  border: 1px solid var(--lp-glass-border);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-primary);\n  text-shadow: var(--lp-widget-ink-shadow);\n  overflow: hidden;\n  touch-action: none;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 200ms var(--lp-ease-spring),\n    box-shadow 200ms ease,\n    border-color 180ms ease,\n    background-color 200ms ease;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-widget-card {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-widget-card:hover {\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-widget-card button,\n.dsh-lp-widget-card a,\n.dsh-lp-widget-card input,\n.dsh-lp-widget-card textarea,\n.dsh-lp-widget-card select,\n.dsh-lp-widget-card [data-no-drag='true'],\n.dsh-lp-widget-card [data-lp-widget-scroll='true'] {\n  touch-action: manipulation;\n}\n\n.dsh-lp-widget-inner {\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-widget-more-btn {\n  position: absolute;\n  top: 0;\n  right: 0;\n  z-index: 4;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  opacity: 0;\n  pointer-events: auto;\n  cursor: pointer;\n  transition: opacity 180ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn::before {\n  content: '';\n  position: absolute;\n  top: 10px;\n  right: 10px;\n  width: 24px;\n  height: 24px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  z-index: 0;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-more-btn > svg {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-more-btn,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-more-btn,\n.dsh-lp-widget-more-btn[aria-expanded='true'],\n.dsh-lp-widget-more-btn:hover,\n.dsh-lp-widget-more-btn:focus-visible {\n  opacity: 0.9;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-more-btn {\n    opacity: 0.45;\n  }\n}\n\n.dsh-lp-widget-more-btn:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-more-btn:hover::before {\n  border-color: var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-more-btn:focus-visible {\n  outline: none;\n}\n\n.dsh-lp-widget-more-btn:focus-visible::before {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n/* ErrorBoundary Crash Fallback */\n.dsh-lp-widget-fallback {\n  width: 100%;\n  height: 100%;\n  padding: 14px;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  text-align: center;\n}\n\n.dsh-lp-widget-fallback-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-warn-soft);\n  color: var(--lp-warn);\n}\n\n.dsh-lp-widget-fallback-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-widget-fallback-title {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-fallback-sub {\n  font-size: 11.5px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 220px;\n}\n\n.dsh-lp-widget-fallback-actions {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 2px;\n}\n\n/* Widget Context Menu */\n.dsh-lp-widget-menu-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: calc(var(--lp-z-context-menu, 130) - 1);\n  background: transparent;\n  -webkit-app-region: no-drag;\n}\n\n.dsh-lp-widget-menu {\n  position: fixed;\n  z-index: var(--lp-z-context-menu);\n  width: 216px;\n  padding: 8px;\n  box-sizing: border-box;\n  border-radius: 16px;\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: blur(28px) saturate(185%);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  -webkit-app-region: no-drag;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.dsh-lp-widget-menu-section-title {\n  padding: 2px 8px 4px;\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.03em;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-widget-menu-sizes {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 5px;\n  padding: 0 4px 4px;\n}\n\n.dsh-lp-widget-size-chip {\n  padding: 4px 9px;\n  border-radius: 8px;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;\n}\n\n.dsh-lp-widget-size-chip:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-widget-size-chip:focus-visible,\n.dsh-lp-widget-menu-item:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-widget-size-chip.is-active {\n  background: var(--lp-accent);\n  border-color: var(--lp-accent);\n  color: var(--lp-accent-ink);\n}\n\n.dsh-lp-widget-menu-divider {\n  height: 1px;\n  margin: 2px 4px;\n  background: var(--lp-glass-border);\n}\n\n.dsh-lp-widget-menu-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  padding: 7px 10px;\n  border: none;\n  border-radius: 10px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease;\n}\n\n.dsh-lp-widget-menu-item:hover,\n.dsh-lp-widget-menu-item:focus-visible {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-widget-menu-item.is-danger {\n  color: var(--lp-danger);\n}\n\n.dsh-lp-widget-menu-item.is-danger:hover {\n  background: var(--lp-danger-soft);\n}\n\n/* ==========================================================================\n   Built-in Widget 1: Clock & Date (`my-desktop:clock`)\n   ========================================================================== */\n\n.dsh-lp-clock {\n  width: 100%;\n  height: 100%;\n  padding: var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  font-variant-numeric: tabular-nums;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-clock::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  opacity: 0.30;\n  background: radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.22), transparent 62%);\n}\n\n.dsh-lp-clock.is-morning::before {\n  background: radial-gradient(circle at 86% 14%, rgba(251, 191, 36, 0.22), transparent 64%);\n}\n\n.dsh-lp-clock.is-afternoon::before {\n  background: radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-evening::before {\n  background: radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.20), transparent 64%);\n}\n\n.dsh-lp-clock.is-night::before {\n  background: radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.24), transparent 64%);\n}\n\n.dsh-lp-clock > * {\n  position: relative;\n  z-index: 1;\n}\n\n.dsh-lp-clock-header {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: nowrap;\n}\n\n.dsh-lp-clock-greeting {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  min-width: 0;\n  overflow: hidden;\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-seconds {\n  flex: none;\n  font-size: 11.5px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  white-space: nowrap;\n  transition: opacity 160ms ease;\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock-seconds,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock-seconds {\n  opacity: 0;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock-header {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-clock-hero {\n  display: flex;\n  align-items: baseline;\n  justify-content: center;\n  font-size: clamp(38px, 4.4vw, 50px);\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-clock-colon {\n  opacity: 0.42;\n  margin: 0 2px;\n}\n\n.dsh-lp-clock-footer {\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n\n.dsh-lp-clock-date-line {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  font-size: 12px;\n  color: var(--lp-ink-secondary);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.dsh-lp-clock-dot {\n  opacity: 0.45;\n}\n\n.dsh-lp-clock-progress {\n  width: calc(100% - 12px);\n  margin: 0 auto;\n  height: 2.5px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  overflow: hidden;\n}\n\n.dsh-lp-clock-progress-fill {\n  height: 100%;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  opacity: 0.68;\n}\n\n.dsh-lp-clock--1x2 {\n  align-items: center;\n  text-align: center;\n  padding: 14px 10px;\n}\n\n.dsh-lp-clock-badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock-stack-time {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  line-height: 0.94;\n}\n\n.dsh-lp-clock-hour,\n.dsh-lp-clock-minute {\n  font-size: 36px;\n  font-weight: 600;\n  letter-spacing: -0.04em;\n}\n\n.dsh-lp-clock-minute {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-clock-stack-date {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  font-size: 11px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-clock--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:focus-within .dsh-lp-clock--2x1,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-clock--2x1 {\n  padding-right: 42px;\n}\n\n@media (hover: none) {\n  .dsh-lp-clock--2x1 {\n    padding-right: 42px;\n  }\n}\n\n.dsh-lp-clock-time-row {\n  display: flex;\n  align-items: baseline;\n  font-size: 34px;\n  line-height: 1;\n  font-weight: 500;\n  letter-spacing: -0.045em;\n}\n\n.dsh-lp-clock-right {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n  text-align: right;\n}\n\n.dsh-lp-clock--2x1 .dsh-lp-clock-date-line {\n  justify-content: flex-end;\n  gap: 4px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.dsh-lp-clock-greeting-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  white-space: nowrap;\n}\n\n.dsh-lp-clock-date,\n.dsh-lp-clock-weekday {\n  font-size: 11.5px;\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 {\n  padding: 10px 34px 10px 12px;\n  gap: 6px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-time-row {\n  font-size: 22px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-greeting-row {\n  font-size: 11px;\n}\n\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-date,\n.dsh-lp-root[data-compact='true'] .dsh-lp-clock--2x1 .dsh-lp-clock-weekday {\n  font-size: 10.5px;\n}\n\n/* Apple Classic Analog Clock Dial (`clockStyle: 'analog'`) */\n.dsh-lp-clock--analog {\n  align-items: center;\n  justify-content: center;\n}\n\n.dsh-lp-clock--analog-2x2 {\n  padding: 10px;\n}\n\n.dsh-lp-clock--analog-1x2 {\n  justify-content: space-between;\n  padding: 12px 10px 13px;\n  gap: 8px;\n}\n\n.dsh-lp-clock--analog-2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 10px 18px 10px 12px;\n}\n\n.dsh-lp-analog-frame {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex: none;\n}\n\n.dsh-lp-analog-frame.is-hero {\n  width: min(100%, 192px);\n  height: min(100%, 192px);\n  aspect-ratio: 1 / 1;\n}\n\n.dsh-lp-analog-frame.is-compact {\n  width: 88px;\n  height: 88px;\n}\n\n.dsh-lp-analog-frame.is-strip {\n  width: 76px;\n  height: 76px;\n}\n\n.dsh-lp-analog-svg {\n  width: 100%;\n  height: 100%;\n  display: block;\n  overflow: visible;\n  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.14));\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-svg {\n  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.42));\n}\n\n.dsh-lp-analog-dial-bg {\n  fill: rgba(255, 255, 255, 0.92);\n}\n\n.dsh-lp-analog-dial-ring {\n  fill: none;\n  stroke: rgba(15, 23, 42, 0.08);\n  stroke-width: 1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-bg {\n  fill: rgba(24, 26, 33, 0.94);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-dial-ring {\n  stroke: rgba(255, 255, 255, 0.12);\n}\n\n.dsh-lp-analog-tick {\n  stroke: rgba(15, 23, 42, 0.24);\n  stroke-width: 1.15;\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-tick.is-hour {\n  stroke: rgba(15, 23, 42, 0.78);\n  stroke-width: 2.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick {\n  stroke: rgba(255, 255, 255, 0.24);\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-tick.is-hour {\n  stroke: rgba(255, 255, 255, 0.84);\n}\n\n.dsh-lp-analog-numeral {\n  fill: #111318;\n  font-size: 13.5px;\n  font-weight: 600;\n  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'SF Pro Display', system-ui, sans-serif;\n  letter-spacing: -0.02em;\n  user-select: none;\n}\n\n.dsh-lp-analog-svg.is-compact .dsh-lp-analog-numeral {\n  font-size: 16px;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-numeral {\n  fill: #f4f6fb;\n}\n\n.dsh-lp-analog-hand {\n  stroke-linecap: round;\n}\n\n.dsh-lp-analog-hand.is-hour {\n  stroke: #111318;\n  stroke-width: 4.4;\n}\n\n.dsh-lp-analog-hand.is-minute {\n  stroke: #1c1f26;\n  stroke-width: 3.1;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-hour {\n  stroke: #f8fafc;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-hand.is-minute {\n  stroke: #e2e8f0;\n}\n\n.dsh-lp-analog-hand.is-second {\n  stroke: #ff6b2c;\n  stroke-width: 1.5;\n}\n\n.dsh-lp-analog-second-tail {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-outer {\n  fill: #ff6b2c;\n}\n\n.dsh-lp-analog-pinion-inner {\n  fill: #ffffff;\n}\n\n.dsh-lp-clock[data-color-scheme='dark'] .dsh-lp-analog-pinion-inner {\n  fill: #181a21;\n}\n\n/* ==========================================================================\n   Shared Widget Header & Built-in Widget 2: Recent Sessions\n   ========================================================================== */\n\n.dsh-lp-widget-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex: none;\n  transition: padding-right 180ms var(--lp-ease-out);\n}\n\n.dsh-lp-widget-card:hover .dsh-lp-widget-head,\n.dsh-lp-widget-card:focus-within .dsh-lp-widget-head,\n.dsh-lp-widget-card:has(.dsh-lp-widget-more-btn[aria-expanded='true']) .dsh-lp-widget-head {\n  padding-right: 28px;\n}\n\n@media (hover: none) {\n  .dsh-lp-widget-head {\n    padding-right: 28px;\n  }\n}\n\n.dsh-lp-widget-head-left {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n\n.dsh-lp-widget-head-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n}\n\n.dsh-lp-widget-head-dot--indigo {\n  background: #6366f1;\n}\n\n.dsh-lp-widget-head-dot--teal {\n  background: #14b8a6;\n}\n\n.dsh-lp-widget-head-dot--live {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);\n}\n\n.dsh-lp-widget-head-title {\n  font-size: 12.5px;\n  font-weight: 600;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-widget-mini-action {\n  padding: 3px 9px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 11px;\n  font-weight: 500;\n  cursor: pointer;\n  flex: none;\n  transition: background 140ms ease, color 140ms ease;\n}\n\n.dsh-lp-widget-mini-action:hover {\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n}\n\n.dsh-lp-recent.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-recent-list {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-recent-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 4px 8px;\n}\n\n.dsh-lp-recent-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  border: none;\n  border-radius: var(--lp-widget-inner-radius);\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-recent-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-recent-status {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-status.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-recent-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-recent-title {\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-ws {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-recent-time {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n\n.dsh-lp-recent-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-recent-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  flex: none;\n}\n\n.dsh-lp-recent-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-recent-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-recent-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-recent-empty-cta {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 5px 13px;\n  margin-top: 2px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 11.5px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n\n.dsh-lp-recent-empty-cta:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border-strong);\n}\n\n.dsh-lp-recent-empty-cta:active {\n  transform: scale(0.97);\n}\n\n.dsh-lp-recent-empty-cta:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty {\n  flex-direction: row;\n  justify-content: space-between;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-copy {\n  flex: 1;\n}\n\n.dsh-lp-recent.is-compact .dsh-lp-recent-empty-cta {\n  margin-top: 0;\n  padding: 4px 10px;\n  flex: none;\n}\n\n.dsh-lp-recent-skeleton {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n}\n\n.dsh-lp-skeleton-bar {\n  height: 28px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n}\n\n/* ==========================================================================\n   Built-in Widget 3: Workspace Pulse Dashboard (`my-desktop:workspace-pulse`)\n   ========================================================================== */\n\n.dsh-lp-pulse {\n  width: 100%;\n  height: 100%;\n  padding: 16px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 13px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse--2x1 {\n  flex-direction: row;\n  align-items: center;\n  justify-content: space-between;\n  padding: 12px 48px 12px 16px;\n  gap: 10px;\n}\n\n.dsh-lp-pulse--2x1 .dsh-lp-pulse-kpi-val {\n  font-size: 18px;\n}\n\n.dsh-lp-pulse-strip-metrics {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-mini-kpi {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n}\n\n.dsh-lp-pulse-kpis {\n  display: grid;\n  gap: 8px;\n  flex: none;\n}\n\n.dsh-lp-pulse-kpis.is-2col {\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpis.is-4col {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n}\n\n.dsh-lp-pulse-kpi {\n  padding: 11px 12px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  border: none;\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  min-width: 0;\n}\n\n.dsh-lp-pulse-kpi-val {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 22px;\n  line-height: 1.1;\n  font-weight: 650;\n  letter-spacing: -0.03em;\n  font-variant-numeric: tabular-nums;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-pulse-kpi-val.is-live {\n  color: var(--lp-live);\n}\n\n.dsh-lp-pulse-live-dot {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n  animation: dsh-lp-pulse-ring 1.8s ease-in-out infinite;\n}\n\n.dsh-lp-pulse-kpi-lbl {\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n  opacity: 0.86;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-pulse-section {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  min-height: 0;\n}\n\n.dsh-lp-pulse-section-label {\n  font-size: 11px;\n  font-weight: 600;\n  letter-spacing: 0.02em;\n  color: var(--lp-ink-muted);\n  opacity: 0.88;\n}\n\n.dsh-lp-pulse-pills {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n\n.dsh-lp-pulse-ws-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  padding: 5px 11px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-ws-pill:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-ws-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  flex: none;\n}\n\n.dsh-lp-pulse-ws-dot.is-running {\n  background: var(--lp-live);\n}\n\n.dsh-lp-pulse-ws-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  max-width: 140px;\n}\n\n.dsh-lp-pulse-ws-count {\n  font-size: 10.5px;\n  color: var(--lp-ink-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n.dsh-lp-pulse-empty {\n  font-size: 12px;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-pulse-activity {\n  flex: 1;\n}\n\n.dsh-lp-pulse-activity-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px 8px;\n}\n\n.dsh-lp-pulse-activity-row {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 10px;\n  border-radius: var(--lp-widget-inner-radius);\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n  min-width: 0;\n  transition: background 140ms ease;\n}\n\n.dsh-lp-pulse-activity-row:hover {\n  background: var(--lp-glass-bg-hover);\n}\n\n.dsh-lp-pulse-activity-title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-recent-row,\n  .dsh-lp-recent-empty-icon,\n  .dsh-lp-skeleton-bar,\n  .dsh-lp-pulse-kpi,\n  .dsh-lp-pulse-activity-row,\n  .dsh-lp-approval-row,\n  .dsh-lp-approvals-empty-icon {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-inner-radius-squircle);\n  }\n\n  .dsh-lp-recent.is-compact .dsh-lp-recent-row,\n  .dsh-lp-approvals.is-compact .dsh-lp-approval-row {\n    corner-shape: squircle;\n    border-radius: 16px;\n  }\n}\n\n/* ==========================================================================\n   Built-in Widget 4: Pending Approvals (`my-desktop:pending-approvals`)\n   Warm frosted attention card surfacing sessions awaiting user approval.\n   ========================================================================== */\n\n.dsh-lp-widget-head-dot--amber {\n  background: linear-gradient(135deg, #f59e0b, #d97706);\n  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.24);\n}\n\n.dsh-lp-widget-head-dot--approval-live {\n  background: #f59e0b;\n  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);\n  animation: dsh-lp-approval-pulse 1.9s ease-in-out infinite;\n}\n\n@keyframes dsh-lp-approval-pulse {\n  0%,\n  100% {\n    box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.26);\n  }\n  50% {\n    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.1);\n  }\n}\n\n.dsh-lp-approvals {\n  width: 100%;\n  height: 100%;\n  padding: 15px var(--lp-widget-padding);\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 0;\n  position: relative;\n  overflow: hidden;\n}\n\n.dsh-lp-approvals.has-pending {\n  background: linear-gradient(\n    180deg,\n    rgba(254, 243, 199, 0.22) 0%,\n    rgba(255, 251, 235, 0.06) 42%,\n    transparent 100%\n  );\n}\n\n.dsh-lp-approvals.has-pending[data-color-scheme='dark'] {\n  background: linear-gradient(\n    180deg,\n    rgba(245, 158, 11, 0.14) 0%,\n    rgba(217, 119, 6, 0.04) 44%,\n    transparent 100%\n  );\n}\n\n.dsh-lp-approvals.is-compact {\n  padding: 10px 14px;\n  gap: 6px;\n}\n\n.dsh-lp-approvals-count {\n  flex: none;\n  font-size: 11px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: #b45309;\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: rgba(245, 158, 11, 0.16);\n  border: 1px solid rgba(217, 119, 6, 0.22);\n}\n\n.dsh-lp-approvals[data-color-scheme='dark'] .dsh-lp-approvals-count {\n  color: #fbbf24;\n  background: rgba(245, 158, 11, 0.2);\n  border-color: rgba(251, 191, 36, 0.28);\n}\n\n.dsh-lp-approvals-list {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-height: 0;\n  flex: 1;\n  overflow: hidden;\n}\n\n.dsh-lp-approvals-list.is-two-col {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  align-content: start;\n  gap: 5px 8px;\n}\n\n.dsh-lp-approval-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-width: 0;\n  padding: 7px 10px;\n  box-sizing: border-box;\n  border: 1px solid transparent;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition:\n    background 140ms ease,\n    border-color 140ms ease,\n    transform 120ms ease;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approval-row {\n  padding: 4px 8px;\n  border-radius: 9px;\n}\n\n.dsh-lp-approval-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: rgba(245, 158, 11, 0.34);\n}\n\n.dsh-lp-approval-row:active {\n  transform: scale(0.99);\n}\n\n.dsh-lp-approval-row:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-approval-indicator {\n  width: 7px;\n  height: 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  flex: none;\n  background: #f59e0b;\n  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24);\n  animation: dsh-lp-approval-pulse 1.9s ease-in-out infinite;\n}\n\n.dsh-lp-approval-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-approval-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-approval-sub {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-approval-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  flex: none;\n  padding: 2px 7px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  font-size: 10.5px;\n  font-weight: 600;\n  line-height: 1.25;\n  white-space: nowrap;\n  color: #b45309;\n  background: rgba(245, 158, 11, 0.16);\n  border: 1px solid rgba(217, 119, 6, 0.26);\n}\n\n.dsh-lp-approvals[data-color-scheme='dark'] .dsh-lp-approval-badge {\n  color: #fbbf24;\n  background: rgba(245, 158, 11, 0.2);\n  border-color: rgba(251, 191, 36, 0.3);\n}\n\n.dsh-lp-approval-badge-icon {\n  flex: none;\n}\n\n.dsh-lp-approvals-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  padding: 4px 8px;\n  text-align: center;\n}\n\n.dsh-lp-approvals-empty-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 34px;\n  height: 34px;\n  border-radius: var(--lp-widget-inner-radius);\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-live);\n  flex: none;\n}\n\n.dsh-lp-approvals-empty-copy {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  min-width: 0;\n}\n\n.dsh-lp-approvals-empty-title {\n  font-size: 12.5px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-approvals-empty-desc {\n  font-size: 11px;\n  line-height: 1.35;\n  color: var(--lp-ink-muted);\n  max-width: 210px;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approvals-empty {\n  flex-direction: row;\n  justify-content: flex-start;\n  text-align: left;\n  gap: 10px;\n  padding: 0 2px;\n}\n\n.dsh-lp-approvals.is-compact .dsh-lp-approvals-empty-icon {\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n}\n";
 
 // src/client/styles/spotlight.css
-var spotlight_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Spotlight Pill & Borderless Liquid Glass Sheet\n   ========================================================================== */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 0 16px;\n  box-sizing: border-box;\n  pointer-events: auto;\n  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 100%);\n  height: 44px;\n  flex: none;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 220ms var(--lp-ease-spring),\n    background 180ms ease,\n    border-color 180ms ease,\n    box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay (borderless \u2014 no nested outer title bar) */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--lp-z-spotlight);\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  -webkit-app-region: no-drag;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  position: relative;\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-ease-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-ease-spring);\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-spotlight-sheet {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n/* Lightweight floating top-right close control (replaces double-header bar) */\n.dsh-lp-spotlight-float-close {\n  position: absolute;\n  top: 12px;\n  right: 12px;\n  z-index: 4;\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 16px 14px 16px;\n  min-height: 156px;\n  display: flex;\n  flex-direction: column;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 12px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n";
+var spotlight_default = "/* ==========================================================================\n   @local/dsh-my-desktop \u2014 Spotlight Pill & Borderless Liquid Glass Sheet\n   ========================================================================== */\n\n.dsh-lp-spotlight-dock {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  width: 100%;\n  padding: 0 16px;\n  box-sizing: border-box;\n  pointer-events: auto;\n  transition: opacity 220ms ease, transform 280ms var(--lp-ease-spring);\n}\n\n.dsh-lp-spotlight-dock.is-expanded {\n  opacity: 0;\n  transform: translateY(10px) scale(0.96);\n  pointer-events: none;\n}\n\n.dsh-lp-spotlight-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 10px;\n  width: min(420px, 100%);\n  height: 44px;\n  flex: none;\n  padding: 0 14px 0 16px;\n  box-sizing: border-box;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  border: 1px solid var(--lp-glass-border-strong);\n  background: var(--lp-glass-bg);\n  box-shadow: var(--lp-shadow-card), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 13.5px;\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n  transition:\n    transform 220ms var(--lp-ease-spring),\n    background 180ms ease,\n    border-color 180ms ease,\n    box-shadow 200ms ease;\n}\n\n.dsh-lp-spotlight-pill:hover {\n  transform: translateY(-1.5px);\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-pill:active {\n  transform: scale(0.985);\n}\n\n.dsh-lp-spotlight-pill:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 3px;\n}\n\n.dsh-lp-spotlight-pill.has-draft {\n  color: var(--lp-ink-primary);\n  border-color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-pill-leading {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-draft-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n}\n\n.dsh-lp-spotlight-pill-text {\n  flex: 1;\n  min-width: 0;\n  text-align: left;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-attach-badge {\n  padding: 1px 6px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-accent-soft);\n  color: var(--lp-accent);\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-kbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 6px;\n  border-radius: 6px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  color: var(--lp-ink-muted);\n  flex: none;\n}\n\n/* Spotlight expanded morph overlay (borderless \u2014 no nested outer title bar) */\n.dsh-lp-spotlight-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--lp-z-spotlight);\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  padding: 24px 16px min(10vh, 72px);\n  box-sizing: border-box;\n  background: var(--lp-backdrop);\n  backdrop-filter: blur(10px);\n  -webkit-backdrop-filter: blur(10px);\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  -webkit-app-region: no-drag;\n  transition: opacity 220ms ease, visibility 220ms ease;\n}\n\n.dsh-lp-spotlight-backdrop.is-open {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n}\n\n.dsh-lp-spotlight-sheet {\n  position: relative;\n  width: min(760px, 92vw);\n  max-height: min(76vh, 620px);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--lp-widget-radius);\n  background: var(--lp-glass-bg-strong);\n  border: 1px solid var(--lp-glass-border-strong);\n  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);\n  backdrop-filter: var(--lp-glass-blur);\n  -webkit-backdrop-filter: var(--lp-glass-blur);\n  overflow: visible;\n  transform: translate3d(0, 34px, 0) scale(0.92);\n  opacity: 0;\n  transition:\n    transform 320ms var(--lp-ease-spring),\n    opacity 220ms ease,\n    border-radius 320ms var(--lp-ease-spring);\n}\n\n@supports (corner-shape: squircle) {\n  .dsh-lp-spotlight-sheet {\n    corner-shape: squircle;\n    border-radius: var(--lp-widget-radius-squircle);\n  }\n}\n\n.dsh-lp-spotlight-sheet.is-open {\n  transform: translate3d(0, 0, 0) scale(1);\n  opacity: 1;\n}\n\n/* Sleek top segmented switcher (AI Chat <-> Quick Search) + Close */\n.dsh-lp-spotlight-topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: 12px 14px 4px;\n  flex: none;\n}\n\n.dsh-lp-spotlight-tabs {\n  display: inline-flex;\n  align-items: center;\n  gap: 3px;\n  padding: 3px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-tab {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 12px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: transparent;\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 550;\n  cursor: pointer;\n  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;\n}\n\n.dsh-lp-spotlight-tab:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-tab.is-active {\n  background: var(--lp-glass-bg-strong);\n  color: var(--lp-ink-primary);\n  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), var(--lp-glass-specular);\n}\n\n.dsh-lp-spotlight-tab:focus-visible {\n  outline: 2px solid var(--lp-accent);\n  outline-offset: 2px;\n}\n\n.dsh-lp-spotlight-close-btn {\n  flex: none;\n}\n\n.dsh-lp-spotlight-sheet-body {\n  padding: 10px 14px 16px;\n  min-height: 156px;\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  overflow: hidden;\n}\n\n/* Quick Search surface */\n.dsh-lp-spotlight-search {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-height: 220px;\n  max-height: min(56vh, 420px);\n}\n\n.dsh-lp-spotlight-search-bar {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  height: 44px;\n  padding: 0 14px;\n  border-radius: 14px;\n  background: var(--lp-glass-bg-subtle);\n  border: 1px solid var(--lp-glass-border-strong);\n  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;\n}\n\n.dsh-lp-spotlight-search-bar:focus-within {\n  border-color: var(--lp-accent);\n  box-shadow: 0 0 0 3px var(--lp-accent-soft);\n  background: var(--lp-glass-bg);\n}\n\n.dsh-lp-spotlight-search-glyph {\n  flex: none;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  font-size: 14px;\n  outline: none;\n}\n\n.dsh-lp-spotlight-search-input::placeholder {\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-clear {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border: none;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-hover);\n  color: var(--lp-ink-secondary);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.dsh-lp-spotlight-search-clear:hover {\n  color: var(--lp-ink-primary);\n}\n\n.dsh-lp-spotlight-search-meta {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding: 0 4px;\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-search-hint {\n  opacity: 0.86;\n}\n\n.dsh-lp-spotlight-results {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  overflow-y: auto;\n  padding-right: 2px;\n  min-height: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-width: 0;\n  padding: 9px 11px;\n  border: 1px solid transparent;\n  border-radius: 12px;\n  background: transparent;\n  color: var(--lp-ink-primary);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  transition: background 120ms ease, border-color 120ms ease, transform 100ms ease;\n}\n\n.dsh-lp-spotlight-result-row.is-active,\n.dsh-lp-spotlight-result-row:hover {\n  background: var(--lp-glass-bg-hover);\n  border-color: var(--lp-glass-border);\n}\n\n.dsh-lp-spotlight-result-row.is-active {\n  background: var(--lp-accent-soft);\n  border-color: color-mix(in srgb, var(--lp-accent) 34%, transparent);\n}\n\n.dsh-lp-spotlight-result-icon {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n  flex: none;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n}\n\n.dsh-lp-spotlight-result-icon.is-app {\n  color: var(--lp-accent);\n}\n\n.dsh-lp-spotlight-result-icon.is-workspace {\n  color: #0ea5e9;\n}\n\n.dsh-lp-spotlight-session-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-ink-muted);\n}\n\n.dsh-lp-spotlight-session-dot.is-running {\n  background: var(--lp-live);\n  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);\n}\n\n.dsh-lp-spotlight-result-main {\n  display: flex;\n  flex-direction: column;\n  gap: 1px;\n  min-width: 0;\n  flex: 1;\n}\n\n.dsh-lp-spotlight-result-title {\n  font-size: 13px;\n  font-weight: 550;\n  color: var(--lp-ink-primary);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-sub {\n  font-size: 11px;\n  color: var(--lp-ink-muted);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.dsh-lp-spotlight-result-kind {\n  padding: 2px 8px;\n  border-radius: var(--lp-radius-pill);\n  corner-shape: round;\n  background: var(--lp-glass-bg-subtle);\n  color: var(--lp-ink-secondary);\n  font-size: 10.5px;\n  font-weight: 550;\n  flex: none;\n}\n\n.dsh-lp-spotlight-result-enter {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 20px;\n  height: 20px;\n  padding: 0 5px;\n  border-radius: 6px;\n  background: var(--lp-accent);\n  color: var(--lp-accent-ink);\n  font-family: inherit;\n  font-size: 11px;\n  font-weight: 600;\n  flex: none;\n}\n\n.dsh-lp-spotlight-search-empty {\n  flex: 1;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 28px 14px;\n  font-size: 13px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status {\n  padding: 12px 14px;\n  font-size: 12.5px;\n  color: var(--lp-ink-muted);\n  text-align: center;\n}\n\n.dsh-lp-spotlight-status.is-error {\n  color: var(--lp-danger);\n}\n\n/* Harmonize DSH's native embedded conversation.content Hero inside Spotlight */\n.dsh-lp-spotlight-composer-host {\n  width: 100%;\n  min-width: 0;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-content] {\n  background: transparent !important;\n  overflow: visible !important;\n}\n\n.dsh-lp-spotlight-composer-host [data-conversation-scroll] {\n  overflow: visible !important;\n  scrollbar-gutter: auto !important;\n  margin-right: 0 !important;\n}\n";
 
 // src/client/styles/overlays.css
 var overlays_default = `/* ==========================================================================
@@ -14380,10 +14437,33 @@ function installMyDesktopViewStyle(extraCss = [], doc = document) {
 }
 
 // src/client/widgets/index.ts
-var import_react20 = __toESM(require("react"), 1);
+var import_react21 = __toESM(require("react"), 1);
 
 // src/client/widgets/ClockWidget.tsx
 var import_react14 = require("react");
+
+// src/shared/workspace-name.ts
+var DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
+var DEFAULT_WORKSPACE_NAMES = {
+  de: "Standardarbeitsbereich",
+  en: "Default workspace",
+  es: "Espacio de trabajo predeterminado",
+  fr: "Espace de travail par d\xE9faut",
+  ja: "\u30C7\u30D5\u30A9\u30EB\u30C8\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9",
+  pt: "Espa\xE7o de trabalho padr\xE3o",
+  ru: "\u0420\u0430\u0431\u043E\u0447\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E",
+  zh: "\u9ED8\u8BA4\u5DE5\u4F5C\u533A"
+};
+function defaultWorkspaceName(localeId) {
+  const primary = (localeId ?? "en").toLowerCase().split(/[-_]/u)[0] ?? "en";
+  return DEFAULT_WORKSPACE_NAMES[primary] ?? DEFAULT_WORKSPACE_NAMES.en ?? "Default workspace";
+}
+function resolveWorkspaceDisplayTitle(title, fallbackLabel, localeId, localizedDefault) {
+  const defaultName = localizedDefault?.trim() || defaultWorkspaceName(localeId);
+  const trimmedTitle = title?.trim() ?? "";
+  const candidate = trimmedTitle.length > 0 ? trimmedTitle : fallbackLabel.trim();
+  return candidate === DEFAULT_WORKSPACE_DIRECTORY ? defaultName : candidate;
+}
 
 // src/client/widgets/widget-helpers.ts
 var WIDGET_PREVIEW_NATURAL_DIMENSIONS = {
@@ -14450,6 +14530,158 @@ function formatRelativeSessionTime(updatedAt, nowMs, t) {
   if (diffHr < 24) return t("widget.recent.hoursAgo", { n: diffHr });
   const diffDay = Math.floor(diffHr / 24);
   return t("widget.recent.daysAgo", { n: diffDay });
+}
+function defaultScheduleFrame3(callback) {
+  if (typeof requestAnimationFrame === "function") {
+    const id = requestAnimationFrame(callback);
+    return () => {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+    };
+  }
+  const timer = setTimeout(callback, 0);
+  return () => {
+    clearTimeout(timer);
+  };
+}
+function isHostSidebarCollapsed(doc = typeof document === "undefined" ? void 0 : document) {
+  if (!doc) return false;
+  const host = doc.querySelector("[data-sidebar-collapsed]");
+  if (host === null) return false;
+  return host.getAttribute("data-sidebar-collapsed") !== "false";
+}
+function expandSidebarIfCollapsed(getLayout, doc = typeof document === "undefined" ? void 0 : document, scheduleFrame = defaultScheduleFrame3) {
+  if (!getLayout) return;
+  scheduleFrame(() => {
+    if (!isHostSidebarCollapsed(doc)) return;
+    getLayout()?.toggleSidebar();
+  });
+}
+async function enterWorkspaceBlankSession({
+  workspaceId,
+  uiWorkspace,
+  getLayout,
+  doc = typeof document === "undefined" ? void 0 : document,
+  scheduleFrame = defaultScheduleFrame3
+}) {
+  if (!uiWorkspace) return;
+  const leaveDesktopAndExpandSidebar = () => {
+    getLayout?.()?.selectPanel(null);
+    expandSidebarIfCollapsed(getLayout, doc, scheduleFrame);
+  };
+  if (typeof uiWorkspace.connectWorkspace === "function") {
+    try {
+      const blankSessionId = await uiWorkspace.connectWorkspace(workspaceId);
+      if (blankSessionId) {
+        uiWorkspace.openSession(blankSessionId);
+      }
+      leaveDesktopAndExpandSidebar();
+      return;
+    } catch {
+    }
+  }
+  if (typeof uiWorkspace.openWorkspace === "function") {
+    try {
+      let left = false;
+      await uiWorkspace.openWorkspace(workspaceId, () => {
+        if (left) return;
+        left = true;
+        leaveDesktopAndExpandSidebar();
+      });
+      if (!left) {
+        left = true;
+        leaveDesktopAndExpandSidebar();
+      }
+      return;
+    } catch {
+      return;
+    }
+  }
+  uiWorkspace.startSession(workspaceId);
+  leaveDesktopAndExpandSidebar();
+}
+function enterSessionWithSidebar({
+  sessionId,
+  uiWorkspace,
+  getLayout,
+  doc = typeof document === "undefined" ? void 0 : document,
+  scheduleFrame = defaultScheduleFrame3
+}) {
+  if (!uiWorkspace) return;
+  uiWorkspace.openSession(sessionId);
+  getLayout?.()?.selectPanel(null);
+  expandSidebarIfCollapsed(getLayout, doc, scheduleFrame);
+}
+function isPreviewWidgetInstance(itemId) {
+  return typeof itemId === "string" && itemId.startsWith("preview:");
+}
+function basenameOfPath(path) {
+  if (!path) return void 0;
+  const trimmed = path.replace(/[/\\]+$/u, "");
+  if (trimmed.length === 0) return path;
+  const parts = trimmed.split(/[/\\]/u);
+  const last = parts[parts.length - 1];
+  return last && last.length > 0 ? last : trimmed;
+}
+function isApprovalPendingInteraction(pending) {
+  if (!pending) return false;
+  if (pending.kind === "approval" || pending.kind === "plan-review") return true;
+  if (pending.kind === "question" && Array.isArray(pending.questions)) {
+    return pending.questions.some((q) => q?.intent?.kind === "approval");
+  }
+  return false;
+}
+function selectPendingApprovalSessions({
+  sessionsState,
+  sessionStatus,
+  workspacesState,
+  localeId,
+  untitledLabel,
+  localizedDefaultWorkspaceName,
+  limit
+}) {
+  if (!sessionStatus || typeof sessionStatus.entries !== "function") {
+    return { totalCount: 0, items: [] };
+  }
+  const archivedSet = new Set(workspacesState?.archivedSessionIds ?? []);
+  const workspaceBySessionId = /* @__PURE__ */ new Map();
+  for (const ws of workspacesState?.items ?? []) {
+    const fallbackName = basenameOfPath(ws.path) ?? ws.path;
+    const label = resolveWorkspaceDisplayTitle(
+      ws.title,
+      fallbackName,
+      localeId,
+      localizedDefaultWorkspaceName
+    );
+    for (const sid of ws.sessionIds ?? []) {
+      workspaceBySessionId.set(sid, label);
+    }
+  }
+  const byId = sessionsState?.byId ?? {};
+  const rows = [];
+  for (const [sessionId, status] of sessionStatus.entries()) {
+    const pending = status?.pendingInteraction;
+    if (!isApprovalPendingInteraction(pending)) continue;
+    if (archivedSet.has(sessionId)) continue;
+    const summary = byId[sessionId];
+    const cwdBase = basenameOfPath(summary?.cwd);
+    const fallbackWorkspaceLabel = cwdBase ? resolveWorkspaceDisplayTitle(void 0, cwdBase, localeId, localizedDefaultWorkspaceName) : void 0;
+    rows.push({
+      id: sessionId,
+      title: summary?.title?.trim() || summary?.displayTitle?.trim() || untitledLabel,
+      workspaceLabel: workspaceBySessionId.get(sessionId) ?? fallbackWorkspaceLabel,
+      updatedAt: summary?.updatedAt ?? 0,
+      toolName: typeof pending?.toolName === "string" && pending.toolName.trim().length > 0 ? pending.toolName.trim() : void 0
+    });
+  }
+  rows.sort((a, b) => {
+    if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
+    return a.id.localeCompare(b.id);
+  });
+  const safeLimit = Math.max(1, limit);
+  return {
+    totalCount: rows.length,
+    items: rows.slice(0, safeLimit)
+  };
 }
 
 // src/client/widgets/ClockWidget.tsx
@@ -14829,37 +15061,12 @@ function ClockWidget({
   );
 }
 
-// src/client/widgets/RecentSessionsWidget.tsx
+// src/client/widgets/PendingApprovalsWidget.tsx
 var import_react15 = require("react");
-
-// src/shared/workspace-name.ts
-var DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
-var DEFAULT_WORKSPACE_NAMES = {
-  de: "Standardarbeitsbereich",
-  en: "Default workspace",
-  es: "Espacio de trabajo predeterminado",
-  fr: "Espace de travail par d\xE9faut",
-  ja: "\u30C7\u30D5\u30A9\u30EB\u30C8\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9",
-  pt: "Espa\xE7o de trabalho padr\xE3o",
-  ru: "\u0420\u0430\u0431\u043E\u0447\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E",
-  zh: "\u9ED8\u8BA4\u5DE5\u4F5C\u533A"
-};
-function defaultWorkspaceName(localeId) {
-  const primary = (localeId ?? "en").toLowerCase().split(/[-_]/u)[0] ?? "en";
-  return DEFAULT_WORKSPACE_NAMES[primary] ?? DEFAULT_WORKSPACE_NAMES.en ?? "Default workspace";
-}
-function resolveWorkspaceDisplayTitle(title, fallbackLabel, localeId, localizedDefault) {
-  const defaultName = localizedDefault?.trim() || defaultWorkspaceName(localeId);
-  const trimmedTitle = title?.trim() ?? "";
-  const candidate = trimmedTitle.length > 0 ? trimmedTitle : fallbackLabel.trim();
-  return candidate === DEFAULT_WORKSPACE_DIRECTORY ? defaultName : candidate;
-}
-
-// src/client/widgets/RecentSessionsWidget.tsx
 var import_jsx_runtime11 = require("react/jsx-runtime");
-var RECENT_SESSIONS_WIDGET_ID = "my-desktop:recent-sessions";
-var RELATIVE_TIME_REFRESH_MS = 6e4;
+var PENDING_APPROVALS_WIDGET_ID = "my-desktop:pending-approvals";
 var EMPTY_SESSIONS = { ids: [], byId: {}, phase: "pending" };
+var EMPTY_SESSION_STATUS = /* @__PURE__ */ new Map();
 var EMPTY_WORKSPACES = {
   items: [],
   archivedSessionIds: [],
@@ -14867,8 +15074,220 @@ var EMPTY_WORKSPACES = {
   state: "idle",
   phase: "pending"
 };
+function useFallbackSessions(selector) {
+  return selector(EMPTY_SESSIONS);
+}
+function useFallbackSessionStatus(selector) {
+  return selector(EMPTY_SESSION_STATUS);
+}
+function useFallbackWorkspaces(selector) {
+  return selector(EMPTY_WORKSPACES);
+}
+function maxItemsForSpan(cols, rows) {
+  if (rows <= 1) return 2;
+  if (cols >= 4) return 6;
+  if (cols >= 3) return 5;
+  return 4;
+}
+function createPendingApprovalsWidgetMeta(t) {
+  return {
+    id: PENDING_APPROVALS_WIDGET_ID,
+    pluginName: "@local/dsh-my-desktop",
+    title: () => t("widget.approvals.title"),
+    description: () => t("widget.approvals.description"),
+    sizes: ["2x1", "2x2", "3x2", "4x2"],
+    defaultSize: "2x2"
+  };
+}
+function PendingApprovalsWidget({
+  itemId,
+  cols,
+  rows,
+  colorScheme,
+  useSessions,
+  useSessionStatus,
+  useWorkspaces,
+  t: slotT,
+  localeService,
+  getUiWorkspace,
+  getLayout
+}) {
+  const { t, localeId } = useMyDesktopLocale(localeService, slotT);
+  const isPreview = isPreviewWidgetInstance(itemId);
+  const useSessionsHook = useSessions ?? useFallbackSessions;
+  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces;
+  const useSessionStatusHook = useSessionStatus ?? useFallbackSessionStatus;
+  const sessionsState = useSessionsHook((s) => s);
+  const workspacesState = useWorkspacesHook((s) => s);
+  const sessionStatus = useSessionStatusHook((s) => s);
+  const localizedDefaultWorkspaceName = (0, import_react15.useMemo)(() => {
+    if (!slotT) return void 0;
+    try {
+      const value = slotT("workspace.defaultName");
+      return value && value !== "workspace.defaultName" ? value : void 0;
+    } catch (_err) {
+      return void 0;
+    }
+  }, [slotT, localeId]);
+  const limit = maxItemsForSpan(cols, rows);
+  const isCompact = rows <= 1;
+  const isTwoColumn = cols >= 4 && rows >= 2;
+  const liveSelection = (0, import_react15.useMemo)(
+    () => selectPendingApprovalSessions({
+      sessionsState,
+      sessionStatus,
+      workspacesState,
+      localeId,
+      untitledLabel: t("widget.recent.untitled"),
+      ...localizedDefaultWorkspaceName ? { localizedDefaultWorkspaceName } : {},
+      limit
+    }),
+    [sessionsState, sessionStatus, workspacesState, localeId, t, localizedDefaultWorkspaceName, limit]
+  );
+  const previewRows = (0, import_react15.useMemo)(() => {
+    if (!isPreview) return [];
+    const sample = [
+      {
+        id: "preview-approval-1",
+        title: t("widget.approvals.previewTitle1"),
+        workspaceLabel: "dsh-my-desktop",
+        updatedAt: 3,
+        toolName: void 0
+      },
+      {
+        id: "preview-approval-2",
+        title: t("widget.approvals.previewTitle2"),
+        workspaceLabel: "deepseek-harness",
+        updatedAt: 2,
+        toolName: void 0
+      },
+      {
+        id: "preview-approval-3",
+        title: t("widget.approvals.previewTitle3"),
+        workspaceLabel: "backend-api",
+        updatedAt: 1,
+        toolName: void 0
+      }
+    ];
+    return sample.slice(0, limit);
+  }, [isPreview, t, limit]);
+  const showPreviewSamples = isPreview && liveSelection.totalCount === 0;
+  const displayedRows = showPreviewSamples ? previewRows : liveSelection.items;
+  const displayedCount = showPreviewSamples ? previewRows.length : liveSelection.totalCount;
+  const hasPending = displayedCount > 0;
+  const handleOpenSession = (sessionId) => {
+    if (isPreview) return;
+    enterSessionWithSidebar({
+      sessionId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout
+    });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+    "div",
+    {
+      className: `dsh-lp-approvals${isCompact ? " is-compact" : ""}${isTwoColumn ? " is-wide" : ""}${hasPending ? " has-pending" : ""}`,
+      "data-color-scheme": colorScheme,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head dsh-lp-approvals-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "span",
+              {
+                className: `dsh-lp-widget-head-dot ${hasPending ? "dsh-lp-widget-head-dot--approval-live" : "dsh-lp-widget-head-dot--amber"}`,
+                "aria-hidden": "true"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.approvals.title") })
+          ] }),
+          hasPending && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-approvals-count", children: isCompact ? String(displayedCount) : t("widget.approvals.countBadge", { count: displayedCount }) })
+        ] }),
+        displayedRows.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-approvals-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-approvals-empty-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("circle", { cx: "10", cy: "10", r: "7.25", stroke: "currentColor", strokeWidth: "1.45" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "path",
+              {
+                d: "M7 10.2l2.05 2.05L13.4 7.9",
+                stroke: "currentColor",
+                strokeWidth: "1.5",
+                strokeLinecap: "round",
+                strokeLinejoin: "round"
+              }
+            )
+          ] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-approvals-empty-copy", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-approvals-empty-title", children: t("widget.approvals.emptyTitle") }),
+            !isCompact && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-approvals-empty-desc", children: t("widget.approvals.emptyDesc") })
+          ] })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: `dsh-lp-approvals-list${isTwoColumn ? " is-two-col" : ""}`, role: "list", children: displayedRows.map((row) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+          "button",
+          {
+            type: "button",
+            role: "listitem",
+            className: "dsh-lp-approval-row",
+            "data-no-drag": "true",
+            "aria-label": t("widget.approvals.openAria", { title: row.title }),
+            onClick: () => {
+              handleOpenSession(row.id);
+            },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-approval-indicator", "aria-hidden": "true" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "dsh-lp-approval-main", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-approval-title", children: row.title }),
+                !isCompact && row.workspaceLabel && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-approval-sub", children: row.workspaceLabel })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "dsh-lp-approval-badge", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+                  "svg",
+                  {
+                    className: "dsh-lp-approval-badge-icon",
+                    viewBox: "0 0 14 14",
+                    width: "11",
+                    height: "11",
+                    fill: "none",
+                    "aria-hidden": "true",
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("circle", { cx: "7", cy: "7", r: "5.6", stroke: "currentColor", strokeWidth: "1.35" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                        "path",
+                        {
+                          d: "M7 4.2v3.1",
+                          stroke: "currentColor",
+                          strokeWidth: "1.4",
+                          strokeLinecap: "round"
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("circle", { cx: "7", cy: "9.7", r: "0.75", fill: "currentColor" })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t("widget.approvals.badge") })
+              ] })
+            ]
+          },
+          row.id
+        )) })
+      ]
+    }
+  );
+}
+
+// src/client/widgets/RecentSessionsWidget.tsx
+var import_react16 = require("react");
+var import_jsx_runtime12 = require("react/jsx-runtime");
+var RECENT_SESSIONS_WIDGET_ID = "my-desktop:recent-sessions";
+var RELATIVE_TIME_REFRESH_MS = 6e4;
+var EMPTY_SESSIONS2 = { ids: [], byId: {}, phase: "pending" };
+var EMPTY_WORKSPACES2 = {
+  items: [],
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: "idle",
+  phase: "pending"
+};
 var FALLBACK_PANEL_INFO2 = { activePanelId: MY_DESKTOP_PANEL_ID };
-function basenameOfPath(path) {
+function basenameOfPath2(path) {
   if (!path) return void 0;
   const trimmed = path.replace(/[/\\]+$/u, "");
   if (trimmed.length === 0) return path;
@@ -14876,7 +15295,7 @@ function basenameOfPath(path) {
   const last = parts[parts.length - 1];
   return last && last.length > 0 ? last : trimmed;
 }
-function maxItemsForSpan(cols, rows) {
+function maxItemsForSpan2(cols, rows) {
   if (rows <= 1) return 2;
   if (cols >= 4) return 6;
   if (cols >= 3) return 5;
@@ -14892,11 +15311,11 @@ function createRecentSessionsWidgetMeta(t) {
     defaultSize: "2x2"
   };
 }
-function useFallbackSessions(selector) {
-  return selector(EMPTY_SESSIONS);
+function useFallbackSessions2(selector) {
+  return selector(EMPTY_SESSIONS2);
 }
-function useFallbackWorkspaces(selector) {
-  return selector(EMPTY_WORKSPACES);
+function useFallbackWorkspaces2(selector) {
+  return selector(EMPTY_WORKSPACES2);
 }
 function useFallbackPanelInfo2(selector) {
   return selector(FALLBACK_PANEL_INFO2);
@@ -14915,17 +15334,17 @@ function RecentSessionsWidget({
   onStartNewChat
 }) {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT);
-  const useSessionsHook = useSessions ?? useFallbackSessions;
-  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces;
+  const useSessionsHook = useSessions ?? useFallbackSessions2;
+  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces2;
   const usePanelInfoHook = usePanelInfo ?? useFallbackPanelInfo2;
   const sessionsState = useSessionsHook((s) => s);
   const workspacesState = useWorkspacesHook((s) => s);
   const isDesktopActive = usePanelInfoHook((info) => info.activePanelId === MY_DESKTOP_PANEL_ID);
-  const [nowMs, setNowMs] = (0, import_react15.useState)(() => Date.now());
-  const [docVisible, setDocVisible] = (0, import_react15.useState)(
+  const [nowMs, setNowMs] = (0, import_react16.useState)(() => Date.now());
+  const [docVisible, setDocVisible] = (0, import_react16.useState)(
     () => typeof document === "undefined" ? true : !document.hidden
   );
-  (0, import_react15.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     if (typeof document === "undefined") return void 0;
     const onVisibility = () => {
       const visible = !document.hidden;
@@ -14940,7 +15359,7 @@ function RecentSessionsWidget({
     };
   }, []);
   const timerActive = isDesktopActive && docVisible;
-  (0, import_react15.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     if (!timerActive) return void 0;
     setNowMs(Date.now());
     const timer = window.setInterval(() => {
@@ -14950,7 +15369,7 @@ function RecentSessionsWidget({
       window.clearInterval(timer);
     };
   }, [timerActive]);
-  const localizedDefaultWorkspaceName = (0, import_react15.useMemo)(() => {
+  const localizedDefaultWorkspaceName = (0, import_react16.useMemo)(() => {
     if (!slotT) return void 0;
     try {
       const value = slotT("workspace.defaultName");
@@ -14959,14 +15378,14 @@ function RecentSessionsWidget({
       return void 0;
     }
   }, [slotT, localeId]);
-  const limit = maxItemsForSpan(cols, rows);
+  const limit = maxItemsForSpan2(cols, rows);
   const isCompact = rows <= 1;
   const isTwoColumn = cols >= 4 && rows >= 2;
-  const recentRows = (0, import_react15.useMemo)(() => {
+  const recentRows = (0, import_react16.useMemo)(() => {
     const archivedSet = new Set(workspacesState.archivedSessionIds);
     const workspaceBySessionId = /* @__PURE__ */ new Map();
     for (const ws of workspacesState.items) {
-      const fallbackName = basenameOfPath(ws.path) ?? ws.path;
+      const fallbackName = basenameOfPath2(ws.path) ?? ws.path;
       const label = resolveWorkspaceDisplayTitle(
         ws.title,
         fallbackName,
@@ -14988,7 +15407,7 @@ function RecentSessionsWidget({
     }
     candidates.sort((a, b) => b.updatedAt - a.updatedAt);
     return candidates.slice(0, limit).map((summary) => {
-      const cwdBase = basenameOfPath(summary.cwd);
+      const cwdBase = basenameOfPath2(summary.cwd);
       const fallbackWorkspaceLabel = cwdBase ? resolveWorkspaceDisplayTitle(void 0, cwdBase, localeId, localizedDefaultWorkspaceName) : void 0;
       return {
         id: summary.id,
@@ -15000,9 +15419,11 @@ function RecentSessionsWidget({
     });
   }, [sessionsState, workspacesState, limit, t, localeId, localizedDefaultWorkspaceName]);
   const handleOpenSession = (sessionId) => {
-    const uiWorkspace = getUiWorkspace?.();
-    uiWorkspace?.openSession(sessionId);
-    getLayout?.()?.selectPanel(null);
+    enterSessionWithSidebar({
+      sessionId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout
+    });
   };
   const handleStartChat = () => {
     if (onStartNewChat) {
@@ -15016,18 +15437,18 @@ function RecentSessionsWidget({
     }
   };
   const loading = sessionsState.phase === "pending" && recentRows.length === 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
     "div",
     {
       className: `dsh-lp-recent${isCompact ? " is-compact" : ""}${isTwoColumn ? " is-wide" : ""}`,
       "data-color-scheme": colorScheme,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-widget-head-dot dsh-lp-widget-head-dot--indigo", "aria-hidden": "true" }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.recent.title") })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-widget-head-dot dsh-lp-widget-head-dot--indigo", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.recent.title") })
           ] }),
-          !isCompact && recentRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+          !isCompact && recentRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             "button",
             {
               type: "button",
@@ -15038,13 +15459,13 @@ function RecentSessionsWidget({
             }
           )
         ] }),
-        loading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-recent-skeleton", "aria-hidden": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
-          !isCompact && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-skeleton-bar" })
-        ] }) : recentRows.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-recent-empty", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-empty-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        loading ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-recent-skeleton", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-skeleton-bar" }),
+          !isCompact && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-skeleton-bar" })
+        ] }) : recentRows.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-recent-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-recent-empty-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               "path",
               {
                 d: "M4.25 6.5A2.75 2.75 0 0 1 7 3.75h6A2.75 2.75 0 0 1 15.75 6.5v4.5A2.75 2.75 0 0 1 13 13.75H8.6l-2.95 2.35a.5.5 0 0 1-.8-.4v-2.1A2.75 2.75 0 0 1 4.25 11V6.5Z",
@@ -15053,7 +15474,7 @@ function RecentSessionsWidget({
                 strokeLinejoin: "round"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               "path",
               {
                 d: "M7.5 8.5h5M7.5 10.75h3.2",
@@ -15063,11 +15484,11 @@ function RecentSessionsWidget({
               }
             )
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "dsh-lp-recent-empty-copy", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-recent-empty-title", children: t("widget.recent.empty") }),
-            !isCompact && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "dsh-lp-recent-empty-desc", children: t("widget.recent.description") })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-recent-empty-copy", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-recent-empty-title", children: t("widget.recent.empty") }),
+            !isCompact && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-recent-empty-desc", children: t("widget.recent.description") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             "button",
             {
               type: "button",
@@ -15077,9 +15498,9 @@ function RecentSessionsWidget({
               children: t("widget.recent.startChat")
             }
           )
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: `dsh-lp-recent-list${isTwoColumn ? " is-two-col" : ""}`, role: "list", children: recentRows.map((row) => {
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: `dsh-lp-recent-list${isTwoColumn ? " is-two-col" : ""}`, role: "list", children: recentRows.map((row) => {
           const rel = formatRelativeSessionTime(row.updatedAt, nowMs, t);
-          return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
             "button",
             {
               type: "button",
@@ -15090,18 +15511,18 @@ function RecentSessionsWidget({
                 handleOpenSession(row.id);
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
                   "span",
                   {
                     className: `dsh-lp-recent-status${row.running ? " is-running" : ""}`,
                     "aria-label": row.running ? t("widget.recent.running") : void 0
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "dsh-lp-recent-main", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-title", children: row.title }),
-                  !isCompact && row.workspaceLabel && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-ws", children: row.workspaceLabel })
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "dsh-lp-recent-main", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-recent-title", children: row.title }),
+                  !isCompact && row.workspaceLabel && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-recent-ws", children: row.workspaceLabel })
                 ] }),
-                rel && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "dsh-lp-recent-time", children: rel })
+                rel && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-recent-time", children: rel })
               ]
             },
             row.id
@@ -15113,11 +15534,11 @@ function RecentSessionsWidget({
 }
 
 // src/client/widgets/WorkspacePulseWidget.tsx
-var import_react16 = require("react");
-var import_jsx_runtime12 = require("react/jsx-runtime");
+var import_react17 = require("react");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 var WORKSPACE_PULSE_WIDGET_ID = "my-desktop:workspace-pulse";
-var EMPTY_SESSIONS2 = { ids: [], byId: {}, phase: "pending" };
-var EMPTY_WORKSPACES2 = {
+var EMPTY_SESSIONS3 = { ids: [], byId: {}, phase: "pending" };
+var EMPTY_WORKSPACES3 = {
   items: [],
   archivedSessionIds: [],
   pinnedSessionIds: [],
@@ -15127,7 +15548,7 @@ var EMPTY_WORKSPACES2 = {
 var NOOP_SUBSCRIBE2 = () => () => {
 };
 var ZERO_APP_COUNT = () => 0;
-function basenameOfPath2(path) {
+function basenameOfPath3(path) {
   const trimmed = path.replace(/[/\\]+$/u, "");
   if (trimmed.length === 0) return path;
   const parts = trimmed.split(/[/\\]/u);
@@ -15143,11 +15564,11 @@ function createWorkspacePulseWidgetMeta(t) {
     defaultSize: "4x2"
   };
 }
-function useFallbackSessions2(selector) {
-  return selector(EMPTY_SESSIONS2);
+function useFallbackSessions3(selector) {
+  return selector(EMPTY_SESSIONS3);
 }
-function useFallbackWorkspaces2(selector) {
-  return selector(EMPTY_WORKSPACES2);
+function useFallbackWorkspaces3(selector) {
+  return selector(EMPTY_WORKSPACES3);
 }
 function WorkspacePulseWidget({
   cols,
@@ -15164,16 +15585,16 @@ function WorkspacePulseWidget({
   onStartNewChat
 }) {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT);
-  const useSessionsHook = useSessions ?? useFallbackSessions2;
-  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces2;
+  const useSessionsHook = useSessions ?? useFallbackSessions3;
+  const useWorkspacesHook = useWorkspaces ?? useFallbackWorkspaces3;
   const sessionsState = useSessionsHook((s) => s);
   const workspacesState = useWorkspacesHook((s) => s);
-  const installedAppCount = (0, import_react16.useSyncExternalStore)(
+  const installedAppCount = (0, import_react17.useSyncExternalStore)(
     subscribeInstalledAppCount ?? NOOP_SUBSCRIBE2,
     getInstalledAppCount ?? ZERO_APP_COUNT,
     getInstalledAppCount ?? ZERO_APP_COUNT
   );
-  const localizedDefaultWorkspaceName = (0, import_react16.useMemo)(() => {
+  const localizedDefaultWorkspaceName = (0, import_react17.useMemo)(() => {
     if (!slotT) return void 0;
     try {
       const value = slotT("workspace.defaultName");
@@ -15182,7 +15603,7 @@ function WorkspacePulseWidget({
       return void 0;
     }
   }, [slotT, localeId]);
-  const metrics = (0, import_react16.useMemo)(() => {
+  const metrics = (0, import_react17.useMemo)(() => {
     const archivedSet = new Set(workspacesState.archivedSessionIds);
     let activeSessions = 0;
     let runningSessions = 0;
@@ -15220,7 +15641,7 @@ function WorkspacePulseWidget({
         workspaceId: ws.workspaceId,
         title: resolveWorkspaceDisplayTitle(
           ws.title,
-          basenameOfPath2(ws.path),
+          basenameOfPath3(ws.path),
           localeId,
           localizedDefaultWorkspaceName
         ),
@@ -15239,16 +15660,18 @@ function WorkspacePulseWidget({
     };
   }, [sessionsState, workspacesState, t, localeId, localizedDefaultWorkspaceName]);
   const handleOpenWorkspace = (workspaceId) => {
-    const uiWorkspace = getUiWorkspace?.();
-    if (!uiWorkspace) return;
-    uiWorkspace.startSession(workspaceId);
-    getLayout?.()?.selectPanel(null);
+    void enterWorkspaceBlankSession({
+      workspaceId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout
+    });
   };
   const handleOpenSession = (sessionId) => {
-    const uiWorkspace = getUiWorkspace?.();
-    if (!uiWorkspace) return;
-    uiWorkspace.openSession(sessionId);
-    getLayout?.()?.selectPanel(null);
+    enterSessionWithSidebar({
+      sessionId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout
+    });
   };
   const handleNewChat = () => {
     if (onStartNewChat) {
@@ -15266,22 +15689,22 @@ function WorkspacePulseWidget({
   const isLargeDashboard = cols >= 4 && rows >= 3;
   const maxWorkspaces = isLargeDashboard ? 6 : cols >= 3 ? 4 : 2;
   if (isCompactStrip) {
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse dsh-lp-pulse--2x1", "data-color-scheme": colorScheme, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-strip-metrics", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse dsh-lp-pulse--2x1", "data-color-scheme": colorScheme, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-strip-metrics", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: metrics.runningSessions }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: metrics.runningSessions }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-mini-kpi", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "button",
         {
           type: "button",
@@ -15293,24 +15716,24 @@ function WorkspacePulseWidget({
       )
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
     "div",
     {
       className: `dsh-lp-pulse${isSquare ? " dsh-lp-pulse--square" : ""}${isLargeDashboard ? " dsh-lp-pulse--dashboard" : ""}`,
       "data-color-scheme": colorScheme,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-head-left", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               "span",
               {
                 className: `dsh-lp-widget-head-dot${metrics.runningSessions > 0 ? " dsh-lp-widget-head-dot--live" : " dsh-lp-widget-head-dot--teal"}`,
                 "aria-hidden": "true"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.pulse.title") })
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-widget-head-title", children: t("widget.pulse.title") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             "button",
             {
               type: "button",
@@ -15321,30 +15744,30 @@ function WorkspacePulseWidget({
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: `dsh-lp-pulse-kpis${isSquare ? " is-2col" : " is-4col"}`, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: `dsh-lp-pulse-kpis${isSquare ? " is-2col" : " is-4col"}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.workspaceCount }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.workspaces") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: [
-              metrics.runningSessions > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-live-dot", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: `dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? " is-live" : ""}`, children: [
+              metrics.runningSessions > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-live-dot", "aria-hidden": "true" }),
               metrics.runningSessions
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.running") })
           ] }),
-          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.activeSessions }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.sessions") })
+          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: metrics.activeSessions }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.sessions") })
           ] }),
-          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
+          !isSquare && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-kpi", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-val", children: installedAppCount }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-kpi-lbl", children: t("widget.pulse.apps") })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-section", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.pulse.quickLaunch") }),
-          metrics.workspaceItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-empty", children: t("widget.pulse.noWorkspaces") }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-pills", children: metrics.workspaceItems.slice(0, maxWorkspaces).map((ws) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-section", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.pulse.quickLaunch") }),
+          metrics.workspaceItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-pulse-empty", children: t("widget.pulse.noWorkspaces") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-pulse-pills", children: metrics.workspaceItems.slice(0, maxWorkspaces).map((ws) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
             "button",
             {
               type: "button",
@@ -15355,17 +15778,17 @@ function WorkspacePulseWidget({
               },
               title: ws.title,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-pulse-ws-dot${ws.runningCount > 0 ? " is-running" : ""}`, "aria-hidden": "true" }),
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-ws-name", children: ws.title }),
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-ws-count", children: ws.sessionCount })
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: `dsh-lp-pulse-ws-dot${ws.runningCount > 0 ? " is-running" : ""}`, "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-ws-name", children: ws.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-ws-count", children: ws.sessionCount })
               ]
             },
             ws.workspaceId
           )) })
         ] }),
-        isLargeDashboard && metrics.liveActivity.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "dsh-lp-pulse-section dsh-lp-pulse-activity", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.recent.title") }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "dsh-lp-pulse-activity-grid", children: metrics.liveActivity.map((item) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+        isLargeDashboard && metrics.liveActivity.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-pulse-section dsh-lp-pulse-activity", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-pulse-section-label", children: t("widget.recent.title") }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-pulse-activity-grid", children: metrics.liveActivity.map((item) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
             "button",
             {
               type: "button",
@@ -15375,8 +15798,8 @@ function WorkspacePulseWidget({
                 handleOpenSession(item.id);
               },
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `dsh-lp-recent-status${item.running ? " is-running" : ""}`, "aria-hidden": "true" }),
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dsh-lp-pulse-activity-title", children: item.title })
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: `dsh-lp-recent-status${item.running ? " is-running" : ""}`, "aria-hidden": "true" }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "dsh-lp-pulse-activity-title", children: item.title })
               ]
             },
             item.id
@@ -15663,8 +16086,8 @@ function createMyDesktopWidgetRegistry(ctx) {
 }
 
 // src/client/widgets/WidgetErrorBoundary.tsx
-var import_react17 = __toESM(require("react"), 1);
-var import_jsx_runtime13 = require("react/jsx-runtime");
+var import_react18 = __toESM(require("react"), 1);
+var import_jsx_runtime14 = require("react/jsx-runtime");
 function WidgetCrashFallback({
   widgetTitle,
   errorMessage,
@@ -15672,15 +16095,15 @@ function WidgetCrashFallback({
   onRemove,
   t
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
     "div",
     {
       className: "dsh-lp-widget-fallback",
       role: "alert",
       "data-my-desktop-widget-error": "true",
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-icon", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { viewBox: "0 0 20 20", width: "18", height: "18", fill: "none", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
             "path",
             {
               d: "M10 2.75L17.6 16a1 1 0 0 1-.86 1.5H3.26A1 1 0 0 1 2.4 16L10 2.75Z",
@@ -15689,15 +16112,15 @@ function WidgetCrashFallback({
               strokeLinejoin: "round"
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M10 7.5v4", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("circle", { cx: "10", cy: "14", r: "0.9", fill: "currentColor" })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { d: "M10 7.5v4", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "10", cy: "14", r: "0.9", fill: "currentColor" })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.error.title") }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: errorMessage ?? widgetTitle, children: widgetTitle })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.error.title") }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: errorMessage ?? widgetTitle, children: widgetTitle })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
             "button",
             {
               type: "button",
@@ -15706,7 +16129,7 @@ function WidgetCrashFallback({
               children: t("widget.error.retry")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
             "button",
             {
               type: "button",
@@ -15720,7 +16143,7 @@ function WidgetCrashFallback({
     }
   );
 }
-var WidgetErrorBoundary = class extends import_react17.default.Component {
+var WidgetErrorBoundary = class extends import_react18.default.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false, errorMessage: null };
@@ -15744,7 +16167,7 @@ var WidgetErrorBoundary = class extends import_react17.default.Component {
   render() {
     const activeError = this.state.hasError ? this.state.errorMessage : this.props.externalError ?? null;
     if (this.state.hasError || activeError !== null) {
-      return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
         WidgetCrashFallback,
         {
           widgetTitle: this.props.widgetTitle,
@@ -15760,9 +16183,9 @@ var WidgetErrorBoundary = class extends import_react17.default.Component {
 };
 
 // src/client/widgets/WidgetCard.tsx
-var import_react18 = __toESM(require("react"), 1);
+var import_react19 = __toESM(require("react"), 1);
 var import_react_dom5 = require("react-dom");
-var import_jsx_runtime14 = require("react/jsx-runtime");
+var import_jsx_runtime15 = require("react/jsx-runtime");
 function formatSizeLabel(size) {
   const span = WIDGET_SIZE_SPANS[size];
   return `${span.cols}\xD7${span.rows}`;
@@ -15783,12 +16206,12 @@ function MissingWidgetCard({
   onRemove,
   t
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback is-missing", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.missing.title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: widgetId, children: t("widget.missing.description") })
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-widget-fallback is-missing", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-widget-fallback-copy", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-fallback-title", children: t("widget.missing.title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-fallback-sub", title: widgetId, children: t("widget.missing.description") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-fallback-actions", "data-no-drag": "true", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
       "button",
       {
         type: "button",
@@ -15817,21 +16240,21 @@ function WidgetCard({
   isDragging = false,
   t
 }) {
-  const widgets = (0, import_react18.useSyncExternalStore)(
+  const widgets = (0, import_react19.useSyncExternalStore)(
     (listener) => registry.subscribe(listener),
     () => registry.getSnapshot(),
     () => registry.getSnapshot()
   );
-  const meta = (0, import_react18.useMemo)(
+  const meta = (0, import_react19.useMemo)(
     () => widgets.find((w) => w.id === item.widgetId) ?? registry.getMeta(item.widgetId),
     [widgets, registry, item.widgetId]
   );
-  const [retryKey, setRetryKey] = (0, import_react18.useState)(0);
-  const [directRetryMode, setDirectRetryMode] = (0, import_react18.useState)(false);
-  const [menuPos, setMenuPos] = (0, import_react18.useState)(null);
-  const menuRef = (0, import_react18.useRef)(null);
-  const menuReturnFocusRef = (0, import_react18.useRef)(null);
-  (0, import_react18.useEffect)(() => {
+  const [retryKey, setRetryKey] = (0, import_react19.useState)(0);
+  const [directRetryMode, setDirectRetryMode] = (0, import_react19.useState)(false);
+  const [menuPos, setMenuPos] = (0, import_react19.useState)(null);
+  const menuRef = (0, import_react19.useRef)(null);
+  const menuReturnFocusRef = (0, import_react19.useRef)(null);
+  (0, import_react19.useEffect)(() => {
     setRetryKey(0);
     setDirectRetryMode(false);
     return () => {
@@ -15841,7 +16264,7 @@ function WidgetCard({
   const slotCrash = registry.getSlotCrash(item.widgetId, item.itemId);
   const slotAbdicated = registry.isSlotAbdicated(item.widgetId);
   const slotEntry = registry.getSlotEntry(item.widgetId);
-  const openApp = (0, import_react18.useCallback)(() => {
+  const openApp = (0, import_react19.useCallback)(() => {
     if (meta?.panelId) {
       getLayout?.()?.selectPanel(meta.panelId);
       return;
@@ -15853,7 +16276,7 @@ function WidgetCard({
   const canOpenOwningPlugin = Boolean(
     meta?.panelId || meta?.pluginName && meta.pluginName !== "@local/dsh-my-desktop"
   );
-  const ownerProps = (0, import_react18.useMemo)(
+  const ownerProps = (0, import_react19.useMemo)(
     () => ({
       itemId: item.itemId,
       size: item.size,
@@ -15865,20 +16288,20 @@ function WidgetCard({
     }),
     [item.itemId, item.size, item.config, cols, rows, colorScheme, openApp]
   );
-  const handleRetry = (0, import_react18.useCallback)(() => {
+  const handleRetry = (0, import_react19.useCallback)(() => {
     registry.clearSlotCrash(item.widgetId, item.itemId);
     if (registry.isSlotAbdicated(item.widgetId)) {
       setDirectRetryMode(true);
     }
     setRetryKey((k) => k + 1);
   }, [registry, item.widgetId, item.itemId]);
-  const handleRemove = (0, import_react18.useCallback)(() => {
+  const handleRemove = (0, import_react19.useCallback)(() => {
     setMenuPos(null);
     onRemove(item.itemId);
   }, [onRemove, item.itemId]);
   const isClockWidget = item.widgetId === CLOCK_WIDGET_ID;
   const activeClockStyle = resolveClockStyle(item.config);
-  const openMenuAt = (0, import_react18.useCallback)(
+  const openMenuAt = (0, import_react19.useCallback)(
     (clientX, clientY) => {
       if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
         menuReturnFocusRef.current = document.activeElement;
@@ -15887,7 +16310,7 @@ function WidgetCard({
     },
     [isClockWidget]
   );
-  const handleContextMenu = (0, import_react18.useCallback)(
+  const handleContextMenu = (0, import_react19.useCallback)(
     (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -15895,7 +16318,7 @@ function WidgetCard({
     },
     [openMenuAt]
   );
-  const handleMoreButtonClick = (0, import_react18.useCallback)(
+  const handleMoreButtonClick = (0, import_react19.useCallback)(
     (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -15904,7 +16327,7 @@ function WidgetCard({
     },
     [openMenuAt]
   );
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     if (menuPos === null) return void 0;
     const focusTimer = window.setTimeout(() => {
       const first = menuRef.current?.querySelector("button:not(:disabled)");
@@ -15937,7 +16360,7 @@ function WidgetCard({
       window.removeEventListener("blur", onScroll);
     };
   }, [menuPos]);
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     if (menuPos !== null) return void 0;
     const target = menuReturnFocusRef.current;
     menuReturnFocusRef.current = null;
@@ -15954,7 +16377,7 @@ function WidgetCard({
   const renderWidgetBody = () => {
     if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
       const DirectWidget = slotEntry.component;
-      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
         DirectWidget,
         {
           ...standardProps,
@@ -15965,7 +16388,7 @@ function WidgetCard({
       );
     }
     if (renderSlot) {
-      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(import_react18.default.Fragment, { children: renderSlot(
+      return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(import_react19.default.Fragment, { children: renderSlot(
         MY_DESKTOP_WIDGET_SLOT,
         {
           itemId: ownerProps.itemId,
@@ -15978,7 +16401,7 @@ function WidgetCard({
         },
         {
           only: item.widgetId,
-          fallback: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          fallback: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
             MissingWidgetCard,
             {
               widgetId: item.widgetId,
@@ -15991,7 +16414,7 @@ function WidgetCard({
     }
     if (slotEntry && isReactComponentFn(slotEntry.component)) {
       const FallbackWidget = slotEntry.component;
-      return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
         FallbackWidget,
         {
           ...standardProps,
@@ -16001,9 +16424,9 @@ function WidgetCard({
         `${item.itemId}:${retryKey}`
       );
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(MissingWidgetCard, { widgetId: item.widgetId, onRemove: handleRemove, t });
+    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(MissingWidgetCard, { widgetId: item.widgetId, onRemove: handleRemove, t });
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
     "div",
     {
       className: `dsh-lp-widget-card${isDragging ? " is-dragging" : ""}`,
@@ -16015,7 +16438,7 @@ function WidgetCard({
       onContextMenu: handleContextMenu,
       onPointerDown,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
           "button",
           {
             type: "button",
@@ -16026,14 +16449,14 @@ function WidgetCard({
             "aria-haspopup": "menu",
             "aria-expanded": menuPos !== null,
             onClick: handleMoreButtonClick,
-            children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "currentColor", "aria-hidden": "true", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "3.2", cy: "8", r: "1.35" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "8", cy: "8", r: "1.35" }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("circle", { cx: "12.8", cy: "8", r: "1.35" })
+            children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "currentColor", "aria-hidden": "true", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "3.2", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "8", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("circle", { cx: "12.8", cy: "8", r: "1.35" })
             ] })
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-inner", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-inner", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
           WidgetErrorBoundary,
           {
             widgetId: item.widgetId,
@@ -16048,8 +16471,8 @@ function WidgetCard({
           item.itemId
         ) }),
         menuPos !== null && typeof document !== "undefined" && (0, import_react_dom5.createPortal)(
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
               "div",
               {
                 className: "dsh-lp-widget-menu-backdrop",
@@ -16067,7 +16490,7 @@ function WidgetCard({
                 }
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
               "div",
               {
                 ref: menuRef,
@@ -16081,10 +16504,10 @@ function WidgetCard({
                   event.stopPropagation();
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-section-title", children: t("menu.resizeWidget") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-sizes", role: "group", "aria-label": t("menu.resizeWidget"), children: allowedSizes.map((candidate) => {
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-menu-section-title", children: t("menu.resizeWidget") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-menu-sizes", role: "group", "aria-label": t("menu.resizeWidget"), children: allowedSizes.map((candidate) => {
                     const active = candidate === item.size;
-                    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                       "button",
                       {
                         type: "button",
@@ -16097,15 +16520,15 @@ function WidgetCard({
                             onResize(item.itemId, candidate);
                           }
                         },
-                        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: formatSizeLabel(candidate) })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: formatSizeLabel(candidate) })
                       },
                       candidate
                     );
                   }) }),
-                  isClockWidget && onUpdateConfig && /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-divider", role: "separator" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-section-title", children: t("widget.clock.styleLabel") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  isClockWidget && onUpdateConfig && /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-menu-divider", role: "separator" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-menu-section-title", children: t("widget.clock.styleLabel") }),
+                    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                       "div",
                       {
                         className: "dsh-lp-widget-menu-sizes",
@@ -16113,7 +16536,7 @@ function WidgetCard({
                         "aria-label": t("widget.clock.styleLabel"),
                         children: CLOCK_STYLES.map((candidate) => {
                           const active = candidate === activeClockStyle;
-                          return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                          return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                             "button",
                             {
                               type: "button",
@@ -16126,7 +16549,7 @@ function WidgetCard({
                                   onUpdateConfig(item.itemId, { clockStyle: candidate });
                                 }
                               },
-                              children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: candidate === "analog" ? t("widget.clock.styleAnalog") : t("widget.clock.styleDigital") })
+                              children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: candidate === "analog" ? t("widget.clock.styleAnalog") : t("widget.clock.styleDigital") })
                             },
                             candidate
                           );
@@ -16134,8 +16557,8 @@ function WidgetCard({
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "dsh-lp-widget-menu-divider", role: "separator" }),
-                  canOpenOwningPlugin && /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-menu-divider", role: "separator" }),
+                  canOpenOwningPlugin && /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                     "button",
                     {
                       type: "button",
@@ -16145,17 +16568,17 @@ function WidgetCard({
                         setMenuPos(null);
                         openApp();
                       },
-                      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("menu.openOwningPlugin") })
+                      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: t("menu.openOwningPlugin") })
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                     "button",
                     {
                       type: "button",
                       role: "menuitem",
                       className: "dsh-lp-widget-menu-item is-danger",
                       onClick: handleRemove,
-                      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("menu.removeWidget") })
+                      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: t("menu.removeWidget") })
                     }
                   )
                 ]
@@ -16170,15 +16593,15 @@ function WidgetCard({
 }
 
 // src/client/widgets/WidgetGalleryDrawer.tsx
-var import_react19 = __toESM(require("react"), 1);
+var import_react20 = __toESM(require("react"), 1);
 var import_react_dom6 = require("react-dom");
-var import_jsx_runtime15 = require("react/jsx-runtime");
+var import_jsx_runtime16 = require("react/jsx-runtime");
 function isPreviewComponentFn(value) {
   return typeof value === "function";
 }
 var NOOP = () => {
 };
-var PreviewErrorBoundary = class extends import_react19.default.Component {
+var PreviewErrorBoundary = class extends import_react20.default.Component {
   state = { hasError: false };
   static getDerivedStateFromError() {
     return { hasError: true };
@@ -16190,7 +16613,7 @@ var PreviewErrorBoundary = class extends import_react19.default.Component {
   }
   render() {
     if (this.state.hasError) {
-      return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-preview-fallback", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: this.props.fallbackLabel }) });
+      return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-gallery-preview-fallback", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: this.props.fallbackLabel }) });
     }
     return this.props.children;
   }
@@ -16204,7 +16627,7 @@ function SizeGridBadge({ size }) {
     for (let c = 0; c < totalCols; c += 1) {
       const filled = c < cols && r < rows;
       cells.push(
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
           "span",
           {
             className: `dsh-lp-size-grid-cell${filled ? " is-filled" : ""}`
@@ -16214,7 +16637,7 @@ function SizeGridBadge({ size }) {
       );
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-size-grid-badge", "aria-hidden": "true", children: cells });
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-size-grid-badge", "aria-hidden": "true", children: cells });
 }
 function formatSizeText(size) {
   const span = WIDGET_SIZE_SPANS[size];
@@ -16242,7 +16665,7 @@ function WidgetLivePreviewStage({
   const slotEntry = registry.getSlotEntry(widget.id);
   const PreviewComp = slotEntry && isPreviewComponentFn(slotEntry.component) ? slotEntry.component : null;
   const resetKey = `${widget.id}:${size}:${config?.clockStyle ?? ""}`;
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
     "div",
     {
       className: "dsh-lp-gallery-preview-stage",
@@ -16251,7 +16674,7 @@ function WidgetLivePreviewStage({
         title: widget.title,
         size: formatSizeText(size)
       }),
-      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
         "div",
         {
           className: "dsh-lp-gallery-preview-viewport",
@@ -16261,7 +16684,7 @@ function WidgetLivePreviewStage({
           },
           "aria-hidden": "true",
           inert: true,
-          children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
             "div",
             {
               className: "dsh-lp-gallery-preview-scaler",
@@ -16270,18 +16693,18 @@ function WidgetLivePreviewStage({
                 height: `${geom.naturalHeight}px`,
                 transform: `scale(${geom.scale})`
               },
-              children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                 "div",
                 {
                   className: "dsh-lp-widget-card dsh-lp-gallery-preview-card",
                   "data-widget-size": size,
                   "data-color-scheme": colorScheme,
-                  children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-widget-inner", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-widget-inner", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                     PreviewErrorBoundary,
                     {
                       resetKey,
                       fallbackLabel: t("widget.gallery.previewFallback"),
-                      children: PreviewComp ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                      children: PreviewComp ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                         PreviewComp,
                         {
                           ...standardProps,
@@ -16294,7 +16717,7 @@ function WidgetLivePreviewStage({
                           openApp: NOOP,
                           t: forwardedTranslate
                         }
-                      ) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-preview-fallback", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: widget.title }) })
+                      ) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-gallery-preview-fallback", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: widget.title }) })
                     }
                   ) })
                 }
@@ -16317,17 +16740,17 @@ function WidgetGalleryDrawer({
   glassStyle = "balanced",
   t
 }) {
-  const widgets = (0, import_react19.useSyncExternalStore)(
+  const widgets = (0, import_react20.useSyncExternalStore)(
     (listener) => registry.subscribe(listener),
     () => registry.getSnapshot(),
     () => registry.getSnapshot()
   );
-  const [selectedSizeByWidget, setSelectedSizeByWidget] = (0, import_react19.useState)({});
-  const [selectedClockStyle, setSelectedClockStyle] = (0, import_react19.useState)("digital");
-  const drawerRef = (0, import_react19.useRef)(null);
-  const sizeChipRefs = (0, import_react19.useRef)(/* @__PURE__ */ new Map());
+  const [selectedSizeByWidget, setSelectedSizeByWidget] = (0, import_react20.useState)({});
+  const [selectedClockStyle, setSelectedClockStyle] = (0, import_react20.useState)("digital");
+  const drawerRef = (0, import_react20.useRef)(null);
+  const sizeChipRefs = (0, import_react20.useRef)(/* @__PURE__ */ new Map());
   useFocusTrap(open, drawerRef);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!open) return void 0;
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
@@ -16341,7 +16764,7 @@ function WidgetGalleryDrawer({
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, onClose]);
-  const groups = (0, import_react19.useMemo)(() => {
+  const groups = (0, import_react20.useMemo)(() => {
     const builtinList = [];
     const byPlugin = /* @__PURE__ */ new Map();
     for (const widget of widgets) {
@@ -16376,7 +16799,7 @@ function WidgetGalleryDrawer({
     }
     return result;
   }, [widgets, t]);
-  const forwardedTranslate = (0, import_react19.useMemo)(
+  const forwardedTranslate = (0, import_react20.useMemo)(
     () => slotT ?? ((key, params) => t(key, params)),
     [slotT, t]
   );
@@ -16405,7 +16828,7 @@ function WidgetGalleryDrawer({
     }));
     sizeChipRefs.current.get(`${widget.id}:${nextSize}`)?.focus();
   };
-  const drawerContent = /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+  const drawerContent = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
     "div",
     {
       className: "dsh-lp-drawer-backdrop",
@@ -16417,7 +16840,7 @@ function WidgetGalleryDrawer({
           onClose();
         }
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
         "aside",
         {
           ref: drawerRef,
@@ -16426,19 +16849,19 @@ function WidgetGalleryDrawer({
           "aria-modal": "true",
           "aria-label": t("widget.gallery.title"),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("header", { className: "dsh-lp-drawer-header", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("widget.gallery.title") }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("widget.gallery.subtitle") })
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("header", { className: "dsh-lp-drawer-header", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("widget.gallery.title") }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("widget.gallery.subtitle") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                 "button",
                 {
                   type: "button",
                   className: "dsh-lp-icon-close-btn",
                   "aria-label": t("settings.close"),
                   onClick: onClose,
-                  children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                     "path",
                     {
                       d: "M4 4l8 8M12 4l-8 8",
@@ -16450,23 +16873,23 @@ function WidgetGalleryDrawer({
                 }
               )
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-drawer-body", children: groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-empty", children: t("widget.gallery.empty") }) : groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("section", { className: "dsh-lp-gallery-group", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("h3", { className: "dsh-lp-gallery-group-title", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: group.label }),
-                /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-gallery-group-count", children: group.widgets.length })
+            /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-drawer-body", children: groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-gallery-empty", children: t("widget.gallery.empty") }) : groups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("section", { className: "dsh-lp-gallery-group", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("h3", { className: "dsh-lp-gallery-group-title", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: group.label }),
+                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-gallery-group-count", children: group.widgets.length })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-cards", children: group.widgets.map((widget) => {
+              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-gallery-cards", children: group.widgets.map((widget) => {
                 const chosen = selectedSizeByWidget[widget.id];
                 const activeSize = chosen !== void 0 && widget.sizes.includes(chosen) ? chosen : widget.defaultSize;
                 const isClock = widget.id === CLOCK_WIDGET_ID;
                 const previewConfig = isClock ? { clockStyle: selectedClockStyle } : void 0;
-                return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("article", { className: "dsh-lp-gallery-card", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-gallery-card-head", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "dsh-lp-gallery-card-meta", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "dsh-lp-gallery-card-title", children: widget.title }),
-                      widget.description && /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "dsh-lp-gallery-card-desc", children: widget.description })
+                return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("article", { className: "dsh-lp-gallery-card", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-gallery-card-head", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-gallery-card-meta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-gallery-card-title", children: widget.title }),
+                      widget.description && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("p", { className: "dsh-lp-gallery-card-desc", children: widget.description })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                    /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -16481,7 +16904,7 @@ function WidgetGalleryDrawer({
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                     WidgetLivePreviewStage,
                     {
                       widget,
@@ -16494,7 +16917,7 @@ function WidgetGalleryDrawer({
                       t
                     }
                   ),
-                  isClock && /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  isClock && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                     "div",
                     {
                       className: "dsh-lp-gallery-style-row",
@@ -16502,7 +16925,7 @@ function WidgetGalleryDrawer({
                       "aria-label": t("widget.clock.styleLabel"),
                       children: CLOCK_STYLES.map((candidate) => {
                         const active = candidate === selectedClockStyle;
-                        return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                        return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                           "button",
                           {
                             type: "button",
@@ -16519,7 +16942,7 @@ function WidgetGalleryDrawer({
                       })
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
                     "div",
                     {
                       className: "dsh-lp-gallery-sizes",
@@ -16527,7 +16950,7 @@ function WidgetGalleryDrawer({
                       "aria-label": t("menu.resizeWidget"),
                       children: widget.sizes.map((size, idx) => {
                         const selected = size === activeSize;
-                        return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+                        return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
                           "button",
                           {
                             ref: (el) => {
@@ -16548,8 +16971,8 @@ function WidgetGalleryDrawer({
                               handleSizeRadioKeyDown(event, widget, idx);
                             },
                             children: [
-                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(SizeGridBadge, { size }),
-                              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "dsh-lp-gallery-size-text", children: formatSizeText(size) })
+                              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(SizeGridBadge, { size }),
+                              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-gallery-size-text", children: formatSizeText(size) })
                             ]
                           },
                           size
@@ -16575,15 +16998,15 @@ function registerBuiltinWidgets(ctx, registry, options = {}) {
   const liveT = (key, params) => createMyDesktopTranslator(slotT, ctx.locale.getSnapshot().active)(key, params);
   const getUiWorkspace = () => ctx.get("uiWorkspace");
   const getLayout = () => ctx.get("layout") ?? ctx.layout;
-  const BoundClockWidget = (props) => import_react20.default.createElement(ClockWidget, { ...props, localeService: ctx.locale });
-  const BoundRecentSessionsWidget = (props) => import_react20.default.createElement(RecentSessionsWidget, {
+  const BoundClockWidget = (props) => import_react21.default.createElement(ClockWidget, { ...props, localeService: ctx.locale });
+  const BoundRecentSessionsWidget = (props) => import_react21.default.createElement(RecentSessionsWidget, {
     ...props,
     localeService: ctx.locale,
     getUiWorkspace,
     getLayout,
     ...options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}
   });
-  const BoundWorkspacePulseWidget = (props) => import_react20.default.createElement(WorkspacePulseWidget, {
+  const BoundWorkspacePulseWidget = (props) => import_react21.default.createElement(WorkspacePulseWidget, {
     ...props,
     localeService: ctx.locale,
     getUiWorkspace,
@@ -16591,6 +17014,12 @@ function registerBuiltinWidgets(ctx, registry, options = {}) {
     ...options.getInstalledAppCount ? { getInstalledAppCount: options.getInstalledAppCount } : {},
     ...options.subscribeInstalledAppCount ? { subscribeInstalledAppCount: options.subscribeInstalledAppCount } : {},
     ...options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}
+  });
+  const BoundPendingApprovalsWidget = (props) => import_react21.default.createElement(PendingApprovalsWidget, {
+    ...props,
+    localeService: ctx.locale,
+    getUiWorkspace,
+    getLayout
   });
   const disposeSlotInject = ctx.slots.inject(MY_DESKTOP_WIDGET_SLOT, () => {
     const disposeClockMeta = registry.registerMeta(createClockWidgetMeta(liveT));
@@ -16626,7 +17055,20 @@ function registerBuiltinWidgets(ctx, registry, options = {}) {
       },
       BoundWorkspacePulseWidget
     );
+    const disposeApprovalsMeta = registry.registerMeta(createPendingApprovalsWidgetMeta(liveT));
+    const disposeApprovalsSlot = ctx.slots.register(
+      {
+        name: MY_DESKTOP_WIDGET_SLOT,
+        id: PENDING_APPROVALS_WIDGET_ID,
+        order: 40,
+        label: () => liveT("widget.approvals.title"),
+        locale: MY_DESKTOP_LOCALE_NS
+      },
+      BoundPendingApprovalsWidget
+    );
     return () => {
+      disposeApprovalsSlot();
+      disposeApprovalsMeta();
       disposePulseSlot();
       disposePulseMeta();
       disposeRecentSlot();
@@ -16641,7 +17083,66 @@ function registerBuiltinWidgets(ctx, registry, options = {}) {
 }
 
 // src/client/composer/useEmbeddedBlankSession.ts
-var import_react21 = require("react");
+var import_react22 = require("react");
+
+// src/client/composer/blank-session-logic.ts
+var MAX_HANDED_OFF_SESSION_IDS = 128;
+function isWorkspaceSnapshotPending(snapshot) {
+  if (snapshot === void 0) return false;
+  if (snapshot.items.length > 0) return false;
+  return snapshot.phase === "pending" || snapshot.state === "loading";
+}
+function subscribeUntilWorkspacesHydrated(workspacesService, onHydrated) {
+  if (!workspacesService || typeof workspacesService.list?.subscribe !== "function") {
+    return () => {
+    };
+  }
+  let active = true;
+  let unsubscribe = () => {
+  };
+  const check = () => {
+    if (!active) return;
+    const snap = workspacesService.list.getSnapshot();
+    if (!isWorkspaceSnapshotPending(snap)) {
+      active = false;
+      unsubscribe();
+      onHydrated(snap);
+    }
+  };
+  unsubscribe = workspacesService.list.subscribe(check);
+  check();
+  return () => {
+    if (!active) return;
+    active = false;
+    unsubscribe();
+  };
+}
+function recordHandedOffSessionId(set, sessionId, maxCapacity = MAX_HANDED_OFF_SESSION_IDS) {
+  const safeCap = Math.max(1, Math.floor(maxCapacity));
+  if (set.has(sessionId)) {
+    set.delete(sessionId);
+    set.add(sessionId);
+    return;
+  }
+  while (set.size >= safeCap) {
+    const oldest = set.values().next().value;
+    if (oldest === void 0) break;
+    set.delete(oldest);
+  }
+  set.add(sessionId);
+}
+function resolveBlankSessionError(code, t, params) {
+  switch (code) {
+    case "sessionsUnavailable":
+      return t("spotlight.error.sessionsUnavailable");
+    case "invalidSessionRef":
+      return t("spotlight.error.invalidSessionRef", params);
+    case "uiWorkspaceUnavailable":
+      return t("spotlight.error.uiWorkspaceUnavailable");
+  }
+}
+
+// src/client/composer/useEmbeddedBlankSession.ts
 var MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE = "my-desktop-spotlight";
 function isValidReference(value) {
   return typeof value === "object" && value !== null && typeof value.release === "function" && typeof value.sessionId === "string";
@@ -16676,24 +17177,35 @@ function safeRelease(ref) {
     console.warn("[dsh-my-desktop] failed to release spotlight session reference:", error);
   }
 }
+var DEFAULT_TRANSLATE = createFallbackTranslate("zh");
 function useEmbeddedBlankSession({
   getSessions,
   getWorkspaces,
   getUiWorkspace,
   getLayout,
-  onSubmitted
+  onSubmitted,
+  t = DEFAULT_TRANSLATE
 }) {
-  const [sessionRef, setSessionRef] = (0, import_react21.useState)(null);
-  const [status, setStatus] = (0, import_react21.useState)("idle");
-  const [errorMessage, setErrorMessage] = (0, import_react21.useState)(null);
-  const activeRef = (0, import_react21.useRef)(null);
-  const mountedRef = (0, import_react21.useRef)(true);
-  const opSeqRef = (0, import_react21.useRef)(0);
-  const handedOffIdsRef = (0, import_react21.useRef)(/* @__PURE__ */ new Set());
-  const inflightEnsureRef = (0, import_react21.useRef)(null);
-  const onSubmittedRef = (0, import_react21.useRef)(onSubmitted);
+  const [sessionRef, setSessionRef] = (0, import_react22.useState)(null);
+  const [status, setStatus] = (0, import_react22.useState)("idle");
+  const [errorMessage, setErrorMessage] = (0, import_react22.useState)(null);
+  const activeRef = (0, import_react22.useRef)(null);
+  const mountedRef = (0, import_react22.useRef)(true);
+  const opSeqRef = (0, import_react22.useRef)(0);
+  const handedOffIdsRef = (0, import_react22.useRef)(/* @__PURE__ */ new Set());
+  const inflightEnsureRef = (0, import_react22.useRef)(null);
+  const hydrationUnsubRef = (0, import_react22.useRef)(null);
+  const onSubmittedRef = (0, import_react22.useRef)(onSubmitted);
   onSubmittedRef.current = onSubmitted;
-  const releaseSession = (0, import_react21.useCallback)(() => {
+  const tRef = (0, import_react22.useRef)(t);
+  tRef.current = t;
+  const clearHydrationWatcher = (0, import_react22.useCallback)(() => {
+    const unsub = hydrationUnsubRef.current;
+    hydrationUnsubRef.current = null;
+    if (unsub) unsub();
+  }, []);
+  const releaseSession = (0, import_react22.useCallback)(() => {
+    clearHydrationWatcher();
     const prev = activeRef.current;
     activeRef.current = null;
     safeRelease(prev);
@@ -16701,35 +17213,38 @@ function useEmbeddedBlankSession({
       setSessionRef(null);
       setStatus("idle");
     }
-  }, []);
-  (0, import_react21.useEffect)(() => {
+  }, [clearHydrationWatcher]);
+  (0, import_react22.useEffect)(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       opSeqRef.current += 1;
+      clearHydrationWatcher();
       const prev = activeRef.current;
       activeRef.current = null;
       safeRelease(prev);
     };
-  }, []);
-  const retainFresh = (0, import_react21.useCallback)(
+  }, [clearHydrationWatcher]);
+  const retainFresh = (0, import_react22.useCallback)(
     (targetSessionId) => {
       const sessions = getSessions();
       if (!sessions || typeof sessions.retain !== "function") {
-        throw new Error("DSH sessions service is unavailable");
+        throw new Error(resolveBlankSessionError("sessionsUnavailable", tRef.current));
       }
       const nextRef = sessions.retain(targetSessionId, {
         source: MY_DESKTOP_SPOTLIGHT_RETAIN_SOURCE,
         facets: { conversation: true }
       });
       if (!isValidReference(nextRef)) {
-        throw new Error(`sessions.retain("${targetSessionId}") returned an invalid reference`);
+        throw new Error(
+          resolveBlankSessionError("invalidSessionRef", tRef.current, { id: targetSessionId })
+        );
       }
       return nextRef;
     },
     [getSessions]
   );
-  const ensureBlankSession = (0, import_react21.useCallback)(async () => {
+  const ensureBlankSession = (0, import_react22.useCallback)(async () => {
     if (activeRef.current !== null) {
       const heldId = activeRef.current.sessionId;
       const summary = getSessions()?.list.getSnapshot().byId[heldId];
@@ -16750,10 +17265,37 @@ function useEmbeddedBlankSession({
       const uiWorkspace = getUiWorkspace();
       const wsSnapshot = workspacesService?.list.getSnapshot();
       const sessionsSnapshot = sessionsService?.list.getSnapshot();
+      if (isWorkspaceSnapshotPending(wsSnapshot)) {
+        if (mountedRef.current && opSeqRef.current === seq) {
+          setErrorMessage(null);
+          setStatus("loading");
+        }
+        clearHydrationWatcher();
+        hydrationUnsubRef.current = subscribeUntilWorkspacesHydrated(workspacesService, () => {
+          hydrationUnsubRef.current = null;
+          if (!mountedRef.current || activeRef.current !== null) return;
+          void ensureBlankSession();
+        });
+        return;
+      }
+      clearHydrationWatcher();
       if (!wsSnapshot || wsSnapshot.items.length === 0) {
         if (mountedRef.current && opSeqRef.current === seq) {
           setErrorMessage(null);
           setStatus("no-workspace");
+        }
+        if (workspacesService && typeof workspacesService.list.subscribe === "function") {
+          hydrationUnsubRef.current = workspacesService.list.subscribe(() => {
+            if (!mountedRef.current || activeRef.current !== null) {
+              clearHydrationWatcher();
+              return;
+            }
+            const nextSnap = workspacesService.list.getSnapshot();
+            if (nextSnap.items.length > 0) {
+              clearHydrationWatcher();
+              void ensureBlankSession();
+            }
+          });
         }
         return;
       }
@@ -16806,14 +17348,15 @@ function useEmbeddedBlankSession({
     });
     inflightEnsureRef.current = promise;
     return promise;
-  }, [getSessions, getWorkspaces, getUiWorkspace, retainFresh, releaseSession]);
-  const handleWorkspaceSelected = (0, import_react21.useCallback)(
+  }, [getSessions, getWorkspaces, getUiWorkspace, retainFresh, releaseSession, clearHydrationWatcher]);
+  const handleWorkspaceSelected = (0, import_react22.useCallback)(
     async (workspaceId, adopt) => {
       const uiWorkspace = getUiWorkspace();
       if (!uiWorkspace) {
-        throw new Error("DSH uiWorkspace service is unavailable");
+        throw new Error(resolveBlankSessionError("uiWorkspaceUnavailable", tRef.current));
       }
       const seq = opSeqRef.current += 1;
+      clearHydrationWatcher();
       setErrorMessage(null);
       const nextSessionId = await uiWorkspace.connectWorkspace(workspaceId);
       if (!mountedRef.current || opSeqRef.current !== seq) return;
@@ -16839,13 +17382,18 @@ function useEmbeddedBlankSession({
       setErrorMessage(null);
       safeRelease(prevRef);
     },
-    [getUiWorkspace, retainFresh]
+    [getUiWorkspace, retainFresh, clearHydrationWatcher]
   );
-  const handleSessionSubmitted = (0, import_react21.useCallback)(
+  const handleSessionSubmitted = (0, import_react22.useCallback)(
     (submittedSessionId) => {
       if (handedOffIdsRef.current.has(submittedSessionId)) return;
-      handedOffIdsRef.current.add(submittedSessionId);
+      recordHandedOffSessionId(
+        handedOffIdsRef.current,
+        submittedSessionId,
+        MAX_HANDED_OFF_SESSION_IDS
+      );
       opSeqRef.current += 1;
+      clearHydrationWatcher();
       getUiWorkspace()?.openSession(submittedSessionId);
       getLayout()?.selectPanel(null);
       const prev = activeRef.current;
@@ -16857,7 +17405,7 @@ function useEmbeddedBlankSession({
       safeRelease(prev);
       onSubmittedRef.current?.(submittedSessionId);
     },
-    [getUiWorkspace, getLayout]
+    [getUiWorkspace, getLayout, clearHydrationWatcher]
   );
   return {
     sessionRef,
@@ -16871,8 +17419,220 @@ function useEmbeddedBlankSession({
   };
 }
 
+// src/client/composer/spotlight-search.ts
+function basenameOfPath4(path) {
+  const trimmed = path.replace(/[/\\]+$/u, "");
+  if (trimmed.length === 0) return path;
+  const parts = trimmed.split(/[/\\]/u);
+  return parts[parts.length - 1] || trimmed;
+}
+function normalizeForMatch(value) {
+  return value.trim().toLowerCase();
+}
+function scoreFuzzyToken(candidateRaw, tokenRaw) {
+  const candidate = normalizeForMatch(candidateRaw);
+  const token = normalizeForMatch(tokenRaw);
+  if (token.length === 0 || candidate.length === 0) return 0;
+  if (candidate === token) return 120;
+  if (candidate.startsWith(token)) return 100 - Math.min(18, candidate.length - token.length);
+  const idx = candidate.indexOf(token);
+  if (idx >= 0) {
+    const prevChar = idx > 0 ? candidate[idx - 1] : "";
+    const atBoundary = prevChar === " " || prevChar === "-" || prevChar === "_" || prevChar === "/" || prevChar === "." || prevChar === ":";
+    return (atBoundary ? 86 : 72) - Math.min(20, idx);
+  }
+  let ti = 0;
+  let consecutive = 0;
+  let maxConsecutive = 0;
+  let boundaryHits = 0;
+  let firstMatchIdx = -1;
+  for (let ci = 0; ci < candidate.length && ti < token.length; ci += 1) {
+    if (candidate[ci] === token[ti]) {
+      if (firstMatchIdx < 0) firstMatchIdx = ci;
+      const prevChar = ci > 0 ? candidate[ci - 1] : "";
+      if (ci === 0 || prevChar === " " || prevChar === "-" || prevChar === "_" || prevChar === "/" || prevChar === ".") {
+        boundaryHits += 1;
+      }
+      consecutive += 1;
+      if (consecutive > maxConsecutive) maxConsecutive = consecutive;
+      ti += 1;
+    } else {
+      consecutive = 0;
+    }
+  }
+  if (ti !== token.length) return 0;
+  const compactness = Math.max(0, 18 - Math.floor((candidate.length - token.length) / 3));
+  return 34 + boundaryHits * 7 + maxConsecutive * 4 + compactness - Math.min(10, Math.max(0, firstMatchIdx));
+}
+function scoreFuzzyFields(query, primary, secondaries = []) {
+  const tokens = normalizeForMatch(query).split(/\s+/u).filter((token) => token.length > 0);
+  if (tokens.length === 0) return 0;
+  let total = 0;
+  for (const token of tokens) {
+    let best = scoreFuzzyToken(primary, token);
+    for (const sec of secondaries) {
+      if (!sec) continue;
+      const secScore = Math.round(scoreFuzzyToken(sec, token) * 0.65);
+      if (secScore > best) best = secScore;
+    }
+    if (best <= 0) return 0;
+    total += best;
+  }
+  return Math.round(total / tokens.length);
+}
+function searchSpotlightItems({
+  query,
+  apps,
+  iconOverrides = {},
+  sessions,
+  workspaces,
+  localeId,
+  untitledSessionLabel = "Untitled session",
+  localizedDefaultWorkspaceName,
+  maxResults = 12
+}) {
+  const trimmedQuery = query.trim();
+  const archivedSet = new Set(workspaces?.archivedSessionIds ?? []);
+  const wsItems = workspaces?.items ?? [];
+  const wsTitleById = /* @__PURE__ */ new Map();
+  const wsTitleBySessionId = /* @__PURE__ */ new Map();
+  for (const ws of wsItems) {
+    const title = resolveWorkspaceDisplayTitle(
+      ws.title,
+      basenameOfPath4(ws.path),
+      localeId,
+      localizedDefaultWorkspaceName
+    );
+    wsTitleById.set(ws.workspaceId, title);
+    for (const sid of ws.sessionIds) {
+      wsTitleBySessionId.set(sid, title);
+    }
+  }
+  if (trimmedQuery.length === 0) {
+    const results = [];
+    const sortedWorkspaces = [...wsItems].sort((a, b) => {
+      const aTime = Date.parse(a.updatedAt || a.createdAt) || 0;
+      const bTime = Date.parse(b.updatedAt || b.createdAt) || 0;
+      return bTime - aTime;
+    });
+    for (const ws of sortedWorkspaces.slice(0, 3)) {
+      const title = wsTitleById.get(ws.workspaceId) ?? ws.title;
+      results.push({
+        id: `workspace:${ws.workspaceId}`,
+        kind: "workspace",
+        title,
+        subtitle: ws.path,
+        score: 90,
+        workspaceId: ws.workspaceId
+      });
+    }
+    const sessionSummaries = (sessions?.ids ?? []).filter((id) => !archivedSet.has(id)).map((id) => sessions?.byId[id]).filter(
+      (s) => s !== void 0 && !s.blank && s.parentId === void 0
+    ).sort((a, b) => {
+      if (a.running !== b.running) return a.running ? -1 : 1;
+      return b.updatedAt - a.updatedAt;
+    });
+    for (const session of sessionSummaries.slice(0, 4)) {
+      const title = session.title?.trim() || session.displayTitle?.trim() || untitledSessionLabel;
+      const subtitle = wsTitleBySessionId.get(session.id) ?? session.cwd;
+      results.push({
+        id: `session:${session.id}`,
+        kind: "session",
+        title,
+        ...subtitle ? { subtitle } : {},
+        running: session.running,
+        score: session.running ? 95 : 80,
+        sessionId: session.id
+      });
+    }
+    const enabledApps = apps.filter((app) => app.enabled).sort((a, b) => {
+      if (a.defaultVisible !== b.defaultVisible) return a.defaultVisible ? -1 : 1;
+      return a.order - b.order;
+    });
+    for (const app of enabledApps.slice(0, 5)) {
+      const title = resolveIconDisplayTitle(app.itemId, app.title, iconOverrides);
+      const subtitle = app.description || app.packageName;
+      results.push({
+        id: app.itemId.startsWith("app:") ? app.itemId : `app:${app.itemId}`,
+        kind: "app",
+        title,
+        ...subtitle ? { subtitle } : {},
+        score: 70,
+        app
+      });
+    }
+    return results.slice(0, maxResults);
+  }
+  const scored = [];
+  for (const app of apps) {
+    if (!app.enabled) continue;
+    const title = resolveIconDisplayTitle(app.itemId, app.title, iconOverrides);
+    const baseScore = scoreFuzzyFields(trimmedQuery, title, [
+      app.title !== title ? app.title : void 0,
+      app.packageName,
+      app.panelId,
+      app.description
+    ]);
+    if (baseScore > 0) {
+      const boost = app.defaultVisible ? 6 : 0;
+      const subtitle = app.description || app.packageName;
+      scored.push({
+        id: app.itemId.startsWith("app:") ? app.itemId : `app:${app.itemId}`,
+        kind: "app",
+        title,
+        ...subtitle ? { subtitle } : {},
+        score: baseScore + boost,
+        app
+      });
+    }
+  }
+  for (const ws of wsItems) {
+    const title = wsTitleById.get(ws.workspaceId) ?? ws.title;
+    const baseScore = scoreFuzzyFields(trimmedQuery, title, [ws.title, ws.path, basenameOfPath4(ws.path)]);
+    if (baseScore > 0) {
+      scored.push({
+        id: `workspace:${ws.workspaceId}`,
+        kind: "workspace",
+        title,
+        subtitle: ws.path,
+        score: baseScore + 4,
+        workspaceId: ws.workspaceId
+      });
+    }
+  }
+  for (const id of sessions?.ids ?? []) {
+    if (archivedSet.has(id)) continue;
+    const summary = sessions?.byId[id];
+    if (summary === void 0 || summary.blank || summary.parentId !== void 0) continue;
+    const title = summary.title?.trim() || summary.displayTitle?.trim() || untitledSessionLabel;
+    const wsTitle = wsTitleBySessionId.get(summary.id);
+    const baseScore = scoreFuzzyFields(trimmedQuery, title, [wsTitle, summary.cwd]);
+    if (baseScore > 0) {
+      const subtitle = wsTitle ?? summary.cwd;
+      scored.push({
+        id: `session:${summary.id}`,
+        kind: "session",
+        title,
+        ...subtitle ? { subtitle } : {},
+        running: summary.running,
+        score: baseScore + (summary.running ? 5 : 0),
+        sessionId: summary.id
+      });
+    }
+  }
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.kind !== b.kind) {
+      const order = { app: 0, workspace: 1, session: 2 };
+      return order[a.kind] - order[b.kind];
+    }
+    return a.title.localeCompare(b.title);
+  });
+  return scored.slice(0, maxResults);
+}
+
 // src/client/composer/SpotlightChatPill.tsx
-var import_react22 = require("react");
+var import_react23 = require("react");
 var import_react_dom7 = require("react-dom");
 
 // src/client/composer/composer-popover.ts
@@ -16914,16 +17674,36 @@ function hasOpenComposerPopover(dialogEl, doc = typeof document === "undefined" 
     return true;
   }
   if (doc === void 0) return false;
-  const popups = Array.from(doc.querySelectorAll(COMPOSER_POPOVER_SELECTOR));
+  const popups = Array.from(doc.querySelectorAll(COMPOSER_POPOVER_SELECTOR)).filter(
+    (node) => node.dataset.spotlightSearchResults !== "true"
+  );
   if (findVisiblePopover(popups, readStyle) !== null) return true;
   const dialogs = Array.from(doc.querySelectorAll(COMPOSER_DIALOG_SELECTOR)).filter(
     (node) => node !== dialogEl && node.dataset.spotlightDialog !== "true"
   );
   return findVisiblePopover(dialogs, readStyle) !== null;
 }
+function createEscDoubleCloseGuard() {
+  let consumedEvent = null;
+  return {
+    recordCapture(event, popoverOpenAtCapture) {
+      consumedEvent = popoverOpenAtCapture ? event : null;
+    },
+    shouldIgnoreBubble(event, popoverOpenAtBubble) {
+      const matchedCapture = consumedEvent === event;
+      if (matchedCapture) {
+        consumedEvent = null;
+      }
+      return matchedCapture || popoverOpenAtBubble;
+    },
+    reset() {
+      consumedEvent = null;
+    }
+  };
+}
 
 // src/client/composer/SpotlightChatPill.tsx
-var import_jsx_runtime16 = require("react/jsx-runtime");
+var import_jsx_runtime17 = require("react/jsx-runtime");
 function extractDraftText(input) {
   if (input === void 0) return "";
   const rawDraft = input.draft;
@@ -16947,7 +17727,7 @@ function SpotlightHeroViews({ renderSlot, useSession }) {
     (s) => s.blank && !s.promptAttempted && s.pendingSubmissions.length === 0 && !s.running
   ) ?? true : true;
   if (!stillBlank) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(import_jsx_runtime16.Fragment, { children: renderSlot("conversation.session", { view: "chat" }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(import_jsx_runtime17.Fragment, { children: renderSlot("conversation.session", { view: "chat" }) });
 }
 var SPOTLIGHT_FACTORY_SLOTS = { views: SpotlightHeroViews };
 function MyDesktopComposerSlot({
@@ -16965,18 +17745,18 @@ function MyDesktopComposerSlot({
   const input = useInput ? useInput((s) => s) : void 0;
   const draftText = extractDraftText(input);
   const attachmentCount = extractAttachmentCount(input);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
     onDraftChange?.(draftText);
     onDraftInfoChange?.({ text: draftText, attachmentCount });
   }, [draftText, attachmentCount, onDraftChange, onDraftInfoChange]);
   const submitted = sessionId !== void 0 && session !== void 0 && (!session.blank || session.promptAttempted || session.pendingSubmissions.length > 0 || session.running);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
     if (submitted && sessionId !== void 0) {
       onSessionSubmitted?.(sessionId);
     }
   }, [submitted, sessionId, onSessionSubmitted]);
   if (!expanded || !renderFactorySlot) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-composer-host", "data-spotlight-composer": "true", children: renderFactorySlot(
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-spotlight-composer-host", "data-spotlight-composer": "true", children: renderFactorySlot(
     "conversation.content",
     {
       variant: "embedded",
@@ -16994,11 +17774,69 @@ function truncatePreview(text, maxLength = 42) {
   if (singleLine.length <= maxLength) return singleLine;
   return `${singleLine.slice(0, maxLength - 1)}\u2026`;
 }
+function prefillComposerEditable(editable, text) {
+  if (!editable.isConnected) return false;
+  editable.focus({ preventScroll: true });
+  if (editable instanceof HTMLTextAreaElement || editable instanceof HTMLInputElement) {
+    const proto = editable instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    if (setter) {
+      setter.call(editable, text);
+    } else {
+      editable.value = text;
+    }
+    editable.dispatchEvent(new Event("input", { bubbles: true }));
+    editable.setSelectionRange(text.length, text.length);
+    return true;
+  }
+  if (editable.isContentEditable) {
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.selectNodeContents(editable);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    const inserted = typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
+    if (!inserted) {
+      editable.textContent = text;
+      editable.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return true;
+  }
+  return false;
+}
+function SearchKindGlyph({
+  kind,
+  running
+}) {
+  if (kind === "app") {
+    return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-result-icon is-app", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("rect", { x: "2.25", y: "2.25", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.35" }),
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("rect", { x: "9", y: "2.25", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.35" }),
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("rect", { x: "2.25", y: "9", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.35" }),
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("rect", { x: "9", y: "9", width: "4.75", height: "4.75", rx: "1.4", stroke: "currentColor", strokeWidth: "1.35" })
+    ] }) });
+  }
+  if (kind === "workspace") {
+    return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-result-icon is-workspace", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+      "path",
+      {
+        d: "M2.25 4.75A1.5 1.5 0 0 1 3.75 3.25h2.7l1.3 1.5h4.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5v-6.5Z",
+        stroke: "currentColor",
+        strokeWidth: "1.35",
+        strokeLinejoin: "round"
+      }
+    ) }) });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: `dsh-lp-spotlight-result-icon is-session${running ? " is-running" : ""}`, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: `dsh-lp-spotlight-session-dot${running ? " is-running" : ""}` }) });
+}
 function SpotlightChatPill({
   colorScheme,
   glassStyle = "balanced",
   expanded: controlledExpanded,
   onExpandedChange,
+  initialMode = "chat",
   isDesktopActive = true,
   getSessions,
   getWorkspaces,
@@ -17006,19 +17844,38 @@ function SpotlightChatPill({
   getLayout,
   renderSlot,
   SessionProvider,
+  discoveredApps = [],
+  iconOverrides = {},
+  onActivateApp,
+  localeId,
+  pendingPrompt,
+  onPendingPromptConsumed,
   shortcutHint = "/",
   t
 }) {
-  const [internalExpanded, setInternalExpanded] = (0, import_react22.useState)(false);
+  const [internalExpanded, setInternalExpanded] = (0, import_react23.useState)(false);
   const expanded = controlledExpanded ?? internalExpanded;
-  const [draftInfo, setDraftInfo] = (0, import_react22.useState)({ text: "", attachmentCount: 0 });
-  const [wasEverOpened, setWasEverOpened] = (0, import_react22.useState)(false);
-  const dialogRef = (0, import_react22.useRef)(null);
+  const [mode, setMode] = (0, import_react23.useState)(initialMode);
+  const [searchQuery, setSearchQuery] = (0, import_react23.useState)("");
+  const [activeResultIndex, setActiveResultIndex] = (0, import_react23.useState)(0);
+  const [draftInfo, setDraftInfo] = (0, import_react23.useState)({ text: "", attachmentCount: 0 });
+  const [wasEverOpened, setWasEverOpened] = (0, import_react23.useState)(false);
+  const [liveSessions, setLiveSessions] = (0, import_react23.useState)(
+    () => getSessions()?.list.getSnapshot()
+  );
+  const [liveWorkspaces, setLiveWorkspaces] = (0, import_react23.useState)(
+    () => getWorkspaces()?.list.getSnapshot()
+  );
+  const dialogRef = (0, import_react23.useRef)(null);
   useFocusTrap(expanded, dialogRef, { skipInitialFocus: true, skipRestoreFocus: true });
-  const pillRef = (0, import_react22.useRef)(null);
-  const composingRef = (0, import_react22.useRef)(false);
-  const lastCompositionEndRef = (0, import_react22.useRef)(0);
-  const setExpanded = (0, import_react22.useCallback)(
+  const pillRef = (0, import_react23.useRef)(null);
+  const searchInputRef = (0, import_react23.useRef)(null);
+  const resultRefs = (0, import_react23.useRef)(/* @__PURE__ */ new Map());
+  const composingRef = (0, import_react23.useRef)(false);
+  const lastCompositionEndRef = (0, import_react23.useRef)(0);
+  const escGuardRef = (0, import_react23.useRef)(createEscDoubleCloseGuard());
+  const prevExpandedRef = (0, import_react23.useRef)(false);
+  const setExpanded = (0, import_react23.useCallback)(
     (next) => {
       if (controlledExpanded === void 0) {
         setInternalExpanded(next);
@@ -17027,7 +17884,7 @@ function SpotlightChatPill({
     },
     [controlledExpanded, onExpandedChange]
   );
-  const handleSubmittedCallback = (0, import_react22.useCallback)(() => {
+  const handleSubmittedCallback = (0, import_react23.useCallback)(() => {
     setDraftInfo({ text: "", attachmentCount: 0 });
     setExpanded(false);
   }, [setExpanded]);
@@ -17043,20 +17900,54 @@ function SpotlightChatPill({
     getWorkspaces,
     getUiWorkspace,
     getLayout,
-    onSubmitted: handleSubmittedCallback
+    onSubmitted: handleSubmittedCallback,
+    t
   });
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
+    const wasOpen = prevExpandedRef.current;
+    prevExpandedRef.current = expanded;
+    if (expanded && !wasOpen) {
+      setMode(pendingPrompt ? "chat" : initialMode);
+      setSearchQuery("");
+      setActiveResultIndex(0);
+      escGuardRef.current.reset();
+    }
+  }, [expanded, initialMode, pendingPrompt]);
+  (0, import_react23.useEffect)(() => {
+    if (expanded && pendingPrompt) {
+      setMode("chat");
+    }
+  }, [expanded, pendingPrompt]);
+  (0, import_react23.useEffect)(() => {
     if (!expanded) return;
     setWasEverOpened(true);
     void ensureBlankSession();
   }, [expanded, ensureBlankSession]);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
+    if (!expanded) return void 0;
+    const sessionsSvc = getSessions();
+    const workspacesSvc = getWorkspaces();
+    setLiveSessions(sessionsSvc?.list.getSnapshot());
+    setLiveWorkspaces(workspacesSvc?.list.getSnapshot());
+    const unsubSessions = sessionsSvc?.list.subscribe(() => {
+      setLiveSessions(sessionsSvc.list.getSnapshot());
+    });
+    const unsubWorkspaces = workspacesSvc?.list.subscribe(() => {
+      setLiveWorkspaces(workspacesSvc.list.getSnapshot());
+    });
+    return () => {
+      unsubSessions?.();
+      unsubWorkspaces?.();
+    };
+  }, [expanded, getSessions, getWorkspaces]);
+  (0, import_react23.useEffect)(() => {
     if (!isDesktopActive && expanded) {
       setExpanded(false);
     }
   }, [isDesktopActive, expanded, setExpanded]);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
     if (!expanded || typeof document === "undefined") return void 0;
+    const escGuard = escGuardRef.current;
     const onCompStart = () => {
       composingRef.current = true;
     };
@@ -17067,12 +17958,16 @@ function SpotlightChatPill({
     const onBlur = () => {
       composingRef.current = false;
     };
-    const onKeyDown = (event) => {
+    const onKeyDownCapture = (event) => {
+      if (event.key !== "Escape") return;
+      escGuard.recordCapture(event, hasOpenComposerPopover(dialogRef.current));
+    };
+    const onKeyDownBubble = (event) => {
       if (event.key !== "Escape") return;
       if (event.defaultPrevented) return;
       if (event.isComposing || event.keyCode === 229 || composingRef.current) return;
       if (Date.now() - lastCompositionEndRef.current < 40) return;
-      if (hasOpenComposerPopover(dialogRef.current)) return;
+      if (escGuard.shouldIgnoreBubble(event, hasOpenComposerPopover(dialogRef.current))) return;
       event.preventDefault();
       setExpanded(false);
       pillRef.current?.focus({ preventScroll: true });
@@ -17080,22 +17975,32 @@ function SpotlightChatPill({
     document.addEventListener("compositionstart", onCompStart, true);
     document.addEventListener("compositionend", onCompEnd, true);
     window.addEventListener("blur", onBlur);
-    document.addEventListener("keydown", onKeyDown, false);
+    document.addEventListener("keydown", onKeyDownCapture, true);
+    document.addEventListener("keydown", onKeyDownBubble, false);
     return () => {
       composingRef.current = false;
+      escGuard.reset();
       document.removeEventListener("compositionstart", onCompStart, true);
       document.removeEventListener("compositionend", onCompEnd, true);
       window.removeEventListener("blur", onBlur);
-      document.removeEventListener("keydown", onKeyDown, false);
+      document.removeEventListener("keydown", onKeyDownCapture, true);
+      document.removeEventListener("keydown", onKeyDownBubble, false);
     };
   }, [expanded, setExpanded]);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react23.useEffect)(() => {
     if (!expanded) return void 0;
     const timer = window.setTimeout(() => {
+      if (mode === "search") {
+        const inputEl = searchInputRef.current;
+        if (inputEl && document.activeElement !== inputEl) {
+          inputEl.focus({ preventScroll: true });
+        }
+        return;
+      }
       const container = dialogRef.current;
       if (!container) return;
       const editable = container.querySelector(
-        '[contenteditable="true"], textarea, input[type="text"]'
+        '[data-spotlight-composer="true"] [contenteditable="true"], [data-spotlight-composer="true"] textarea, [data-spotlight-composer="true"] input[type="text"]'
       );
       if (editable && document.activeElement !== editable) {
         editable.focus({ preventScroll: true });
@@ -17104,22 +18009,128 @@ function SpotlightChatPill({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [expanded, sessionRef]);
-  const handleOpenPill = (0, import_react22.useCallback)(() => {
+  }, [expanded, mode, sessionRef]);
+  (0, import_react23.useEffect)(() => {
+    if (!expanded || mode !== "chat" || !pendingPrompt) return void 0;
+    let attempts = 0;
+    let timer = null;
+    const tryPrefill = () => {
+      const container = dialogRef.current;
+      const editable = container?.querySelector(
+        '[data-spotlight-composer="true"] [contenteditable="true"], [data-spotlight-composer="true"] textarea, [data-spotlight-composer="true"] input[type="text"]'
+      );
+      if (editable && prefillComposerEditable(editable, pendingPrompt)) {
+        onPendingPromptConsumed?.();
+        return;
+      }
+      attempts += 1;
+      if (attempts < 12) {
+        timer = window.setTimeout(tryPrefill, 80);
+      } else {
+        onPendingPromptConsumed?.();
+      }
+    };
+    timer = window.setTimeout(tryPrefill, 100);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [expanded, mode, pendingPrompt, sessionRef, onPendingPromptConsumed]);
+  const searchResults = (0, import_react23.useMemo)(
+    () => searchSpotlightItems({
+      query: searchQuery,
+      apps: discoveredApps,
+      iconOverrides,
+      sessions: liveSessions,
+      workspaces: liveWorkspaces,
+      localeId,
+      untitledSessionLabel: t("widget.recent.untitled"),
+      maxResults: 12
+    }),
+    [searchQuery, discoveredApps, iconOverrides, liveSessions, liveWorkspaces, localeId, t]
+  );
+  (0, import_react23.useEffect)(() => {
+    setActiveResultIndex(0);
+  }, [searchQuery]);
+  (0, import_react23.useEffect)(() => {
+    if (activeResultIndex >= searchResults.length && searchResults.length > 0) {
+      setActiveResultIndex(searchResults.length - 1);
+    }
+  }, [activeResultIndex, searchResults.length]);
+  (0, import_react23.useEffect)(() => {
+    if (!expanded || mode !== "search") return;
+    const activeEl = resultRefs.current.get(activeResultIndex);
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [expanded, mode, activeResultIndex]);
+  const handleOpenPill = (0, import_react23.useCallback)(() => {
     setExpanded(true);
   }, [setExpanded]);
-  const handleCollapse = (0, import_react22.useCallback)(() => {
+  const handleCollapse = (0, import_react23.useCallback)(() => {
     setExpanded(false);
     pillRef.current?.focus({ preventScroll: true });
   }, [setExpanded]);
-  const handleDraftInfoChange = (0, import_react22.useCallback)((info) => {
+  const handleLaunchSearchResult = (0, import_react23.useCallback)(
+    (item) => {
+      setExpanded(false);
+      if (item.kind === "app" && item.app) {
+        onActivateApp?.(item.app);
+        return;
+      }
+      if (item.kind === "session" && item.sessionId) {
+        enterSessionWithSidebar({
+          sessionId: item.sessionId,
+          uiWorkspace: getUiWorkspace(),
+          getLayout
+        });
+        return;
+      }
+      if (item.kind === "workspace" && item.workspaceId) {
+        void enterWorkspaceBlankSession({
+          workspaceId: item.workspaceId,
+          uiWorkspace: getUiWorkspace(),
+          getLayout
+        });
+      }
+    },
+    [setExpanded, onActivateApp, getUiWorkspace, getLayout]
+  );
+  const handleSearchInputKeyDown = (0, import_react23.useCallback)(
+    (event) => {
+      if (event.nativeEvent.isComposing || event.keyCode === 229 || composingRef.current) return;
+      if (event.key === "ArrowDown") {
+        if (searchResults.length === 0) return;
+        event.preventDefault();
+        setActiveResultIndex((prev) => (prev + 1) % searchResults.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        if (searchResults.length === 0) return;
+        event.preventDefault();
+        setActiveResultIndex((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+        return;
+      }
+      if (event.key === "Enter") {
+        const target = searchResults[activeResultIndex];
+        if (!target) return;
+        event.preventDefault();
+        handleLaunchSearchResult(target);
+        return;
+      }
+      if (event.key === "Escape" && searchQuery.length > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchQuery("");
+      }
+    },
+    [searchResults, activeResultIndex, handleLaunchSearchResult, searchQuery]
+  );
+  const handleDraftInfoChange = (0, import_react23.useCallback)((info) => {
     setDraftInfo(
       (prev) => prev.text === info.text && prev.attachmentCount === info.attachmentCount ? prev : info
     );
   }, []);
   const trimmedDraft = draftInfo.text.trim();
   const hasDraft = trimmedDraft.length > 0 || draftInfo.attachmentCount > 0;
-  const pillPreviewLabel = (0, import_react22.useMemo)(() => {
+  const pillPreviewLabel = (0, import_react23.useMemo)(() => {
     if (trimmedDraft.length > 0) {
       return `${t("spotlight.draftPrefix")}${truncatePreview(trimmedDraft)}`;
     }
@@ -17129,20 +18140,21 @@ function SpotlightChatPill({
     return t("spotlight.placeholder");
   }, [trimmedDraft, draftInfo.attachmentCount, t]);
   const canMountComposer = Boolean(SessionProvider && renderSlot);
+  const composerExpanded = expanded && mode === "chat";
   const shouldKeepSessionTreeMounted = canMountComposer && (expanded || wasEverOpened && sessionRef !== null);
-  const composerOwnerProps = (0, import_react22.useMemo)(
+  const composerOwnerProps = (0, import_react23.useMemo)(
     () => ({
       onWorkspaceSelected: handleWorkspaceSelected,
       onDraftInfoChange: handleDraftInfoChange,
       onSessionSubmitted: handleSessionSubmitted,
-      expanded
+      expanded: composerExpanded
     }),
-    [handleWorkspaceSelected, handleDraftInfoChange, handleSessionSubmitted, expanded]
+    [handleWorkspaceSelected, handleDraftInfoChange, handleSessionSubmitted, composerExpanded]
   );
   const renderComposerTree = () => {
     if (!shouldKeepSessionTreeMounted || !SessionProvider || !renderSlot) return null;
     const slotNode = renderSlot(MY_DESKTOP_COMPOSER_SLOT, composerOwnerProps);
-    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
       SessionProvider,
       {
         session: sessionRef ?? void 0,
@@ -17151,14 +18163,19 @@ function SpotlightChatPill({
       }
     );
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(import_jsx_runtime16.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+  const kindLabel = (kind) => {
+    if (kind === "app") return t("spotlight.search.kind.app");
+    if (kind === "workspace") return t("spotlight.search.kind.workspace");
+    return t("spotlight.search.kind.session");
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(import_jsx_runtime17.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
       "div",
       {
         className: `dsh-lp-spotlight-dock${expanded ? " is-expanded" : ""}`,
         "data-color-scheme": colorScheme,
         "data-glass-style": glassStyle,
-        children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
           "button",
           {
             ref: pillRef,
@@ -17169,7 +18186,7 @@ function SpotlightChatPill({
             "aria-haspopup": "dialog",
             onClick: handleOpenPill,
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-pill-leading", "aria-hidden": "true", children: hasDraft ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-draft-dot" }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 18 18", width: "15", height: "15", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-pill-leading", "aria-hidden": "true", children: hasDraft ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-draft-dot" }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("svg", { viewBox: "0 0 18 18", width: "15", height: "15", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
                 "path",
                 {
                   d: "M9 2.25L10.65 6.85L15.25 8.5L10.65 10.15L9 14.75L7.35 10.15L2.75 8.5L7.35 6.85L9 2.25Z",
@@ -17178,19 +18195,19 @@ function SpotlightChatPill({
                   strokeLinejoin: "round"
                 }
               ) }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "dsh-lp-spotlight-pill-text", children: pillPreviewLabel }),
-              draftInfo.attachmentCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("span", { className: "dsh-lp-spotlight-attach-badge", "aria-hidden": "true", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-pill-text", children: pillPreviewLabel }),
+              draftInfo.attachmentCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("span", { className: "dsh-lp-spotlight-attach-badge", "aria-hidden": "true", children: [
                 "+",
                 draftInfo.attachmentCount
               ] }),
-              shortcutHint && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("kbd", { className: "dsh-lp-spotlight-kbd", "aria-hidden": "true", children: shortcutHint })
+              shortcutHint && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("kbd", { className: "dsh-lp-spotlight-kbd", "aria-hidden": "true", children: shortcutHint })
             ]
           }
         )
       }
     ),
     (() => {
-      const overlay = /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+      const overlay = /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
         "div",
         {
           className: `dsh-lp-spotlight-backdrop${expanded ? " is-open" : ""}`,
@@ -17199,10 +18216,11 @@ function SpotlightChatPill({
           "aria-hidden": !expanded,
           onPointerDown: (event) => {
             if (event.target === event.currentTarget) {
+              if (hasOpenComposerPopover(dialogRef.current)) return;
               handleCollapse();
             }
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
             "div",
             {
               ref: dialogRef,
@@ -17211,30 +18229,179 @@ function SpotlightChatPill({
               "aria-modal": expanded,
               "aria-label": t("spotlight.openAria"),
               "data-spotlight-dialog": "true",
+              "data-spotlight-mode": mode,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    className: "dsh-lp-icon-close-btn dsh-lp-spotlight-float-close",
-                    "aria-label": t("spotlight.closeAria"),
-                    title: `${t("spotlight.closeAria")} (${t("spotlight.escHint")})`,
-                    onClick: handleCollapse,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
-                      "path",
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-topbar", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-tabs", role: "tablist", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+                      "button",
                       {
-                        d: "M4 4l8 8M12 4l-8 8",
-                        stroke: "currentColor",
-                        strokeWidth: "1.6",
-                        strokeLinecap: "round"
+                        type: "button",
+                        role: "tab",
+                        "aria-selected": mode === "chat",
+                        className: `dsh-lp-spotlight-tab${mode === "chat" ? " is-active" : ""}`,
+                        onClick: () => {
+                          setMode("chat");
+                        },
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("svg", { viewBox: "0 0 16 16", width: "12.5", height: "12.5", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                            "path",
+                            {
+                              d: "M8 2L9.45 6.05L13.5 7.5L9.45 8.95L8 13L6.55 8.95L2.5 7.5L6.55 6.05L8 2Z",
+                              stroke: "currentColor",
+                              strokeWidth: "1.4",
+                              strokeLinejoin: "round"
+                            }
+                          ) }),
+                          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("spotlight.mode.chat") })
+                        ]
                       }
-                    ) })
-                  }
-                ),
-                /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "dsh-lp-spotlight-sheet-body", children: [
-                  expanded && status === "loading" && sessionRef === null && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.loading") }),
-                  expanded && status === "error" && errorMessage && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status is-error", role: "alert", children: errorMessage }),
-                  canMountComposer ? renderComposerTree() : expanded && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.noWorkspaceHint") })
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+                      "button",
+                      {
+                        type: "button",
+                        role: "tab",
+                        "aria-selected": mode === "search",
+                        className: `dsh-lp-spotlight-tab${mode === "search" ? " is-active" : ""}`,
+                        onClick: () => {
+                          setMode("search");
+                        },
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("svg", { viewBox: "0 0 16 16", width: "12.5", height: "12.5", fill: "none", "aria-hidden": "true", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("circle", { cx: "7.2", cy: "7.2", r: "4.5", stroke: "currentColor", strokeWidth: "1.45" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("path", { d: "M10.6 10.6L13.6 13.6", stroke: "currentColor", strokeWidth: "1.45", strokeLinecap: "round" })
+                          ] }),
+                          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("spotlight.mode.search") })
+                        ]
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dsh-lp-icon-close-btn dsh-lp-spotlight-close-btn",
+                      "aria-label": t("spotlight.closeAria"),
+                      title: `${t("spotlight.closeAria")} (${t("spotlight.escHint")})`,
+                      onClick: handleCollapse,
+                      children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                        "path",
+                        {
+                          d: "M4 4l8 8M12 4l-8 8",
+                          stroke: "currentColor",
+                          strokeWidth: "1.6",
+                          strokeLinecap: "round"
+                        }
+                      ) })
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-sheet-body", children: [
+                  mode === "search" && expanded && /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-search", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-search-bar", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+                        "svg",
+                        {
+                          className: "dsh-lp-spotlight-search-glyph",
+                          viewBox: "0 0 18 18",
+                          width: "16",
+                          height: "16",
+                          fill: "none",
+                          "aria-hidden": "true",
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("circle", { cx: "8", cy: "8", r: "5.2", stroke: "currentColor", strokeWidth: "1.5" }),
+                            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                              "path",
+                              {
+                                d: "M12 12l3.4 3.4",
+                                stroke: "currentColor",
+                                strokeWidth: "1.5",
+                                strokeLinecap: "round"
+                              }
+                            )
+                          ]
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                        "input",
+                        {
+                          ref: searchInputRef,
+                          type: "text",
+                          className: "dsh-lp-spotlight-search-input",
+                          value: searchQuery,
+                          onChange: (event) => {
+                            setSearchQuery(event.target.value);
+                          },
+                          onKeyDown: handleSearchInputKeyDown,
+                          placeholder: t("spotlight.search.placeholder"),
+                          "aria-label": t("spotlight.search.placeholder"),
+                          autoComplete: "off",
+                          spellCheck: false
+                        }
+                      ),
+                      searchQuery.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "dsh-lp-spotlight-search-clear",
+                          "aria-label": t("spotlight.search.clearAria"),
+                          onClick: () => {
+                            setSearchQuery("");
+                            searchInputRef.current?.focus({ preventScroll: true });
+                          },
+                          children: "\xD7"
+                        }
+                      )
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-spotlight-search-meta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: searchQuery.trim().length === 0 ? t("spotlight.search.quickJump") : t("spotlight.search.resultsCount", { count: searchResults.length }) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-search-hint", children: t("spotlight.search.navHint") })
+                    ] }),
+                    searchResults.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-spotlight-search-empty", children: t("spotlight.search.empty") }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                      "div",
+                      {
+                        className: "dsh-lp-spotlight-results",
+                        role: "listbox",
+                        "data-spotlight-search-results": "true",
+                        "aria-label": t("spotlight.mode.search"),
+                        children: searchResults.map((item, idx) => {
+                          const active = idx === activeResultIndex;
+                          return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+                            "button",
+                            {
+                              ref: (el) => {
+                                resultRefs.current.set(idx, el);
+                              },
+                              type: "button",
+                              role: "option",
+                              "aria-selected": active,
+                              className: `dsh-lp-spotlight-result-row${active ? " is-active" : ""}`,
+                              onMouseEnter: () => {
+                                setActiveResultIndex(idx);
+                              },
+                              onClick: () => {
+                                handleLaunchSearchResult(item);
+                              },
+                              children: [
+                                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(SearchKindGlyph, { kind: item.kind, running: item.running }),
+                                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("span", { className: "dsh-lp-spotlight-result-main", children: [
+                                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-result-title", children: item.title }),
+                                  item.subtitle && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-result-sub", children: item.subtitle })
+                                ] }),
+                                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-spotlight-result-kind", children: kindLabel(item.kind) }),
+                                active && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("kbd", { className: "dsh-lp-spotlight-result-enter", "aria-hidden": "true", children: "\u21B5" })
+                              ]
+                            },
+                            item.id
+                          );
+                        })
+                      }
+                    )
+                  ] }),
+                  composerExpanded && status === "loading" && sessionRef === null && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.loading") }),
+                  composerExpanded && status === "error" && errorMessage && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-spotlight-status is-error", role: "alert", children: errorMessage }),
+                  canMountComposer ? renderComposerTree() : composerExpanded && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-spotlight-status", children: t("spotlight.noWorkspaceHint") })
                 ] })
               ]
             }
@@ -17247,7 +18414,7 @@ function SpotlightChatPill({
 }
 
 // src/client/shortcuts/ShortcutRecorder.tsx
-var import_react23 = require("react");
+var import_react24 = require("react");
 var import_react_dom8 = require("react-dom");
 
 // src/client/shortcuts/shortcut-transaction.ts
@@ -17487,7 +18654,7 @@ async function restoreDisplacedShortcutsOnDispose(shortcuts, displaced, onSaveDi
 }
 
 // src/client/shortcuts/ShortcutRecorder.tsx
-var import_jsx_runtime17 = require("react/jsx-runtime");
+var import_jsx_runtime18 = require("react/jsx-runtime");
 var EMPTY_CATALOG = [];
 var FALLBACK_CONFIG = {
   revision: "",
@@ -17517,35 +18684,35 @@ function ShortcutRecorder({
   colorScheme = "dark",
   t
 }) {
-  const catalog = (0, import_react23.useSyncExternalStore)(
+  const catalog = (0, import_react24.useSyncExternalStore)(
     (listener) => shortcuts ? shortcuts.catalog.subscribe(listener) : () => {
     },
     () => shortcuts ? shortcuts.catalog.getSnapshot() : EMPTY_CATALOG,
     () => EMPTY_CATALOG
   );
-  const config = (0, import_react23.useSyncExternalStore)(
+  const config = (0, import_react24.useSyncExternalStore)(
     (listener) => shortcuts ? shortcuts.config.subscribe(listener) : () => {
     },
     () => shortcuts ? shortcuts.config.getSnapshot() : FALLBACK_CONFIG,
     () => FALLBACK_CONFIG
   );
-  const [isRecording, setIsRecording] = (0, import_react23.useState)(false);
-  const [busy, setBusy] = (0, import_react23.useState)(false);
-  const [livePreviewKeys, setLivePreviewKeys] = (0, import_react23.useState)([]);
-  const [feedback, setFeedback] = (0, import_react23.useState)(null);
-  const [pendingConflict, setPendingConflict] = (0, import_react23.useState)(null);
-  const mountedRef = (0, import_react23.useRef)(true);
-  const recordingActiveRef = (0, import_react23.useRef)(false);
-  const busyRef = (0, import_react23.useRef)(false);
-  const toastTimerRef = (0, import_react23.useRef)(null);
-  const recorderBtnRef = (0, import_react23.useRef)(null);
-  const conflictRef = (0, import_react23.useRef)(null);
+  const [isRecording, setIsRecording] = (0, import_react24.useState)(false);
+  const [busy, setBusy] = (0, import_react24.useState)(false);
+  const [livePreviewKeys, setLivePreviewKeys] = (0, import_react24.useState)([]);
+  const [feedback, setFeedback] = (0, import_react24.useState)(null);
+  const [pendingConflict, setPendingConflict] = (0, import_react24.useState)(null);
+  const mountedRef = (0, import_react24.useRef)(true);
+  const recordingActiveRef = (0, import_react24.useRef)(false);
+  const busyRef = (0, import_react24.useRef)(false);
+  const toastTimerRef = (0, import_react24.useRef)(null);
+  const recorderBtnRef = (0, import_react24.useRef)(null);
+  const conflictRef = (0, import_react24.useRef)(null);
   useFocusTrap(pendingConflict !== null, conflictRef);
   const selfEntry = catalog.find((row) => row.id === MY_DESKTOP_SHORTCUT_ID);
   const runtime = shortcuts?.runtime ?? "web";
   const platform = shortcuts?.platform ?? "macos";
   const desktopChords = runtime === "desktop" && (platform === "macos" || platform === "windows");
-  const showFeedback = (0, import_react23.useCallback)(
+  const showFeedback = (0, import_react24.useCallback)(
     (text, tone, autoClearMs) => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -17568,7 +18735,7 @@ function ShortcutRecorder({
     },
     [onNotify]
   );
-  const stopRecording = (0, import_react23.useCallback)(async () => {
+  const stopRecording = (0, import_react24.useCallback)(async () => {
     const wasActive = recordingActiveRef.current;
     recordingActiveRef.current = false;
     if (mountedRef.current) {
@@ -17582,7 +18749,7 @@ function ShortcutRecorder({
       }
     }
   }, [shortcuts]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -17597,7 +18764,7 @@ function ShortcutRecorder({
       }
     };
   }, [shortcuts]);
-  const commitBinding = (0, import_react23.useCallback)(
+  const commitBinding = (0, import_react24.useCallback)(
     async (candidate, conflicts) => {
       if (!shortcuts || busyRef.current) return;
       busyRef.current = true;
@@ -17630,7 +18797,7 @@ function ShortcutRecorder({
     },
     [shortcuts, stopRecording, displacedShortcuts, onSaveDisplacedShortcuts, showFeedback, t]
   );
-  const handleCapturedCandidate = (0, import_react23.useCallback)(
+  const handleCapturedCandidate = (0, import_react24.useCallback)(
     (candidate) => {
       if (!shortcuts || busyRef.current) return;
       let described;
@@ -17684,9 +18851,9 @@ function ShortcutRecorder({
     },
     [shortcuts, showFeedback, stopRecording, commitBinding, t]
   );
-  const captureHandlerRef = (0, import_react23.useRef)(handleCapturedCandidate);
+  const captureHandlerRef = (0, import_react24.useRef)(handleCapturedCandidate);
   captureHandlerRef.current = handleCapturedCandidate;
-  (0, import_react23.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (!isRecording || !shortcuts || typeof document === "undefined") return void 0;
     let composing = false;
     let dead = false;
@@ -17822,7 +18989,7 @@ function ShortcutRecorder({
       window.removeEventListener("blur", onBlur);
     };
   }, [isRecording, shortcuts, runtime, platform, desktopChords, stopRecording, showFeedback, t]);
-  (0, import_react23.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (pendingConflict === null || typeof document === "undefined") return void 0;
     const onKeyDown = (event) => {
       if (event.key === "Escape" && !busyRef.current) {
@@ -17901,29 +19068,29 @@ function ShortcutRecorder({
   const canRestore = Boolean(selfEntry?.modified || displacedShortcuts.length > 0);
   const serviceReady = Boolean(shortcuts) && config.status === "ready";
   const conflictLabelSummary = pendingConflict ? pendingConflict.conflicts.map((item) => item.label).join(" / ") : "";
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
     "div",
     {
       className: "dsh-lp-shortcut-card",
       "data-color-scheme": colorScheme,
       "data-shortcut-modal": isRecording ? "shortcut-edit" : void 0,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-row", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-info", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-label", children: t("shortcut.sectionTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-desc", children: t("shortcut.sectionDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-shortcut-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-shortcut-info", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-shortcut-label", children: t("shortcut.sectionTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-shortcut-desc", children: t("shortcut.sectionDesc") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-keycaps", "aria-label": t("shortcut.current"), children: isRecording ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-shortcut-recording-pill", children: livePreviewKeys.length > 0 ? formatShortcutKeys(livePreviewKeys, platform) : t("shortcut.recording") }) : currentKeys.length > 0 ? currentKeys.map((token, index) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-shortcut-keycaps", "aria-label": t("shortcut.current"), children: isRecording ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-shortcut-recording-pill", children: livePreviewKeys.length > 0 ? formatShortcutKeys(livePreviewKeys, platform) : t("shortcut.recording") }) : currentKeys.length > 0 ? currentKeys.map((token, index) => /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             "kbd",
             {
               className: token === "+" ? "dsh-lp-kbd-sep" : "dsh-lp-kbd",
               children: token
             },
             `${token}-${index}`
-          )) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "dsh-lp-shortcut-unassigned", children: t("shortcut.unassigned") }) })
+          )) : /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-shortcut-unassigned", children: t("shortcut.unassigned") }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-shortcut-actions", children: [
-          !isRecording ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-shortcut-actions", children: [
+          !isRecording ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             "button",
             {
               ref: recorderBtnRef,
@@ -17935,7 +19102,7 @@ function ShortcutRecorder({
               },
               children: t("shortcut.change")
             }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          ) : /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             "button",
             {
               ref: recorderBtnRef,
@@ -17947,7 +19114,7 @@ function ShortcutRecorder({
               children: t("shortcut.cancelRecording")
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             "button",
             {
               type: "button",
@@ -17960,17 +19127,17 @@ function ShortcutRecorder({
             }
           )
         ] }),
-        displacedShortcuts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "dsh-lp-shortcut-displaced-note", children: t("shortcut.displacedNote", { count: displacedShortcuts.length }) }),
-        feedback !== null && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+        displacedShortcuts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-shortcut-displaced-note", children: t("shortcut.displacedNote", { count: displacedShortcuts.length }) }),
+        feedback !== null && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
           "div",
           {
             className: `dsh-lp-inline-notice is-${feedback.tone}`,
             role: feedback.tone === "error" ? "alert" : "status",
-            children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: feedback.text })
+            children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: feedback.text })
           }
         ),
         pendingConflict !== null && typeof document !== "undefined" && (0, import_react_dom8.createPortal)(
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             "div",
             {
               className: "dsh-lp-modal-backdrop is-conflict",
@@ -17979,7 +19146,7 @@ function ShortcutRecorder({
               onClick: () => {
                 if (!busy) setPendingConflict(null);
               },
-              children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+              children: /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
                 "div",
                 {
                   ref: conflictRef,
@@ -17991,13 +19158,13 @@ function ShortcutRecorder({
                     event.stopPropagation();
                   },
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("h3", { className: "dsh-lp-conflict-title", children: t("shortcut.conflictTitle") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { className: "dsh-lp-conflict-body", children: t("shortcut.conflictBody", {
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("h3", { className: "dsh-lp-conflict-title", children: t("shortcut.conflictTitle") }),
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { className: "dsh-lp-conflict-body", children: t("shortcut.conflictBody", {
                       keys: pendingConflict.keysLabel,
                       label: conflictLabelSummary
                     }) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "dsh-lp-conflict-actions", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-conflict-actions", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
                         "button",
                         {
                           type: "button",
@@ -18009,7 +19176,7 @@ function ShortcutRecorder({
                           children: t("shortcut.conflictCancel")
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
                         "button",
                         {
                           type: "button",
@@ -18035,8 +19202,8 @@ function ShortcutRecorder({
 }
 
 // src/client/settings/WallpaperControls.tsx
-var import_react24 = require("react");
-var import_jsx_runtime18 = require("react/jsx-runtime");
+var import_react25 = require("react");
+var import_jsx_runtime19 = require("react/jsx-runtime");
 var ALLOWED_MIME_SET = new Set(WALLPAPER_ALLOWED_MIMES);
 var EXT_TO_MIME = {
   ".png": "image/png",
@@ -18111,38 +19278,38 @@ function libraryItemVersion(item) {
 function FitModeGlyph({ mode }) {
   switch (mode) {
     case "fill":
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "3", y: "3", width: "18", height: "12", rx: "1.5", fill: "currentColor", fillOpacity: "0.28" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("path", { d: "M5 13l4.2-4.6 3 3.2 2.4-2.5L19 13H5Z", fill: "currentColor" })
+      return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "3", y: "3", width: "18", height: "12", rx: "1.5", fill: "currentColor", fillOpacity: "0.28" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("path", { d: "M5 13l4.2-4.6 3 3.2 2.4-2.5L19 13H5Z", fill: "currentColor" })
       ] });
     case "fit":
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "5", y: "3.2", width: "14", height: "11.6", rx: "1.4", fill: "currentColor", fillOpacity: "0.3", stroke: "currentColor", strokeWidth: "1" })
+      return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "5", y: "3.2", width: "14", height: "11.6", rx: "1.4", fill: "currentColor", fillOpacity: "0.3", stroke: "currentColor", strokeWidth: "1" })
       ] });
     case "stretch":
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("path", { d: "M5 9h14M5 9l2.5-2.2M5 9l2.5 2.2M19 9l-2.5-2.2M19 9l-2.5 2.2", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round", strokeLinejoin: "round" })
+      return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("path", { d: "M5 9h14M5 9l2.5-2.2M5 9l2.5 2.2M19 9l-2.5-2.2M19 9l-2.5 2.2", stroke: "currentColor", strokeWidth: "1.35", strokeLinecap: "round", strokeLinejoin: "round" })
       ] });
     case "tile":
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "4", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "13", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "4", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "13", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" })
+      return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "4", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "13", y: "4", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "4", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "13", y: "9.8", width: "7", height: "4.2", rx: "1", fill: "currentColor", fillOpacity: "0.45" })
       ] });
     case "center":
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("rect", { x: "7.5", y: "5", width: "9", height: "8", rx: "1.5", fill: "currentColor", fillOpacity: "0.45", stroke: "currentColor", strokeWidth: "1" })
+      return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("svg", { viewBox: "0 0 24 18", width: "22", height: "16", fill: "none", "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "1.5", y: "1.5", width: "21", height: "15", rx: "2.5", stroke: "currentColor", strokeWidth: "1.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("rect", { x: "7.5", y: "5", width: "9", height: "8", rx: "1.5", fill: "currentColor", fillOpacity: "0.45", stroke: "currentColor", strokeWidth: "1" })
       ] });
   }
 }
 function CheckBadgeIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("svg", { viewBox: "0 0 14 14", width: "11", height: "11", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { viewBox: "0 0 14 14", width: "11", height: "11", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
     "path",
     {
       d: "M2.8 7.2 5.6 10l5.6-6",
@@ -18157,22 +19324,22 @@ function PresetPreview({
   preset,
   colorScheme
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
     "div",
     {
       className: `dsh-lp-preset-thumb dsh-lp-preset-thumb--${preset}`,
       "data-color-scheme": colorScheme,
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-preset-thumb-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", {})
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-preset-thumb-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", {})
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-preset-thumb-pill" })
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-preset-thumb-pill" })
       ]
     }
   );
@@ -18222,37 +19389,37 @@ function WallpaperControls({
   t
 }) {
   const pairEnabled = preferences?.wallpaperPair.enabled === true;
-  const [editingScheme, setEditingScheme] = (0, import_react24.useState)(colorScheme);
-  (0, import_react24.useEffect)(() => {
+  const [editingScheme, setEditingScheme] = (0, import_react25.useState)(colorScheme);
+  (0, import_react25.useEffect)(() => {
     if (!pairEnabled) {
       setEditingScheme(colorScheme);
     }
   }, [pairEnabled, colorScheme]);
   const activeBg = pairEnabled && preferences ? preferences.wallpaperPair[editingScheme] : background;
   const previewScheme = pairEnabled ? editingScheme : colorScheme;
-  const [activeTab, setActiveTab] = (0, import_react24.useState)(
+  const [activeTab, setActiveTab] = (0, import_react25.useState)(
     () => isLocalWallpaperActive(activeBg) ? "local" : "curated"
   );
-  const fileInputRef = (0, import_react24.useRef)(null);
-  const [dragOver, setDragOver] = (0, import_react24.useState)(false);
-  const [uploading, setUploading] = (0, import_react24.useState)(false);
-  const [deletingId, setDeletingId] = (0, import_react24.useState)(null);
-  const [errorMessage, setErrorMessage] = (0, import_react24.useState)(null);
-  const [localMissing, setLocalMissing] = (0, import_react24.useState)(false);
-  const [libraryItems, setLibraryItems] = (0, import_react24.useState)([]);
-  const [libraryMaxItems, setLibraryMaxItems] = (0, import_react24.useState)(WALLPAPER_LIBRARY_MAX_ITEMS);
-  const [libraryLoaded, setLibraryLoaded] = (0, import_react24.useState)(false);
-  const scrimId = (0, import_react24.useId)();
-  const vignetteId = (0, import_react24.useId)();
-  const blurId = (0, import_react24.useId)();
-  const saturationId = (0, import_react24.useId)();
-  const colorId = (0, import_react24.useId)();
-  const onMissingChangeRef = (0, import_react24.useRef)(onWallpaperMissingChange);
+  const fileInputRef = (0, import_react25.useRef)(null);
+  const [dragOver, setDragOver] = (0, import_react25.useState)(false);
+  const [uploading, setUploading] = (0, import_react25.useState)(false);
+  const [deletingId, setDeletingId] = (0, import_react25.useState)(null);
+  const [errorMessage, setErrorMessage] = (0, import_react25.useState)(null);
+  const [localMissing, setLocalMissing] = (0, import_react25.useState)(false);
+  const [libraryItems, setLibraryItems] = (0, import_react25.useState)([]);
+  const [libraryMaxItems, setLibraryMaxItems] = (0, import_react25.useState)(WALLPAPER_LIBRARY_MAX_ITEMS);
+  const [libraryLoaded, setLibraryLoaded] = (0, import_react25.useState)(false);
+  const scrimId = (0, import_react25.useId)();
+  const vignetteId = (0, import_react25.useId)();
+  const blurId = (0, import_react25.useId)();
+  const saturationId = (0, import_react25.useId)();
+  const colorId = (0, import_react25.useId)();
+  const onMissingChangeRef = (0, import_react25.useRef)(onWallpaperMissingChange);
   onMissingChangeRef.current = onWallpaperMissingChange;
-  const activeBgRef = (0, import_react24.useRef)(activeBg);
+  const activeBgRef = (0, import_react25.useRef)(activeBg);
   activeBgRef.current = activeBg;
-  const uploadingRef = (0, import_react24.useRef)(false);
-  const applyBgPatch = (0, import_react24.useCallback)(
+  const uploadingRef = (0, import_react25.useRef)(false);
+  const applyBgPatch = (0, import_react25.useCallback)(
     (patch) => {
       if (pairEnabled && onUpdatePairedBackground) {
         onUpdatePairedBackground(editingScheme, patch);
@@ -18262,7 +19429,7 @@ function WallpaperControls({
     },
     [pairEnabled, editingScheme, onUpdatePairedBackground, onUpdateBackground]
   );
-  const refreshLibrary = (0, import_react24.useCallback)(async () => {
+  const refreshLibrary = (0, import_react25.useCallback)(async () => {
     try {
       const res = await fetch(`${WALLPAPER_API_PATH}?list=1`, { method: "GET" });
       const rawText = await res.text().catch(() => "");
@@ -18275,10 +19442,10 @@ function WallpaperControls({
     } catch {
     }
   }, []);
-  (0, import_react24.useEffect)(() => {
+  (0, import_react25.useEffect)(() => {
     void refreshLibrary();
   }, [refreshLibrary]);
-  (0, import_react24.useEffect)(() => {
+  (0, import_react25.useEffect)(() => {
     if (activeBg.mode !== "image") {
       setLocalMissing(false);
       return void 0;
@@ -18308,7 +19475,7 @@ function WallpaperControls({
   ]);
   const effectiveMissing = (localMissing || (!pairEnabled || editingScheme === colorScheme) && wallpaperMissing) && activeBg.mode === "image";
   const isLibraryFull = libraryItems.length >= libraryMaxItems;
-  const uploadFile = (0, import_react24.useCallback)(
+  const uploadFile = (0, import_react25.useCallback)(
     async (file) => {
       if (uploadingRef.current) return;
       setErrorMessage(null);
@@ -18465,14 +19632,14 @@ function WallpaperControls({
   const showEdgeColor = activeBg.imageFit === "fit" || activeBg.imageFit === "center";
   const featuredFiatActive = isFeaturedFiatActive(activeBg);
   const featuredFiatUrl = buildWallpaperUrl(0, WALLPAPER_API_PATH, DEFAULT_WALLPAPER_ID);
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-controls", "data-color-scheme": colorScheme, children: [
-    onSetWallpaperPairEnabled && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-pair-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.wallpaper.pairTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.wallpaper.pairDesc") })
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-controls", "data-color-scheme": colorScheme, children: [
+    onSetWallpaperPairEnabled && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-pair-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.wallpaper.pairTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.wallpaper.pairDesc") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "button",
           {
             type: "button",
@@ -18485,18 +19652,18 @@ function WallpaperControls({
               if (next) setEditingScheme(colorScheme);
               onSetWallpaperPairEnabled(next);
             },
-            children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-switch-thumb" })
+            children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
           }
         )
       ] }),
-      pairEnabled && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+      pairEnabled && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
         "div",
         {
           className: "dsh-lp-segmented dsh-lp-wp-scheme-tabs",
           role: "radiogroup",
           "aria-label": t("settings.wallpaper.pairTitle"),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
               "button",
               {
                 type: "button",
@@ -18507,12 +19674,12 @@ function WallpaperControls({
                   setEditingScheme("light");
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.wallpaper.pairLight") }),
-                  colorScheme === "light" && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-scheme-badge", children: t("settings.wallpaper.pairActive") })
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("settings.wallpaper.pairLight") }),
+                  colorScheme === "light" && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-scheme-badge", children: t("settings.wallpaper.pairActive") })
                 ]
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
               "button",
               {
                 type: "button",
@@ -18523,8 +19690,8 @@ function WallpaperControls({
                   setEditingScheme("dark");
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.wallpaper.pairDark") }),
-                  colorScheme === "dark" && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-scheme-badge", children: t("settings.wallpaper.pairActive") })
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("settings.wallpaper.pairDark") }),
+                  colorScheme === "dark" && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-scheme-badge", children: t("settings.wallpaper.pairActive") })
                 ]
               }
             )
@@ -18532,8 +19699,8 @@ function WallpaperControls({
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", "aria-label": t("settings.backgroundTitle"), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", "aria-label": t("settings.backgroundTitle"), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
         "button",
         {
           type: "button",
@@ -18546,7 +19713,7 @@ function WallpaperControls({
           children: t("settings.tabCurated")
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
         "button",
         {
           type: "button",
@@ -18558,14 +19725,14 @@ function WallpaperControls({
             void refreshLibrary();
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.tabLocal") }),
-            libraryItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-tab-count", children: libraryItems.length })
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("settings.tabLocal") }),
+            libraryItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-tab-count", children: libraryItems.length })
           ]
         }
       )
     ] }),
-    activeTab === "curated" && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tab-panel", role: "tabpanel", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+    activeTab === "curated" && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-tab-panel", role: "tabpanel", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
         "button",
         {
           type: "button",
@@ -18581,7 +19748,7 @@ function WallpaperControls({
             });
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
               "div",
               {
                 className: "dsh-lp-featured-wp-thumb",
@@ -18589,17 +19756,17 @@ function WallpaperControls({
                 "aria-hidden": "true"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-featured-wp-scrim", "aria-hidden": "true" }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-featured-wp-meta", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-featured-wp-badge", children: t("settings.wallpaper.featuredBadge") }),
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-featured-wp-title", children: t("settings.wallpaper.featuredFiatTitle") }),
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-featured-wp-desc", children: t("settings.wallpaper.featuredFiatDesc") })
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-featured-wp-scrim", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-featured-wp-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-featured-wp-badge", children: t("settings.wallpaper.featuredBadge") }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-featured-wp-title", children: t("settings.wallpaper.featuredFiatTitle") }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-featured-wp-desc", children: t("settings.wallpaper.featuredFiatDesc") })
             ] }),
-            featuredFiatActive && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-active-check", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(CheckBadgeIcon, {}) })
+            featuredFiatActive && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-active-check", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(CheckBadgeIcon, {}) })
           ]
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
         "div",
         {
           className: "dsh-lp-preset-grid",
@@ -18607,7 +19774,7 @@ function WallpaperControls({
           "aria-label": t("settings.tabCurated"),
           children: BACKGROUND_PRESETS.map((preset) => {
             const active = activeBg.mode === "preset" && activeBg.preset === preset;
-            return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
               "button",
               {
                 type: "button",
@@ -18618,8 +19785,8 @@ function WallpaperControls({
                   applyBgPatch({ mode: "preset", preset });
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(PresetPreview, { preset, colorScheme: previewScheme }),
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-preset-name", children: t(presetLabelKey(preset)) })
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(PresetPreview, { preset, colorScheme: previewScheme }),
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-preset-name", children: t(presetLabelKey(preset)) })
                 ]
               },
               preset
@@ -18628,17 +19795,17 @@ function WallpaperControls({
         }
       )
     ] }),
-    activeTab === "local" && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tab-panel dsh-lp-wp-upload-block", role: "tabpanel", children: [
-      effectiveMissing && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-inline-notice is-warn", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t("settings.wallpaper.missingNotice") }) }),
-      errorMessage && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-inline-notice is-error", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: errorMessage }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-lib-header", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.libraryTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-lib-quota", children: t("settings.wallpaper.libraryCount", {
+    activeTab === "local" && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-tab-panel dsh-lp-wp-upload-block", role: "tabpanel", children: [
+      effectiveMissing && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-inline-notice is-warn", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("settings.wallpaper.missingNotice") }) }),
+      errorMessage && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-inline-notice is-error", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: errorMessage }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-lib-header", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.libraryTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-lib-quota", children: t("settings.wallpaper.libraryCount", {
           count: libraryItems.length,
           max: libraryMaxItems
         }) })
       ] }),
-      libraryItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+      libraryItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
         "div",
         {
           className: "dsh-lp-wp-lib-grid",
@@ -18649,13 +19816,13 @@ function WallpaperControls({
             const isDeleting = deletingId === item.id;
             const itemVer = libraryItemVersion(item);
             const thumbUrl = buildWallpaperUrl(itemVer, WALLPAPER_API_PATH, item.id);
-            return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
               "div",
               {
                 role: "listitem",
                 className: `dsh-lp-wp-lib-card${isSelected ? " is-active" : ""}`,
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
                     "button",
                     {
                       type: "button",
@@ -18672,7 +19839,7 @@ function WallpaperControls({
                         });
                       },
                       children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
                           "div",
                           {
                             className: "dsh-lp-wp-lib-thumb",
@@ -18680,12 +19847,12 @@ function WallpaperControls({
                             "aria-hidden": "true"
                           }
                         ),
-                        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-lib-name", title: item.name, children: item.name }),
-                        isSelected && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-wp-active-check", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(CheckBadgeIcon, {}) })
+                        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-lib-name", title: item.name, children: item.name }),
+                        isSelected && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-wp-active-check", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(CheckBadgeIcon, {}) })
                       ]
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
                     "button",
                     {
                       type: "button",
@@ -18697,7 +19864,7 @@ function WallpaperControls({
                         event.stopPropagation();
                         void handleDeleteLibraryItem(item);
                       },
-                      children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("svg", { viewBox: "0 0 14 14", width: "10", height: "10", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { viewBox: "0 0 14 14", width: "10", height: "10", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
                         "path",
                         {
                           d: "M3.5 3.5l7 7M10.5 3.5l-7 7",
@@ -18714,8 +19881,8 @@ function WallpaperControls({
             );
           })
         }
-      ) : libraryLoaded && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-wp-lib-empty", children: t("settings.wallpaper.libraryEmpty") }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+      ) : libraryLoaded && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-wp-lib-empty", children: t("settings.wallpaper.libraryEmpty") }),
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
         "div",
         {
           className: `dsh-lp-wp-dropzone${dragOver ? " is-drag-over" : ""}${isLibraryFull ? " is-disabled" : ""}`,
@@ -18728,7 +19895,7 @@ function WallpaperControls({
           },
           onDrop: handleDrop,
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
               "input",
               {
                 ref: fileInputRef,
@@ -18738,9 +19905,9 @@ function WallpaperControls({
                 onChange: handleFileChange
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-dropzone-body", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-wp-dropzone-hint", children: uploading ? t("settings.wallpaper.uploading") : isLibraryFull ? t("settings.wallpaper.libraryFull", { max: libraryMaxItems }) : t("settings.wallpaper.dropHint") }),
-              /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: "dsh-lp-wp-dropzone-actions", children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-dropzone-body", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-wp-dropzone-hint", children: uploading ? t("settings.wallpaper.uploading") : isLibraryFull ? t("settings.wallpaper.libraryFull", { max: libraryMaxItems }) : t("settings.wallpaper.dropHint") }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-wp-dropzone-actions", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
                 "button",
                 {
                   type: "button",
@@ -18757,10 +19924,10 @@ function WallpaperControls({
         }
       )
     ] }),
-    activeBg.mode === "image" && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-wp-tuning", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-field-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.fitLabel") }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+    activeBg.mode === "image" && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-wp-tuning", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-field-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-field-label", children: t("settings.wallpaper.fitLabel") }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "div",
           {
             className: "dsh-lp-fit-modes",
@@ -18768,7 +19935,7 @@ function WallpaperControls({
             "aria-label": t("settings.wallpaper.fitLabel"),
             children: WALLPAPER_FIT_MODES.map((fit) => {
               const active = activeBg.imageFit === fit;
-              return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+              return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
                 "button",
                 {
                   type: "button",
@@ -18779,8 +19946,8 @@ function WallpaperControls({
                     applyBgPatch({ imageFit: fit });
                   },
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(FitModeGlyph, { mode: fit }),
-                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: t(fitModeLabelKey(fit)) })
+                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(FitModeGlyph, { mode: fit }),
+                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t(fitModeLabelKey(fit)) })
                   ]
                 },
                 fit
@@ -18789,12 +19956,12 @@ function WallpaperControls({
           }
         )
       ] }),
-      showEdgeColor && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-field-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: colorId, children: t("settings.wallpaper.edgeColor") }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-edge-colors", children: [
+      showEdgeColor && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-field-group", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("label", { className: "dsh-lp-field-label", htmlFor: colorId, children: t("settings.wallpaper.edgeColor") }),
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-edge-colors", children: [
           EDGE_COLOR_SWATCHES.map((hex) => {
             const active = activeBg.imageBgColor.toLowerCase() === hex;
-            return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
               "button",
               {
                 type: "button",
@@ -18809,8 +19976,8 @@ function WallpaperControls({
               hex
             );
           }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("label", { className: "dsh-lp-color-picker-wrap", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("label", { className: "dsh-lp-color-picker-wrap", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
               "input",
               {
                 id: colorId,
@@ -18822,19 +19989,19 @@ function WallpaperControls({
                 }
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "dsh-lp-color-hex", children: activeBg.imageBgColor })
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-color-hex", children: activeBg.imageBgColor })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: scrimId, children: t("settings.wallpaper.scrimOpacity") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("label", { className: "dsh-lp-field-label", htmlFor: scrimId, children: t("settings.wallpaper.scrimOpacity") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "dsh-lp-slider-val", children: [
             scrimPercent,
             "%"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "input",
           {
             id: scrimId,
@@ -18853,15 +20020,15 @@ function WallpaperControls({
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: vignetteId, children: t("settings.wallpaper.vignetteOpacity") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("label", { className: "dsh-lp-field-label", htmlFor: vignetteId, children: t("settings.wallpaper.vignetteOpacity") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "dsh-lp-slider-val", children: [
             vignettePercent,
             "%"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "input",
           {
             id: vignetteId,
@@ -18880,15 +20047,15 @@ function WallpaperControls({
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: blurId, children: t("settings.wallpaper.blurPx") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("label", { className: "dsh-lp-field-label", htmlFor: blurId, children: t("settings.wallpaper.blurPx") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "dsh-lp-slider-val", children: [
             blurPx,
             "px"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "input",
           {
             id: blurId,
@@ -18907,15 +20074,15 @@ function WallpaperControls({
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "dsh-lp-slider-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("label", { className: "dsh-lp-field-label", htmlFor: saturationId, children: t("settings.wallpaper.saturation") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { className: "dsh-lp-slider-val", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-slider-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("label", { className: "dsh-lp-field-label", htmlFor: saturationId, children: t("settings.wallpaper.saturation") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "dsh-lp-slider-val", children: [
             saturationPercent,
             "%"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           "input",
           {
             id: saturationId,
@@ -18939,8 +20106,8 @@ function WallpaperControls({
 }
 
 // src/client/settings/DesktopManagerModal.tsx
-var import_react25 = require("react");
-var import_jsx_runtime19 = require("react/jsx-runtime");
+var import_react26 = require("react");
+var import_jsx_runtime20 = require("react/jsx-runtime");
 var DISABLED_NOTICE_MS = 3200;
 function categoryLabelKey(category) {
   switch (category) {
@@ -18964,9 +20131,9 @@ function monogramOf(title) {
   return Array.from(clean)[0]?.toUpperCase() ?? "?";
 }
 function AppMiniAvatar({ app }) {
-  const [imgFailed, setImgFailed] = (0, import_react25.useState)(false);
+  const [imgFailed, setImgFailed] = (0, import_react26.useState)(false);
   if (app.iconUrl && !imgFailed) {
-    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-manager-avatar", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-manager-avatar", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       "img",
       {
         src: app.iconUrl,
@@ -18977,7 +20144,7 @@ function AppMiniAvatar({ app }) {
       }
     ) });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-manager-avatar is-monogram", "aria-hidden": "true", children: monogramOf(app.title) });
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-manager-avatar is-monogram", "aria-hidden": "true", children: monogramOf(app.title) });
 }
 function DesktopManagerModal({
   open,
@@ -18992,20 +20159,20 @@ function DesktopManagerModal({
   glassStyle = "balanced",
   t
 }) {
-  const [activeTab, setActiveTab] = (0, import_react25.useState)("system");
-  const [confirmingReset, setConfirmingReset] = (0, import_react25.useState)(false);
-  const [disabledNotice, setDisabledNotice] = (0, import_react25.useState)(null);
-  const noticeTimerRef = (0, import_react25.useRef)(null);
-  const modalRef = (0, import_react25.useRef)(null);
+  const [activeTab, setActiveTab] = (0, import_react26.useState)("system");
+  const [confirmingReset, setConfirmingReset] = (0, import_react26.useState)(false);
+  const [disabledNotice, setDisabledNotice] = (0, import_react26.useState)(null);
+  const noticeTimerRef = (0, import_react26.useRef)(null);
+  const modalRef = (0, import_react26.useRef)(null);
   useFocusTrap(open, modalRef);
-  const clearDisabledNotice = (0, import_react25.useCallback)(() => {
+  const clearDisabledNotice = (0, import_react26.useCallback)(() => {
     if (noticeTimerRef.current !== null) {
       clearTimeout(noticeTimerRef.current);
       noticeTimerRef.current = null;
     }
     setDisabledNotice(null);
   }, []);
-  const showDisabledPluginNotice = (0, import_react25.useCallback)(() => {
+  const showDisabledPluginNotice = (0, import_react26.useCallback)(() => {
     if (noticeTimerRef.current !== null) {
       clearTimeout(noticeTimerRef.current);
     }
@@ -19015,7 +20182,7 @@ function DesktopManagerModal({
       setDisabledNotice(null);
     }, DISABLED_NOTICE_MS);
   }, [t]);
-  (0, import_react25.useEffect)(() => {
+  (0, import_react26.useEffect)(() => {
     if (!open) {
       setConfirmingReset(false);
       clearDisabledNotice();
@@ -19037,7 +20204,7 @@ function DesktopManagerModal({
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, confirmingReset, onClose, clearDisabledNotice]);
-  (0, import_react25.useEffect)(() => {
+  (0, import_react26.useEffect)(() => {
     return () => {
       if (noticeTimerRef.current !== null) {
         clearTimeout(noticeTimerRef.current);
@@ -19045,26 +20212,26 @@ function DesktopManagerModal({
       }
     };
   }, []);
-  const systemApps = (0, import_react25.useMemo)(
+  const systemApps = (0, import_react26.useMemo)(
     () => sortEnabledFirst(apps.filter((app) => app.source === "system")),
     [apps]
   );
-  const marketplaceApps = (0, import_react25.useMemo)(
+  const marketplaceApps = (0, import_react26.useMemo)(
     () => sortEnabledFirst(apps.filter((app) => app.source === "marketplace")),
     [apps]
   );
   const currentApps = activeTab === "system" ? systemApps : marketplaceApps;
-  const enabledApps = (0, import_react25.useMemo)(
+  const enabledApps = (0, import_react26.useMemo)(
     () => currentApps.filter((app) => app.enabled),
     [currentApps]
   );
-  const shownCount = (0, import_react25.useMemo)(
+  const shownCount = (0, import_react26.useMemo)(
     () => enabledApps.reduce((count, app) => count + (isAppVisible(app, visibility) ? 1 : 0), 0),
     [enabledApps, visibility]
   );
   const allShown = enabledApps.length > 0 && shownCount === enabledApps.length;
   if (!open) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
     "div",
     {
       className: "dsh-lp-modal-backdrop",
@@ -19073,7 +20240,7 @@ function DesktopManagerModal({
       "data-glass-style": glassStyle,
       onClick: onClose,
       children: [
-        disabledNotice !== null && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+        disabledNotice !== null && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
           "div",
           {
             className: "dsh-lp-manager-toast",
@@ -19083,8 +20250,8 @@ function DesktopManagerModal({
               event.stopPropagation();
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-manager-toast-text", children: disabledNotice }),
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-manager-toast-text", children: disabledNotice }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                 "button",
                 {
                   type: "button",
@@ -19097,7 +20264,7 @@ function DesktopManagerModal({
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
           "div",
           {
             ref: modalRef,
@@ -19109,19 +20276,19 @@ function DesktopManagerModal({
               event.stopPropagation();
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("header", { className: "dsh-lp-modal-header", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("manager.title") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("manager.subtitle") })
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("header", { className: "dsh-lp-modal-header", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h2", { className: "dsh-lp-drawer-title", children: t("manager.title") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { className: "dsh-lp-drawer-subtitle", children: t("manager.subtitle") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                   "button",
                   {
                     type: "button",
                     className: "dsh-lp-icon-close-btn",
                     "aria-label": t("settings.close"),
                     onClick: onClose,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "path",
                       {
                         d: "M4 4l8 8M12 4l-8 8",
@@ -19133,9 +20300,9 @@ function DesktopManagerModal({
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-body", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-body", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-segmented", role: "tablist", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                     "button",
                     {
                       type: "button",
@@ -19145,10 +20312,10 @@ function DesktopManagerModal({
                       onClick: () => {
                         setActiveTab("system");
                       },
-                      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("manager.systemTab") })
+                      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: t("manager.systemTab") })
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                     "button",
                     {
                       type: "button",
@@ -19158,20 +20325,20 @@ function DesktopManagerModal({
                       onClick: () => {
                         setActiveTab("marketplace");
                       },
-                      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("manager.marketplaceTab") })
+                      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: t("manager.marketplaceTab") })
                     }
                   )
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-panel", role: "tabpanel", children: currentApps.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-empty", children: activeTab === "system" ? t("manager.systemEmpty") : t("manager.marketplaceEmpty") }) : /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(import_jsx_runtime19.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-show-all", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-show-all-copy", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-show-all-title", children: t("manager.showAllOnDesktop") }),
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-show-all-meta", children: t("manager.shownCount", {
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-panel", role: "tabpanel", children: currentApps.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-empty", children: activeTab === "system" ? t("manager.systemEmpty") : t("manager.marketplaceEmpty") }) : /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-show-all", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-show-all-copy", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-show-all-title", children: t("manager.showAllOnDesktop") }),
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-show-all-meta", children: t("manager.shownCount", {
                         shown: shownCount,
                         total: enabledApps.length
                       }) })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19186,29 +20353,29 @@ function DesktopManagerModal({
                           }
                           onSetAppsVisible(enabledApps, !allShown);
                         },
-                        children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-divider", role: "separator" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-list", children: currentApps.map((app) => {
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-divider", role: "separator" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-list", children: currentApps.map((app) => {
                     const isDisabled = !app.enabled;
                     const shown = !isDisabled && isAppVisible(app, visibility);
-                    return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+                    return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
                       "div",
                       {
                         className: `dsh-lp-manager-row${isDisabled ? " is-disabled" : ""}`,
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(AppMiniAvatar, { app }),
-                          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-info", children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-row-title", children: app.title }),
-                            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-row-meta", children: [
-                              isDisabled && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-cat-badge is-disabled", children: t("manager.disabledBadge") }),
-                              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-cat-badge", children: t(categoryLabelKey(app.category)) }),
-                              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: app.description ?? app.packageName ?? app.itemId })
+                          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(AppMiniAvatar, { app }),
+                          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-row-info", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-row-title", children: app.title }),
+                            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-row-meta", children: [
+                              isDisabled && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-cat-badge is-disabled", children: t("manager.disabledBadge") }),
+                              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-cat-badge", children: t(categoryLabelKey(app.category)) }),
+                              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: app.description ?? app.packageName ?? app.itemId })
                             ] })
                           ] }),
-                          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                             "button",
                             {
                               type: "button",
@@ -19224,7 +20391,7 @@ function DesktopManagerModal({
                                 }
                                 onSetAppsVisible([app], !shown);
                               },
-                              children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                              children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
                             }
                           )
                         ]
@@ -19233,13 +20400,13 @@ function DesktopManagerModal({
                     );
                   }) })
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("section", { className: "dsh-lp-manager-reset", children: !confirmingReset ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(import_jsx_runtime19.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-copy", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.compactSectionTitle") }),
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.compactSectionDesc") })
+                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("section", { className: "dsh-lp-manager-reset", children: !confirmingReset ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-reset-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-reset-copy", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.compactSectionTitle") }),
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.compactSectionDesc") })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19250,16 +20417,16 @@ function DesktopManagerModal({
                         onClick: () => {
                           onSetAutoAlign(!autoAlign);
                         },
-                        children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-row", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-reset-copy", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetSectionTitle") }),
-                      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetSectionDesc") })
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-reset-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-reset-copy", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetSectionTitle") }),
+                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetSectionDesc") })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19271,11 +20438,11 @@ function DesktopManagerModal({
                       }
                     )
                   ] })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-confirm", role: "alert", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetConfirmTitle") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetConfirmBody") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "dsh-lp-manager-confirm-actions", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-confirm", role: "alert", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-title", children: t("manager.resetConfirmTitle") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-manager-reset-desc", children: t("manager.resetConfirmBody") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-manager-confirm-actions", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19286,7 +20453,7 @@ function DesktopManagerModal({
                         children: t("manager.cancel")
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19311,8 +20478,9 @@ function DesktopManagerModal({
 }
 
 // src/client/settings/SettingsSection.tsx
-var import_react26 = require("react");
-var import_jsx_runtime20 = require("react/jsx-runtime");
+var import_react27 = require("react");
+var import_jsx_runtime21 = require("react/jsx-runtime");
+var SHOW_PROFILE_BACKUP_UI = false;
 function readLiveWallpaperAccent(propAccent) {
   if (typeof propAccent === "string" && propAccent.trim().length > 0) {
     return propAccent.trim();
@@ -19370,14 +20538,14 @@ function IconStyleMiniPreview({
   stylePreset,
   tintHue
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
     "span",
     {
       className: `dsh-lp-style-preview is-${stylePreset}`,
       style: { "--lp-preview-hue": String(tintHue) },
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-style-preview-tile is-a", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("svg", { viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-style-preview-tile is-a", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("svg", { viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
           "path",
           {
             d: "M8 2.5l1.3 3.5L12.8 7.3 9.3 8.6 8 12.1 6.7 8.6 3.2 7.3l3.5-1.3L8 2.5z",
@@ -19386,9 +20554,9 @@ function IconStyleMiniPreview({
             strokeLinejoin: "round"
           }
         ) }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-style-preview-tile is-b", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("svg", { viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("circle", { cx: "8", cy: "8", r: "4.5", stroke: "currentColor", strokeWidth: "1.4" }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("path", { d: "M8 5.2v2.8l2 1.2", stroke: "currentColor", strokeWidth: "1.4", strokeLinecap: "round" })
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-style-preview-tile is-b", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("svg", { viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("circle", { cx: "8", cy: "8", r: "4.5", stroke: "currentColor", strokeWidth: "1.4" }),
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("path", { d: "M8 5.2v2.8l2 1.2", stroke: "currentColor", strokeWidth: "1.4", strokeLinecap: "round" })
         ] }) })
       ]
     }
@@ -19437,9 +20605,9 @@ function SettingsSection({
     autoCollapseSidebar: true,
     showLeadingHomeButton: true
   };
-  const [confirmingReset, setConfirmingReset] = (0, import_react26.useState)(false);
-  const [backupNotice, setBackupNotice] = (0, import_react26.useState)(null);
-  const importInputRef = (0, import_react26.useRef)(null);
+  const [confirmingReset, setConfirmingReset] = (0, import_react27.useState)(false);
+  const [backupNotice, setBackupNotice] = (0, import_react27.useState)(null);
+  const importInputRef = (0, import_react27.useRef)(null);
   const handleOpenMyDesktop = () => {
     getLayout?.()?.selectPanel(MY_DESKTOP_PANEL_ID);
     onClose?.();
@@ -19582,20 +20750,20 @@ function SettingsSection({
     return "settings.maxColumns.6";
   };
   const liveAccentHex = readLiveWallpaperAccent(wallpaperAccent);
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
     "div",
     {
       className: `dsh-lp-settings${isDrawer ? " is-drawer" : " is-page"}`,
       "data-color-scheme": colorScheme,
       "data-glass-style": glassStyle,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("header", { className: "dsh-lp-settings-header", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h2", { className: "dsh-lp-settings-title", children: isDrawer ? t("settings.drawerTitle") : t("settings.title") }),
-            !isDrawer && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { className: "dsh-lp-settings-subtitle", children: t("settings.subtitle") })
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("header", { className: "dsh-lp-settings-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-drawer-title-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h2", { className: "dsh-lp-settings-title", children: isDrawer ? t("settings.drawerTitle") : t("settings.title") }),
+            !isDrawer && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { className: "dsh-lp-settings-subtitle", children: t("settings.subtitle") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-header-actions", children: [
-            !isDrawer && getLayout && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-header-actions", children: [
+            !isDrawer && getLayout && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
               "button",
               {
                 type: "button",
@@ -19604,14 +20772,14 @@ function SettingsSection({
                 children: t("shortcut.commandLabel")
               }
             ),
-            isDrawer && onClose && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+            isDrawer && onClose && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
               "button",
               {
                 type: "button",
                 className: "dsh-lp-icon-close-btn",
                 "aria-label": t("settings.close"),
                 onClick: onClose,
-                children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("svg", { viewBox: "0 0 16 16", width: "14", height: "14", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "path",
                   {
                     d: "M4 4l8 8M12 4l-8 8",
@@ -19624,12 +20792,12 @@ function SettingsSection({
             )
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-body", children: [
-          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.iconStyleTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-appearance-card", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-copy", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.iconStyleDesc") }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-body", children: [
+          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.iconStyleTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-appearance-card", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-copy", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.iconStyleDesc") }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                 "div",
                 {
                   className: "dsh-lp-icon-style-grid",
@@ -19637,7 +20805,7 @@ function SettingsSection({
                   "aria-label": t("settings.iconStyleTitle"),
                   children: ICON_STYLE_PRESETS.map((preset) => {
                     const active = iconStyle === preset;
-                    return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+                    return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -19648,9 +20816,9 @@ function SettingsSection({
                           handleSetIconStyle(preset);
                         },
                         children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(IconStyleMiniPreview, { stylePreset: preset, tintHue: iconTintHue }),
-                          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-icon-style-name", children: t(`settings.iconStyle.${preset}`) }),
-                          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-icon-style-sub", children: t(`settings.iconStyle.${preset}Sub`) })
+                          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(IconStyleMiniPreview, { stylePreset: preset, tintHue: iconTintHue }),
+                          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-icon-style-name", children: t(`settings.iconStyle.${preset}`) }),
+                          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-icon-style-sub", children: t(`settings.iconStyle.${preset}Sub`) })
                         ]
                       },
                       preset
@@ -19658,10 +20826,10 @@ function SettingsSection({
                   })
                 }
               ),
-              iconStyle === "tinted" && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-tint-panel", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-tint-header", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { className: "dsh-lp-tint-label", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              iconStyle === "tinted" && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-tint-panel", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-tint-header", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("span", { className: "dsh-lp-tint-label", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                       "span",
                       {
                         className: "dsh-lp-tint-dot",
@@ -19670,19 +20838,19 @@ function SettingsSection({
                       }
                     ),
                     t("settings.iconTintHue"),
-                    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { className: "dsh-lp-tint-deg", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("span", { className: "dsh-lp-tint-deg", children: [
                       iconTintHue,
                       "\xB0"
                     ] })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
                     "button",
                     {
                       type: "button",
                       className: "dsh-lp-pill-btn dsh-lp-pill-btn--subtle dsh-lp-sample-accent-btn",
                       onClick: handleSampleWallpaperAccent,
                       children: [
-                        liveAccentHex && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                        liveAccentHex && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                           "span",
                           {
                             className: "dsh-lp-sample-accent-dot",
@@ -19695,7 +20863,7 @@ function SettingsSection({
                     }
                   )
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "input",
                   {
                     type: "range",
@@ -19711,20 +20879,20 @@ function SettingsSection({
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-appearance-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-appearance-subblock", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.iconModeTitle") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.iconModeDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-appearance-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-appearance-subblock", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.iconModeTitle") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.iconModeDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
                   "div",
                   {
                     className: "dsh-lp-segmented",
                     role: "radiogroup",
                     "aria-label": t("settings.iconModeTitle"),
                     children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                         "button",
                         {
                           type: "button",
@@ -19737,7 +20905,7 @@ function SettingsSection({
                           children: t("settings.iconMode.standard")
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                         "button",
                         {
                           type: "button",
@@ -19754,13 +20922,13 @@ function SettingsSection({
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-appearance-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-appearance-subblock", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.glassStyleTitle") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.glassStyleDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-appearance-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-appearance-subblock", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.glassStyleTitle") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.glassStyleDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "div",
                   {
                     className: "dsh-lp-segmented",
@@ -19769,7 +20937,7 @@ function SettingsSection({
                     children: GLASS_STYLE_PRESETS.map((preset) => {
                       const active = glassStyle === preset;
                       const keys = glassStyleLabelKeys(preset);
-                      return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+                      return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
                         "button",
                         {
                           type: "button",
@@ -19780,8 +20948,8 @@ function SettingsSection({
                             handleSetGlassStyle(preset);
                           },
                           children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-segmented-main", children: t(keys.main) }),
-                            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-segmented-sub", children: t(keys.sub) })
+                            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-segmented-main", children: t(keys.main) }),
+                            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-segmented-sub", children: t(keys.sub) })
                           ]
                         },
                         preset
@@ -19792,15 +20960,15 @@ function SettingsSection({
               ] })
             ] })
           ] }),
-          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.elementsTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.showDock") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.showDockDesc") })
+          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.elementsTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.showDock") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.showDockDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19809,17 +20977,17 @@ function SettingsSection({
                     "aria-label": t("settings.showDock"),
                     className: `dsh-lp-switch${showDock ? " is-on" : ""}`,
                     onClick: handleToggleDock,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.showSpotlight") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.showSpotlightDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.showSpotlight") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.showSpotlightDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19828,17 +20996,17 @@ function SettingsSection({
                     "aria-label": t("settings.showSpotlight"),
                     className: `dsh-lp-switch${showSpotlight ? " is-on" : ""}`,
                     onClick: handleToggleSpotlight,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.autoHideToolbar") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.autoHideToolbarDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.autoHideToolbar") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.autoHideToolbarDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19847,20 +21015,20 @@ function SettingsSection({
                     "aria-label": t("settings.autoHideToolbar"),
                     className: `dsh-lp-switch${autoHideToolbar ? " is-on" : ""}`,
                     onClick: handleToggleAutoHideToolbar,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] })
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.layoutTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card", style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.maxColumns") }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.maxColumnsDesc") })
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.layoutTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card", style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.maxColumns") }),
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.maxColumnsDesc") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                 "div",
                 {
                   className: "dsh-lp-segmented",
@@ -19868,7 +21036,7 @@ function SettingsSection({
                   "aria-label": t("settings.maxColumns"),
                   children: MAX_GRID_COLUMNS_OPTIONS.map((colsOption) => {
                     const active = maxColumns === colsOption;
-                    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                       "button",
                       {
                         type: "button",
@@ -19887,9 +21055,9 @@ function SettingsSection({
               )
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.backgroundTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.backgroundTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
               WallpaperControls,
               {
                 background,
@@ -19904,17 +21072,17 @@ function SettingsSection({
               }
             ) })
           ] }),
-          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.hostTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.hostDesc") }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.simplifySidebar") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.simplifySidebarDesc") })
+          onUpdatePreferences && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.hostTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.hostDesc") }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.simplifySidebar") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.simplifySidebarDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19925,17 +21093,17 @@ function SettingsSection({
                     onClick: () => {
                       handleToggleHostIntegration("simplifySidebar");
                     },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.autoCollapseSidebar") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.autoCollapseSidebarDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.autoCollapseSidebar") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.autoCollapseSidebarDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19946,17 +21114,17 @@ function SettingsSection({
                     onClick: () => {
                       handleToggleHostIntegration("autoCollapseSidebar");
                     },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.showLeadingHomeButton") }),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.showLeadingHomeButtonDesc") })
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-stack-divider" }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.host.showLeadingHomeButton") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.host.showLeadingHomeButtonDesc") })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19967,18 +21135,18 @@ function SettingsSection({
                     onClick: () => {
                       handleToggleHostIntegration("showLeadingHomeButton");
                     },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                   }
                 )
               ] })
             ] })
           ] }),
-          (onOpenDesktopManager || onResetLayout) && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.manageTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.manageDesc") }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-actions-row", children: [
-                onOpenDesktopManager && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          (onOpenDesktopManager || onResetLayout) && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.manageTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.manageDesc") }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-actions-row", children: [
+                onOpenDesktopManager && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19987,7 +21155,7 @@ function SettingsSection({
                     children: t("settings.manageAppsButton")
                   }
                 ),
-                onResetLayout && !confirmingReset && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                onResetLayout && !confirmingReset && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -19999,11 +21167,11 @@ function SettingsSection({
                   }
                 )
               ] }),
-              onResetLayout && confirmingReset && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-reset-confirm", role: "alert", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("manager.resetConfirmTitle") }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("manager.resetConfirmBody") }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-reset-confirm-actions", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              onResetLayout && confirmingReset && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-reset-confirm", role: "alert", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("manager.resetConfirmTitle") }),
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("manager.resetConfirmBody") }),
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-reset-confirm-actions", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                     "button",
                     {
                       type: "button",
@@ -20014,7 +21182,7 @@ function SettingsSection({
                       children: t("manager.cancel")
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                     "button",
                     {
                       type: "button",
@@ -20030,12 +21198,12 @@ function SettingsSection({
               ] })
             ] })
           ] }),
-          (onExportProfile || onImportProfile) && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.backupTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.backupDesc") }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-actions-row", children: [
-                onExportProfile && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          SHOW_PROFILE_BACKUP_UI && (onExportProfile || onImportProfile) && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.backupTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-stack", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.backupDesc") }),
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-actions-row", children: [
+                onExportProfile && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                   "button",
                   {
                     type: "button",
@@ -20044,8 +21212,8 @@ function SettingsSection({
                     children: t("settings.backupExport")
                   }
                 ),
-                onImportProfile && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                onImportProfile && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                     "button",
                     {
                       type: "button",
@@ -20056,7 +21224,7 @@ function SettingsSection({
                       children: t("settings.backupImport")
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                     "input",
                     {
                       ref: importInputRef,
@@ -20069,7 +21237,7 @@ function SettingsSection({
                   )
                 ] })
               ] }),
-              backupNotice && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              backupNotice && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                 "div",
                 {
                   className: `dsh-lp-inline-notice ${backupNotice.tone === "error" ? "is-error" : "is-success"}`,
@@ -20079,14 +21247,14 @@ function SettingsSection({
               )
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.startupTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.openOnStartup") }),
-                /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.openOnStartupDesc") })
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("settings.startupTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-settings-card dsh-lp-toggle-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "dsh-lp-toggle-copy", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-title", children: t("settings.openOnStartup") }),
+                /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-toggle-desc", children: t("settings.openOnStartupDesc") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
                 "button",
                 {
                   type: "button",
@@ -20097,14 +21265,14 @@ function SettingsSection({
                   onClick: () => {
                     onSetOpenOnStartup(!openOnStartup);
                   },
-                  children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "dsh-lp-switch-thumb" })
+                  children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-switch-thumb" })
                 }
               )
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "dsh-lp-settings-group", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("shortcut.sectionTitle") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "dsh-lp-settings-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { className: "dsh-lp-settings-group-title", children: t("shortcut.sectionTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "dsh-lp-settings-card", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
               ShortcutRecorder,
               {
                 shortcuts,
@@ -20128,10 +21296,10 @@ function SettingsDrawer({
   t,
   ...rest
 }) {
-  const drawerRef = (0, import_react26.useRef)(null);
+  const drawerRef = (0, import_react27.useRef)(null);
   const glassStyle = rest.preferences?.appearance.glassStyle ?? "balanced";
   useFocusTrap(open, drawerRef);
-  (0, import_react26.useEffect)(() => {
+  (0, import_react27.useEffect)(() => {
     if (!open) return void 0;
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
@@ -20148,7 +21316,7 @@ function SettingsDrawer({
     };
   }, [open, onClose]);
   if (!open) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
     "div",
     {
       className: "dsh-lp-drawer-backdrop",
@@ -20156,7 +21324,7 @@ function SettingsDrawer({
       "data-color-scheme": colorScheme,
       "data-glass-style": glassStyle,
       onClick: onClose,
-      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
         "aside",
         {
           ref: drawerRef,
@@ -20167,7 +21335,7 @@ function SettingsDrawer({
           onClick: (event) => {
             event.stopPropagation();
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
             SettingsSection,
             {
               ...rest,
@@ -20184,7 +21352,7 @@ function SettingsDrawer({
 }
 
 // src/client/index.tsx
-var import_jsx_runtime21 = require("react/jsx-runtime");
+var import_jsx_runtime22 = require("react/jsx-runtime");
 var STARTUP_GUARD_SESSION_KEY = "dsh.my-desktop.startup.triggered.v1";
 var inject = ["slots", "locale", "configForms", "layout", "theme"];
 function createReactiveShortcutsHandle(initial) {
@@ -20208,7 +21376,7 @@ function createReactiveShortcutsHandle(initial) {
   };
 }
 function useReactiveShortcuts(handle) {
-  return (0, import_react27.useSyncExternalStore)(
+  return (0, import_react28.useSyncExternalStore)(
     (listener) => handle.subscribe(listener),
     () => handle.getSnapshot(),
     () => handle.getSnapshot()
@@ -20218,7 +21386,7 @@ function MyDesktopSettingsNavIcon({
   size = 16,
   active = false
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
     "svg",
     {
       width: size,
@@ -20227,7 +21395,7 @@ function MyDesktopSettingsNavIcon({
       fill: "none",
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           "rect",
           {
             x: "2.25",
@@ -20240,7 +21408,7 @@ function MyDesktopSettingsNavIcon({
             strokeWidth: "1.5"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           "rect",
           {
             x: "11.25",
@@ -20253,7 +21421,7 @@ function MyDesktopSettingsNavIcon({
             strokeWidth: "1.5"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           "rect",
           {
             x: "2.25",
@@ -20266,7 +21434,7 @@ function MyDesktopSettingsNavIcon({
             strokeWidth: "1.5"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           "rect",
           {
             x: "11.25",
@@ -20295,24 +21463,32 @@ function MyDesktopMainBridge({
   const state = useMyDesktopStore(store);
   const { t } = useMyDesktopLocale(ctx.locale, slotProps.t);
   const shortcuts = useReactiveShortcuts(shortcutsHandle);
-  const getSessions = (0, import_react27.useCallback)(() => ctx.get("sessions"), [ctx]);
-  const getWorkspaces = (0, import_react27.useCallback)(() => ctx.get("workspaces"), [ctx]);
-  const getUiWorkspace = (0, import_react27.useCallback)(() => ctx.get("uiWorkspace"), [ctx]);
-  const getLayout = (0, import_react27.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
-  const getPluginNavigation = (0, import_react27.useCallback)(() => ctx.get("pluginNavigation"), [ctx]);
-  const expandSpotlightRef = (0, import_react27.useRef)(null);
-  (0, import_react27.useEffect)(() => {
-    onRegisterSpotlightOpener(() => {
+  const getSessions = (0, import_react28.useCallback)(() => ctx.get("sessions"), [ctx]);
+  const getWorkspaces = (0, import_react28.useCallback)(() => ctx.get("workspaces"), [ctx]);
+  const getUiWorkspace = (0, import_react28.useCallback)(() => ctx.get("uiWorkspace"), [ctx]);
+  const getLayout = (0, import_react28.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
+  const getPluginNavigation = (0, import_react28.useCallback)(() => ctx.get("pluginNavigation"), [ctx]);
+  const expandSpotlightRef = (0, import_react28.useRef)(null);
+  const [pendingPrompt, setPendingPrompt] = (0, import_react28.useState)(null);
+  const handlePendingPromptConsumed = (0, import_react28.useCallback)(() => {
+    setPendingPrompt(null);
+  }, []);
+  (0, import_react28.useEffect)(() => {
+    onRegisterSpotlightOpener((options) => {
+      if (options?.promptText) {
+        setPendingPrompt(options.promptText);
+      }
       expandSpotlightRef.current?.(true);
     });
     return () => {
       onRegisterSpotlightOpener(null);
     };
   }, [onRegisterSpotlightOpener]);
-  const standardProps = (0, import_react27.useMemo)(
+  const standardProps = (0, import_react28.useMemo)(
     () => ({
       ...slotProps.useTheme ? { useTheme: slotProps.useTheme } : {},
       ...slotProps.useSessions ? { useSessions: slotProps.useSessions } : {},
+      ...slotProps.useSessionStatus ? { useSessionStatus: slotProps.useSessionStatus } : {},
       ...slotProps.useWorkspaces ? { useWorkspaces: slotProps.useWorkspaces } : {},
       ...slotProps.usePanelInfo ? { usePanelInfo: slotProps.usePanelInfo } : {},
       ...slotProps.renderFactorySlot ? { renderFactorySlot: slotProps.renderFactorySlot } : {}
@@ -20320,12 +21496,13 @@ function MyDesktopMainBridge({
     [
       slotProps.useTheme,
       slotProps.useSessions,
+      slotProps.useSessionStatus,
       slotProps.useWorkspaces,
       slotProps.usePanelInfo,
       slotProps.renderFactorySlot
     ]
   );
-  const handleSettingsNotify = (0, import_react27.useCallback)(
+  const handleSettingsNotify = (0, import_react28.useCallback)(
     (message, tone = "info") => {
       store.showToast({
         text: message,
@@ -20334,7 +21511,7 @@ function MyDesktopMainBridge({
     },
     [store]
   );
-  const renderWidgetItem = (0, import_react27.useCallback)(
+  const renderWidgetItem = (0, import_react28.useCallback)(
     ({
       item,
       colSpan,
@@ -20345,7 +21522,7 @@ function MyDesktopMainBridge({
       onRemoveWidget
     }) => {
       const displayName = widgetRegistry.getMeta(item.widgetId)?.title ?? item.widgetId;
-      return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         WidgetCard,
         {
           item,
@@ -20381,21 +21558,27 @@ function MyDesktopMainBridge({
       t
     ]
   );
-  const renderSpotlight = (0, import_react27.useCallback)(
+  const renderSpotlight = (0, import_react28.useCallback)(
     ({
       colorScheme,
       glassStyle,
       expanded,
+      initialMode,
       onExpandedChange,
-      isDesktopActive
+      isDesktopActive,
+      discoveredApps,
+      iconOverrides,
+      onActivateApp,
+      localeId
     }) => {
       expandSpotlightRef.current = onExpandedChange;
-      return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         SpotlightChatPill,
         {
           colorScheme,
           glassStyle,
           expanded,
+          initialMode,
           onExpandedChange,
           isDesktopActive,
           getSessions,
@@ -20404,6 +21587,12 @@ function MyDesktopMainBridge({
           getLayout,
           renderSlot: slotProps.renderSlot,
           SessionProvider: slotProps.SessionProvider,
+          discoveredApps,
+          iconOverrides,
+          onActivateApp,
+          localeId,
+          pendingPrompt,
+          onPendingPromptConsumed: handlePendingPromptConsumed,
           t
         }
       );
@@ -20415,17 +21604,19 @@ function MyDesktopMainBridge({
       getLayout,
       slotProps.renderSlot,
       slotProps.SessionProvider,
+      pendingPrompt,
+      handlePendingPromptConsumed,
       t
     ]
   );
-  const renderWidgetGallery = (0, import_react27.useCallback)(
+  const renderWidgetGallery = (0, import_react28.useCallback)(
     ({
       open,
       onClose,
       currentPageIndex,
       colorScheme,
       glassStyle
-    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+    }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       WidgetGalleryDrawer,
       {
         open,
@@ -20448,7 +21639,7 @@ function MyDesktopMainBridge({
     ),
     [widgetRegistry, standardProps, slotProps.t, store, t]
   );
-  const renderSettingsDrawer = (0, import_react27.useCallback)(
+  const renderSettingsDrawer = (0, import_react28.useCallback)(
     ({
       open,
       onClose,
@@ -20456,7 +21647,7 @@ function MyDesktopMainBridge({
       wallpaperAccent,
       onOpenDesktopManager,
       onResetLayout
-    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+    }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       SettingsDrawer,
       {
         open,
@@ -20505,14 +21696,14 @@ function MyDesktopMainBridge({
     ),
     [state, store, shortcuts, handleSettingsNotify, getLayout, t]
   );
-  const renderDesktopManager = (0, import_react27.useCallback)(
+  const renderDesktopManager = (0, import_react28.useCallback)(
     ({
       open,
       onClose,
       discoveredApps,
       colorScheme,
       glassStyle
-    }) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+    }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       DesktopManagerModal,
       {
         open,
@@ -20541,11 +21732,11 @@ function MyDesktopMainBridge({
     ),
     [state.visibility, state.autoAlign, store, t]
   );
-  const resolveWidgetTitle = (0, import_react27.useCallback)(
+  const resolveWidgetTitle = (0, import_react28.useCallback)(
     (widgetId) => widgetRegistry.getMeta(widgetId)?.title,
     [widgetRegistry]
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     MyDesktopView,
     {
       ...slotProps,
@@ -20577,10 +21768,10 @@ function MyDesktopSettingsBridge({
   const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme);
   const colorScheme = themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? "light";
   const glassStyle = state.preferences.appearance.glassStyle;
-  const [managerOpen, setManagerOpen] = (0, import_react27.useState)(false);
-  const [notice, setNotice] = (0, import_react27.useState)(null);
-  const timerRef = (0, import_react27.useRef)(null);
-  (0, import_react27.useEffect)(() => {
+  const [managerOpen, setManagerOpen] = (0, import_react28.useState)(false);
+  const [notice, setNotice] = (0, import_react28.useState)(null);
+  const timerRef = (0, import_react28.useRef)(null);
+  (0, import_react28.useEffect)(() => {
     return () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
@@ -20588,7 +21779,7 @@ function MyDesktopSettingsBridge({
       }
     };
   }, []);
-  const handleNotify = (0, import_react27.useCallback)(
+  const handleNotify = (0, import_react28.useCallback)(
     (message, tone = "info") => {
       setNotice({ text: message, tone });
       if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -20603,19 +21794,19 @@ function MyDesktopSettingsBridge({
     },
     [store]
   );
-  const getLayout = (0, import_react27.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
-  const handleResetLayout = (0, import_react27.useCallback)(() => {
+  const getLayout = (0, import_react28.useCallback)(() => ctx.get("layout") ?? ctx.layout, [ctx]);
+  const handleResetLayout = (0, import_react28.useCallback)(() => {
     store.resetLayout(discoveredApps);
     handleNotify(t("toast.layoutReset"), "success");
   }, [discoveredApps, handleNotify, store, t]);
-  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
     "div",
     {
       className: "dsh-lp-settings-slot-host",
       "data-color-scheme": colorScheme,
       "data-glass-style": glassStyle,
       children: [
-        notice !== null && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+        notice !== null && /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
           "div",
           {
             className: `dsh-lp-toast is-${notice.tone === "error" ? "danger" : notice.tone === "success" ? "success" : "neutral"}`,
@@ -20623,8 +21814,8 @@ function MyDesktopSettingsBridge({
             "aria-live": "polite",
             style: { position: "static", transform: "none", marginBottom: 14, maxWidth: "100%" },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "dsh-lp-toast-text", children: notice.text }),
-              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "dsh-lp-toast-text", children: notice.text }),
+              /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
                 "button",
                 {
                   type: "button",
@@ -20639,7 +21830,7 @@ function MyDesktopSettingsBridge({
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           SettingsSection,
           {
             mode: "page",
@@ -20687,7 +21878,7 @@ function MyDesktopSettingsBridge({
             t
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           DesktopManagerModal,
           {
             open: managerOpen,
@@ -20791,7 +21982,7 @@ function apply(ctx) {
   };
   const onStartNewChat = () => {
     if (openSpotlightHandler) {
-      openSpotlightHandler();
+      openSpotlightHandler({ mode: "chat" });
       return;
     }
     ctx.get("uiWorkspace")?.startSession();
@@ -20838,7 +22029,7 @@ function apply(ctx) {
           [MY_DESKTOP_COMPOSER_SLOT]: { kind: "single", scope: "session-maybe" }
         }
       },
-      (props) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      (props) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         MyDesktopMainBridge,
         {
           ...props,
@@ -20879,7 +22070,7 @@ function apply(ctx) {
         label: () => liveT("settings.nav"),
         locale: MY_DESKTOP_LOCALE_NS
       },
-      (props) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      (props) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         MyDesktopSettingsBridge,
         {
           ...props,

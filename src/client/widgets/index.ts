@@ -1,7 +1,8 @@
 /**
- * Barrel exports for MyDesktop's Open Widget Ecosystem, built-in boutique
+ * Barrel exports for MyDesktop's Open Widget Ecosystem, 4 built-in boutique
  * widgets (`my-desktop:clock`, `my-desktop:recent-sessions`,
- * `my-desktop:workspace-pulse`), and scoped ecosystem stylesheet.
+ * `my-desktop:workspace-pulse`, `my-desktop:pending-approvals`), and scoped
+ * ecosystem stylesheet.
  */
 import React from 'react'
 import { MY_DESKTOP_LOCALE_NS, MY_DESKTOP_WIDGET_SLOT } from '../../shared/types.ts'
@@ -13,6 +14,12 @@ import {
   createClockWidgetMeta,
   type BuiltinClockWidgetProps,
 } from './ClockWidget.tsx'
+import {
+  PENDING_APPROVALS_WIDGET_ID,
+  PendingApprovalsWidget,
+  createPendingApprovalsWidgetMeta,
+  type BuiltinPendingApprovalsWidgetProps,
+} from './PendingApprovalsWidget.tsx'
 import {
   RECENT_SESSIONS_WIDGET_ID,
   RecentSessionsWidget,
@@ -72,16 +79,34 @@ export {
 } from './WorkspacePulseWidget.tsx'
 
 export {
+  PENDING_APPROVALS_WIDGET_ID,
+  PendingApprovalsWidget,
+  createPendingApprovalsWidgetMeta,
+  type BuiltinPendingApprovalsWidgetProps,
+} from './PendingApprovalsWidget.tsx'
+
+export {
   WIDGET_PREVIEW_NATURAL_DIMENSIONS,
   computeAnalogHandAngles,
   computeMsUntilNextMinute,
   computeWidgetPreviewGeometry,
+  enterSessionWithSidebar,
+  enterWorkspaceBlankSession,
+  expandSidebarIfCollapsed,
   formatRelativeSessionTime,
+  isHostSidebarCollapsed,
+  isPreviewWidgetInstance,
   resolveClockLayoutVariant,
   resolveClockStyle,
+  selectPendingApprovalSessions,
   shouldClockTickEverySecond,
   type AnalogClockAngles,
   type ClockLayoutVariant,
+  type EnterSessionWithSidebarOptions,
+  type EnterWorkspaceBlankSessionOptions,
+  type PendingApprovalRow,
+  type PendingApprovalSelection,
+  type SelectPendingApprovalSessionsOptions,
   type WidgetPreviewGeometry,
 } from './widget-helpers.ts'
 
@@ -92,9 +117,10 @@ export interface RegisterBuiltinWidgetsOptions {
 }
 
 /**
- * Register all 3 built-in MyDesktop widgets (`my-desktop:clock`,
- * `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`) covering all 6
- * standard sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`).
+ * Register all 4 built-in MyDesktop widgets (`my-desktop:clock`,
+ * `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`,
+ * `my-desktop:pending-approvals`) covering all 6 standard sizes
+ * (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`).
  *
  * Returns a single idempotent disposer that removes both metadata and slot entries.
  */
@@ -104,8 +130,10 @@ export function registerBuiltinWidgets(
   options: RegisterBuiltinWidgetsOptions = {},
 ): () => void {
   const slotT = ctx.locale.bind(MY_DESKTOP_LOCALE_NS)
-  const liveT = (key: Parameters<ReturnType<typeof createMyDesktopTranslator>>[0], params?: Record<string, string | number>): string =>
-    createMyDesktopTranslator(slotT, ctx.locale.getSnapshot().active)(key, params)
+  const liveT = (
+    key: Parameters<ReturnType<typeof createMyDesktopTranslator>>[0],
+    params?: Record<string, string | number>,
+  ): string => createMyDesktopTranslator(slotT, ctx.locale.getSnapshot().active)(key, params)
   const getUiWorkspace = () => ctx.get('uiWorkspace')
   const getLayout = () => ctx.get('layout') ?? ctx.layout
 
@@ -132,6 +160,16 @@ export function registerBuiltinWidgets(
         ? { subscribeInstalledAppCount: options.subscribeInstalledAppCount }
         : {}),
       ...(options.onStartNewChat ? { onStartNewChat: options.onStartNewChat } : {}),
+    })
+
+  const BoundPendingApprovalsWidget = (
+    props: BuiltinPendingApprovalsWidgetProps,
+  ): React.ReactElement =>
+    React.createElement(PendingApprovalsWidget, {
+      ...props,
+      localeService: ctx.locale,
+      getUiWorkspace,
+      getLayout,
     })
 
   const disposeSlotInject = ctx.slots.inject(MY_DESKTOP_WIDGET_SLOT, () => {
@@ -171,7 +209,21 @@ export function registerBuiltinWidgets(
       BoundWorkspacePulseWidget,
     )
 
+    const disposeApprovalsMeta = registry.registerMeta(createPendingApprovalsWidgetMeta(liveT))
+    const disposeApprovalsSlot = ctx.slots.register(
+      {
+        name: MY_DESKTOP_WIDGET_SLOT,
+        id: PENDING_APPROVALS_WIDGET_ID,
+        order: 40,
+        label: () => liveT('widget.approvals.title'),
+        locale: MY_DESKTOP_LOCALE_NS,
+      },
+      BoundPendingApprovalsWidget,
+    )
+
     return () => {
+      disposeApprovalsSlot()
+      disposeApprovalsMeta()
       disposePulseSlot()
       disposePulseMeta()
       disposeRecentSlot()

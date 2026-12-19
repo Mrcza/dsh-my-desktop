@@ -11,6 +11,15 @@ import {
   type WidgetConfigMap,
   type WidgetSize,
 } from '../../shared/types.ts'
+import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
+import type {
+  DshLayoutService,
+  DshSessionListState,
+  DshSessionPendingInteraction,
+  DshSessionStatusSnapshot,
+  DshUiWorkspaceService,
+  DshWorkspaceSnapshot,
+} from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export type ClockLayoutVariant = '1x2' | '2x1' | '2x2'
@@ -150,4 +159,269 @@ export function formatRelativeSessionTime(
   if (diffHr < 24) return t('widget.recent.hoursAgo', { n: diffHr })
   const diffDay = Math.floor(diffHr / 24)
   return t('widget.recent.daysAgo', { n: diffDay })
+}
+
+function defaultScheduleFrame(callback: () => void): () => void {
+  if (typeof requestAnimationFrame === 'function') {
+    const id = requestAnimationFrame(callback)
+    return () => {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id)
+    }
+  }
+  const timer = setTimeout(callback, 0)
+  return () => {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Check whether DSH's `AppFrame` currently reports the left sidebar as collapsed.
+ */
+export function isHostSidebarCollapsed(
+  doc: Pick<Document, 'querySelector'> | undefined = typeof document === 'undefined'
+    ? undefined
+    : document,
+): boolean {
+  if (!doc) return false
+  const host = doc.querySelector('[data-sidebar-collapsed]')
+  if (host === null) return false
+  return host.getAttribute('data-sidebar-collapsed') !== 'false'
+}
+
+/**
+ * Expand DSH's left sidebar on the next frame if it is currently collapsed.
+ * Deferring by 1 frame lets React commit `selectPanel(null)` first (important
+ * in narrow/drawer mode where `selectPanel` closes the drawer before we toggle).
+ */
+export function expandSidebarIfCollapsed(
+  getLayout: (() => Pick<DshLayoutService, 'toggleSidebar'> | undefined) | undefined,
+  doc: Pick<Document, 'querySelector'> | undefined = typeof document === 'undefined'
+    ? undefined
+    : document,
+  scheduleFrame: (callback: () => void) => () => void = defaultScheduleFrame,
+): void {
+  if (!getLayout) return
+  scheduleFrame(() => {
+    if (!isHostSidebarCollapsed(doc)) return
+    getLayout()?.toggleSidebar()
+  })
+}
+
+export interface EnterWorkspaceBlankSessionOptions {
+  readonly workspaceId: string
+  readonly uiWorkspace?: Pick<
+    DshUiWorkspaceService,
+    'connectWorkspace' | 'openWorkspace' | 'openSession' | 'startSession'
+  >
+  readonly getLayout?: () => Pick<DshLayoutService, 'selectPanel' | 'toggleSidebar'> | undefined
+  readonly doc?: Pick<Document, 'querySelector'>
+  readonly scheduleFrame?: (callback: () => void) => () => void
+}
+
+/**
+ * Enter a specific workspace's blank conversation from a MyDesktop widget,
+ * exit MyDesktop to the main conversation view, and expand the left sidebar
+ * if it is currently collapsed.
+ */
+export async function enterWorkspaceBlankSession({
+  workspaceId,
+  uiWorkspace,
+  getLayout,
+  doc = typeof document === 'undefined' ? undefined : document,
+  scheduleFrame = defaultScheduleFrame,
+}: EnterWorkspaceBlankSessionOptions): Promise<void> {
+  if (!uiWorkspace) return
+
+  const leaveDesktopAndExpandSidebar = (): void => {
+    getLayout?.()?.selectPanel(null)
+    expandSidebarIfCollapsed(getLayout, doc, scheduleFrame)
+  }
+
+  // Prefer `connectWorkspace` + `openSession` so clicking a workspace ALWAYS
+  // enters that workspace's blank conversation (reusing or creating one)
+  // rather than reopening an older non-blank session.
+  if (typeof uiWorkspace.connectWorkspace === 'function') {
+    try {
+      const blankSessionId = await uiWorkspace.connectWorkspace(workspaceId)
+      if (blankSessionId) {
+        uiWorkspace.openSession(blankSessionId)
+      }
+      leaveDesktopAndExpandSidebar()
+      return
+    } catch {
+      // Fall through to legacy workspace-open methods if connectWorkspace fails.
+    }
+  }
+
+  if (typeof uiWorkspace.openWorkspace === 'function') {
+    try {
+      let left = false
+      await uiWorkspace.openWorkspace(workspaceId, () => {
+        if (left) return
+        left = true
+        leaveDesktopAndExpandSidebar()
+      })
+      if (!left) {
+        left = true
+        leaveDesktopAndExpandSidebar()
+      }
+      return
+    } catch {
+      return
+    }
+  }
+
+  uiWorkspace.startSession(workspaceId)
+  leaveDesktopAndExpandSidebar()
+}
+
+export interface EnterSessionWithSidebarOptions {
+  readonly sessionId: string
+  readonly uiWorkspace?: Pick<DshUiWorkspaceService, 'openSession'>
+  readonly getLayout?: () => Pick<DshLayoutService, 'selectPanel' | 'toggleSidebar'> | undefined
+  readonly doc?: Pick<Document, 'querySelector'>
+  readonly scheduleFrame?: (callback: () => void) => () => void
+}
+
+/**
+ * Open an existing conversation session, exit MyDesktop to the main
+ * conversation view, and expand the left sidebar if it is currently collapsed.
+ */
+export function enterSessionWithSidebar({
+  sessionId,
+  uiWorkspace,
+  getLayout,
+  doc = typeof document === 'undefined' ? undefined : document,
+  scheduleFrame = defaultScheduleFrame,
+}: EnterSessionWithSidebarOptions): void {
+  if (!uiWorkspace) return
+  uiWorkspace.openSession(sessionId)
+  getLayout?.()?.selectPanel(null)
+  expandSidebarIfCollapsed(getLayout, doc, scheduleFrame)
+}
+
+/**
+ * Returns true when `itemId` belongs to the Widget Gallery live preview stage
+ * (`preview:<widgetId>`).
+ */
+export function isPreviewWidgetInstance(itemId: string | undefined): boolean {
+  return typeof itemId === 'string' && itemId.startsWith('preview:')
+}
+
+export interface PendingApprovalRow {
+  readonly id: string
+  readonly title: string
+  readonly workspaceLabel: string | undefined
+  readonly updatedAt: number
+  readonly toolName: string | undefined
+}
+
+export interface PendingApprovalSelection {
+  readonly totalCount: number
+  readonly items: readonly PendingApprovalRow[]
+}
+
+export interface SelectPendingApprovalSessionsOptions {
+  readonly sessionsState: DshSessionListState
+  readonly sessionStatus: DshSessionStatusSnapshot
+  readonly workspacesState: DshWorkspaceSnapshot
+  readonly localeId: string
+  readonly untitledLabel: string
+  readonly localizedDefaultWorkspaceName?: string
+  readonly limit: number
+}
+
+function basenameOfPath(path: string | undefined): string | undefined {
+  if (!path) return undefined
+  const trimmed = path.replace(/[/\\]+$/u, '')
+  if (trimmed.length === 0) return path
+  const parts = trimmed.split(/[/\\]/u)
+  const last = parts[parts.length - 1]
+  return last && last.length > 0 ? last : trimmed
+}
+
+/**
+ * Returns true when a session's pending interaction requires user approval:
+ * - standard tool approvals (`kind === 'approval'`)
+ * - plan review approvals (`kind === 'plan-review'`)
+ * - question-channel approval prompts such as CUA application access
+ *   (`kind === 'question'` with `questions[].intent.kind === 'approval'`)
+ */
+export function isApprovalPendingInteraction(
+  pending: DshSessionPendingInteraction | undefined,
+): boolean {
+  if (!pending) return false
+  if (pending.kind === 'approval' || pending.kind === 'plan-review') return true
+  if (pending.kind === 'question' && Array.isArray(pending.questions)) {
+    return pending.questions.some((q) => q?.intent?.kind === 'approval')
+  }
+  return false
+}
+
+/**
+ * Project all non-archived sessions currently waiting for user approval
+ * sorted by most recent activity.
+ */
+export function selectPendingApprovalSessions({
+  sessionsState,
+  sessionStatus,
+  workspacesState,
+  localeId,
+  untitledLabel,
+  localizedDefaultWorkspaceName,
+  limit,
+}: SelectPendingApprovalSessionsOptions): PendingApprovalSelection {
+  if (!sessionStatus || typeof sessionStatus.entries !== 'function') {
+    return { totalCount: 0, items: [] }
+  }
+
+  const archivedSet = new Set(workspacesState?.archivedSessionIds ?? [])
+  const workspaceBySessionId = new Map<string, string>()
+  for (const ws of workspacesState?.items ?? []) {
+    const fallbackName = basenameOfPath(ws.path) ?? ws.path
+    const label = resolveWorkspaceDisplayTitle(
+      ws.title,
+      fallbackName,
+      localeId,
+      localizedDefaultWorkspaceName,
+    )
+    for (const sid of ws.sessionIds ?? []) {
+      workspaceBySessionId.set(sid, label)
+    }
+  }
+
+  const byId = sessionsState?.byId ?? {}
+  const rows: PendingApprovalRow[] = []
+  for (const [sessionId, status] of sessionStatus.entries()) {
+    const pending = status?.pendingInteraction
+    if (!isApprovalPendingInteraction(pending)) continue
+    if (archivedSet.has(sessionId)) continue
+
+    const summary = byId[sessionId]
+    const cwdBase = basenameOfPath(summary?.cwd)
+    const fallbackWorkspaceLabel = cwdBase
+      ? resolveWorkspaceDisplayTitle(undefined, cwdBase, localeId, localizedDefaultWorkspaceName)
+      : undefined
+
+    rows.push({
+      id: sessionId,
+      title: summary?.title?.trim() || summary?.displayTitle?.trim() || untitledLabel,
+      workspaceLabel: workspaceBySessionId.get(sessionId) ?? fallbackWorkspaceLabel,
+      updatedAt: summary?.updatedAt ?? 0,
+      toolName: typeof pending?.toolName === 'string' && pending.toolName.trim().length > 0
+        ? pending.toolName.trim()
+        : undefined,
+    })
+  }
+
+  rows.sort((a, b) => {
+    if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt
+    return a.id.localeCompare(b.id)
+  })
+
+  const safeLimit = Math.max(1, limit)
+  return {
+    totalCount: rows.length,
+    items: rows.slice(0, safeLimit),
+  }
 }

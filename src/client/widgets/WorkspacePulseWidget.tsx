@@ -18,6 +18,7 @@ import type {
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
 import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
+import { enterSessionWithSidebar, enterWorkspaceBlankSession } from './widget-helpers.ts'
 
 export const WORKSPACE_PULSE_WIDGET_ID = 'my-desktop:workspace-pulse' as const
 
@@ -189,17 +190,19 @@ export function WorkspacePulseWidget({
   }, [sessionsState, workspacesState, t, localeId, localizedDefaultWorkspaceName])
 
   const handleOpenWorkspace = (workspaceId: string): void => {
-    const uiWorkspace = getUiWorkspace?.()
-    if (!uiWorkspace) return
-    uiWorkspace.startSession(workspaceId)
-    getLayout?.()?.selectPanel(null)
+    void enterWorkspaceBlankSession({
+      workspaceId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout,
+    })
   }
 
   const handleOpenSession = (sessionId: string): void => {
-    const uiWorkspace = getUiWorkspace?.()
-    if (!uiWorkspace) return
-    uiWorkspace.openSession(sessionId)
-    getLayout?.()?.selectPanel(null)
+    enterSessionWithSidebar({
+      sessionId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout,
+    })
   }
 
   const handleNewChat = (): void => {

@@ -24,7 +24,7 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
-import { formatRelativeSessionTime } from './widget-helpers.ts'
+import { enterSessionWithSidebar, formatRelativeSessionTime } from './widget-helpers.ts'
 
 export const RECENT_SESSIONS_WIDGET_ID = 'my-desktop:recent-sessions' as const
 
@@ -217,9 +217,11 @@ export function RecentSessionsWidget({
   }, [sessionsState, workspacesState, limit, t, localeId, localizedDefaultWorkspaceName])
 
   const handleOpenSession = (sessionId: string): void => {
-    const uiWorkspace = getUiWorkspace?.()
-    uiWorkspace?.openSession(sessionId)
-    getLayout?.()?.selectPanel(null)
+    enterSessionWithSidebar({
+      sessionId,
+      uiWorkspace: getUiWorkspace?.(),
+      getLayout,
+    })
   }
 
   const handleStartChat = (): void => {

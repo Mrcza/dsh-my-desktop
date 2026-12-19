@@ -21,6 +21,7 @@ import {
   MY_DESKTOP_WIDGET_SLOT,
   type DiscoveredApp,
   type GlassStylePreset,
+  type IconOverridesMap,
   type MyDesktopHostConfig,
   type WidgetConfigMap,
   type WidgetSize,
@@ -66,6 +67,7 @@ import {
 import {
   MyDesktopComposerSlot,
   SpotlightChatPill,
+  type SpotlightMode,
 } from './composer/index.ts'
 import {
   registerMyDesktopShortcut,
@@ -181,13 +183,18 @@ function MyDesktopSettingsNavIcon({
   )
 }
 
+interface SpotlightOpenOptions {
+  readonly mode?: SpotlightMode
+  readonly promptText?: string
+}
+
 interface MainBridgeProps extends DshMainSlotProps {
   readonly ctx: DshClientContext
   readonly store: MyDesktopStore
   readonly widgetRegistry: MyDesktopWidgetRegistryHandle
   readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
-  readonly onRegisterSpotlightOpener: (opener: (() => void) | null) => void
+  readonly onRegisterSpotlightOpener: (opener: ((options?: SpotlightOpenOptions) => void) | null) => void
 }
 
 /**
@@ -215,9 +222,17 @@ function MyDesktopMainBridge({
   const getPluginNavigation = useCallback(() => ctx.get('pluginNavigation'), [ctx])
 
   const expandSpotlightRef = useRef<((expanded: boolean) => void) | null>(null)
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
+
+  const handlePendingPromptConsumed = useCallback((): void => {
+    setPendingPrompt(null)
+  }, [])
 
   useEffect(() => {
-    onRegisterSpotlightOpener(() => {
+    onRegisterSpotlightOpener((options) => {
+      if (options?.promptText) {
+        setPendingPrompt(options.promptText)
+      }
       expandSpotlightRef.current?.(true)
     })
     return () => {
@@ -229,6 +244,7 @@ function MyDesktopMainBridge({
     () => ({
       ...(slotProps.useTheme ? { useTheme: slotProps.useTheme } : {}),
       ...(slotProps.useSessions ? { useSessions: slotProps.useSessions } : {}),
+      ...(slotProps.useSessionStatus ? { useSessionStatus: slotProps.useSessionStatus } : {}),
       ...(slotProps.useWorkspaces ? { useWorkspaces: slotProps.useWorkspaces } : {}),
       ...(slotProps.usePanelInfo ? { usePanelInfo: slotProps.usePanelInfo } : {}),
       ...(slotProps.renderFactorySlot ? { renderFactorySlot: slotProps.renderFactorySlot } : {}),
@@ -236,6 +252,7 @@ function MyDesktopMainBridge({
     [
       slotProps.useTheme,
       slotProps.useSessions,
+      slotProps.useSessionStatus,
       slotProps.useWorkspaces,
       slotProps.usePanelInfo,
       slotProps.renderFactorySlot,
@@ -304,14 +321,24 @@ function MyDesktopMainBridge({
       colorScheme,
       glassStyle,
       expanded,
+      initialMode,
       onExpandedChange,
       isDesktopActive,
+      discoveredApps,
+      iconOverrides,
+      onActivateApp,
+      localeId,
     }: {
       readonly colorScheme: 'light' | 'dark'
       readonly glassStyle: GlassStylePreset
       readonly expanded: boolean
+      readonly initialMode: SpotlightMode
       readonly onExpandedChange: (expanded: boolean) => void
       readonly isDesktopActive: boolean
+      readonly discoveredApps: readonly DiscoveredApp[]
+      readonly iconOverrides: IconOverridesMap
+      readonly onActivateApp: (app: DiscoveredApp) => void
+      readonly localeId: string
     }): React.ReactNode => {
       expandSpotlightRef.current = onExpandedChange
       return (
@@ -319,6 +346,7 @@ function MyDesktopMainBridge({
           colorScheme={colorScheme}
           glassStyle={glassStyle}
           expanded={expanded}
+          initialMode={initialMode}
           onExpandedChange={onExpandedChange}
           isDesktopActive={isDesktopActive}
           getSessions={getSessions}
@@ -327,6 +355,12 @@ function MyDesktopMainBridge({
           getLayout={getLayout}
           renderSlot={slotProps.renderSlot}
           SessionProvider={slotProps.SessionProvider}
+          discoveredApps={discoveredApps}
+          iconOverrides={iconOverrides}
+          onActivateApp={onActivateApp}
+          localeId={localeId}
+          pendingPrompt={pendingPrompt}
+          onPendingPromptConsumed={handlePendingPromptConsumed}
           t={t}
         />
       )
@@ -338,6 +372,8 @@ function MyDesktopMainBridge({
       getLayout,
       slotProps.renderSlot,
       slotProps.SessionProvider,
+      pendingPrompt,
+      handlePendingPromptConsumed,
       t,
     ],
   )
@@ -741,8 +777,10 @@ export function apply(ctx: DshClientContext): void {
   }, 'my-desktop: plugin-manager bridge')
 
   // Track mounted Spotlight opener so built-in widgets can expand Spotlight directly.
-  let openSpotlightHandler: (() => void) | null = null
-  const onRegisterSpotlightOpener = (opener: (() => void) | null): void => {
+  let openSpotlightHandler: ((options?: SpotlightOpenOptions) => void) | null = null
+  const onRegisterSpotlightOpener = (
+    opener: ((options?: SpotlightOpenOptions) => void) | null,
+  ): void => {
     openSpotlightHandler = opener
   }
 
@@ -775,11 +813,13 @@ export function apply(ctx: DshClientContext): void {
 
   const onStartNewChat = (): void => {
     if (openSpotlightHandler) {
-      openSpotlightHandler()
+      openSpotlightHandler({ mode: 'chat' })
       return
     }
     ctx.get('uiWorkspace')?.startSession()
   }
+
+
 
   const shortcutsHandle = createReactiveShortcutsHandle(ctx.get('shortcuts'))
 
@@ -854,7 +894,7 @@ export function apply(ctx: DshClientContext): void {
     ),
   )
 
-  // 7. Register 3 built-in boutique widgets (`my-desktop:clock`, `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`).
+  // 7. Register 4 built-in boutique widgets (clock, recent-sessions, workspace-pulse, pending-approvals).
   ctx.effect(
     () =>
       registerBuiltinWidgets(ctx, widgetRegistry, {

@@ -19,6 +19,7 @@ import {
   type FolderDesktopItem,
   type GlassStylePreset,
   type GridDimensions,
+  type IconOverridesMap,
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
@@ -80,8 +81,13 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly colorScheme: 'light' | 'dark'
     readonly glassStyle: GlassStylePreset
     readonly expanded: boolean
+    readonly initialMode: 'chat' | 'search'
     readonly onExpandedChange: (expanded: boolean) => void
     readonly isDesktopActive: boolean
+    readonly discoveredApps: readonly DiscoveredApp[]
+    readonly iconOverrides: IconOverridesMap
+    readonly onActivateApp: (app: DiscoveredApp) => void
+    readonly localeId: string
   }) => React.ReactNode
   /** Optional Widget Gallery drawer/modal renderer. */
   readonly renderWidgetGallery?: (args: {
@@ -230,7 +236,7 @@ export function MyDesktopView({
   onOpenManager,
 }: MyDesktopViewProps): React.ReactElement {
   const state = useMyDesktopStore(store)
-  const { isZh, t } = useMyDesktopLocale(ctx.locale, slotT)
+  const { isZh, localeId, t } = useMyDesktopLocale(ctx.locale, slotT)
   const {
     apps: discoveredApps,
     loadingBundles,
@@ -254,6 +260,7 @@ export function MyDesktopView({
   const [uncontrolledSettingsOpen, setUncontrolledSettingsOpen] = useState(false)
   const [uncontrolledManagerOpen, setUncontrolledManagerOpen] = useState(false)
   const [spotlightExpanded, setSpotlightExpanded] = useState(false)
+  const [spotlightInitialMode, setSpotlightInitialMode] = useState<'chat' | 'search'>('chat')
 
   useEffect(() => {
     if (!showSpotlight && spotlightExpanded) {
@@ -531,6 +538,7 @@ export function MyDesktopView({
       if (showSpotlight && renderSpotlight && (isSlash || isCmdK)) {
         event.preventDefault()
         setEditMode(false)
+        setSpotlightInitialMode(isCmdK ? 'search' : 'chat')
         setSpotlightExpanded(true)
         return
       }
@@ -1558,6 +1566,7 @@ export function MyDesktopView({
               colorScheme,
               glassStyle,
               expanded: spotlightExpanded,
+              initialMode: spotlightInitialMode,
               onExpandedChange: (expanded) => {
                 if (expanded) {
                   setGalleryOpen(false)
@@ -1565,10 +1574,16 @@ export function MyDesktopView({
                   setManagerOpen(false)
                   setOpenFolderState(null)
                   setContextMenu(null)
+                } else {
+                  setSpotlightInitialMode('chat')
                 }
                 setSpotlightExpanded(expanded)
               },
               isDesktopActive,
+              discoveredApps,
+              iconOverrides: state.iconOverrides,
+              onActivateApp: openAppTarget,
+              localeId,
             })}
           </div>
         )}
