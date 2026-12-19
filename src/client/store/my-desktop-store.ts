@@ -24,6 +24,7 @@ import {
   type MaxGridColumns,
   type MyDesktopConfigSnapshot,
   type MyDesktopHostConfig,
+  type MyDesktopPreferencesV1,
   type VisibilityConfig,
   type WidgetDesktopItem,
   type WidgetSize,
@@ -45,6 +46,7 @@ import {
   resizeWidget as resizeWidgetInLayout,
   sanitizeBackgroundConfig,
   sanitizeMaxColumns,
+  sanitizePreferences,
   serializeLayoutJson,
   serializeSnapshotToHostConfig,
   serializeWarmCache,
@@ -72,6 +74,7 @@ export interface MyDesktopStoreState {
   readonly autoAlign: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
+  readonly preferences: MyDesktopPreferencesV1
   readonly iconOverrides: IconOverridesMap
   readonly visibility: VisibilityConfig
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
@@ -131,6 +134,13 @@ export interface MyDesktopStore {
 
   updateBackground(patch: Partial<BackgroundConfig>): void
   setBackground(next: BackgroundConfig): void
+  updatePreferences(
+    updater:
+      | Partial<MyDesktopPreferencesV1>
+      | ((current: MyDesktopPreferencesV1) => MyDesktopPreferencesV1),
+  ): void
+  setWallpaperPairEnabled(enabled: boolean): void
+  updatePairedBackground(scheme: 'light' | 'dark', patch: Partial<BackgroundConfig>): void
   setDisplacedShortcuts(records: readonly DisplacedShortcutRecord[]): void
 }
 
@@ -185,6 +195,7 @@ function extractConfigSnapshot(state: MyDesktopStoreState): MyDesktopConfigSnaps
     autoAlign: state.autoAlign,
     layout: state.layout,
     background: state.background,
+    preferences: state.preferences,
     iconOverrides: state.iconOverrides,
     visibility: state.visibility,
     displacedShortcuts: state.displacedShortcuts,
@@ -411,6 +422,7 @@ function hostConfigsEqual(a: MyDesktopHostConfig, b: MyDesktopHostConfig): boole
     a.autoAlign === b.autoAlign &&
     a.layoutJson === b.layoutJson &&
     a.backgroundJson === b.backgroundJson &&
+    a.preferencesJson === b.preferencesJson &&
     a.iconOverridesJson === b.iconOverridesJson &&
     a.visibilityJson === b.visibilityJson &&
     a.displacedShortcutsJson === b.displacedShortcutsJson
@@ -625,7 +637,13 @@ export function createMyDesktopStore(
 
     const wallpaperChanged =
       parsedHost.background.imageVersion !== state.background.imageVersion ||
-      parsedHost.background.mode !== state.background.mode
+      parsedHost.background.mode !== state.background.mode ||
+      parsedHost.background.wallpaperId !== state.background.wallpaperId ||
+      parsedHost.preferences.wallpaperPair.enabled !== state.preferences.wallpaperPair.enabled ||
+      parsedHost.preferences.wallpaperPair.light.wallpaperId !==
+        state.preferences.wallpaperPair.light.wallpaperId ||
+      parsedHost.preferences.wallpaperPair.dark.wallpaperId !==
+        state.preferences.wallpaperPair.dark.wallpaperId
 
     state = {
       ...state,
@@ -1228,7 +1246,9 @@ export function createMyDesktopStore(
     updateBackground(patch) {
       const merged = sanitizeBackgroundConfig({ ...state.background, ...patch })
       const resetMissing =
-        patch.mode !== undefined || patch.imageVersion !== undefined
+        patch.mode !== undefined ||
+        patch.imageVersion !== undefined ||
+        patch.wallpaperId !== undefined
       commitLocalChange(
         {
           background: merged,
@@ -1243,6 +1263,63 @@ export function createMyDesktopStore(
       commitLocalChange(
         { background: sanitized, wallpaperMissing: false },
         ['backgroundJson'],
+      )
+    },
+
+    updatePreferences(updater) {
+      const rawNext =
+        typeof updater === 'function' ? updater(state.preferences) : { ...state.preferences, ...updater }
+      const sanitized = sanitizePreferences(rawNext)
+      commitLocalChange({ preferences: sanitized }, ['preferencesJson'])
+    },
+
+    setWallpaperPairEnabled(enabled) {
+      const nextEnabled = Boolean(enabled)
+      if (state.preferences.wallpaperPair.enabled === nextEnabled) return
+      const currentPair = state.preferences.wallpaperPair
+      const shouldSeed =
+        nextEnabled &&
+        currentPair.light.mode === 'preset' &&
+        currentPair.light.preset === 'glow' &&
+        currentPair.light.wallpaperId === null &&
+        currentPair.dark.mode === 'preset' &&
+        currentPair.dark.preset === 'glow' &&
+        currentPair.dark.wallpaperId === null
+      const seededBase = sanitizeBackgroundConfig(state.background)
+      const nextPreferences = sanitizePreferences({
+        ...state.preferences,
+        wallpaperPair: {
+          enabled: nextEnabled,
+          light: shouldSeed ? { ...seededBase } : currentPair.light,
+          dark: shouldSeed ? { ...seededBase } : currentPair.dark,
+        },
+      })
+      commitLocalChange(
+        { preferences: nextPreferences, wallpaperMissing: false },
+        ['preferencesJson'],
+      )
+    },
+
+    updatePairedBackground(scheme, patch) {
+      const currentSchemeBg = state.preferences.wallpaperPair[scheme]
+      const merged = sanitizeBackgroundConfig({ ...currentSchemeBg, ...patch })
+      const nextPreferences = sanitizePreferences({
+        ...state.preferences,
+        wallpaperPair: {
+          ...state.preferences.wallpaperPair,
+          [scheme]: merged,
+        },
+      })
+      const resetMissing =
+        patch.mode !== undefined ||
+        patch.imageVersion !== undefined ||
+        patch.wallpaperId !== undefined
+      commitLocalChange(
+        {
+          preferences: nextPreferences,
+          ...(resetMissing ? { wallpaperMissing: false } : {}),
+        },
+        ['preferencesJson'],
       )
     },
 

@@ -1,11 +1,13 @@
 /**
  * Pure desktop background configuration, validation/clamping, Windows-style
- * 5-mode wallpaper CSS generator, blur bleed compensation, and automatic
- * text-legibility helpers for `@local/dsh-my-desktop`.
+ * 5-mode wallpaper CSS generator, blur bleed compensation, radial vignette,
+ * saturation optical tuning, and automatic text-legibility helpers for
+ * `@local/dsh-my-desktop`.
  */
 
 import {
   BACKGROUND_PRESETS,
+  DEFAULT_WALLPAPER_ID,
   WALLPAPER_API_PATH,
   WALLPAPER_FIT_MODES,
 } from './types.ts'
@@ -28,6 +30,21 @@ export const MIN_BLUR_PX = 0
 /** Maximum allowed wallpaper blur radius in pixels (`16`). */
 export const MAX_BLUR_PX = 16
 
+/** Minimum allowed edge vignette opacity (`0`, i.e. 0%). */
+export const MIN_VIGNETTE_OPACITY = 0
+
+/** Maximum allowed edge vignette opacity (`0.6`, i.e. 60%). */
+export const MAX_VIGNETTE_OPACITY = 0.6
+
+/** Minimum allowed wallpaper saturation multiplier (`0.8`, i.e. 80%). */
+export const MIN_SATURATION = 0.8
+
+/** Maximum allowed wallpaper saturation multiplier (`1.3`, i.e. 130%). */
+export const MAX_SATURATION = 1.3
+
+/** Safe ID format for Host wallpaper library items (`'default'` or `wp-<hex>`). */
+export const WALLPAPER_ID_PATTERN = /^(?:default|wp-[a-f0-9]{12,32})$/u
+
 /** Legacy scale constant preserved for backwards compatibility. */
 export const WALLPAPER_BLUR_SCALE = 1.06
 
@@ -42,11 +59,14 @@ export const WALLPAPER_BLUR_INSET_MULTIPLIER = 2.5
 export const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
   mode: 'preset',
   preset: 'glow',
+  wallpaperId: null,
   imageFit: 'fill',
   imageBgColor: '#10141c',
   imageVersion: 0,
   scrimOpacity: 0.15,
   blurPx: 0,
+  vignetteOpacity: 0,
+  saturation: 1,
 }
 
 /** Pure CSS property map for rendering the isolated wallpaper layer. */
@@ -63,6 +83,12 @@ export interface WallpaperLayerStyle {
 /** Pure CSS property map for rendering the scrim darkening overlay. */
 export interface ScrimLayerStyle {
   readonly backgroundColor: string
+  readonly opacity: number
+}
+
+/** Pure CSS property map for rendering the user-controlled radial edge vignette. */
+export interface VignetteLayerStyle {
+  readonly background: string
   readonly opacity: number
 }
 
@@ -93,7 +119,7 @@ export function isBackgroundMode(value: unknown): value is BackgroundMode {
 }
 
 /**
- * Type guard verifying a valid built-in `BackgroundPreset` (`'minimal' | 'glow' | 'dotgrid'`).
+ * Type guard verifying a valid built-in `BackgroundPreset`.
  *
  * @param value - Untrusted candidate preset.
  * @returns True if valid.
@@ -113,6 +139,17 @@ export function isWallpaperFitMode(value: unknown): value is WallpaperFitMode {
 }
 
 /**
+ * Sanitize an untrusted `wallpaperId` into `'default'`, a valid `wp-<hex>` ID,
+ * or `null` (legacy/unspecified).
+ */
+export function sanitizeWallpaperId(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (trimmed.length === 0) return null
+  return WALLPAPER_ID_PATTERN.test(trimmed) ? trimmed : null
+}
+
+/**
  * Validate a safe CSS color literal (`#hex`, `rgb/rgba(...)`, `hsl/hsla(...)`,
  * or `transparent`) while rejecting injection payloads or unsafe expressions.
  *
@@ -129,7 +166,8 @@ export function isValidCssColor(value: unknown): value is string {
 
 /**
  * Sanitize and clamp any partial or untrusted background config into a complete,
- * valid `BackgroundConfig`.
+ * valid `BackgroundConfig`. Fully backward-compatible with pre-Phase-3A payloads
+ * missing `wallpaperId`, `vignetteOpacity`, or `saturation`.
  *
  * @param input - Partial or untrusted configuration object.
  * @returns Validated and clamped `BackgroundConfig`.
@@ -145,6 +183,7 @@ export function sanitizeBackgroundConfig(input: unknown): BackgroundConfig {
   const preset: BackgroundPreset = isBackgroundPreset(obj.preset)
     ? obj.preset
     : DEFAULT_BACKGROUND_CONFIG.preset
+  const wallpaperId = sanitizeWallpaperId(obj.wallpaperId)
   const imageFit: WallpaperFitMode = isWallpaperFitMode(obj.imageFit)
     ? obj.imageFit
     : DEFAULT_BACKGROUND_CONFIG.imageFit
@@ -169,41 +208,79 @@ export function sanitizeBackgroundConfig(input: unknown): BackgroundConfig {
     Math.round(
       clampNumber(obj.blurPx, MIN_BLUR_PX, MAX_BLUR_PX, DEFAULT_BACKGROUND_CONFIG.blurPx) * 100,
     ) / 100
+  const vignetteOpacity =
+    Math.round(
+      clampNumber(
+        obj.vignetteOpacity,
+        MIN_VIGNETTE_OPACITY,
+        MAX_VIGNETTE_OPACITY,
+        DEFAULT_BACKGROUND_CONFIG.vignetteOpacity,
+      ) * 1000,
+    ) / 1000
+  const saturation =
+    Math.round(
+      clampNumber(
+        obj.saturation,
+        MIN_SATURATION,
+        MAX_SATURATION,
+        DEFAULT_BACKGROUND_CONFIG.saturation,
+      ) * 1000,
+    ) / 1000
 
   return {
     mode,
     preset,
+    wallpaperId,
     imageFit,
     imageBgColor,
     imageVersion,
     scrimOpacity,
     blurPx,
+    vignetteOpacity,
+    saturation,
   }
 }
 
 /**
- * Build the cache-busted host wallpaper URL for a given `imageVersion`.
+ * Build the cache-busted host wallpaper URL for a given `imageVersion` and
+ * optional `wallpaperId` (`'default'` for bundled FiatCar, `wp-<hex>` for a
+ * saved Host library item, or `null` for legacy active/default).
  *
- * @param imageVersion - Monotonic upload counter (`> 0` appends `?v=<n>`).
+ * @param imageVersion - Monotonic upload counter (`> 0` appends `v=<n>`).
  * @param apiPath - Base wallpaper endpoint path (defaults to `WALLPAPER_API_PATH`).
+ * @param wallpaperId - Optional wallpaper library ID (`'default'` or `wp-<hex>`).
  * @returns Relative wallpaper URL string.
  */
 export function buildWallpaperUrl(
   imageVersion: number,
   apiPath: string = WALLPAPER_API_PATH,
+  wallpaperId?: string | null,
 ): string {
+  const safeId = sanitizeWallpaperId(wallpaperId)
   const safeVersion =
     Number.isFinite(imageVersion) && imageVersion > 0 ? Math.floor(imageVersion) : 0
-  return safeVersion > 0 ? `${apiPath}?v=${safeVersion}` : apiPath
+
+  if (safeId === DEFAULT_WALLPAPER_ID) {
+    return `${apiPath}?default=1`
+  }
+
+  const params: string[] = []
+  if (safeId !== null) {
+    params.push(`id=${encodeURIComponent(safeId)}`)
+  }
+  if (safeVersion > 0) {
+    params.push(`v=${safeVersion}`)
+  }
+  return params.length > 0 ? `${apiPath}?${params.join('&')}` : apiPath
 }
 
 /**
  * Generate pure CSS properties for the isolated wallpaper background layer
  * across all 5 Windows display modes (`fill`, `fit`, `stretch`, `tile`, `center`),
- * including edge fill colors and blur edge-bleed compensation (`scale(1.06)`).
+ * including edge fill colors, blur edge-bleed compensation, and saturation tuning.
  *
  * @param config - Background configuration (sanitized internally for safety).
- * @param wallpaperUrl - Optional explicit wallpaper URL; defaults to `buildWallpaperUrl(config.imageVersion)`.
+ * @param wallpaperUrl - Optional explicit wallpaper URL; defaults to `buildWallpaperUrl(config.imageVersion, WALLPAPER_API_PATH, config.wallpaperId)`.
  * @returns CSS property object ready for inline style binding.
  */
 export function buildWallpaperLayerStyle(
@@ -211,7 +288,8 @@ export function buildWallpaperLayerStyle(
   wallpaperUrl?: string,
 ): WallpaperLayerStyle {
   const safe = sanitizeBackgroundConfig(config)
-  const resolvedUrl = wallpaperUrl ?? buildWallpaperUrl(safe.imageVersion)
+  const resolvedUrl =
+    wallpaperUrl ?? buildWallpaperUrl(safe.imageVersion, WALLPAPER_API_PATH, safe.wallpaperId)
   const sanitizedUrl = resolvedUrl.replace(/["'()\\\r\n]/gu, '')
   const backgroundImage = `url("${sanitizedUrl}")`
 
@@ -262,19 +340,25 @@ export function buildWallpaperLayerStyle(
       break
   }
 
+  const filterParts: string[] = []
   if (safe.blurPx > 0) {
-    const bleedPx = Math.ceil(safe.blurPx * WALLPAPER_BLUR_INSET_MULTIPLIER)
-    return {
-      backgroundImage,
-      ...fitProps,
-      filter: `blur(${safe.blurPx}px)`,
-      inset: `-${bleedPx}px`,
-    }
+    filterParts.push(`blur(${safe.blurPx}px)`)
   }
+  if (Math.abs(safe.saturation - 1) > 0.001) {
+    filterParts.push(`saturate(${safe.saturation})`)
+  }
+
+  const filter = filterParts.length > 0 ? filterParts.join(' ') : undefined
+  const inset =
+    safe.blurPx > 0
+      ? `-${Math.ceil(safe.blurPx * WALLPAPER_BLUR_INSET_MULTIPLIER)}px`
+      : undefined
 
   return {
     backgroundImage,
     ...fitProps,
+    ...(filter !== undefined ? { filter } : {}),
+    ...(inset !== undefined ? { inset } : {}),
   }
 }
 
@@ -289,6 +373,23 @@ export function buildScrimLayerStyle(config: BackgroundConfig): ScrimLayerStyle 
   return {
     backgroundColor: '#000000',
     opacity: safe.scrimOpacity,
+  }
+}
+
+/**
+ * Generate pure CSS properties for the user-controlled radial edge vignette.
+ * Keeps the center of the wallpaper crisp and transparent while softly darkening
+ * the perimeter up to `vignetteOpacity` (`0 .. 0.6`).
+ *
+ * @param config - Background configuration.
+ * @returns Vignette layer style ready for inline binding.
+ */
+export function buildVignetteLayerStyle(config: BackgroundConfig): VignetteLayerStyle {
+  const safe = sanitizeBackgroundConfig(config)
+  return {
+    background:
+      'radial-gradient(ellipse 106% 96% at 50% 48%, rgba(6, 10, 18, 0) 44%, rgba(6, 10, 18, 0.42) 76%, rgba(6, 10, 18, 0.92) 100%)',
+    opacity: safe.vignetteOpacity,
   }
 }
 

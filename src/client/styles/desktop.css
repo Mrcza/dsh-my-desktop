@@ -74,6 +74,81 @@ body[data-ds-dark-theme] .dsh-lp-preset-glow,
   background-position: center center;
 }
 
+/* Aurora Mesh — Silky northern-light fluid gradient mesh */
+.dsh-lp-preset-aurora {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(66% 58% at 14% 18%, rgba(56, 189, 248, 0.30) 0%, transparent 64%),
+    radial-gradient(58% 54% at 82% 20%, rgba(129, 140, 248, 0.28) 0%, transparent 62%),
+    radial-gradient(68% 52% at 46% 78%, rgba(45, 212, 191, 0.24) 0%, transparent 66%),
+    radial-gradient(48% 44% at 88% 82%, rgba(192, 132, 252, 0.20) 0%, transparent 60%),
+    linear-gradient(135deg, #eef6fc 0%, #f1f4fc 48%, #edf8f6 100%);
+}
+
+body[data-ds-dark-theme] .dsh-lp-preset-aurora,
+.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-aurora {
+  background:
+    radial-gradient(66% 56% at 16% 18%, rgba(20, 184, 166, 0.34) 0%, transparent 62%),
+    radial-gradient(60% 54% at 82% 22%, rgba(99, 102, 241, 0.32) 0%, transparent 64%),
+    radial-gradient(68% 50% at 50% 82%, rgba(14, 165, 233, 0.24) 0%, transparent 66%),
+    radial-gradient(46% 42% at 86% 78%, rgba(168, 85, 247, 0.20) 0%, transparent 60%),
+    linear-gradient(145deg, #07101c 0%, #0b1526 52%, #0a1721 100%);
+}
+
+/* Horizon — Soft layered alpine ridges & atmospheric mist (pure CSS + SVG) */
+.dsh-lp-preset-horizon {
+  position: absolute;
+  inset: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M0 610 C220 515 410 565 650 500 C890 435 1130 520 1440 460 L1440 900 L0 900 Z' fill='%238ba5c4' fill-opacity='0.22'/%3E%3Cpath d='M0 680 C260 610 520 655 790 585 C1040 520 1240 605 1440 555 L1440 900 L0 900 Z' fill='%23647fa3' fill-opacity='0.24'/%3E%3Cpath d='M0 760 C310 700 580 745 920 685 C1150 645 1320 700 1440 675 L1440 900 L0 900 Z' fill='%234b6587' fill-opacity='0.26'/%3E%3C/svg%3E") center bottom / cover no-repeat,
+    radial-gradient(72% 46% at 50% 42%, rgba(255, 237, 213, 0.58) 0%, transparent 72%),
+    linear-gradient(180deg, #dbeafe 0%, #e9e7fb 36%, #f8e8ee 66%, #eef2f7 100%);
+}
+
+body[data-ds-dark-theme] .dsh-lp-preset-horizon,
+.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-horizon {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M0 610 C220 515 410 565 650 500 C890 435 1130 520 1440 460 L1440 900 L0 900 Z' fill='%231e2942' fill-opacity='0.58'/%3E%3Cpath d='M0 680 C260 610 520 655 790 585 C1040 520 1240 605 1440 555 L1440 900 L0 900 Z' fill='%23131b2e' fill-opacity='0.72'/%3E%3Cpath d='M0 760 C310 700 580 745 920 685 C1150 645 1320 700 1440 675 L1440 900 L0 900 Z' fill='%230b101d' fill-opacity='0.88'/%3E%3C/svg%3E") center bottom / cover no-repeat,
+    radial-gradient(66% 42% at 50% 46%, rgba(129, 140, 248, 0.24) 0%, transparent 72%),
+    linear-gradient(180deg, #0a1020 0%, #141d35 38%, #232846 68%, #101624 100%);
+}
+
+/* Studio Film — Warm editorial lighting with whisper-fine SVG film grain */
+.dsh-lp-preset-studiofilm {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(68% 58% at 24% 22%, rgba(245, 178, 120, 0.28) 0%, transparent 64%),
+    radial-gradient(62% 54% at 80% 76%, rgba(203, 168, 148, 0.24) 0%, transparent 66%),
+    radial-gradient(50% 44% at 76% 18%, rgba(148, 163, 184, 0.14) 0%, transparent 60%),
+    linear-gradient(160deg, #fbf6ee 0%, #f3e8da 52%, #ebe0d2 100%);
+}
+
+.dsh-lp-preset-studiofilm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.065;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  pointer-events: none;
+}
+
+body[data-ds-dark-theme] .dsh-lp-preset-studiofilm,
+.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-studiofilm {
+  background:
+    radial-gradient(64% 54% at 24% 22%, rgba(217, 138, 76, 0.24) 0%, transparent 64%),
+    radial-gradient(58% 52% at 80% 78%, rgba(154, 92, 102, 0.20) 0%, transparent 64%),
+    radial-gradient(48% 42% at 76% 18%, rgba(92, 108, 136, 0.16) 0%, transparent 60%),
+    linear-gradient(160deg, #151210 0%, #1d1815 52%, #171312 100%);
+}
+
+body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
+.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-studiofilm::after {
+  opacity: 0.085;
+}
+
 .dsh-lp-wallpaper-canvas {
   position: absolute;
   inset: calc(-2.5 * var(--lp-blur-px, 0px));
@@ -96,7 +171,15 @@ body[data-ds-dark-theme] .dsh-lp-preset-glow,
   inset: 0;
   z-index: 2;
   background-color: #000000;
-  transition: opacity 220ms ease;
+  transition: opacity 160ms ease;
+}
+
+.dsh-lp-wallpaper-user-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 120ms ease;
 }
 
 /* Subtle atmospheric edge & lower-region vignette activated automatically on

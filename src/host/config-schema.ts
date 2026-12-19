@@ -15,6 +15,7 @@ export const DEFAULT_MY_DESKTOP_HOST_CONFIG: MyDesktopHostConfig = {
   autoAlign: false,
   layoutJson: '',
   backgroundJson: '',
+  preferencesJson: '',
   iconOverridesJson: '{}',
   visibilityJson: '{}',
   displacedShortcutsJson: '[]',
@@ -55,7 +56,12 @@ export function createMyDesktopConfigSchema(
     backgroundJson: schemastery
       .string()
       .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson)
-      .description('Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).')
+      .description('Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur, vignette, saturation).')
+      .volatile(),
+    preferencesJson: schemastery
+      .string()
+      .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.preferencesJson)
+      .description('Serialized versioned MyDesktopPreferencesV1 JSON (light/dark wallpaper pair, appearance & dock preferences).')
       .volatile(),
     iconOverridesJson: schemastery
       .string()

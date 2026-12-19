@@ -9,8 +9,12 @@
 
 import {
   CANONICAL_GRID_COLS,
+  GLASS_STYLE_PRESETS,
+  ICON_SIZE_PRESETS,
+  LABEL_STYLE_PRESETS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
+  SPOTLIGHT_STYLE_PRESETS,
 } from './types.ts'
 import type {
   AppDesktopItem,
@@ -20,14 +24,19 @@ import type {
   DesktopPage,
   DisplacedShortcutRecord,
   FolderDesktopItem,
+  GlassStylePreset,
   IconOverride,
   IconOverridesMap,
+  IconSizePreset,
+  LabelStylePreset,
   MaxGridColumns,
   MyDesktopConfigSnapshot,
   MyDesktopHostConfig,
+  MyDesktopPreferencesV1,
   MyDesktopWarmCacheV1,
   NormalizedBinding,
   PhysicalModifier,
+  SpotlightStylePreset,
   VisibilityConfig,
   WidgetDesktopItem,
 } from './types.ts'
@@ -50,6 +59,45 @@ const PHYSICAL_MODIFIER_SET: ReadonlySet<string> = new Set(PHYSICAL_MODIFIER_ORD
 const MAX_CUSTOM_TITLE_LENGTH = 80
 const MAX_FOLDER_TITLE_LENGTH = 80
 
+const ICON_SIZE_SET: ReadonlySet<string> = new Set(ICON_SIZE_PRESETS)
+const LABEL_STYLE_SET: ReadonlySet<string> = new Set(LABEL_STYLE_PRESETS)
+const GLASS_STYLE_SET: ReadonlySet<string> = new Set(GLASS_STYLE_PRESETS)
+const SPOTLIGHT_STYLE_SET: ReadonlySet<string> = new Set(SPOTLIGHT_STYLE_PRESETS)
+
+/** Default unified version-1 preferences (`preferencesJson`). */
+export const DEFAULT_PREFERENCES_V1: MyDesktopPreferencesV1 = {
+  version: 1,
+  wallpaperPair: {
+    enabled: false,
+    light: { ...DEFAULT_BACKGROUND_CONFIG },
+    dark: { ...DEFAULT_BACKGROUND_CONFIG },
+  },
+  appearance: {
+    iconSize: 'standard',
+    labelStyle: 'auto',
+    glassStyle: 'frosted',
+    reduceMotion: false,
+  },
+  dock: {
+    spotlightStyle: 'pill',
+    showPageDots: true,
+  },
+}
+
+/** Create a fresh deep copy of `DEFAULT_PREFERENCES_V1`. */
+export function createDefaultPreferences(): MyDesktopPreferencesV1 {
+  return {
+    version: 1,
+    wallpaperPair: {
+      enabled: false,
+      light: { ...DEFAULT_BACKGROUND_CONFIG },
+      dark: { ...DEFAULT_BACKGROUND_CONFIG },
+    },
+    appearance: { ...DEFAULT_PREFERENCES_V1.appearance },
+    dock: { ...DEFAULT_PREFERENCES_V1.dock },
+  }
+}
+
 /** Default volatile Host Config field values matching `src/host/config-schema.ts`. */
 export const DEFAULT_HOST_CONFIG: MyDesktopHostConfig = {
   openOnStartup: false,
@@ -57,6 +105,7 @@ export const DEFAULT_HOST_CONFIG: MyDesktopHostConfig = {
   autoAlign: false,
   layoutJson: '',
   backgroundJson: '',
+  preferencesJson: '',
   iconOverridesJson: '{}',
   visibilityJson: '{}',
   displacedShortcutsJson: '[]',
@@ -334,9 +383,88 @@ function sanitizeDisplacedShortcutsValue(value: unknown): DisplacedShortcutRecor
 }
 
 /**
+ * Sanitize and validate any untrusted or partial preferences object into a
+ * clean `MyDesktopPreferencesV1`. Rejects unsupported future versions cleanly
+ * by falling back to defaults while preserving backward compatibility for
+ * missing or partial sub-objects.
+ */
+export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
+  if (!isPlainRecord(value)) {
+    return createDefaultPreferences()
+  }
+  if (value.version !== undefined && value.version !== 1) {
+    return createDefaultPreferences()
+  }
+
+  const rawPair = isPlainRecord(value.wallpaperPair) ? value.wallpaperPair : {}
+  const rawAppearance = isPlainRecord(value.appearance) ? value.appearance : {}
+  const rawDock = isPlainRecord(value.dock) ? value.dock : {}
+
+  const iconSize: IconSizePreset =
+    typeof rawAppearance.iconSize === 'string' && ICON_SIZE_SET.has(rawAppearance.iconSize)
+      ? (rawAppearance.iconSize as IconSizePreset)
+      : DEFAULT_PREFERENCES_V1.appearance.iconSize
+  const labelStyle: LabelStylePreset =
+    typeof rawAppearance.labelStyle === 'string' && LABEL_STYLE_SET.has(rawAppearance.labelStyle)
+      ? (rawAppearance.labelStyle as LabelStylePreset)
+      : DEFAULT_PREFERENCES_V1.appearance.labelStyle
+  const glassStyle: GlassStylePreset =
+    typeof rawAppearance.glassStyle === 'string' && GLASS_STYLE_SET.has(rawAppearance.glassStyle)
+      ? (rawAppearance.glassStyle as GlassStylePreset)
+      : DEFAULT_PREFERENCES_V1.appearance.glassStyle
+  const reduceMotion =
+    typeof rawAppearance.reduceMotion === 'boolean'
+      ? rawAppearance.reduceMotion
+      : DEFAULT_PREFERENCES_V1.appearance.reduceMotion
+
+  const spotlightStyle: SpotlightStylePreset =
+    typeof rawDock.spotlightStyle === 'string' && SPOTLIGHT_STYLE_SET.has(rawDock.spotlightStyle)
+      ? (rawDock.spotlightStyle as SpotlightStylePreset)
+      : DEFAULT_PREFERENCES_V1.dock.spotlightStyle
+  const showPageDots =
+    typeof rawDock.showPageDots === 'boolean'
+      ? rawDock.showPageDots
+      : DEFAULT_PREFERENCES_V1.dock.showPageDots
+
+  return {
+    version: 1,
+    wallpaperPair: {
+      enabled: typeof rawPair.enabled === 'boolean' ? rawPair.enabled : false,
+      light: sanitizeBackgroundConfig(rawPair.light),
+      dark: sanitizeBackgroundConfig(rawPair.dark),
+    },
+    appearance: {
+      iconSize,
+      labelStyle,
+      glassStyle,
+      reduceMotion,
+    },
+    dock: {
+      spotlightStyle,
+      showPageDots,
+    },
+  }
+}
+
+/**
+ * Resolve the active `BackgroundConfig` for the current host `colorScheme`,
+ * honoring Light/Dark independent wallpaper pairing when enabled.
+ */
+export function resolveEffectiveBackground(
+  background: BackgroundConfig,
+  preferences: MyDesktopPreferencesV1,
+  colorScheme: 'light' | 'dark',
+): BackgroundConfig {
+  if (preferences.wallpaperPair.enabled) {
+    return sanitizeBackgroundConfig(preferences.wallpaperPair[colorScheme])
+  }
+  return sanitizeBackgroundConfig(background)
+}
+
+/**
  * Create a clean default in-memory `MyDesktopConfigSnapshot`.
  *
- * @returns Fresh default snapshot with empty layout, default glow background, and empty overrides/lists.
+ * @returns Fresh default snapshot with empty layout, default glow background, preferences, and empty overrides/lists.
  */
 export function createDefaultSnapshot(): MyDesktopConfigSnapshot {
   return {
@@ -345,6 +473,7 @@ export function createDefaultSnapshot(): MyDesktopConfigSnapshot {
     autoAlign: false,
     layout: createEmptyLayout('page-1'),
     background: { ...DEFAULT_BACKGROUND_CONFIG },
+    preferences: createDefaultPreferences(),
     iconOverrides: {},
     visibility: { hiddenIds: [], shownBackgroundIds: [] },
     displacedShortcuts: [],
@@ -389,6 +518,26 @@ export function parseBackgroundJson(raw: unknown): BackgroundConfig {
  */
 export function serializeBackgroundJson(config: BackgroundConfig): string {
   return JSON.stringify(sanitizeBackgroundConfig(config))
+}
+
+/**
+ * Parse and sanitize `preferencesJson` into a version-1 `MyDesktopPreferencesV1`.
+ *
+ * @param raw - Serialized JSON string (or untrusted input).
+ * @returns Validated `MyDesktopPreferencesV1`.
+ */
+export function parsePreferencesJson(raw: unknown): MyDesktopPreferencesV1 {
+  return sanitizePreferences(safeJsonParse(raw))
+}
+
+/**
+ * Serialize a sanitized `MyDesktopPreferencesV1` to JSON.
+ *
+ * @param preferences - Preferences payload to serialize.
+ * @returns JSON string.
+ */
+export function serializePreferencesJson(preferences: MyDesktopPreferencesV1): string {
+  return JSON.stringify(sanitizePreferences(preferences))
 }
 
 /**
@@ -473,6 +622,7 @@ export function parseHostConfig(
     autoAlign: typeof raw.autoAlign === 'boolean' ? raw.autoAlign : false,
     layout: sanitizeLayoutValue(safeJsonParse(raw.layoutJson), maxColumns),
     background: parseBackgroundJson(raw.backgroundJson),
+    preferences: parsePreferencesJson(raw.preferencesJson),
     iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
     visibility: parseVisibilityJson(raw.visibilityJson),
     displacedShortcuts: parseDisplacedShortcutsJson(raw.displacedShortcutsJson),
@@ -496,6 +646,7 @@ export function serializeSnapshotToHostConfig(
     autoAlign: Boolean(snapshot.autoAlign),
     layoutJson: JSON.stringify(sanitizeLayoutValue(snapshot.layout, maxColumns)),
     backgroundJson: serializeBackgroundJson(snapshot.background),
+    preferencesJson: serializePreferencesJson(snapshot.preferences),
     iconOverridesJson: serializeIconOverridesJson(snapshot.iconOverrides),
     visibilityJson: serializeVisibilityJson(snapshot.visibility),
     displacedShortcutsJson: serializeDisplacedShortcutsJson(snapshot.displacedShortcuts),
@@ -527,6 +678,7 @@ export function parseWarmCacheJson(raw: unknown): MyDesktopWarmCacheV1 | null {
     autoAlign: typeof rawSnap.autoAlign === 'boolean' ? rawSnap.autoAlign : false,
     layout: sanitizeLayoutValue(rawSnap.layout, maxColumns),
     background: sanitizeBackgroundConfig(rawSnap.background),
+    preferences: sanitizePreferences(rawSnap.preferences),
     iconOverrides: sanitizeIconOverridesValue(rawSnap.iconOverrides),
     visibility: sanitizeVisibilityValue(rawSnap.visibility),
     displacedShortcuts: sanitizeDisplacedShortcutsValue(rawSnap.displacedShortcuts),
@@ -562,6 +714,7 @@ export function serializeWarmCache(
       autoAlign: Boolean(snapshot.autoAlign),
       layout: sanitizeLayoutValue(snapshot.layout, maxColumns),
       background: sanitizeBackgroundConfig(snapshot.background),
+      preferences: sanitizePreferences(snapshot.preferences),
       iconOverrides: sanitizeIconOverridesValue(snapshot.iconOverrides),
       visibility: sanitizeVisibilityValue(snapshot.visibility),
       displacedShortcuts: sanitizeDisplacedShortcutsValue(snapshot.displacedShortcuts),

@@ -1,42 +1,59 @@
 /**
- * Reusable Background Preset & Windows-style Local Wallpaper Controls.
+ * Wallpaper Atmosphere Studio for `@local/dsh-my-desktop`.
  *
  * Embedded inside `SettingsSection` (shared by both DSH native `settings.section`
  * and MyDesktop's in-desktop quick settings drawer).
  *
  * Features:
- * - 3 visual preset cards (`minimal`, `glow`, `dotgrid`) with live mini-previews
- * - Drag-and-drop + file button local wallpaper upload with client-side MIME &
- *   25 MiB pre-validation against `/api/my-desktop/wallpaper`
- * - `DELETE /api/my-desktop/wallpaper` removal + 404 missing-file notice
- * - 5 Windows display fit modes (`fill`, `fit`, `stretch`, `tile`, `center`)
- * - Edge fill color swatches & picker for `fit` / `center`
- * - Scrim opacity (`0–60%`) and background blur (`0–16px`) sliders
+ * - Light / Dark Mode Independent Wallpaper Pairing (`preferences.wallpaperPair`)
+ * - Strictly separated two-tab studio:
+ *   1. "Curated & Presets" — Featured `FiatCar` photography card + 6 lightweight
+ *      CSS/SVG atmospheric presets (`minimal`, `glow`, `dotgrid`, `aurora`,
+ *      `horizon`, `studiofilm`)
+ *   2. "My Wallpapers" — Multi-wallpaper Host library (up to 8 uploads, one-click
+ *      switch, single-item delete) + drag-and-drop / file picker uploader
+ * - Real-time flicker-free Optical Tuning in image mode:
+ *   5 Windows fit modes, edge color, Scrim (0–60%), Vignette (0–60%),
+ *   Blur (0–16px), and Saturation (80–130%).
  */
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { buildWallpaperLayerStyle, buildWallpaperUrl } from '../../shared/background.ts'
+import { buildWallpaperUrl } from '../../shared/background.ts'
 import {
   BACKGROUND_PRESETS,
+  DEFAULT_WALLPAPER_ID,
   WALLPAPER_ALLOWED_MIMES,
   WALLPAPER_API_PATH,
   WALLPAPER_FIT_MODES,
+  WALLPAPER_LIBRARY_MAX_ITEMS,
   WALLPAPER_MAX_BYTES,
   type BackgroundConfig,
   type BackgroundPreset,
+  type MyDesktopPreferencesV1,
   type WallpaperErrorResponse,
   type WallpaperFitMode,
+  type WallpaperLibraryItem,
+  type WallpaperLibraryResponse,
   type WallpaperMime,
+  type WallpaperUploadResponse,
 } from '../../shared/types.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export interface WallpaperControlsProps {
   readonly background: BackgroundConfig
+  readonly preferences?: MyDesktopPreferencesV1
   readonly wallpaperMissing?: boolean
   readonly onUpdateBackground: (patch: Partial<BackgroundConfig>) => void
+  readonly onSetWallpaperPairEnabled?: (enabled: boolean) => void
+  readonly onUpdatePairedBackground?: (
+    scheme: 'light' | 'dark',
+    patch: Partial<BackgroundConfig>,
+  ) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
   readonly colorScheme?: 'light' | 'dark'
   readonly t: MyDesktopTranslateFn
 }
+
+type StudioTab = 'curated' | 'local'
 
 const ALLOWED_MIME_SET: ReadonlySet<string> = new Set(WALLPAPER_ALLOWED_MIMES)
 
@@ -78,6 +95,12 @@ function presetLabelKey(preset: BackgroundPreset): MyDesktopLocaleKey {
       return 'settings.preset.glow'
     case 'dotgrid':
       return 'settings.preset.dotgrid'
+    case 'aurora':
+      return 'settings.preset.aurora'
+    case 'horizon':
+      return 'settings.preset.horizon'
+    case 'studiofilm':
+      return 'settings.preset.studiofilm'
   }
 }
 
@@ -94,6 +117,25 @@ function fitModeLabelKey(mode: WallpaperFitMode): MyDesktopLocaleKey {
     case 'center':
       return 'settings.wallpaper.fit.center'
   }
+}
+
+function isLocalWallpaperActive(bg: BackgroundConfig): boolean {
+  if (bg.mode !== 'image') return false
+  if (bg.wallpaperId === DEFAULT_WALLPAPER_ID) return false
+  return bg.wallpaperId !== null || bg.imageVersion > 0
+}
+
+function isFeaturedFiatActive(bg: BackgroundConfig): boolean {
+  if (bg.mode !== 'image') return false
+  return (
+    bg.wallpaperId === DEFAULT_WALLPAPER_ID ||
+    (bg.wallpaperId === null && bg.imageVersion === 0)
+  )
+}
+
+function libraryItemVersion(item: WallpaperLibraryItem): number {
+  const ms = Date.parse(item.updatedAt)
+  return Number.isFinite(ms) && ms > 0 ? Math.floor(ms) : 1
 }
 
 function FitModeGlyph({ mode }: { readonly mode: WallpaperFitMode }): React.ReactElement {
@@ -140,6 +182,20 @@ function FitModeGlyph({ mode }: { readonly mode: WallpaperFitMode }): React.Reac
   }
 }
 
+function CheckBadgeIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 14 14" width="11" height="11" fill="none" aria-hidden="true">
+      <path
+        d="M2.8 7.2 5.6 10l5.6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 /**
  * Miniature desktop thumbnail showing the look of each built-in background preset.
  */
@@ -181,72 +237,171 @@ function parseErrorPayload(text: string): WallpaperErrorResponse | null {
   }
 }
 
+function parseLibraryResponse(text: string): WallpaperLibraryResponse | null {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      (parsed as { ok?: unknown }).ok === true &&
+      Array.isArray((parsed as { items?: unknown }).items)
+    ) {
+      return parsed as WallpaperLibraryResponse
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function parseUploadResponse(text: string): WallpaperUploadResponse | null {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed === 'object' && parsed !== null && (parsed as { ok?: unknown }).ok === true) {
+      return parsed as WallpaperUploadResponse
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 /**
- * Wallpaper & background preset control cluster for MyDesktop settings.
+ * Wallpaper Atmosphere Studio control cluster for MyDesktop settings.
  */
 export function WallpaperControls({
   background,
+  preferences,
   wallpaperMissing = false,
   onUpdateBackground,
+  onSetWallpaperPairEnabled,
+  onUpdatePairedBackground,
   onWallpaperMissingChange,
   colorScheme = 'dark',
   t,
 }: WallpaperControlsProps): React.ReactElement {
+  const pairEnabled = preferences?.wallpaperPair.enabled === true
+  const [editingScheme, setEditingScheme] = useState<'light' | 'dark'>(colorScheme)
+
+  // Keep `editingScheme` synced with host theme when pairing is off or first enabled.
+  useEffect(() => {
+    if (!pairEnabled) {
+      setEditingScheme(colorScheme)
+    }
+  }, [pairEnabled, colorScheme])
+
+  const activeBg: BackgroundConfig =
+    pairEnabled && preferences
+      ? preferences.wallpaperPair[editingScheme]
+      : background
+  const previewScheme: 'light' | 'dark' = pairEnabled ? editingScheme : colorScheme
+
+  const [activeTab, setActiveTab] = useState<StudioTab>(() =>
+    isLocalWallpaperActive(activeBg) ? 'local' : 'curated',
+  )
+
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [localMissing, setLocalMissing] = useState(false)
+
+  const [libraryItems, setLibraryItems] = useState<readonly WallpaperLibraryItem[]>([])
+  const [libraryMaxItems, setLibraryMaxItems] = useState<number>(WALLPAPER_LIBRARY_MAX_ITEMS)
+  const [libraryLoaded, setLibraryLoaded] = useState(false)
+
   const scrimId = useId()
+  const vignetteId = useId()
   const blurId = useId()
+  const saturationId = useId()
   const colorId = useId()
+
   const onMissingChangeRef = useRef(onWallpaperMissingChange)
   onMissingChangeRef.current = onWallpaperMissingChange
-  const backgroundRef = useRef(background)
-  backgroundRef.current = background
+  const activeBgRef = useRef(activeBg)
+  activeBgRef.current = activeBg
   const uploadingRef = useRef(false)
 
-  // Verify wallpaper availability when opened in `image` mode (bundled default or custom upload).
+  const applyBgPatch = useCallback(
+    (patch: Partial<BackgroundConfig>): void => {
+      if (pairEnabled && onUpdatePairedBackground) {
+        onUpdatePairedBackground(editingScheme, patch)
+      } else {
+        onUpdateBackground(patch)
+      }
+    },
+    [pairEnabled, editingScheme, onUpdatePairedBackground, onUpdateBackground],
+  )
+
+  // Fetch multi-wallpaper library list from Host.
+  const refreshLibrary = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch(`${WALLPAPER_API_PATH}?list=1`, { method: 'GET' })
+      const rawText = await res.text().catch(() => '')
+      if (!res.ok) return
+      const payload = parseLibraryResponse(rawText)
+      if (!payload) return
+      setLibraryItems(payload.items)
+      setLibraryMaxItems(payload.maxItems || WALLPAPER_LIBRARY_MAX_ITEMS)
+      setLibraryLoaded(true)
+    } catch {
+      // Ignore transient offline errors; keep existing list state.
+    }
+  }, [])
+
   useEffect(() => {
-    if (background.mode !== 'image') {
+    void refreshLibrary()
+  }, [refreshLibrary])
+
+  // Verify active image wallpaper availability via HEAD.
+  useEffect(() => {
+    if (activeBg.mode !== 'image') {
       setLocalMissing(false)
       return undefined
     }
     let cancelled = false
-    const url = buildWallpaperUrl(background.imageVersion)
+    const url = buildWallpaperUrl(activeBg.imageVersion, WALLPAPER_API_PATH, activeBg.wallpaperId)
     void fetch(url, { method: 'HEAD' })
       .then(async (res) => {
-        // Chromium exposes a (empty) ReadableStream even on HEAD responses;
-        // consume it instead of cancelling so the request completes cleanly.
         await res.text().catch(() => '')
         if (cancelled) return
         const missing = res.status === 404
         setLocalMissing(missing)
-        onMissingChangeRef.current?.(missing)
+        if (!pairEnabled || editingScheme === colorScheme) {
+          onMissingChangeRef.current?.(missing)
+        }
       })
       .catch(() => {
-        // Network errors keep current state rather than falsely asserting file deletion.
+        // Keep current state on network errors.
       })
     return () => {
       cancelled = true
     }
-  }, [background.mode, background.imageVersion])
+  }, [
+    activeBg.mode,
+    activeBg.imageVersion,
+    activeBg.wallpaperId,
+    pairEnabled,
+    editingScheme,
+    colorScheme,
+  ])
 
-  const effectiveMissing = (wallpaperMissing || localMissing) && background.mode === 'image'
-  const hasWallpaperImage = background.mode === 'image' && !effectiveMissing
+  const effectiveMissing =
+    (localMissing || ((!pairEnabled || editingScheme === colorScheme) && wallpaperMissing)) &&
+    activeBg.mode === 'image'
 
-  useEffect(() => {
-    if (background.mode !== 'image' || background.imageVersion <= 0) {
-      setConfirmRemove(false)
-    }
-  }, [background.mode, background.imageVersion])
+  const isLibraryFull = libraryItems.length >= libraryMaxItems
 
   const uploadFile = useCallback(
     async (file: File): Promise<void> => {
       if (uploadingRef.current) return
       setErrorMessage(null)
+
+      if (libraryItems.length >= libraryMaxItems) {
+        setErrorMessage(t('settings.wallpaper.libraryFull', { max: libraryMaxItems }))
+        return
+      }
 
       const mime = resolveUploadMime(file)
       if (mime === null) {
@@ -265,15 +420,18 @@ export function WallpaperControls({
       uploadingRef.current = true
       setUploading(true)
       try {
-        const res = await fetch(WALLPAPER_API_PATH, {
+        const uploadUrl = `${WALLPAPER_API_PATH}?library=1&name=${encodeURIComponent(file.name)}`
+        const res = await fetch(uploadUrl, {
           method: 'POST',
           headers: { 'Content-Type': mime },
           body: file,
         })
+        const rawText = await res.text().catch(() => '')
         if (!res.ok) {
-          const rawText = await res.text().catch(() => '')
           const payload = parseErrorPayload(rawText)
-          if (res.status === 413 || payload?.error === 'file_too_large') {
+          if (res.status === 409 || payload?.error === 'library_full') {
+            setErrorMessage(t('settings.wallpaper.libraryFull', { max: libraryMaxItems }))
+          } else if (res.status === 413 || payload?.error === 'file_too_large') {
             setErrorMessage(t('settings.wallpaper.tooLarge'))
           } else if (
             res.status === 415 ||
@@ -291,17 +449,25 @@ export function WallpaperControls({
           return
         }
 
-        // Drain the response body so the browser releases the connection cleanly.
-        await res.text().catch(() => '')
+        const uploaded = parseUploadResponse(rawText)
+        const nextVersion = Math.max(activeBgRef.current.imageVersion + 1, Date.now())
         setLocalMissing(false)
         onWallpaperMissingChange?.(false)
-        onUpdateBackground({
-          mode: 'image',
-          // Use a monotonic cache-busting value derived from the latest known
-          // version and the wall clock so concurrent tabs cannot collide on an
-          // immutable `?v=` URL.
-          imageVersion: Math.max(backgroundRef.current.imageVersion + 1, Date.now()),
-        })
+
+        if (uploaded?.id) {
+          applyBgPatch({
+            mode: 'image',
+            wallpaperId: uploaded.id,
+            imageVersion: nextVersion,
+          })
+        } else {
+          applyBgPatch({
+            mode: 'image',
+            wallpaperId: null,
+            imageVersion: nextVersion,
+          })
+        }
+        await refreshLibrary()
       } catch (error) {
         setErrorMessage(
           t('settings.wallpaper.uploadFailed', {
@@ -313,7 +479,14 @@ export function WallpaperControls({
         setUploading(false)
       }
     },
-    [background.imageVersion, onUpdateBackground, onWallpaperMissingChange, t],
+    [
+      libraryItems.length,
+      libraryMaxItems,
+      applyBgPatch,
+      onWallpaperMissingChange,
+      refreshLibrary,
+      t,
+    ],
   )
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -336,12 +509,14 @@ export function WallpaperControls({
     }
   }
 
-  const handleRemoveWallpaper = async (): Promise<void> => {
-    if (uploadingRef.current || removing) return
-    setRemoving(true)
+  const handleDeleteLibraryItem = async (item: WallpaperLibraryItem): Promise<void> => {
+    if (uploadingRef.current || deletingId !== null) return
+    setDeletingId(item.id)
     setErrorMessage(null)
     try {
-      const res = await fetch(WALLPAPER_API_PATH, { method: 'DELETE' })
+      const res = await fetch(`${WALLPAPER_API_PATH}?id=${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+      })
       const rawText = await res.text().catch(() => '')
       if (!res.ok) {
         const payload = parseErrorPayload(rawText)
@@ -352,10 +527,27 @@ export function WallpaperControls({
         )
         return
       }
-      setLocalMissing(false)
-      onWallpaperMissingChange?.(false)
-      setConfirmRemove(false)
-      onUpdateBackground({ mode: 'image', imageVersion: 0 })
+
+      const remaining = libraryItems.filter((entry) => entry.id !== item.id)
+      setLibraryItems(remaining)
+
+      // If the deleted item was currently selected, switch cleanly to the next remaining item or FiatCar.
+      if (activeBgRef.current.mode === 'image' && activeBgRef.current.wallpaperId === item.id) {
+        const fallback = remaining[0]
+        if (fallback) {
+          applyBgPatch({
+            mode: 'image',
+            wallpaperId: fallback.id,
+            imageVersion: libraryItemVersion(fallback),
+          })
+        } else {
+          applyBgPatch({
+            mode: 'image',
+            wallpaperId: DEFAULT_WALLPAPER_ID,
+            imageVersion: 0,
+          })
+        }
+      }
     } catch (error) {
       setErrorMessage(
         t('settings.wallpaper.removeFailed', {
@@ -363,182 +555,334 @@ export function WallpaperControls({
         }),
       )
     } finally {
-      setRemoving(false)
+      setDeletingId(null)
     }
   }
 
-  const scrimPercent = Math.round(Math.min(0.6, Math.max(0, background.scrimOpacity)) * 100)
-  const blurPx = Math.round(Math.min(16, Math.max(0, background.blurPx)))
-  const showEdgeColor = background.imageFit === 'fit' || background.imageFit === 'center'
-  const showRemoveWallpaper = background.mode === 'image' && background.imageVersion > 0
-  const wallpaperPreviewUrl = buildWallpaperUrl(background.imageVersion)
-  const previewLayerStyle = buildWallpaperLayerStyle(
-    { ...background, blurPx: 0 },
-    wallpaperPreviewUrl,
-  )
+  const scrimPercent = Math.round(Math.min(0.6, Math.max(0, activeBg.scrimOpacity)) * 100)
+  const vignettePercent = Math.round(Math.min(0.6, Math.max(0, activeBg.vignetteOpacity)) * 100)
+  const blurPx = Math.round(Math.min(16, Math.max(0, activeBg.blurPx)))
+  const saturationPercent = Math.round(Math.min(1.3, Math.max(0.8, activeBg.saturation)) * 100)
+  const showEdgeColor = activeBg.imageFit === 'fit' || activeBg.imageFit === 'center'
+  const featuredFiatActive = isFeaturedFiatActive(activeBg)
+  const featuredFiatUrl = buildWallpaperUrl(0, WALLPAPER_API_PATH, DEFAULT_WALLPAPER_ID)
 
   return (
     <div className="dsh-lp-wp-controls" data-color-scheme={colorScheme}>
-      {/* Mode segmented toggle */}
+      {/* Light / Dark Independent Wallpaper Pairing */}
+      {onSetWallpaperPairEnabled && (
+        <div className="dsh-lp-wp-pair-bar">
+          <div className="dsh-lp-toggle-row">
+            <div className="dsh-lp-toggle-copy">
+              <div className="dsh-lp-toggle-title">{t('settings.wallpaper.pairTitle')}</div>
+              <div className="dsh-lp-toggle-desc">{t('settings.wallpaper.pairDesc')}</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pairEnabled}
+              aria-label={t('settings.wallpaper.pairTitle')}
+              className={`dsh-lp-switch${pairEnabled ? ' is-on' : ''}`}
+              onClick={() => {
+                const next = !pairEnabled
+                if (next) setEditingScheme(colorScheme)
+                onSetWallpaperPairEnabled(next)
+              }}
+            >
+              <span className="dsh-lp-switch-thumb" />
+            </button>
+          </div>
+
+          {pairEnabled && (
+            <div
+              className="dsh-lp-segmented dsh-lp-wp-scheme-tabs"
+              role="radiogroup"
+              aria-label={t('settings.wallpaper.pairTitle')}
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={editingScheme === 'light'}
+                className={`dsh-lp-segmented-btn${editingScheme === 'light' ? ' is-active' : ''}`}
+                onClick={() => {
+                  setEditingScheme('light')
+                }}
+              >
+                <span>{t('settings.wallpaper.pairLight')}</span>
+                {colorScheme === 'light' && (
+                  <span className="dsh-lp-wp-scheme-badge">{t('settings.wallpaper.pairActive')}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={editingScheme === 'dark'}
+                className={`dsh-lp-segmented-btn${editingScheme === 'dark' ? ' is-active' : ''}`}
+                onClick={() => {
+                  setEditingScheme('dark')
+                }}
+              >
+                <span>{t('settings.wallpaper.pairDark')}</span>
+                {colorScheme === 'dark' && (
+                  <span className="dsh-lp-wp-scheme-badge">{t('settings.wallpaper.pairActive')}</span>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Strictly separated 2-tab Studio navigation */}
       <div className="dsh-lp-segmented" role="tablist" aria-label={t('settings.backgroundTitle')}>
         <button
           type="button"
           role="tab"
-          aria-selected={background.mode === 'preset'}
-          className={`dsh-lp-segmented-btn${background.mode === 'preset' ? ' is-active' : ''}`}
+          aria-selected={activeTab === 'curated'}
+          className={`dsh-lp-segmented-btn${activeTab === 'curated' ? ' is-active' : ''}`}
           onClick={() => {
-            onUpdateBackground({ mode: 'preset' })
+            setActiveTab('curated')
           }}
         >
-          {t('settings.modePreset')}
+          {t('settings.tabCurated')}
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={background.mode === 'image'}
-          className={`dsh-lp-segmented-btn${background.mode === 'image' ? ' is-active' : ''}`}
+          aria-selected={activeTab === 'local'}
+          className={`dsh-lp-segmented-btn${activeTab === 'local' ? ' is-active' : ''}`}
           onClick={() => {
-            onUpdateBackground({ mode: 'image' })
+            setActiveTab('local')
+            void refreshLibrary()
           }}
         >
-          {t('settings.modeImage')}
+          <span>{t('settings.tabLocal')}</span>
+          {libraryItems.length > 0 && (
+            <span className="dsh-lp-wp-tab-count">{libraryItems.length}</span>
+          )}
         </button>
       </div>
 
-      {/* 3 Built-in Background Preset cards */}
-      <div className="dsh-lp-preset-grid" role="radiogroup" aria-label={t('settings.modePreset')}>
-        {BACKGROUND_PRESETS.map((preset) => {
-          const active = background.mode === 'preset' && background.preset === preset
-          return (
-            <button
-              key={preset}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              className={`dsh-lp-preset-card${active ? ' is-active' : ''}`}
-              onClick={() => {
-                onUpdateBackground({ mode: 'preset', preset })
-              }}
-            >
-              <PresetPreview preset={preset} colorScheme={colorScheme} />
-              <span className="dsh-lp-preset-name">{t(presetLabelKey(preset))}</span>
-            </button>
-          )
-        })}
-      </div>
+      {/* TAB 1: Curated Photography + 6 Atmospheric Presets */}
+      {activeTab === 'curated' && (
+        <div className="dsh-lp-wp-tab-panel" role="tabpanel">
+          {/* Featured Bundled Photography Card (FiatCar) */}
+          <button
+            type="button"
+            aria-pressed={featuredFiatActive}
+            className={`dsh-lp-featured-wp-card${featuredFiatActive ? ' is-active' : ''}`}
+            onClick={() => {
+              setLocalMissing(false)
+              onWallpaperMissingChange?.(false)
+              applyBgPatch({
+                mode: 'image',
+                wallpaperId: DEFAULT_WALLPAPER_ID,
+                imageVersion: 0,
+              })
+            }}
+          >
+            <div
+              className="dsh-lp-featured-wp-thumb"
+              style={{ backgroundImage: `url("${featuredFiatUrl}")` }}
+              aria-hidden="true"
+            />
+            <div className="dsh-lp-featured-wp-scrim" aria-hidden="true" />
+            <div className="dsh-lp-featured-wp-meta">
+              <span className="dsh-lp-featured-wp-badge">
+                {t('settings.wallpaper.featuredBadge')}
+              </span>
+              <span className="dsh-lp-featured-wp-title">
+                {t('settings.wallpaper.featuredFiatTitle')}
+              </span>
+              <span className="dsh-lp-featured-wp-desc">
+                {t('settings.wallpaper.featuredFiatDesc')}
+              </span>
+            </div>
+            {featuredFiatActive && (
+              <span className="dsh-lp-wp-active-check" aria-hidden="true">
+                <CheckBadgeIcon />
+              </span>
+            )}
+          </button>
 
-      {/* Local Wallpaper Upload Zone & Preview */}
-      <div className="dsh-lp-wp-upload-block">
-        {effectiveMissing && (
-          <div className="dsh-lp-inline-notice is-warn" role="status">
-            <span>{t('settings.wallpaper.missingNotice')}</span>
+          {/* 6 Built-in Atmospheric Preset Cards */}
+          <div
+            className="dsh-lp-preset-grid"
+            role="radiogroup"
+            aria-label={t('settings.tabCurated')}
+          >
+            {BACKGROUND_PRESETS.map((preset) => {
+              const active = activeBg.mode === 'preset' && activeBg.preset === preset
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`dsh-lp-preset-card${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    applyBgPatch({ mode: 'preset', preset })
+                  }}
+                >
+                  <PresetPreview preset={preset} colorScheme={previewScheme} />
+                  <span className="dsh-lp-preset-name">{t(presetLabelKey(preset))}</span>
+                </button>
+              )
+            })}
           </div>
-        )}
+        </div>
+      )}
 
-        {errorMessage && (
-          <div className="dsh-lp-inline-notice is-error" role="alert">
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        <div
-          className={`dsh-lp-wp-dropzone${dragOver ? ' is-drag-over' : ''}${hasWallpaperImage ? ' has-image' : ''}`}
-          onDragOver={(event) => {
-            event.preventDefault()
-            setDragOver(true)
-          }}
-          onDragLeave={() => {
-            setDragOver(false)
-          }}
-          onDrop={handleDrop}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={WALLPAPER_ALLOWED_MIMES.join(',')}
-            hidden
-            onChange={handleFileChange}
-          />
-
-          {hasWallpaperImage && (
-            <div className="dsh-lp-wp-thumb" style={previewLayerStyle}>
-              <img
-                src={wallpaperPreviewUrl}
-                alt=""
-                className="dsh-lp-sr-only"
-                onError={() => {
-                  setLocalMissing(true)
-                  onWallpaperMissingChange?.(true)
-                }}
-              />
+      {/* TAB 2: My Local Wallpapers (Multi-Image Library + Upload Zone) */}
+      {activeTab === 'local' && (
+        <div className="dsh-lp-wp-tab-panel dsh-lp-wp-upload-block" role="tabpanel">
+          {effectiveMissing && (
+            <div className="dsh-lp-inline-notice is-warn" role="status">
+              <span>{t('settings.wallpaper.missingNotice')}</span>
             </div>
           )}
 
-          <div className="dsh-lp-wp-dropzone-body">
-            <div className="dsh-lp-wp-dropzone-hint">
-              {uploading ? t('settings.wallpaper.uploading') : t('settings.wallpaper.dropHint')}
+          {errorMessage && (
+            <div className="dsh-lp-inline-notice is-error" role="alert">
+              <span>{errorMessage}</span>
             </div>
-            <div className="dsh-lp-wp-dropzone-actions">
-              <button
-                type="button"
-                className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-                disabled={uploading || removing}
-                onClick={() => {
-                  fileInputRef.current?.click()
-                }}
-              >
-                {hasWallpaperImage
-                  ? t('settings.wallpaper.replace')
-                  : t('settings.wallpaper.upload')}
-              </button>
-              {showRemoveWallpaper && !confirmRemove && (
+          )}
+
+          {/* Library Header */}
+          <div className="dsh-lp-wp-lib-header">
+            <span className="dsh-lp-field-label">{t('settings.wallpaper.libraryTitle')}</span>
+            <span className="dsh-lp-wp-lib-quota">
+              {t('settings.wallpaper.libraryCount', {
+                count: libraryItems.length,
+                max: libraryMaxItems,
+              })}
+            </span>
+          </div>
+
+          {/* Saved Multi-Wallpaper Grid */}
+          {libraryItems.length > 0 ? (
+            <div
+              className="dsh-lp-wp-lib-grid"
+              role="list"
+              aria-label={t('settings.wallpaper.libraryTitle')}
+            >
+              {libraryItems.map((item) => {
+                const isSelected =
+                  activeBg.mode === 'image' && activeBg.wallpaperId === item.id
+                const isDeleting = deletingId === item.id
+                const itemVer = libraryItemVersion(item)
+                const thumbUrl = buildWallpaperUrl(itemVer, WALLPAPER_API_PATH, item.id)
+                return (
+                  <div
+                    key={item.id}
+                    role="listitem"
+                    className={`dsh-lp-wp-lib-card${isSelected ? ' is-active' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="dsh-lp-wp-lib-select"
+                      aria-pressed={isSelected}
+                      disabled={isDeleting}
+                      onClick={() => {
+                        setLocalMissing(false)
+                        onWallpaperMissingChange?.(false)
+                        applyBgPatch({
+                          mode: 'image',
+                          wallpaperId: item.id,
+                          imageVersion: itemVer,
+                        })
+                      }}
+                    >
+                      <div
+                        className="dsh-lp-wp-lib-thumb"
+                        style={{ backgroundImage: `url("${thumbUrl}")` }}
+                        aria-hidden="true"
+                      />
+                      <span className="dsh-lp-wp-lib-name" title={item.name}>
+                        {item.name}
+                      </span>
+                      {isSelected && (
+                        <span className="dsh-lp-wp-active-check" aria-hidden="true">
+                          <CheckBadgeIcon />
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="dsh-lp-wp-lib-delete"
+                      aria-label={t('settings.wallpaper.deleteItemAria', { name: item.name })}
+                      title={t('settings.wallpaper.deleteItemAria', { name: item.name })}
+                      disabled={uploading || isDeleting}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void handleDeleteLibraryItem(item)
+                      }}
+                    >
+                      <svg viewBox="0 0 14 14" width="10" height="10" fill="none" aria-hidden="true">
+                        <path
+                          d="M3.5 3.5l7 7M10.5 3.5l-7 7"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            libraryLoaded && (
+              <div className="dsh-lp-wp-lib-empty">{t('settings.wallpaper.libraryEmpty')}</div>
+            )
+          )}
+
+          {/* Upload Dropzone */}
+          <div
+            className={`dsh-lp-wp-dropzone${dragOver ? ' is-drag-over' : ''}${isLibraryFull ? ' is-disabled' : ''}`}
+            onDragOver={(event) => {
+              event.preventDefault()
+              if (!isLibraryFull) setDragOver(true)
+            }}
+            onDragLeave={() => {
+              setDragOver(false)
+            }}
+            onDrop={handleDrop}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={WALLPAPER_ALLOWED_MIMES.join(',')}
+              hidden
+              onChange={handleFileChange}
+            />
+
+            <div className="dsh-lp-wp-dropzone-body">
+              <div className="dsh-lp-wp-dropzone-hint">
+                {uploading
+                  ? t('settings.wallpaper.uploading')
+                  : isLibraryFull
+                    ? t('settings.wallpaper.libraryFull', { max: libraryMaxItems })
+                    : t('settings.wallpaper.dropHint')}
+              </div>
+              <div className="dsh-lp-wp-dropzone-actions">
                 <button
                   type="button"
-                  className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
-                  disabled={uploading || removing}
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+                  disabled={uploading || deletingId !== null || isLibraryFull}
                   onClick={() => {
-                    setConfirmRemove(true)
+                    fileInputRef.current?.click()
                   }}
                 >
-                  {t('settings.wallpaper.remove')}
+                  {t('settings.wallpaper.addToLibrary')}
                 </button>
-              )}
+              </div>
             </div>
           </div>
         </div>
-        {showRemoveWallpaper && confirmRemove && (
-          <div className="dsh-lp-wp-remove-confirm" role="group" aria-label={t('settings.wallpaper.remove')}>
-            <div className="dsh-lp-inline-notice is-warn" role="status">
-              <span>{t('settings.wallpaper.removeConfirmHint')}</span>
-            </div>
-            <div className="dsh-lp-wp-dropzone-actions">
-              <button
-                type="button"
-                className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
-                disabled={uploading || removing}
-                onClick={() => {
-                  void handleRemoveWallpaper()
-                }}
-              >
-                {t('settings.wallpaper.removeConfirm')}
-              </button>
-              <button
-                type="button"
-                className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
-                disabled={removing}
-                onClick={() => {
-                  setConfirmRemove(false)
-                }}
-              >
-                {t('settings.wallpaper.removeCancel')}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      )}
 
-      {/* Windows 5 Fit Modes & Sliders (active when using image wallpaper) */}
-      {background.mode === 'image' && (
+      {/* Optical Tuning Studio (active whenever the current target uses an image wallpaper) */}
+      {activeBg.mode === 'image' && (
         <div className="dsh-lp-wp-tuning">
           <div className="dsh-lp-field-group">
             <span className="dsh-lp-field-label">{t('settings.wallpaper.fitLabel')}</span>
@@ -548,7 +892,7 @@ export function WallpaperControls({
               aria-label={t('settings.wallpaper.fitLabel')}
             >
               {WALLPAPER_FIT_MODES.map((fit) => {
-                const active = background.imageFit === fit
+                const active = activeBg.imageFit === fit
                 return (
                   <button
                     key={fit}
@@ -557,7 +901,7 @@ export function WallpaperControls({
                     aria-checked={active}
                     className={`dsh-lp-fit-btn${active ? ' is-active' : ''}`}
                     onClick={() => {
-                      onUpdateBackground({ imageFit: fit })
+                      applyBgPatch({ imageFit: fit })
                     }}
                   >
                     <FitModeGlyph mode={fit} />
@@ -575,7 +919,7 @@ export function WallpaperControls({
               </label>
               <div className="dsh-lp-edge-colors">
                 {EDGE_COLOR_SWATCHES.map((hex) => {
-                  const active = background.imageBgColor.toLowerCase() === hex
+                  const active = activeBg.imageBgColor.toLowerCase() === hex
                   return (
                     <button
                       key={hex}
@@ -585,7 +929,7 @@ export function WallpaperControls({
                       aria-label={hex}
                       aria-pressed={active}
                       onClick={() => {
-                        onUpdateBackground({ imageBgColor: hex })
+                        applyBgPatch({ imageBgColor: hex })
                       }}
                     />
                   )
@@ -595,17 +939,18 @@ export function WallpaperControls({
                     id={colorId}
                     type="color"
                     className="dsh-lp-color-input"
-                    value={background.imageBgColor}
+                    value={activeBg.imageBgColor}
                     onChange={(event) => {
-                      onUpdateBackground({ imageBgColor: event.target.value })
+                      applyBgPatch({ imageBgColor: event.target.value })
                     }}
                   />
-                  <span className="dsh-lp-color-hex">{background.imageBgColor}</span>
+                  <span className="dsh-lp-color-hex">{activeBg.imageBgColor}</span>
                 </label>
               </div>
             </div>
           )}
 
+          {/* Scrim Opacity (0-60%) */}
           <div className="dsh-lp-slider-row">
             <div className="dsh-lp-slider-head">
               <label className="dsh-lp-field-label" htmlFor={scrimId}>
@@ -624,12 +969,38 @@ export function WallpaperControls({
               onChange={(event) => {
                 const nextPct = Number(event.target.value)
                 if (Number.isFinite(nextPct)) {
-                  onUpdateBackground({ scrimOpacity: Math.round(nextPct) / 100 })
+                  applyBgPatch({ scrimOpacity: Math.round(nextPct) / 100 })
                 }
               }}
             />
           </div>
 
+          {/* Edge Vignette (0-60%) */}
+          <div className="dsh-lp-slider-row">
+            <div className="dsh-lp-slider-head">
+              <label className="dsh-lp-field-label" htmlFor={vignetteId}>
+                {t('settings.wallpaper.vignetteOpacity')}
+              </label>
+              <span className="dsh-lp-slider-val">{vignettePercent}%</span>
+            </div>
+            <input
+              id={vignetteId}
+              type="range"
+              className="dsh-lp-range"
+              min={0}
+              max={60}
+              step={1}
+              value={vignettePercent}
+              onChange={(event) => {
+                const nextPct = Number(event.target.value)
+                if (Number.isFinite(nextPct)) {
+                  applyBgPatch({ vignetteOpacity: Math.round(nextPct) / 100 })
+                }
+              }}
+            />
+          </div>
+
+          {/* Background Blur (0-16px) */}
           <div className="dsh-lp-slider-row">
             <div className="dsh-lp-slider-head">
               <label className="dsh-lp-field-label" htmlFor={blurId}>
@@ -648,7 +1019,32 @@ export function WallpaperControls({
               onChange={(event) => {
                 const nextPx = Number(event.target.value)
                 if (Number.isFinite(nextPx)) {
-                  onUpdateBackground({ blurPx: Math.round(nextPx) })
+                  applyBgPatch({ blurPx: Math.round(nextPx) })
+                }
+              }}
+            />
+          </div>
+
+          {/* Saturation Tuning (80-130%) */}
+          <div className="dsh-lp-slider-row">
+            <div className="dsh-lp-slider-head">
+              <label className="dsh-lp-field-label" htmlFor={saturationId}>
+                {t('settings.wallpaper.saturation')}
+              </label>
+              <span className="dsh-lp-slider-val">{saturationPercent}%</span>
+            </div>
+            <input
+              id={saturationId}
+              type="range"
+              className="dsh-lp-range"
+              min={80}
+              max={130}
+              step={1}
+              value={saturationPercent}
+              onChange={(event) => {
+                const nextPct = Number(event.target.value)
+                if (Number.isFinite(nextPct)) {
+                  applyBgPatch({ saturation: Math.round(nextPct) / 100 })
                 }
               }}
             />

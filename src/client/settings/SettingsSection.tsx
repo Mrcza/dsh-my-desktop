@@ -17,6 +17,7 @@ import {
   type BackgroundConfig,
   type DisplacedShortcutRecord,
   type MaxGridColumns,
+  type MyDesktopPreferencesV1,
 } from '../../shared/types.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
@@ -32,8 +33,14 @@ export interface SettingsSectionProps {
   readonly maxColumns: MaxGridColumns
   readonly onSetMaxColumns: (value: MaxGridColumns) => void
   readonly background: BackgroundConfig
+  readonly preferences?: MyDesktopPreferencesV1
   readonly wallpaperMissing?: boolean
   readonly onUpdateBackground: (patch: Partial<BackgroundConfig>) => void
+  readonly onSetWallpaperPairEnabled?: (enabled: boolean) => void
+  readonly onUpdatePairedBackground?: (
+    scheme: 'light' | 'dark',
+    patch: Partial<BackgroundConfig>,
+  ) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
   readonly shortcuts: DshShortcutsService | undefined
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
@@ -55,8 +62,11 @@ export function SettingsSection({
   maxColumns,
   onSetMaxColumns,
   background,
+  preferences,
   wallpaperMissing = false,
   onUpdateBackground,
+  onSetWallpaperPairEnabled,
+  onUpdatePairedBackground,
   onWallpaperMissingChange,
   shortcuts,
   displacedShortcuts,
@@ -180,8 +190,11 @@ export function SettingsSection({
           <div className="dsh-lp-settings-card">
             <WallpaperControls
               background={background}
+              preferences={preferences}
               wallpaperMissing={wallpaperMissing}
               onUpdateBackground={onUpdateBackground}
+              onSetWallpaperPairEnabled={onSetWallpaperPairEnabled}
+              onUpdatePairedBackground={onUpdatePairedBackground}
               onWallpaperMissingChange={onWallpaperMissingChange}
               colorScheme={colorScheme}
               t={t}

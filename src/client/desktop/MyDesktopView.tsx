@@ -32,6 +32,7 @@ import {
   projectLayoutForViewport,
   renameFolder,
   reorderFolderChildren,
+  resolveEffectiveBackground,
   resolveIconDisplayTitle,
   shouldUseLightForegroundOverImage,
   type WallpaperAnalysis,
@@ -988,8 +989,12 @@ export function MyDesktopView({
       setCustomizingAppId(null)
     }
   }, [customizingAppId, customizingApp])
+  const effectiveBackground = useMemo(
+    () => resolveEffectiveBackground(state.background, state.preferences, colorScheme),
+    [state.background, state.preferences, colorScheme],
+  )
   const useWallpaperLightText = shouldUseLightForegroundOverImage(
-    state.background,
+    effectiveBackground,
     wallpaperLoadState === 'loaded',
   )
 
@@ -1236,7 +1241,7 @@ export function MyDesktopView({
   const isLightPhotoLowScrim =
     useWallpaperLightText &&
     wallpaperAnalysis?.tone === 'light-photo' &&
-    state.background.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
+    effectiveBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
   const rootAccentStyle: React.CSSProperties | undefined =
     useWallpaperLightText && wallpaperAnalysis?.dominantAccent
@@ -1261,7 +1266,7 @@ export function MyDesktopView({
       }}
     >
       <BackgroundLayer
-        config={state.background}
+        config={effectiveBackground}
         colorScheme={colorScheme}
         onWallpaperStateChange={handleWallpaperStateChange}
         onWallpaperAnalysisChange={setWallpaperAnalysis}

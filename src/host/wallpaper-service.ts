@@ -3,7 +3,8 @@
  *
  * Enforces strict MIME allowlist + binary magic-byte validation, streaming 25 MiB
  * body ceiling, atomic temp-file writes with stale extension cleanup, path-traversal
- * immunity, immutable/conditional caching, and serialized mutations.
+ * immunity, immutable/conditional caching, serialized mutations, and an up-to-8-item
+ * multi-wallpaper library (`wallpapers.json`) alongside full legacy compatibility.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -11,8 +12,11 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   WALLPAPER_ALLOWED_MIMES,
+  WALLPAPER_LIBRARY_MAX_ITEMS,
   WALLPAPER_MAX_BYTES,
   type WallpaperErrorResponse,
+  type WallpaperLibraryItem,
+  type WallpaperLibraryResponse,
   type WallpaperMeta,
   type WallpaperMime,
   type WallpaperUploadResponse,
@@ -24,20 +28,36 @@ const MULTIPART_ENVELOPE_OVERHEAD_BYTES = 256 * 1024
 /** Maximum bytes drained from an empty-expected DELETE body to preserve HTTP keep-alive. */
 const DELETE_BODY_DRAIN_CAP_BYTES = 1024
 
-/** Metadata filename stored inside `runtimeDir`. */
+/** Legacy single-wallpaper metadata filename stored inside `runtimeDir`. */
 const META_FILENAME = 'wallpaper.meta.json'
 
-/** Exact allowed wallpaper filename pattern on disk (prevents traversal and foreign file reads). */
-const SAFE_WALLPAPER_FILENAME_PATTERN = /^wallpaper\.(png|jpg|webp|gif|avif)$/
+/** Multi-wallpaper library manifest filename stored inside `runtimeDir`. */
+const LIBRARY_MANIFEST_FILENAME = 'wallpapers.json'
 
-/** Stale wallpaper image filenames cleaned up on replacement or deletion. */
+/** Exact allowed legacy wallpaper filename pattern on disk. */
+const SAFE_LEGACY_WALLPAPER_FILENAME_PATTERN = /^wallpaper\.(png|jpg|webp|gif|avif)$/
+
+/** Exact allowed library wallpaper ID pattern (`wp-<hex>`). */
+const SAFE_LIBRARY_ID_PATTERN = /^wp-[a-f0-9]{12,32}$/
+
+/** Exact allowed library wallpaper filename pattern (`wp-<hex>.<ext>`). */
+const SAFE_LIBRARY_FILENAME_PATTERN = /^wp-[a-f0-9]{12,32}\.(png|jpg|webp|gif|avif)$/
+
+/** Stale legacy wallpaper image filenames cleaned up on replacement or deletion. */
 const CLEANABLE_WALLPAPER_IMAGE_PATTERN = /^wallpaper\.(png|jpe?g|webp|gif|avif)$/i
 
+/** Library wallpaper image filenames cleaned up on full DELETE. */
+const CLEANABLE_LIBRARY_IMAGE_PATTERN = /^wp-[a-f0-9]{12,32}\.(png|jpe?g|webp|gif|avif)$/i
+
 /** Temporary artifacts created by this service that are safe to remove on DELETE. */
-const CLEANABLE_TEMP_PATTERN = /^wallpaper\.(?:png|jpe?g|webp|gif|avif|meta\.json)\.tmp\..+$/i
+const CLEANABLE_TEMP_PATTERN =
+  /^(?:wallpaper\.(?:png|jpe?g|webp|gif|avif|meta\.json)|wallpapers\.json|wp-[a-f0-9]{12,32}\.(?:png|jpe?g|webp|gif|avif))\.tmp\..+$/i
 
 /** Hex SHA-256 digest format for safe ETag emission. */
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/
+
+/** Maximum display name length stored per wallpaper library entry. */
+const MAX_WALLPAPER_NAME_LENGTH = 60
 
 /** Canonical file extension for each allowed wallpaper MIME type. */
 export const MIME_TO_EXTENSION: Readonly<Record<WallpaperMime, string>> = {
@@ -65,6 +85,8 @@ export interface WallpaperServiceOptions {
   readonly defaultWallpaperPath?: string | null
   /** Override maximum accepted image byte size (defaults to `WALLPAPER_MAX_BYTES`, 25 MiB). */
   readonly maxBytes?: number
+  /** Override maximum number of saved local wallpapers in library (defaults to `8`). */
+  readonly maxLibraryItems?: number
   /** Injectable clock for deterministic `updatedAt` timestamps in tests. */
   readonly now?: () => Date
 }
@@ -73,6 +95,7 @@ export interface WallpaperServiceOptions {
 export interface WallpaperService {
   readonly runtimeDir: string
   readonly maxBytes: number
+  readonly maxLibraryItems: number
   /** Handle one authenticated Fetch request (`GET`, `HEAD`, `POST`, `DELETE`). */
   handleRequest(request: Request): Promise<Response>
   /** Mark the service disposed so no new mutations start after plugin unload. */
@@ -169,7 +192,6 @@ function isValidAvif(bytes: Uint8Array): boolean {
   if (rawBoxSize === 0) {
     boxEnd = bytes.byteLength
   } else if (rawBoxSize === 1) {
-    // 64-bit extended box size at bytes 8..15; ftyp headers are always small, reject anything outside safe bounds.
     if (bytes.byteLength < 24) return false
     const high =
       ((bytes[8] ?? 0) * 0x1000000)
@@ -216,17 +238,14 @@ function isValidAvif(bytes: Uint8Array): boolean {
 export function detectImageMime(bytes: Uint8Array): WallpaperMime | null {
   if (bytes.byteLength === 0) return null
 
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (hasPrefix(bytes, PNG_SIGNATURE)) {
     return 'image/png'
   }
 
-  // JPEG: FF D8 FF <marker>
   if (bytes.byteLength >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return 'image/jpeg'
   }
 
-  // WebP: RIFF <4-byte size> WEBP
   if (
     bytes.byteLength >= 12
     && readAsciiFourCC(bytes, 0) === 'RIFF'
@@ -235,7 +254,6 @@ export function detectImageMime(bytes: Uint8Array): WallpaperMime | null {
     return 'image/webp'
   }
 
-  // GIF: GIF87a or GIF89a
   if (bytes.byteLength >= 6) {
     const sig = String.fromCharCode(
       bytes[0] ?? 0,
@@ -250,7 +268,6 @@ export function detectImageMime(bytes: Uint8Array): WallpaperMime | null {
     }
   }
 
-  // AVIF: ISO BMFF ftyp box with avif/avis brand
   if (isValidAvif(bytes)) {
     return 'image/avif'
   }
@@ -259,7 +276,11 @@ export function detectImageMime(bytes: Uint8Array): WallpaperMime | null {
 }
 
 function jsonResponse(
-  payload: WallpaperUploadResponse | WallpaperErrorResponse | { readonly ok: true },
+  payload:
+    | WallpaperUploadResponse
+    | WallpaperLibraryResponse
+    | WallpaperErrorResponse
+    | { readonly ok: true; readonly deletedId?: string; readonly items?: readonly WallpaperLibraryItem[] },
   status: number,
   extraHeaders?: Record<string, string>,
 ): Response {
@@ -277,12 +298,18 @@ function jsonResponse(
 function errorResponse(
   status: number,
   error: WallpaperErrorResponse['error'],
-  options?: { readonly maxBytes?: number; readonly message?: string; readonly headOnly?: boolean },
+  options?: {
+    readonly maxBytes?: number
+    readonly maxItems?: number
+    readonly message?: string
+    readonly headOnly?: boolean
+  },
 ): Response {
   const payload: WallpaperErrorResponse = {
     ok: false,
     error,
     ...(options?.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }),
+    ...(options?.maxItems === undefined ? {} : { maxItems: options.maxItems }),
     ...(options?.message === undefined ? {} : { message: options.message }),
   }
   if (options?.headOnly) {
@@ -382,19 +409,44 @@ function isErrnoCode(error: unknown, code: string): boolean {
   )
 }
 
-function isSafeWallpaperFilename(filename: string): boolean {
+function isSafeLegacyWallpaperFilename(filename: string): boolean {
   if (filename.length === 0) return false
   if (filename.includes('\0') || filename.includes('/') || filename.includes('\\')) return false
   if (basename(filename) !== filename) return false
-  return SAFE_WALLPAPER_FILENAME_PATTERN.test(filename)
+  return SAFE_LEGACY_WALLPAPER_FILENAME_PATTERN.test(filename)
 }
 
-function resolveContainedPath(runtimeDir: string, filename: string): string | null {
-  if (!isSafeWallpaperFilename(filename)) return null
+function isSafeLibraryId(id: string): boolean {
+  return SAFE_LIBRARY_ID_PATTERN.test(id)
+}
+
+function isSafeLibraryFilename(filename: string): boolean {
+  if (filename.length === 0) return false
+  if (filename.includes('\0') || filename.includes('/') || filename.includes('\\')) return false
+  if (basename(filename) !== filename) return false
+  return SAFE_LIBRARY_FILENAME_PATTERN.test(filename)
+}
+
+function resolveContainedPath(
+  runtimeDir: string,
+  filename: string,
+  allowLibraryPattern: boolean = false,
+): string | null {
+  const safe = allowLibraryPattern
+    ? isSafeLibraryFilename(filename)
+    : isSafeLegacyWallpaperFilename(filename)
+  if (!safe) return null
   const root = resolve(runtimeDir)
   const target = resolve(root, filename)
   if (!target.startsWith(root + sep)) return null
   return target
+}
+
+function sanitizeDisplayName(raw: string | null | undefined, fallback: string): string {
+  if (typeof raw !== 'string') return fallback
+  const stripped = basename(raw.replace(/[\r\n\t\0]/gu, ' ')).trim()
+  if (stripped.length === 0) return fallback
+  return stripped.slice(0, MAX_WALLPAPER_NAME_LENGTH)
 }
 
 function parseWallpaperMeta(rawJson: string): WallpaperMeta | null {
@@ -402,14 +454,13 @@ function parseWallpaperMeta(rawJson: string): WallpaperMeta | null {
   try {
     parsed = JSON.parse(rawJson)
   } catch (_parseError: unknown) {
-    // Corrupted metadata file falls back cleanly to 404.
     return null
   }
   if (typeof parsed !== 'object' || parsed === null) return null
   const candidate = parsed as Partial<Record<keyof WallpaperMeta, unknown>>
   if (
     typeof candidate.filename !== 'string'
-    || !isSafeWallpaperFilename(candidate.filename)
+    || !isSafeLegacyWallpaperFilename(candidate.filename)
     || typeof candidate.mime !== 'string'
     || !isAllowedMime(candidate.mime)
     || typeof candidate.size !== 'number'
@@ -428,6 +479,57 @@ function parseWallpaperMeta(rawJson: string): WallpaperMeta | null {
     updatedAt: candidate.updatedAt,
     sha256: candidate.sha256,
   }
+}
+
+function parseLibraryManifest(rawJson: string): WallpaperLibraryItem[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch (_parseError: unknown) {
+    return []
+  }
+  if (typeof parsed !== 'object' || parsed === null) return []
+  const rawItems = (parsed as { readonly items?: unknown }).items
+  if (!Array.isArray(rawItems)) return []
+
+  const seenIds = new Set<string>()
+  const items: WallpaperLibraryItem[] = []
+  for (const entry of rawItems) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const candidate = entry as Partial<Record<keyof WallpaperLibraryItem, unknown>>
+    if (
+      typeof candidate.id !== 'string'
+      || !isSafeLibraryId(candidate.id)
+      || seenIds.has(candidate.id)
+      || typeof candidate.filename !== 'string'
+      || !isSafeLibraryFilename(candidate.filename)
+      || !candidate.filename.startsWith(`${candidate.id}.`)
+      || typeof candidate.mime !== 'string'
+      || !isAllowedMime(candidate.mime)
+      || typeof candidate.size !== 'number'
+      || !Number.isFinite(candidate.size)
+      || candidate.size <= 0
+      || typeof candidate.updatedAt !== 'string'
+      || typeof candidate.sha256 !== 'string'
+      || !SHA256_HEX_PATTERN.test(candidate.sha256)
+    ) {
+      continue
+    }
+    seenIds.add(candidate.id)
+    items.push({
+      id: candidate.id,
+      filename: candidate.filename,
+      name: sanitizeDisplayName(
+        typeof candidate.name === 'string' ? candidate.name : undefined,
+        candidate.filename,
+      ),
+      mime: candidate.mime,
+      size: candidate.size,
+      updatedAt: candidate.updatedAt,
+      sha256: candidate.sha256,
+    })
+  }
+  return items
 }
 
 function matchesIfNoneMatch(headerValue: string | null, etag: string): boolean {
@@ -458,13 +560,17 @@ async function writeFileAtomic(targetPath: string, data: Uint8Array | string): P
 /**
  * Create a self-contained wallpaper storage and HTTP request handler service.
  *
- * @param options - Optional storage directory, byte limit, and clock overrides.
+ * @param options - Optional storage directory, byte limit, library cap, and clock overrides.
  * @returns Configured `WallpaperService` instance.
  */
 export function createWallpaperService(options: WallpaperServiceOptions = {}): WallpaperService {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url))
   const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES
+  const maxLibraryItems = Math.max(
+    1,
+    Math.floor(options.maxLibraryItems ?? WALLPAPER_LIBRARY_MAX_ITEMS),
+  )
   const now = options.now ?? (() => new Date())
 
   let disposed = false
@@ -540,79 +646,49 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     return { status: 'ok', meta: parsed }
   }
 
-  async function serveDefaultWallpaper(request: Request, targetPath: string, isHead: boolean): Promise<Response> {
+  async function readExistingLibraryItems(): Promise<WallpaperLibraryItem[]> {
+    const manifestPath = join(runtimeDir, LIBRARY_MANIFEST_FILENAME)
+    let raw: string
     try {
-      const info = await lstat(targetPath)
-      if (!info.isFile()) {
-        return errorResponse(404, 'not_found', { headOnly: isHead })
+      raw = await readFile(manifestPath, 'utf8')
+    } catch (readError: unknown) {
+      if (isErrnoCode(readError, 'ENOENT')) return []
+      throw readError
+    }
+    const parsed = parseLibraryManifest(raw)
+    const live: WallpaperLibraryItem[] = []
+    for (const item of parsed) {
+      const target = resolveContainedPath(runtimeDir, item.filename, true)
+      if (target === null) continue
+      try {
+        const info = await lstat(target)
+        if (info.isFile() && info.size > 0 && info.size <= maxBytes) {
+          live.push(item)
+        }
+      } catch {
+        // Skip entries whose disk file was manually deleted.
       }
-      if (info.size > maxBytes) {
-        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
-      }
-      const buf = await readFile(targetPath)
-      if (buf.byteLength > maxBytes) {
-        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
-      }
-      const bytes = new Uint8Array(buf.byteLength)
-      bytes.set(buf)
-      const detectedMime = detectImageMime(bytes)
-      if (detectedMime === null) {
-        return errorResponse(404, 'not_found', { headOnly: isHead })
-      }
-      const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
-      const cacheControl = 'no-cache'
-      if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
-        return new Response(null, {
-          status: 304,
-          headers: {
-            ETag: etag,
-            'Cache-Control': cacheControl,
-            'X-Content-Type-Options': 'nosniff',
-            'X-My-Desktop-Wallpaper-Source': 'default',
-          },
-        })
-      }
-      const headers: Record<string, string> = {
-        'Content-Type': detectedMime,
-        'Content-Length': String(bytes.byteLength),
-        ETag: etag,
-        'Cache-Control': cacheControl,
-        'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "sandbox; default-src 'none'",
-        'X-My-Desktop-Wallpaper-Source': 'default',
-      }
-      if (isHead) {
-        return new Response(null, { status: 200, headers })
-      }
-      return new Response(bytes, { status: 200, headers })
-    } catch (fsError: unknown) {
-      if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
-        return errorResponse(404, 'not_found', { headOnly: isHead })
-      }
-      throw fsError
+    }
+    return live
+  }
+
+  async function checkHasDefaultWallpaper(): Promise<boolean> {
+    if (defaultWallpaperPath === null) return false
+    try {
+      const info = await lstat(defaultWallpaperPath)
+      return info.isFile() && info.size > 0 && info.size <= maxBytes
+    } catch {
+      return false
     }
   }
 
-  function handleGetOrHead(request: Request): Promise<Response> {
-    return withReadLock(async () => {
-      const isHead = request.method === 'HEAD'
-      const metaStatus = await readMetaStatus()
-    if (metaStatus.status === 'none') {
-      if (defaultWallpaperPath !== null) {
-        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead)
-      }
-      return errorResponse(404, 'not_found', { headOnly: isHead })
-    }
-    if (metaStatus.status === 'invalid') {
-      return errorResponse(404, 'not_found', { headOnly: isHead })
-    }
-    const meta = metaStatus.meta
-
-    const imagePath = resolveContainedPath(runtimeDir, meta.filename)
-    if (imagePath === null) {
-      return errorResponse(404, 'not_found', { headOnly: isHead })
-    }
-
+  async function serveImageFile(
+    request: Request,
+    imagePath: string,
+    meta: { readonly mime: WallpaperMime; readonly size: number; readonly sha256: string },
+    sourceHeader: 'custom' | 'library',
+    isHead: boolean,
+  ): Promise<Response> {
     const url = new URL(request.url)
     const versionParam = url.searchParams.get('v')
     const cacheControl =
@@ -691,20 +767,146 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "sandbox; default-src 'none'",
-      'X-My-Desktop-Wallpaper-Source': 'custom',
+      'X-My-Desktop-Wallpaper-Source': sourceHeader,
     }
 
+    if (isHead) {
+      return new Response(null, { status: 200, headers })
+    }
+    return new Response(bytes, { status: 200, headers })
+  }
+
+  async function serveDefaultWallpaper(request: Request, targetPath: string, isHead: boolean): Promise<Response> {
+    try {
+      const info = await lstat(targetPath)
+      if (!info.isFile()) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      if (info.size > maxBytes) {
+        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+      }
+      const buf = await readFile(targetPath)
+      if (buf.byteLength > maxBytes) {
+        return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
+      }
+      const bytes = new Uint8Array(buf.byteLength)
+      bytes.set(buf)
+      const detectedMime = detectImageMime(bytes)
+      if (detectedMime === null) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+      const cacheControl = 'no-cache'
+      if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            'Cache-Control': cacheControl,
+            'X-Content-Type-Options': 'nosniff',
+            'X-My-Desktop-Wallpaper-Source': 'default',
+          },
+        })
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': detectedMime,
+        'Content-Length': String(bytes.byteLength),
+        ETag: etag,
+        'Cache-Control': cacheControl,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'X-My-Desktop-Wallpaper-Source': 'default',
+      }
       if (isHead) {
         return new Response(null, { status: 200, headers })
       }
       return new Response(bytes, { status: 200, headers })
+    } catch (fsError: unknown) {
+      if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      throw fsError
+    }
+  }
+
+  function handleGetOrHead(request: Request): Promise<Response> {
+    return withReadLock(async () => {
+      const isHead = request.method === 'HEAD'
+      const url = new URL(request.url)
+
+      // 1. Multi-wallpaper library listing: GET ?list=1
+      if (!isHead && url.searchParams.get('list') === '1') {
+        const [items, hasDefault] = await Promise.all([
+          readExistingLibraryItems(),
+          checkHasDefaultWallpaper(),
+        ])
+        const payload: WallpaperLibraryResponse = {
+          ok: true,
+          maxItems: maxLibraryItems,
+          hasDefault,
+          items,
+        }
+        return jsonResponse(payload, 200)
+      }
+
+      // 2. Explicit bundled default wallpaper request: GET/HEAD ?default=1
+      if (url.searchParams.get('default') === '1') {
+        if (defaultWallpaperPath === null) {
+          return errorResponse(404, 'not_found', { headOnly: isHead })
+        }
+        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead)
+      }
+
+      // 3. Specific saved library wallpaper: GET/HEAD ?id=wp-...
+      const requestedId = url.searchParams.get('id')
+      if (requestedId !== null) {
+        if (!isSafeLibraryId(requestedId)) {
+          return errorResponse(400, 'invalid_id', {
+            message: 'Invalid wallpaper library ID.',
+            headOnly: isHead,
+          })
+        }
+        const items = await readExistingLibraryItems()
+        const entry = items.find((item) => item.id === requestedId)
+        if (!entry) {
+          return errorResponse(404, 'not_found', { headOnly: isHead })
+        }
+        const imagePath = resolveContainedPath(runtimeDir, entry.filename, true)
+        if (imagePath === null) {
+          return errorResponse(404, 'not_found', { headOnly: isHead })
+        }
+        return serveImageFile(request, imagePath, entry, 'library', isHead)
+      }
+
+      // 4. Legacy active wallpaper (falls back to bundled default when none exists)
+      const metaStatus = await readMetaStatus()
+      if (metaStatus.status === 'none') {
+        if (defaultWallpaperPath !== null) {
+          return serveDefaultWallpaper(request, defaultWallpaperPath, isHead)
+        }
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      if (metaStatus.status === 'invalid') {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      const meta = metaStatus.meta
+      const imagePath = resolveContainedPath(runtimeDir, meta.filename, false)
+      if (imagePath === null) {
+        return errorResponse(404, 'not_found', { headOnly: isHead })
+      }
+      return serveImageFile(request, imagePath, meta, 'custom', isHead)
     })
   }
 
   async function extractUploadedPayload(
     request: Request,
   ): Promise<
-    | { readonly ok: true; readonly declaredMime: string; readonly bytes: Uint8Array }
+    | {
+        readonly ok: true
+        readonly declaredMime: string
+        readonly bytes: Uint8Array
+        readonly suggestedName?: string
+      }
     | { readonly ok: false; readonly response: Response }
   > {
     const rawContentType = request.headers.get('content-type') ?? ''
@@ -788,7 +990,11 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       if (bytes.byteLength > maxBytes) {
         return { ok: false, response: errorResponse(413, 'file_too_large', { maxBytes }) }
       }
-      return { ok: true, declaredMime: partMime, bytes }
+      const fileName =
+        'name' in fileEntry && typeof (fileEntry as { readonly name?: unknown }).name === 'string'
+          ? (fileEntry as { readonly name: string }).name
+          : undefined
+      return { ok: true, declaredMime: partMime, bytes, suggestedName: fileName }
     }
 
     if (!isAllowedMime(mediaType)) {
@@ -829,15 +1035,17 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
     }
 
+    const url = new URL(request.url)
+    const isLibraryUpload = url.searchParams.get('library') === '1'
+
     const extracted = await extractUploadedPayload(request)
     if (!extracted.ok) {
       return extracted.response
     }
 
-    const { declaredMime, bytes } = extracted
+    const { declaredMime, bytes, suggestedName } = extracted
     const detectedMime = detectImageMime(bytes)
     if (detectedMime === null) {
-      // Declared octet-stream/empty with unknown bytes -> 415; declared allowed image MIME with invalid bytes -> 400.
       if (declaredMime.length === 0 || declaredMime === 'application/octet-stream') {
         return errorResponse(415, 'unsupported_media_type', {
           message: 'Uploaded file does not match a supported image format.',
@@ -855,9 +1063,73 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     }
 
     const extension = MIME_TO_EXTENSION[detectedMime]
-    const filename = `wallpaper${extension}`
     const sha256 = createHash('sha256').update(bytes).digest('hex')
 
+    if (isLibraryUpload) {
+      const requestedName = url.searchParams.get('name') ?? suggestedName
+      const outcome = await withWriteLock(
+        async (): Promise<
+          | { readonly status: 'disposed' }
+          | { readonly status: 'full' }
+          | { readonly status: 'ok'; readonly item: WallpaperLibraryItem; readonly items: readonly WallpaperLibraryItem[] }
+        > => {
+          if (disposed) return { status: 'disposed' }
+          await mkdir(runtimeDir, { recursive: true, mode: 0o700 })
+
+          const existing = await readExistingLibraryItems()
+          if (existing.length >= maxLibraryItems) {
+            return { status: 'full' }
+          }
+
+          const id = `wp-${randomBytes(8).toString('hex')}`
+          const filename = `${id}${extension}`
+          const targetPath = join(runtimeDir, filename)
+          await writeFileAtomic(targetPath, bytes)
+
+          const item: WallpaperLibraryItem = {
+            id,
+            filename,
+            name: sanitizeDisplayName(requestedName, filename),
+            mime: detectedMime,
+            size: bytes.byteLength,
+            updatedAt: now().toISOString(),
+            sha256,
+          }
+          const nextItems = [item, ...existing]
+          await writeFileAtomic(
+            join(runtimeDir, LIBRARY_MANIFEST_FILENAME),
+            `${JSON.stringify({ version: 1, items: nextItems }, null, 2)}\n`,
+          )
+          return { status: 'ok', item, items: nextItems }
+        },
+      )
+
+      if (outcome.status === 'disposed') {
+        return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
+      }
+      if (outcome.status === 'full') {
+        return errorResponse(409, 'library_full', {
+          maxItems: maxLibraryItems,
+          message: `Wallpaper library limit (${maxLibraryItems}) reached. Delete an existing wallpaper first.`,
+        })
+      }
+
+      const payload: WallpaperUploadResponse = {
+        ok: true,
+        id: outcome.item.id,
+        name: outcome.item.name,
+        filename: outcome.item.filename,
+        mime: outcome.item.mime,
+        size: outcome.item.size,
+        updatedAt: outcome.item.updatedAt,
+        sha256: outcome.item.sha256,
+        items: outcome.items,
+      }
+      return jsonResponse(payload, 200)
+    }
+
+    // Legacy single-wallpaper upload path (preserves full backward compatibility)
+    const filename = `wallpaper${extension}`
     const persisted = await withWriteLock(async (): Promise<WallpaperMeta | null> => {
       if (disposed) return null
       await mkdir(runtimeDir, { recursive: true, mode: 0o700 })
@@ -874,7 +1146,6 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       }
       await writeFileAtomic(join(runtimeDir, META_FILENAME), `${JSON.stringify(meta, null, 2)}\n`)
 
-      // Remove stale wallpaper.<oldExt> files from previous uploads without touching unrelated files.
       let entries: string[]
       try {
         entries = await readdir(runtimeDir)
@@ -910,6 +1181,46 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
     }
 
+    const url = new URL(request.url)
+    const deleteId = url.searchParams.get('id')
+
+    if (deleteId !== null) {
+      if (!isSafeLibraryId(deleteId)) {
+        return errorResponse(400, 'invalid_id', { message: 'Invalid wallpaper library ID.' })
+      }
+      const outcome = await withWriteLock(
+        async (): Promise<
+          | { readonly status: 'disposed' }
+          | { readonly status: 'ok'; readonly items: readonly WallpaperLibraryItem[] }
+        > => {
+          if (disposed) return { status: 'disposed' }
+          const existing = await readExistingLibraryItems()
+          const target = existing.find((item) => item.id === deleteId)
+          const remaining = existing.filter((item) => item.id !== deleteId)
+          if (target) {
+            const targetPath = resolveContainedPath(runtimeDir, target.filename, true)
+            if (targetPath !== null) {
+              await rm(targetPath, { force: true })
+            }
+          }
+          try {
+            await mkdir(runtimeDir, { recursive: true, mode: 0o700 })
+            await writeFileAtomic(
+              join(runtimeDir, LIBRARY_MANIFEST_FILENAME),
+              `${JSON.stringify({ version: 1, items: remaining }, null, 2)}\n`,
+            )
+          } catch (err: unknown) {
+            if (!isErrnoCode(err, 'ENOENT')) throw err
+          }
+          return { status: 'ok', items: remaining }
+        },
+      )
+      if (outcome.status === 'disposed') {
+        return errorResponse(503, 'internal_error', { message: 'Wallpaper service is disposed.' })
+      }
+      return jsonResponse({ ok: true, deletedId: deleteId, items: outcome.items }, 200)
+    }
+
     const deleted = await withWriteLock(async (): Promise<boolean> => {
       if (disposed) return false
       let entries: string[]
@@ -925,7 +1236,9 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
           .filter(
             (entry) =>
               entry === META_FILENAME
+              || entry === LIBRARY_MANIFEST_FILENAME
               || CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry)
+              || CLEANABLE_LIBRARY_IMAGE_PATTERN.test(entry)
               || CLEANABLE_TEMP_PATTERN.test(entry),
           )
           .map((target) => rm(join(runtimeDir, target), { force: true })),
@@ -942,6 +1255,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
   return {
     runtimeDir,
     maxBytes,
+    maxLibraryItems,
     async handleRequest(request: Request): Promise<Response> {
       const method = request.method.toUpperCase()
       try {

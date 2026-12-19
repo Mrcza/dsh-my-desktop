@@ -20,7 +20,11 @@ import {
   resolveDefaultWallpaperPath,
   resolvePluginRootFromModuleUrl,
 } from '../src/host/wallpaper-service.ts'
-import { WALLPAPER_API_PATH, WALLPAPER_MAX_BYTES } from '../src/shared/types.ts'
+import {
+  WALLPAPER_API_PATH,
+  WALLPAPER_LIBRARY_MAX_ITEMS,
+  WALLPAPER_MAX_BYTES,
+} from '../src/shared/types.ts'
 
 const BASE_URL = `http://127.0.0.1:3080${WALLPAPER_API_PATH}`
 
@@ -675,6 +679,145 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal(restoredGet.headers.get('x-my-desktop-wallpaper-source'), 'default')
     assert.deepEqual(new Uint8Array(await restoredGet.arrayBuffer()), defaultBytes)
   })
+
+  it('supports multi-wallpaper library CRUD (?list=1, ?library=1, ?id=, ?default=1) with 8-item cap and traversal defense', async () => {
+    const runtimeDir = await makeTempRuntimeDir()
+    const defaultPath = resolveDefaultWallpaperPath()
+    const defaultBytes = new Uint8Array(await readFile(defaultPath))
+    const service = createWallpaperService({ runtimeDir, defaultWallpaperPath: defaultPath })
+
+    // 1. Initial library list is empty with maxItems === 8
+    const list0 = await service.handleRequest(new Request(`${BASE_URL}?list=1`, { method: 'GET' }))
+    assert.equal(list0.status, 200)
+    assert.deepEqual(await list0.json(), {
+      ok: true,
+      maxItems: WALLPAPER_LIBRARY_MAX_ITEMS,
+      hasDefault: true,
+      items: [],
+    })
+
+    // 2. Upload 8 distinct wallpapers into the library
+    const uploadedIds = []
+    for (let i = 0; i < WALLPAPER_LIBRARY_MAX_ITEMS; i++) {
+      const bytes = i % 2 === 0 ? makePng(24 + i) : makeJpeg(24 + i)
+      const mime = i % 2 === 0 ? 'image/png' : 'image/jpeg'
+      const res = await service.handleRequest(
+        new Request(`${BASE_URL}?library=1&name=${encodeURIComponent(`Scene ${i + 1}.png`)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': mime },
+          body: bytes,
+        }),
+      )
+      assert.equal(res.status, 200, `Upload #${i + 1} should succeed`)
+      const body = await res.json()
+      assert.equal(body.ok, true)
+      assert.match(body.id, /^wp-[a-f0-9]{16}$/)
+      assert.equal(body.name, `Scene ${i + 1}.png`)
+      uploadedIds.push({ id: body.id, bytes, mime, sha256: body.sha256 })
+    }
+
+    // 3. 9th upload is rejected with 409 library_full
+    const overCap = await service.handleRequest(
+      new Request(`${BASE_URL}?library=1&name=overflow.png`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: makePng(32),
+      }),
+    )
+    assert.equal(overCap.status, 409)
+    const overCapBody = await overCap.json()
+    assert.equal(overCapBody.ok, false)
+    assert.equal(overCapBody.error, 'library_full')
+    assert.equal(overCapBody.maxItems, WALLPAPER_LIBRARY_MAX_ITEMS)
+
+    // 4. GET ?list=1 returns all 8 items (newest first)
+    const list8 = await service.handleRequest(new Request(`${BASE_URL}?list=1`, { method: 'GET' }))
+    assert.equal(list8.status, 200)
+    const listBody = await list8.json()
+    assert.equal(listBody.items.length, WALLPAPER_LIBRARY_MAX_ITEMS)
+
+    // 5. GET & HEAD ?id=<id> serve exact bytes, ETag/304, and immutable caching with ?v=
+    const target = uploadedIds[2]
+    const itemGet = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${target.id}&v=100`, { method: 'GET' }),
+    )
+    assert.equal(itemGet.status, 200)
+    assert.equal(itemGet.headers.get('content-type'), target.mime)
+    assert.equal(itemGet.headers.get('etag'), `"${target.sha256}"`)
+    assert.equal(itemGet.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+    assert.equal(itemGet.headers.get('x-my-desktop-wallpaper-source'), 'library')
+    assert.deepEqual(new Uint8Array(await itemGet.arrayBuffer()), target.bytes)
+
+    const item304 = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${target.id}`, {
+        method: 'GET',
+        headers: { 'If-None-Match': `"${target.sha256}"` },
+      }),
+    )
+    assert.equal(item304.status, 304)
+
+    const itemHead = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${target.id}`, { method: 'HEAD' }),
+    )
+    assert.equal(itemHead.status, 200)
+    assert.equal(await itemHead.text(), '')
+
+    // 6. ?default=1 explicitly serves bundled FiatCar even when library items exist
+    const explicitDefault = await service.handleRequest(
+      new Request(`${BASE_URL}?default=1`, { method: 'GET' }),
+    )
+    assert.equal(explicitDefault.status, 200)
+    assert.equal(explicitDefault.headers.get('x-my-desktop-wallpaper-source'), 'default')
+    assert.deepEqual(new Uint8Array(await explicitDefault.arrayBuffer()), defaultBytes)
+
+    // 7. Invalid/traversal ?id= returns 400 invalid_id
+    for (const badId of ['../etc/passwd', 'wp-short', 'wallpaper.png']) {
+      const badGet = await service.handleRequest(
+        new Request(`${BASE_URL}?id=${encodeURIComponent(badId)}`, { method: 'GET' }),
+      )
+      assert.equal(badGet.status, 400)
+      assert.equal((await badGet.json()).error, 'invalid_id')
+
+      const badDel = await service.handleRequest(
+        new Request(`${BASE_URL}?id=${encodeURIComponent(badId)}`, { method: 'DELETE' }),
+      )
+      assert.equal(badDel.status, 400)
+      assert.equal((await badDel.json()).error, 'invalid_id')
+    }
+
+    // 8. DELETE ?id=<id> deletes only that item and frees a slot for a new upload
+    const delItem = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${target.id}`, { method: 'DELETE' }),
+    )
+    assert.equal(delItem.status, 200)
+    const delBody = await delItem.json()
+    assert.equal(delBody.ok, true)
+    assert.equal(delBody.deletedId, target.id)
+    assert.equal(delBody.items.length, WALLPAPER_LIBRARY_MAX_ITEMS - 1)
+
+    const goneItem = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${target.id}`, { method: 'GET' }),
+    )
+    assert.equal(goneItem.status, 404)
+
+    // Sibling item remains intact
+    const sibling = uploadedIds[0]
+    const siblingGet = await service.handleRequest(
+      new Request(`${BASE_URL}?id=${sibling.id}`, { method: 'GET' }),
+    )
+    assert.equal(siblingGet.status, 200)
+    assert.deepEqual(new Uint8Array(await siblingGet.arrayBuffer()), sibling.bytes)
+
+    // Now uploading a fresh image succeeds because count is 7/8
+    const replacement = await service.handleRequest(
+      new Request(`${BASE_URL}?library=1&name=fresh.webp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/webp' },
+        body: makeWebp(40),
+      }),
+    )
+    assert.equal(replacement.status, 200)
+  })
 })
 
 describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecycle', () => {
@@ -715,6 +858,7 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
         iconOverridesJson: { kind: 'string', default: '{}' },
         visibilityJson: { kind: 'string', default: '{}' },
         displacedShortcutsJson: { kind: 'string', default: '[]' },
+        preferencesJson: { kind: 'string', default: '' },
       }
       assert.deepEqual(Object.keys(schema.dict).sort(), Object.keys(expectedDefaults).sort())
       for (const [field, expected] of Object.entries(expectedDefaults)) {

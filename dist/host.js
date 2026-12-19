@@ -2,6 +2,7 @@
 var MY_DESKTOP_NAMESPACE = "dsh-my-desktop";
 var WALLPAPER_API_PATH = "/api/my-desktop/wallpaper";
 var WALLPAPER_MAX_BYTES = 25 * 1024 * 1024;
+var WALLPAPER_LIBRARY_MAX_ITEMS = 8;
 var WALLPAPER_ALLOWED_MIMES = [
   "image/png",
   "image/jpeg",
@@ -19,6 +20,7 @@ var DEFAULT_MY_DESKTOP_HOST_CONFIG = {
   autoAlign: false,
   layoutJson: "",
   backgroundJson: "",
+  preferencesJson: "",
   iconOverridesJson: "{}",
   visibilityJson: "{}",
   displacedShortcutsJson: "[]"
@@ -29,7 +31,8 @@ function createMyDesktopConfigSchema(schemastery) {
     maxColumns: schemastery.union([schemastery.const(6), schemastery.const(8)]).default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns).description("Maximum number of desktop columns shown on wide screens (6 or 8).").volatile(),
     autoAlign: schemastery.boolean().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.autoAlign).description("Automatically keep desktop items compacted and aligned whenever layout changes.").volatile(),
     layoutJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical grid coordinates.").volatile(),
-    backgroundJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur).").volatile(),
+    backgroundJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur, vignette, saturation).").volatile(),
+    preferencesJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.preferencesJson).description("Serialized versioned MyDesktopPreferencesV1 JSON (light/dark wallpaper pair, appearance & dock preferences).").volatile(),
     iconOverridesJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.iconOverridesJson).description("Serialized per-app icon title and palette overrides JSON.").volatile(),
     visibilityJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.visibilityJson).description("Serialized hidden app and opted-in background plugin visibility lists JSON.").volatile(),
     displacedShortcutsJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.displacedShortcutsJson).description("Serialized original bindings of shortcuts displaced by MyDesktop for bidirectional restore.").volatile()
@@ -45,10 +48,15 @@ import { fileURLToPath } from "node:url";
 var MULTIPART_ENVELOPE_OVERHEAD_BYTES = 256 * 1024;
 var DELETE_BODY_DRAIN_CAP_BYTES = 1024;
 var META_FILENAME = "wallpaper.meta.json";
-var SAFE_WALLPAPER_FILENAME_PATTERN = /^wallpaper\.(png|jpg|webp|gif|avif)$/;
+var LIBRARY_MANIFEST_FILENAME = "wallpapers.json";
+var SAFE_LEGACY_WALLPAPER_FILENAME_PATTERN = /^wallpaper\.(png|jpg|webp|gif|avif)$/;
+var SAFE_LIBRARY_ID_PATTERN = /^wp-[a-f0-9]{12,32}$/;
+var SAFE_LIBRARY_FILENAME_PATTERN = /^wp-[a-f0-9]{12,32}\.(png|jpg|webp|gif|avif)$/;
 var CLEANABLE_WALLPAPER_IMAGE_PATTERN = /^wallpaper\.(png|jpe?g|webp|gif|avif)$/i;
-var CLEANABLE_TEMP_PATTERN = /^wallpaper\.(?:png|jpe?g|webp|gif|avif|meta\.json)\.tmp\..+$/i;
+var CLEANABLE_LIBRARY_IMAGE_PATTERN = /^wp-[a-f0-9]{12,32}\.(png|jpe?g|webp|gif|avif)$/i;
+var CLEANABLE_TEMP_PATTERN = /^(?:wallpaper\.(?:png|jpe?g|webp|gif|avif|meta\.json)|wallpapers\.json|wp-[a-f0-9]{12,32}\.(?:png|jpe?g|webp|gif|avif))\.tmp\..+$/i;
 var SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
+var MAX_WALLPAPER_NAME_LENGTH = 60;
 var MIME_TO_EXTENSION = {
   "image/png": ".png",
   "image/jpeg": ".jpg",
@@ -185,6 +193,7 @@ function errorResponse(status, error, options) {
     ok: false,
     error,
     ...options?.maxBytes === void 0 ? {} : { maxBytes: options.maxBytes },
+    ...options?.maxItems === void 0 ? {} : { maxItems: options.maxItems },
     ...options?.message === void 0 ? {} : { message: options.message }
   };
   if (options?.headOnly) {
@@ -265,18 +274,34 @@ async function readStreamBounded(body, limitBytes, signal) {
 function isErrnoCode(error, code) {
   return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }
-function isSafeWallpaperFilename(filename) {
+function isSafeLegacyWallpaperFilename(filename) {
   if (filename.length === 0) return false;
   if (filename.includes("\0") || filename.includes("/") || filename.includes("\\")) return false;
   if (basename(filename) !== filename) return false;
-  return SAFE_WALLPAPER_FILENAME_PATTERN.test(filename);
+  return SAFE_LEGACY_WALLPAPER_FILENAME_PATTERN.test(filename);
 }
-function resolveContainedPath(runtimeDir, filename) {
-  if (!isSafeWallpaperFilename(filename)) return null;
+function isSafeLibraryId(id) {
+  return SAFE_LIBRARY_ID_PATTERN.test(id);
+}
+function isSafeLibraryFilename(filename) {
+  if (filename.length === 0) return false;
+  if (filename.includes("\0") || filename.includes("/") || filename.includes("\\")) return false;
+  if (basename(filename) !== filename) return false;
+  return SAFE_LIBRARY_FILENAME_PATTERN.test(filename);
+}
+function resolveContainedPath(runtimeDir, filename, allowLibraryPattern = false) {
+  const safe = allowLibraryPattern ? isSafeLibraryFilename(filename) : isSafeLegacyWallpaperFilename(filename);
+  if (!safe) return null;
   const root = resolve(runtimeDir);
   const target = resolve(root, filename);
   if (!target.startsWith(root + sep)) return null;
   return target;
+}
+function sanitizeDisplayName(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  const stripped = basename(raw.replace(/[\r\n\t\0]/gu, " ")).trim();
+  if (stripped.length === 0) return fallback;
+  return stripped.slice(0, MAX_WALLPAPER_NAME_LENGTH);
 }
 function parseWallpaperMeta(rawJson) {
   let parsed;
@@ -287,7 +312,7 @@ function parseWallpaperMeta(rawJson) {
   }
   if (typeof parsed !== "object" || parsed === null) return null;
   const candidate = parsed;
-  if (typeof candidate.filename !== "string" || !isSafeWallpaperFilename(candidate.filename) || typeof candidate.mime !== "string" || !isAllowedMime(candidate.mime) || typeof candidate.size !== "number" || !Number.isFinite(candidate.size) || candidate.size <= 0 || typeof candidate.updatedAt !== "string" || typeof candidate.sha256 !== "string" || !SHA256_HEX_PATTERN.test(candidate.sha256)) {
+  if (typeof candidate.filename !== "string" || !isSafeLegacyWallpaperFilename(candidate.filename) || typeof candidate.mime !== "string" || !isAllowedMime(candidate.mime) || typeof candidate.size !== "number" || !Number.isFinite(candidate.size) || candidate.size <= 0 || typeof candidate.updatedAt !== "string" || typeof candidate.sha256 !== "string" || !SHA256_HEX_PATTERN.test(candidate.sha256)) {
     return null;
   }
   return {
@@ -297,6 +322,40 @@ function parseWallpaperMeta(rawJson) {
     updatedAt: candidate.updatedAt,
     sha256: candidate.sha256
   };
+}
+function parseLibraryManifest(rawJson) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (_parseError) {
+    return [];
+  }
+  if (typeof parsed !== "object" || parsed === null) return [];
+  const rawItems = parsed.items;
+  if (!Array.isArray(rawItems)) return [];
+  const seenIds = /* @__PURE__ */ new Set();
+  const items = [];
+  for (const entry of rawItems) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const candidate = entry;
+    if (typeof candidate.id !== "string" || !isSafeLibraryId(candidate.id) || seenIds.has(candidate.id) || typeof candidate.filename !== "string" || !isSafeLibraryFilename(candidate.filename) || !candidate.filename.startsWith(`${candidate.id}.`) || typeof candidate.mime !== "string" || !isAllowedMime(candidate.mime) || typeof candidate.size !== "number" || !Number.isFinite(candidate.size) || candidate.size <= 0 || typeof candidate.updatedAt !== "string" || typeof candidate.sha256 !== "string" || !SHA256_HEX_PATTERN.test(candidate.sha256)) {
+      continue;
+    }
+    seenIds.add(candidate.id);
+    items.push({
+      id: candidate.id,
+      filename: candidate.filename,
+      name: sanitizeDisplayName(
+        typeof candidate.name === "string" ? candidate.name : void 0,
+        candidate.filename
+      ),
+      mime: candidate.mime,
+      size: candidate.size,
+      updatedAt: candidate.updatedAt,
+      sha256: candidate.sha256
+    });
+  }
+  return items;
 }
 function matchesIfNoneMatch(headerValue, etag) {
   if (headerValue === null) return false;
@@ -324,6 +383,10 @@ function createWallpaperService(options = {}) {
   const runtimeDir = resolve(options.runtimeDir ?? resolveDefaultRuntimeDir(import.meta.url));
   const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null;
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES;
+  const maxLibraryItems = Math.max(
+    1,
+    Math.floor(options.maxLibraryItems ?? WALLPAPER_LIBRARY_MAX_ITEMS)
+  );
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let disposed = false;
   let activeReaders = 0;
@@ -389,6 +452,119 @@ function createWallpaperService(options = {}) {
     if (parsed === null) return { status: "invalid" };
     return { status: "ok", meta: parsed };
   }
+  async function readExistingLibraryItems() {
+    const manifestPath = join(runtimeDir, LIBRARY_MANIFEST_FILENAME);
+    let raw;
+    try {
+      raw = await readFile(manifestPath, "utf8");
+    } catch (readError) {
+      if (isErrnoCode(readError, "ENOENT")) return [];
+      throw readError;
+    }
+    const parsed = parseLibraryManifest(raw);
+    const live = [];
+    for (const item of parsed) {
+      const target = resolveContainedPath(runtimeDir, item.filename, true);
+      if (target === null) continue;
+      try {
+        const info = await lstat(target);
+        if (info.isFile() && info.size > 0 && info.size <= maxBytes) {
+          live.push(item);
+        }
+      } catch {
+      }
+    }
+    return live;
+  }
+  async function checkHasDefaultWallpaper() {
+    if (defaultWallpaperPath === null) return false;
+    try {
+      const info = await lstat(defaultWallpaperPath);
+      return info.isFile() && info.size > 0 && info.size <= maxBytes;
+    } catch {
+      return false;
+    }
+  }
+  async function serveImageFile(request, imagePath, meta, sourceHeader, isHead) {
+    const url = new URL(request.url);
+    const versionParam = url.searchParams.get("v");
+    const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
+    let etag = `"${meta.sha256}"`;
+    let actualSize;
+    let bytes = null;
+    try {
+      const info = await lstat(imagePath);
+      if (!info.isFile()) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      if (info.size > maxBytes) {
+        return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
+      }
+      if (isHead) {
+        actualSize = info.size;
+      } else {
+        if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ETag: etag,
+              "Cache-Control": cacheControl,
+              "X-Content-Type-Options": "nosniff"
+            }
+          });
+        }
+        const buf = await readFile(imagePath);
+        actualSize = buf.byteLength;
+        if (actualSize > maxBytes) {
+          return errorResponse(413, "file_too_large", { maxBytes });
+        }
+        const copy = new Uint8Array(buf.byteLength);
+        copy.set(buf);
+        bytes = copy;
+        if (actualSize !== meta.size) {
+          etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
+          if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: etag,
+                "Cache-Control": cacheControl,
+                "X-Content-Type-Options": "nosniff"
+              }
+            });
+          }
+        }
+      }
+    } catch (fsError) {
+      if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
+        return errorResponse(404, "not_found", { headOnly: isHead });
+      }
+      throw fsError;
+    }
+    if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff"
+        }
+      });
+    }
+    const headers = {
+      "Content-Type": meta.mime,
+      "Content-Length": String(actualSize),
+      ETag: etag,
+      "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "X-My-Desktop-Wallpaper-Source": sourceHeader
+    };
+    if (isHead) {
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(bytes, { status: 200, headers });
+  }
   async function serveDefaultWallpaper(request, targetPath, isHead) {
     try {
       const info = await lstat(targetPath);
@@ -444,6 +620,45 @@ function createWallpaperService(options = {}) {
   function handleGetOrHead(request) {
     return withReadLock(async () => {
       const isHead = request.method === "HEAD";
+      const url = new URL(request.url);
+      if (!isHead && url.searchParams.get("list") === "1") {
+        const [items, hasDefault] = await Promise.all([
+          readExistingLibraryItems(),
+          checkHasDefaultWallpaper()
+        ]);
+        const payload = {
+          ok: true,
+          maxItems: maxLibraryItems,
+          hasDefault,
+          items
+        };
+        return jsonResponse(payload, 200);
+      }
+      if (url.searchParams.get("default") === "1") {
+        if (defaultWallpaperPath === null) {
+          return errorResponse(404, "not_found", { headOnly: isHead });
+        }
+        return serveDefaultWallpaper(request, defaultWallpaperPath, isHead);
+      }
+      const requestedId = url.searchParams.get("id");
+      if (requestedId !== null) {
+        if (!isSafeLibraryId(requestedId)) {
+          return errorResponse(400, "invalid_id", {
+            message: "Invalid wallpaper library ID.",
+            headOnly: isHead
+          });
+        }
+        const items = await readExistingLibraryItems();
+        const entry = items.find((item) => item.id === requestedId);
+        if (!entry) {
+          return errorResponse(404, "not_found", { headOnly: isHead });
+        }
+        const imagePath2 = resolveContainedPath(runtimeDir, entry.filename, true);
+        if (imagePath2 === null) {
+          return errorResponse(404, "not_found", { headOnly: isHead });
+        }
+        return serveImageFile(request, imagePath2, entry, "library", isHead);
+      }
       const metaStatus = await readMetaStatus();
       if (metaStatus.status === "none") {
         if (defaultWallpaperPath !== null) {
@@ -455,88 +670,11 @@ function createWallpaperService(options = {}) {
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
       const meta = metaStatus.meta;
-      const imagePath = resolveContainedPath(runtimeDir, meta.filename);
+      const imagePath = resolveContainedPath(runtimeDir, meta.filename, false);
       if (imagePath === null) {
         return errorResponse(404, "not_found", { headOnly: isHead });
       }
-      const url = new URL(request.url);
-      const versionParam = url.searchParams.get("v");
-      const cacheControl = versionParam !== null && versionParam.length > 0 ? "public, max-age=31536000, immutable" : "no-cache";
-      let etag = `"${meta.sha256}"`;
-      let actualSize;
-      let bytes = null;
-      try {
-        const info = await lstat(imagePath);
-        if (!info.isFile()) {
-          return errorResponse(404, "not_found", { headOnly: isHead });
-        }
-        if (info.size > maxBytes) {
-          return errorResponse(413, "file_too_large", { maxBytes, headOnly: isHead });
-        }
-        if (isHead) {
-          actualSize = info.size;
-        } else {
-          if (info.size === meta.size && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-            return new Response(null, {
-              status: 304,
-              headers: {
-                ETag: etag,
-                "Cache-Control": cacheControl,
-                "X-Content-Type-Options": "nosniff"
-              }
-            });
-          }
-          const buf = await readFile(imagePath);
-          actualSize = buf.byteLength;
-          if (actualSize > maxBytes) {
-            return errorResponse(413, "file_too_large", { maxBytes });
-          }
-          const copy = new Uint8Array(buf.byteLength);
-          copy.set(buf);
-          bytes = copy;
-          if (actualSize !== meta.size) {
-            etag = `"${createHash("sha256").update(bytes).digest("hex")}"`;
-            if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-              return new Response(null, {
-                status: 304,
-                headers: {
-                  ETag: etag,
-                  "Cache-Control": cacheControl,
-                  "X-Content-Type-Options": "nosniff"
-                }
-              });
-            }
-          }
-        }
-      } catch (fsError) {
-        if (isErrnoCode(fsError, "ENOENT") || isErrnoCode(fsError, "EISDIR") || isErrnoCode(fsError, "ENOTDIR")) {
-          return errorResponse(404, "not_found", { headOnly: isHead });
-        }
-        throw fsError;
-      }
-      if (isHead && matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-        return new Response(null, {
-          status: 304,
-          headers: {
-            ETag: etag,
-            "Cache-Control": cacheControl,
-            "X-Content-Type-Options": "nosniff"
-          }
-        });
-      }
-      const headers = {
-        "Content-Type": meta.mime,
-        "Content-Length": String(actualSize),
-        ETag: etag,
-        "Cache-Control": cacheControl,
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox; default-src 'none'",
-        "X-My-Desktop-Wallpaper-Source": "custom"
-      };
-      if (isHead) {
-        return new Response(null, { status: 200, headers });
-      }
-      return new Response(bytes, { status: 200, headers });
+      return serveImageFile(request, imagePath, meta, "custom", isHead);
     });
   }
   async function extractUploadedPayload(request) {
@@ -612,7 +750,8 @@ function createWallpaperService(options = {}) {
       if (bytes2.byteLength > maxBytes) {
         return { ok: false, response: errorResponse(413, "file_too_large", { maxBytes }) };
       }
-      return { ok: true, declaredMime: partMime, bytes: bytes2 };
+      const fileName = "name" in fileEntry && typeof fileEntry.name === "string" ? fileEntry.name : void 0;
+      return { ok: true, declaredMime: partMime, bytes: bytes2, suggestedName: fileName };
     }
     if (!isAllowedMime(mediaType)) {
       await cancelBodySafely(request.body);
@@ -645,11 +784,13 @@ function createWallpaperService(options = {}) {
     if (disposed) {
       return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
     }
+    const url = new URL(request.url);
+    const isLibraryUpload = url.searchParams.get("library") === "1";
     const extracted = await extractUploadedPayload(request);
     if (!extracted.ok) {
       return extracted.response;
     }
-    const { declaredMime, bytes } = extracted;
+    const { declaredMime, bytes, suggestedName } = extracted;
     const detectedMime = detectImageMime(bytes);
     if (detectedMime === null) {
       if (declaredMime.length === 0 || declaredMime === "application/octet-stream") {
@@ -667,8 +808,62 @@ function createWallpaperService(options = {}) {
       });
     }
     const extension = MIME_TO_EXTENSION[detectedMime];
-    const filename = `wallpaper${extension}`;
     const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (isLibraryUpload) {
+      const requestedName = url.searchParams.get("name") ?? suggestedName;
+      const outcome = await withWriteLock(
+        async () => {
+          if (disposed) return { status: "disposed" };
+          await mkdir(runtimeDir, { recursive: true, mode: 448 });
+          const existing = await readExistingLibraryItems();
+          if (existing.length >= maxLibraryItems) {
+            return { status: "full" };
+          }
+          const id = `wp-${randomBytes(8).toString("hex")}`;
+          const filename2 = `${id}${extension}`;
+          const targetPath = join(runtimeDir, filename2);
+          await writeFileAtomic(targetPath, bytes);
+          const item = {
+            id,
+            filename: filename2,
+            name: sanitizeDisplayName(requestedName, filename2),
+            mime: detectedMime,
+            size: bytes.byteLength,
+            updatedAt: now().toISOString(),
+            sha256
+          };
+          const nextItems = [item, ...existing];
+          await writeFileAtomic(
+            join(runtimeDir, LIBRARY_MANIFEST_FILENAME),
+            `${JSON.stringify({ version: 1, items: nextItems }, null, 2)}
+`
+          );
+          return { status: "ok", item, items: nextItems };
+        }
+      );
+      if (outcome.status === "disposed") {
+        return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+      }
+      if (outcome.status === "full") {
+        return errorResponse(409, "library_full", {
+          maxItems: maxLibraryItems,
+          message: `Wallpaper library limit (${maxLibraryItems}) reached. Delete an existing wallpaper first.`
+        });
+      }
+      const payload2 = {
+        ok: true,
+        id: outcome.item.id,
+        name: outcome.item.name,
+        filename: outcome.item.filename,
+        mime: outcome.item.mime,
+        size: outcome.item.size,
+        updatedAt: outcome.item.updatedAt,
+        sha256: outcome.item.sha256,
+        items: outcome.items
+      };
+      return jsonResponse(payload2, 200);
+    }
+    const filename = `wallpaper${extension}`;
     const persisted = await withWriteLock(async () => {
       if (disposed) return null;
       await mkdir(runtimeDir, { recursive: true, mode: 448 });
@@ -712,6 +907,42 @@ function createWallpaperService(options = {}) {
     if (disposed) {
       return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
     }
+    const url = new URL(request.url);
+    const deleteId = url.searchParams.get("id");
+    if (deleteId !== null) {
+      if (!isSafeLibraryId(deleteId)) {
+        return errorResponse(400, "invalid_id", { message: "Invalid wallpaper library ID." });
+      }
+      const outcome = await withWriteLock(
+        async () => {
+          if (disposed) return { status: "disposed" };
+          const existing = await readExistingLibraryItems();
+          const target = existing.find((item) => item.id === deleteId);
+          const remaining = existing.filter((item) => item.id !== deleteId);
+          if (target) {
+            const targetPath = resolveContainedPath(runtimeDir, target.filename, true);
+            if (targetPath !== null) {
+              await rm(targetPath, { force: true });
+            }
+          }
+          try {
+            await mkdir(runtimeDir, { recursive: true, mode: 448 });
+            await writeFileAtomic(
+              join(runtimeDir, LIBRARY_MANIFEST_FILENAME),
+              `${JSON.stringify({ version: 1, items: remaining }, null, 2)}
+`
+            );
+          } catch (err) {
+            if (!isErrnoCode(err, "ENOENT")) throw err;
+          }
+          return { status: "ok", items: remaining };
+        }
+      );
+      if (outcome.status === "disposed") {
+        return errorResponse(503, "internal_error", { message: "Wallpaper service is disposed." });
+      }
+      return jsonResponse({ ok: true, deletedId: deleteId, items: outcome.items }, 200);
+    }
     const deleted = await withWriteLock(async () => {
       if (disposed) return false;
       let entries;
@@ -723,7 +954,7 @@ function createWallpaperService(options = {}) {
       }
       await Promise.all(
         entries.filter(
-          (entry) => entry === META_FILENAME || CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry) || CLEANABLE_TEMP_PATTERN.test(entry)
+          (entry) => entry === META_FILENAME || entry === LIBRARY_MANIFEST_FILENAME || CLEANABLE_WALLPAPER_IMAGE_PATTERN.test(entry) || CLEANABLE_LIBRARY_IMAGE_PATTERN.test(entry) || CLEANABLE_TEMP_PATTERN.test(entry)
         ).map((target) => rm(join(runtimeDir, target), { force: true }))
       );
       return true;
@@ -736,6 +967,7 @@ function createWallpaperService(options = {}) {
   return {
     runtimeDir,
     maxBytes,
+    maxLibraryItems,
     async handleRequest(request) {
       const method = request.method.toUpperCase();
       try {

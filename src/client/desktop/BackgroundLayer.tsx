@@ -17,9 +17,10 @@
  */
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import type { BackgroundConfig } from '../../shared/types.ts'
+import { WALLPAPER_API_PATH, type BackgroundConfig } from '../../shared/types.ts'
 import {
   buildScrimLayerStyle,
+  buildVignetteLayerStyle,
   buildWallpaperLayerStyle,
   buildWallpaperUrl,
   sanitizeBackgroundConfig,
@@ -67,10 +68,13 @@ export function BackgroundLayer({
   onWallpaperAnalysisChange,
 }: BackgroundLayerProps): React.ReactElement {
   const safe = sanitizeBackgroundConfig(config)
-  // In `image` mode, `imageVersion: 0` loads the bundled default wallpaper
-  // (`assets/liang-FiatCar.jpeg`) from `/api/my-desktop/wallpaper`, while
-  // `imageVersion > 0` loads the user's uploaded custom wallpaper.
-  const imageUrl = safe.mode === 'image' ? buildWallpaperUrl(safe.imageVersion) : null
+  // In `image` mode, `wallpaperId: 'default'` selects the bundled FiatCar photo
+  // (`?default=1`), `wallpaperId: 'wp-...'` selects a saved library item, and
+  // `wallpaperId: null` preserves legacy single-slot behavior.
+  const imageUrl =
+    safe.mode === 'image'
+      ? buildWallpaperUrl(safe.imageVersion, WALLPAPER_API_PATH, safe.wallpaperId)
+      : null
 
   const [status, setStatus] = useState<WallpaperLoadState>('idle')
   const [displayedUrl, setDisplayedUrl] = useState<string | null>(null)
@@ -151,6 +155,7 @@ export function BackgroundLayer({
       ? buildWallpaperLayerStyle(safe, previousUrl)
       : undefined
   const scrimStyle = hasVisibleImage ? buildScrimLayerStyle(safe) : undefined
+  const userVignetteStyle = hasVisibleImage ? buildVignetteLayerStyle(safe) : undefined
 
   const enableLightPhotoVignette =
     hasVisibleImage &&
@@ -212,6 +217,16 @@ export function BackgroundLayer({
           style={{
             backgroundColor: scrimStyle.backgroundColor,
             opacity: status === 'loaded' || previousUrl !== null ? scrimStyle.opacity : 0,
+          }}
+        />
+      )}
+
+      {hasVisibleImage && userVignetteStyle && userVignetteStyle.opacity > 0 && (
+        <div
+          className="dsh-lp-wallpaper-user-vignette"
+          style={{
+            background: userVignetteStyle.background,
+            opacity: status === 'loaded' || previousUrl !== null ? userVignetteStyle.opacity : 0,
           }}
         />
       )}

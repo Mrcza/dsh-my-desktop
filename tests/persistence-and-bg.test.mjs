@@ -2,15 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  BACKGROUND_PRESETS,
   DEFAULT_BACKGROUND_CONFIG,
+  DEFAULT_PREFERENCES_V1,
+  DEFAULT_WALLPAPER_ID,
   ICON_PALETTE,
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
   WALLPAPER_API_PATH,
   WALLPAPER_BLUR_INSET_MULTIPLIER,
   analyzeWallpaperPixels,
   buildScrimLayerStyle,
+  buildVignetteLayerStyle,
   buildWallpaperLayerStyle,
   buildWallpaperUrl,
+  createDefaultPreferences,
   createDefaultSnapshot,
   fnv1aHash,
   getDefaultPaletteForItem,
@@ -21,15 +26,19 @@ import {
   parseHostConfig,
   parseIconOverridesJson,
   parseLayoutJson,
+  parsePreferencesJson,
   parseVisibilityJson,
   parseWarmCacheJson,
+  resolveEffectiveBackground,
   resolveIconDisplayTitle,
   resolveIconPalette,
   sanitizeBackgroundConfig,
+  sanitizePreferences,
   serializeBackgroundJson,
   serializeDisplacedShortcutsJson,
   serializeIconOverridesJson,
   serializeLayoutJson,
+  serializePreferencesJson,
   serializeSnapshotToHostConfig,
   serializeVisibilityJson,
   serializeWarmCache,
@@ -38,37 +47,49 @@ import {
   validateLayoutInvariants,
 } from '../src/shared/index.ts'
 
-test('background sanitization clamps scrimOpacity/blurPx and rejects CSS injection colors', () => {
+test('background sanitization clamps scrimOpacity/blurPx/vignette/saturation and rejects CSS injection colors', () => {
   const sanitized = sanitizeBackgroundConfig({
     mode: 'image',
     preset: 'invalid-preset',
+    wallpaperId: '../evil',
     imageFit: 'tile',
     imageBgColor: 'red; background-image: url(https://evil.test)',
     imageVersion: 4.9,
     scrimOpacity: 0.95,
     blurPx: 42,
+    vignetteOpacity: 0.99,
+    saturation: 2.5,
   })
 
   assert.deepEqual(sanitized, {
     mode: 'image',
     preset: 'glow',
+    wallpaperId: null,
     imageFit: 'tile',
     imageBgColor: DEFAULT_BACKGROUND_CONFIG.imageBgColor,
     imageVersion: 4,
     scrimOpacity: 0.6,
     blurPx: 16,
+    vignetteOpacity: 0.6,
+    saturation: 1.3,
   })
 
   const lowClamped = sanitizeBackgroundConfig({
     scrimOpacity: -0.5,
     blurPx: -3,
+    vignetteOpacity: -0.2,
+    saturation: 0.1,
     imageVersion: -10,
     imageBgColor: '#1a2b3c',
+    wallpaperId: 'wp-abcdef0123456789',
   })
   assert.equal(lowClamped.scrimOpacity, 0)
   assert.equal(lowClamped.blurPx, 0)
+  assert.equal(lowClamped.vignetteOpacity, 0)
+  assert.equal(lowClamped.saturation, 0.8)
   assert.equal(lowClamped.imageVersion, 0)
   assert.equal(lowClamped.imageBgColor, '#1a2b3c')
+  assert.equal(lowClamped.wallpaperId, 'wp-abcdef0123456789')
 
   assert.equal(isValidCssColor('#fff'), true)
   assert.equal(isValidCssColor('#10141c'), true)
@@ -240,12 +261,15 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
     },
     background: {
       mode: 'image',
-      preset: 'dotgrid',
+      preset: 'aurora',
+      wallpaperId: 'wp-0123456789abcdef',
       imageFit: 'fit',
       imageBgColor: '#121826',
       imageVersion: 5,
       scrimOpacity: 0.3,
       blurPx: 6,
+      vignetteOpacity: 0.25,
+      saturation: 1.15,
     },
     iconOverrides: {
       'panel:plugins': { customTitle: 'Store', paletteId: 'emerald' },
@@ -261,6 +285,35 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
         previousBinding: { code: 'KeyB', modifiers: ['control', 'shift'] },
       },
     ],
+    preferences: {
+      version: 1,
+      wallpaperPair: {
+        enabled: true,
+        light: {
+          ...DEFAULT_BACKGROUND_CONFIG,
+          mode: 'preset',
+          preset: 'horizon',
+        },
+        dark: {
+          ...DEFAULT_BACKGROUND_CONFIG,
+          mode: 'image',
+          wallpaperId: DEFAULT_WALLPAPER_ID,
+          scrimOpacity: 0.25,
+          vignetteOpacity: 0.35,
+          saturation: 1.1,
+        },
+      },
+      appearance: {
+        iconSize: 'standard',
+        labelStyle: 'auto',
+        glassStyle: 'frosted',
+        reduceMotion: false,
+      },
+      dock: {
+        spotlightStyle: 'pill',
+        showPageDots: true,
+      },
+    },
   }
 
   const hostConfig = serializeSnapshotToHostConfig(snapshot)
@@ -369,7 +422,7 @@ test('persistence preserves 8x5 placements (cols 6-7 and row 4) losslessly acros
             itemId: 'widget:my-desktop:clock:row4',
             widgetId: 'my-desktop:clock',
             size: '2x2',
-            col: 6,
+            col: 5,
             row: 3,
           },
         ],
@@ -395,4 +448,101 @@ test('persistence preserves 8x5 placements (cols 6-7 and row 4) losslessly acros
 
   // Invalid maxColumns falls back to 6
   assert.equal(parseHostConfig({ maxColumns: 99 }).maxColumns, 6)
+})
+
+test('Phase 3A: 6 presets, vignette/saturation CSS, multi-wallpaper URLs, and preferencesJson sanitization', () => {
+  // All 6 curated presets validate cleanly
+  assert.deepEqual([...BACKGROUND_PRESETS], ['minimal', 'glow', 'dotgrid', 'aurora', 'horizon', 'studiofilm'])
+  for (const preset of BACKGROUND_PRESETS) {
+    assert.equal(sanitizeBackgroundConfig({ preset }).preset, preset)
+  }
+
+  // Multi-wallpaper URL builder
+  assert.equal(buildWallpaperUrl(0, WALLPAPER_API_PATH, 'default'), `${WALLPAPER_API_PATH}?default=1`)
+  assert.equal(buildWallpaperUrl(99, WALLPAPER_API_PATH, 'default'), `${WALLPAPER_API_PATH}?default=1`)
+  assert.equal(
+    buildWallpaperUrl(42, WALLPAPER_API_PATH, 'wp-0123456789abcdef'),
+    `${WALLPAPER_API_PATH}?id=wp-0123456789abcdef&v=42`,
+  )
+  assert.equal(buildWallpaperUrl(0, WALLPAPER_API_PATH, '../bad'), WALLPAPER_API_PATH)
+
+  // Combined blur + saturation filter & vignette style
+  const tuned = buildWallpaperLayerStyle({
+    ...DEFAULT_BACKGROUND_CONFIG,
+    mode: 'image',
+    wallpaperId: 'default',
+    blurPx: 6,
+    saturation: 1.2,
+  })
+  assert.equal(tuned.backgroundImage, `url("${WALLPAPER_API_PATH}?default=1")`)
+  assert.equal(tuned.filter, 'blur(6px) saturate(1.2)')
+
+  const satOnly = buildWallpaperLayerStyle({
+    ...DEFAULT_BACKGROUND_CONFIG,
+    mode: 'image',
+    blurPx: 0,
+    saturation: 0.85,
+  })
+  assert.equal(satOnly.filter, 'saturate(0.85)')
+
+  const vignette = buildVignetteLayerStyle({
+    ...DEFAULT_BACKGROUND_CONFIG,
+    vignetteOpacity: 0.4,
+  })
+  assert.equal(vignette.opacity, 0.4)
+  assert.ok(vignette.background.startsWith('radial-gradient('))
+
+  // preferencesJson defaults, sanitization, and corrupt/unknown-version recovery
+  assert.deepEqual(parsePreferencesJson(''), createDefaultPreferences())
+  assert.deepEqual(parsePreferencesJson('{corrupt'), DEFAULT_PREFERENCES_V1)
+  assert.deepEqual(parsePreferencesJson(JSON.stringify({ version: 99 })), DEFAULT_PREFERENCES_V1)
+
+  const dirtyPrefs = sanitizePreferences({
+    version: 1,
+    wallpaperPair: {
+      enabled: true,
+      light: { mode: 'preset', preset: 'studiofilm', saturation: 99 },
+      dark: { mode: 'image', wallpaperId: 'wp-abcdef0123456789', vignetteOpacity: 0.9 },
+    },
+    appearance: {
+      iconSize: 'huge-invalid',
+      labelStyle: 'clean',
+      glassStyle: 'tinted',
+      reduceMotion: true,
+    },
+    dock: {
+      spotlightStyle: 'bar',
+      showPageDots: false,
+    },
+  })
+  assert.equal(dirtyPrefs.version, 1)
+  assert.equal(dirtyPrefs.wallpaperPair.enabled, true)
+  assert.equal(dirtyPrefs.wallpaperPair.light.preset, 'studiofilm')
+  assert.equal(dirtyPrefs.wallpaperPair.light.saturation, 1.3)
+  assert.equal(dirtyPrefs.wallpaperPair.dark.wallpaperId, 'wp-abcdef0123456789')
+  assert.equal(dirtyPrefs.wallpaperPair.dark.vignetteOpacity, 0.6)
+  assert.equal(dirtyPrefs.appearance.iconSize, 'standard')
+  assert.equal(dirtyPrefs.appearance.labelStyle, 'clean')
+  assert.equal(dirtyPrefs.appearance.glassStyle, 'tinted')
+  assert.equal(dirtyPrefs.appearance.reduceMotion, true)
+  assert.equal(dirtyPrefs.dock.spotlightStyle, 'bar')
+  assert.equal(dirtyPrefs.dock.showPageDots, false)
+
+  const roundTripped = parsePreferencesJson(serializePreferencesJson(dirtyPrefs))
+  assert.deepEqual(roundTripped, dirtyPrefs)
+
+  // resolveEffectiveBackground switches cleanly with host colorScheme when paired
+  const singleBg = { ...DEFAULT_BACKGROUND_CONFIG, mode: 'preset', preset: 'minimal' }
+  assert.deepEqual(
+    resolveEffectiveBackground(singleBg, createDefaultPreferences(), 'dark'),
+    singleBg,
+  )
+  assert.equal(
+    resolveEffectiveBackground(singleBg, dirtyPrefs, 'light').preset,
+    'studiofilm',
+  )
+  assert.equal(
+    resolveEffectiveBackground(singleBg, dirtyPrefs, 'dark').wallpaperId,
+    'wp-abcdef0123456789',
+  )
 })

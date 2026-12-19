@@ -768,8 +768,7 @@ test('compactLayout on an already-compact layout skips writes and shows lightwei
 })
 
 test('setAutoAlign(true) compacts immediately and keeps layout continuously aligned on subsequent edits', async () => {
-  const { ctx, mutateCalls } = createMockCtx()
-  const store = createMyDesktopStore(ctx, { storage: null, debounceMs: 5 })
+  const { store, mutateCalls } = makeStoreHarness({ debounceMs: 5 })
 
   store.setLayout({
     version: 1,

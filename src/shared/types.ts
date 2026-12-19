@@ -36,6 +36,12 @@ export const WALLPAPER_API_PATH = '/api/my-desktop/wallpaper' as const
 /** Strict 25 MiB upload ceiling for local wallpapers. */
 export const WALLPAPER_MAX_BYTES = 25 * 1024 * 1024
 
+/** Maximum number of local wallpapers stored in the Host wallpaper library. */
+export const WALLPAPER_LIBRARY_MAX_ITEMS = 8 as const
+
+/** Special wallpaperId token selecting the bundled featured FiatCar photo. */
+export const DEFAULT_WALLPAPER_ID = 'default' as const
+
 /** Strict MIME allowlist accepted for local wallpapers. */
 export const WALLPAPER_ALLOWED_MIMES = [
   'image/png',
@@ -207,8 +213,15 @@ export interface ProjectedLayoutPage extends ProjectedPage {
 /** Desktop background rendering mode. */
 export type BackgroundMode = 'preset' | 'image'
 
-/** Built-in minimal background presets. */
-export const BACKGROUND_PRESETS = ['minimal', 'glow', 'dotgrid'] as const
+/** Built-in background presets (pure CSS/SVG, zero external image weight). */
+export const BACKGROUND_PRESETS = [
+  'minimal',
+  'glow',
+  'dotgrid',
+  'aurora',
+  'horizon',
+  'studiofilm',
+] as const
 
 /** One built-in background preset ID. */
 export type BackgroundPreset = (typeof BACKGROUND_PRESETS)[number]
@@ -219,10 +232,12 @@ export const WALLPAPER_FIT_MODES = ['fill', 'fit', 'stretch', 'tile', 'center'] 
 /** One Windows-style wallpaper display mode. */
 export type WallpaperFitMode = (typeof WALLPAPER_FIT_MODES)[number]
 
-/** Persisted desktop background configuration. */
+/** Persisted desktop background & optical tuning configuration. */
 export interface BackgroundConfig {
   readonly mode: BackgroundMode
   readonly preset: BackgroundPreset
+  /** Selected Host wallpaper library ID (`'default'` = bundled FiatCar, `null` = legacy active/default). */
+  readonly wallpaperId: string | null
   readonly imageFit: WallpaperFitMode
   /** Edge fill color used under `fit` and `center` modes. */
   readonly imageBgColor: string
@@ -232,9 +247,13 @@ export interface BackgroundConfig {
   readonly scrimOpacity: number
   /** Background blur radius in px clamped to `0 .. 16`. */
   readonly blurPx: number
+  /** Soft radial edge vignette intensity clamped to `0 .. 0.6` (0%–60%). */
+  readonly vignetteOpacity: number
+  /** Wallpaper saturation multiplier clamped to `0.8 .. 1.3` (80%–130%). */
+  readonly saturation: number
 }
 
-/** Persisted host metadata for the active local wallpaper file (`runtime/wallpaper.meta.json`). */
+/** Persisted host metadata for the legacy active local wallpaper file (`runtime/wallpaper.meta.json`). */
 export interface WallpaperMeta {
   readonly filename: string
   readonly mime: WallpaperMime
@@ -243,14 +262,36 @@ export interface WallpaperMeta {
   readonly sha256: string
 }
 
+/** One saved local wallpaper entry in the Host multi-wallpaper library (`runtime/wallpapers.json`). */
+export interface WallpaperLibraryItem {
+  readonly id: string
+  readonly filename: string
+  readonly name: string
+  readonly mime: WallpaperMime
+  readonly size: number
+  readonly updatedAt: string
+  readonly sha256: string
+}
+
+/** JSON response returned by `GET /api/my-desktop/wallpaper?list=1`. */
+export interface WallpaperLibraryResponse {
+  readonly ok: true
+  readonly maxItems: number
+  readonly hasDefault: boolean
+  readonly items: readonly WallpaperLibraryItem[]
+}
+
 /** Successful JSON response returned by `POST /api/my-desktop/wallpaper`. */
 export interface WallpaperUploadResponse {
   readonly ok: true
+  readonly id?: string
+  readonly name?: string
   readonly filename: string
   readonly mime: WallpaperMime
   readonly size: number
   readonly updatedAt: string
   readonly sha256: string
+  readonly items?: readonly WallpaperLibraryItem[]
 }
 
 /** Structured error payload returned by `/api/my-desktop/wallpaper`. */
@@ -262,9 +303,51 @@ export interface WallpaperErrorResponse {
     | 'unsupported_media_type'
     | 'invalid_image'
     | 'empty_body'
+    | 'library_full'
+    | 'invalid_id'
     | 'internal_error'
   readonly maxBytes?: number
+  readonly maxItems?: number
   readonly message?: string
+}
+
+// ---------------------------------------------------------------------------
+// Unified versioned preferences (`preferencesJson`, v1)
+// ---------------------------------------------------------------------------
+
+export const ICON_SIZE_PRESETS = ['compact', 'standard', 'large'] as const
+export type IconSizePreset = (typeof ICON_SIZE_PRESETS)[number]
+
+export const LABEL_STYLE_PRESETS = ['auto', 'pill', 'clean'] as const
+export type LabelStylePreset = (typeof LABEL_STYLE_PRESETS)[number]
+
+export const GLASS_STYLE_PRESETS = ['frosted', 'tinted', 'clear'] as const
+export type GlassStylePreset = (typeof GLASS_STYLE_PRESETS)[number]
+
+export const SPOTLIGHT_STYLE_PRESETS = ['pill', 'bar'] as const
+export type SpotlightStylePreset = (typeof SPOTLIGHT_STYLE_PRESETS)[number]
+
+/** Independent Light / Dark wallpaper pairing configuration. */
+export interface WallpaperPairConfig {
+  readonly enabled: boolean
+  readonly light: BackgroundConfig
+  readonly dark: BackgroundConfig
+}
+
+/** Unified version-1 preferences payload persisted in volatile `preferencesJson`. */
+export interface MyDesktopPreferencesV1 {
+  readonly version: 1
+  readonly wallpaperPair: WallpaperPairConfig
+  readonly appearance: {
+    readonly iconSize: IconSizePreset
+    readonly labelStyle: LabelStylePreset
+    readonly glassStyle: GlassStylePreset
+    readonly reduceMotion: boolean
+  }
+  readonly dock: {
+    readonly spotlightStyle: SpotlightStylePreset
+    readonly showPageDots: boolean
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -447,6 +530,7 @@ export interface MyDesktopHostConfig {
   readonly autoAlign: boolean
   readonly layoutJson: string
   readonly backgroundJson: string
+  readonly preferencesJson: string
   readonly iconOverridesJson: string
   readonly visibilityJson: string
   readonly displacedShortcutsJson: string
@@ -459,6 +543,7 @@ export interface MyDesktopConfigSnapshot {
   readonly autoAlign: boolean
   readonly layout: DesktopLayoutV1
   readonly background: BackgroundConfig
+  readonly preferences: MyDesktopPreferencesV1
   readonly iconOverrides: IconOverridesMap
   readonly visibility: VisibilityConfig
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]

@@ -386,9 +386,16 @@ function MyDesktopMainBridge({
           store.setMaxColumns(value)
         }}
         background={state.background}
+        preferences={state.preferences}
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
           store.updateBackground(patch)
+        }}
+        onSetWallpaperPairEnabled={(enabled) => {
+          store.setWallpaperPairEnabled(enabled)
+        }}
+        onUpdatePairedBackground={(scheme, patch) => {
+          store.updatePairedBackground(scheme, patch)
         }}
         onWallpaperMissingChange={(missing) => {
           store.setWallpaperMissing(missing)
@@ -559,9 +566,16 @@ function MyDesktopSettingsBridge({
           store.setMaxColumns(value)
         }}
         background={state.background}
+        preferences={state.preferences}
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
           store.updateBackground(patch)
+        }}
+        onSetWallpaperPairEnabled={(enabled) => {
+          store.setWallpaperPairEnabled(enabled)
+        }}
+        onUpdatePairedBackground={(scheme, patch) => {
+          store.updatePairedBackground(scheme, patch)
         }}
         onWallpaperMissingChange={(missing) => {
           store.setWallpaperMissing(missing)
