@@ -1141,12 +1141,14 @@ export function createMyDesktopStore(
       const next: Record<string, IconOverride> = { ...state.iconOverrides }
       const customTitle = override?.customTitle?.trim()
       const paletteId = override?.paletteId?.trim()
-      if (!override || (!customTitle && !paletteId)) {
+      const customSymbol = override?.customSymbol?.trim()
+      if (!override || (!customTitle && !paletteId && !customSymbol)) {
         delete next[itemId]
       } else {
         next[itemId] = {
           ...(customTitle ? { customTitle } : {}),
           ...(paletteId ? { paletteId } : {}),
+          ...(customSymbol ? { customSymbol } : {}),
         }
       }
       commitLocalChange({ iconOverrides: next }, ['iconOverridesJson'])

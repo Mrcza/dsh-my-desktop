@@ -1709,3 +1709,265 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Phase 3B — Custom Emoji Symbols, Large Minimalist Mode & iPadOS 18 Icon Styles
+   ========================================================================== */
+
+.dsh-lp-squircle-emoji {
+  position: relative;
+  z-index: 1;
+  font-size: 30px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18));
+  pointer-events: none;
+}
+
+.dsh-lp-mini-squircle .dsh-lp-squircle-emoji {
+  font-size: 11px;
+  filter: none;
+}
+
+/* Subtle hover tooltip used only in Large Icon Minimalist (label-free) Mode */
+.dsh-lp-tile-hover-tip {
+  position: absolute;
+  left: 50%;
+  bottom: -24px;
+  transform: translate(-50%, 4px) scale(0.96);
+  z-index: 12;
+  max-width: 156px;
+  padding: 3px 10px;
+  border-radius: var(--lp-radius-pill);
+  corner-shape: round;
+  background: rgba(15, 20, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--lp-ease-spring),
+    visibility 160ms ease;
+}
+
+/* Large Icon Minimalist Mode: hide labels, enlarge inner glyphs, reveal hover tip */
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-tile {
+  gap: 0;
+  padding: 6px 2px;
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-tile-label {
+  display: none;
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-squircle-glyph svg {
+  transform: scale(1.16);
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-squircle-monogram {
+  font-size: 30px;
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-squircle-emoji {
+  font-size: 36px;
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-folder-squircle {
+  gap: 5px;
+  padding: 8px;
+}
+
+@media (hover: hover) {
+  .dsh-lp-root[data-icon-size='large'] .dsh-lp-tile:hover .dsh-lp-tile-hover-tip,
+  .dsh-lp-root[data-icon-size='large'] .dsh-lp-tile:focus-visible .dsh-lp-tile-hover-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.dsh-lp-root[data-icon-size='large'] .dsh-lp-tile[data-edit-mode='true'] .dsh-lp-tile-hover-tip {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* ---- iPadOS 18 Dark Icons Style (Deep Charcoal Brushed Metal + Soft Neon Inner Accent) ---- */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle {
+  background: linear-gradient(175deg, #2e323d 0%, #1d2028 52%, #14171e 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.55),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.10),
+    0 4px 12px rgba(0, 0, 0, 0.36),
+    0 10px 24px -6px rgba(0, 0, 0, 0.44);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle-glyph,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle-glyph,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle-monogram {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--lp-swatch-dark-accent, #7cb4ff) 42%, transparent));
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle-custom-img,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle-custom-img,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle-custom-img {
+  filter: brightness(0.92) contrast(1.06) saturate(1.1);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-folder-squircle {
+  background: linear-gradient(175deg, rgba(36, 40, 50, 0.78) 0%, rgba(20, 23, 30, 0.84) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 18px rgba(0, 0, 0, 0.40);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-mini-squircle {
+  background: linear-gradient(175deg, #2d313c 0%, #161920 100%) !important;
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.20),
+    0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-spotlight-pill,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-page-dots {
+  background: rgba(22, 25, 34, 0.68);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+/* ---- iPadOS 18 Tinted Liquid Glass Style (Monochrome Translucent Glass + Hue Slider) ---- */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle {
+  background: linear-gradient(
+    160deg,
+    hsl(var(--lp-icon-tint-hue, 216) 42% 28% / 0.62) 0%,
+    hsl(var(--lp-icon-tint-hue, 216) 36% 15% / 0.78) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.44),
+    inset 0 -0.5px 0 hsl(var(--lp-icon-tint-hue, 216) 50% 8% / 0.45),
+    inset 0 0 0 0.75px hsl(var(--lp-icon-tint-hue, 216) 90% 80% / 0.30),
+    0 4px 14px hsl(var(--lp-icon-tint-hue, 216) 45% 8% / 0.34),
+    0 10px 24px -6px hsl(var(--lp-icon-tint-hue, 216) 50% 10% / 0.38);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::after {
+  background: linear-gradient(
+    180deg,
+    hsl(var(--lp-icon-tint-hue, 216) 95% 92% / 0.24) 0%,
+    hsl(var(--lp-icon-tint-hue, 216) 85% 78% / 0.04) 44%,
+    transparent 100%
+  );
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-monogram {
+  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
+  filter: drop-shadow(0 1px 6px hsl(var(--lp-icon-tint-hue, 216) 90% 62% / 0.38));
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-emoji {
+  filter: grayscale(0.85) sepia(0.32) saturate(1.9) hue-rotate(calc(var(--lp-icon-tint-hue, 216) * 1deg - 38deg)) brightness(1.08);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-img {
+  filter: grayscale(1) sepia(0.36) saturate(2.1) hue-rotate(calc(var(--lp-icon-tint-hue, 216) * 1deg - 38deg)) brightness(1.06) contrast(1.04);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle {
+  background: linear-gradient(
+    160deg,
+    hsl(var(--lp-icon-tint-hue, 216) 36% 24% / 0.56) 0%,
+    hsl(var(--lp-icon-tint-hue, 216) 32% 14% / 0.70) 100%
+  );
+  border-color: hsl(var(--lp-icon-tint-hue, 216) 86% 80% / 0.30);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.36),
+    0 6px 18px hsl(var(--lp-icon-tint-hue, 216) 45% 8% / 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-mini-squircle {
+  background: hsl(var(--lp-icon-tint-hue, 216) 40% 22% / 0.72) !important;
+  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
+  box-shadow:
+    inset 0 0.5px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 86% / 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
+  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-spotlight-pill,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-page-dots {
+  background: hsl(var(--lp-icon-tint-hue, 216) 36% 18% / 0.58);
+  border-color: hsl(var(--lp-icon-tint-hue, 216) 86% 80% / 0.28);
+  color: hsl(var(--lp-icon-tint-hue, 216) 92% 92%);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.32),
+    0 10px 28px hsl(var(--lp-icon-tint-hue, 216) 48% 8% / 0.32);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-spotlight-pill-leading {
+  color: hsl(var(--lp-icon-tint-hue, 216) 90% 82%);
+}
+

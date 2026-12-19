@@ -28,7 +28,7 @@ var DEFAULT_MY_DESKTOP_HOST_CONFIG = {
 function createMyDesktopConfigSchema(schemastery) {
   return schemastery.object({
     openOnStartup: schemastery.boolean().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.openOnStartup).description("Automatically open the MyDesktop desktop on DSH startup.").volatile(),
-    maxColumns: schemastery.union([schemastery.const(6), schemastery.const(8)]).default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns).description("Maximum number of desktop columns shown on wide screens (6 or 8).").volatile(),
+    maxColumns: schemastery.union([schemastery.const(5), schemastery.const(6), schemastery.const(8)]).default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns).description("Maximum number of desktop columns shown on wide screens (5 spacious, 6 standard, or 8 compact).").volatile(),
     autoAlign: schemastery.boolean().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.autoAlign).description("Automatically keep desktop items compacted and aligned whenever layout changes.").volatile(),
     layoutJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.layoutJson).description("Serialized DesktopLayoutV1 JSON persisted in canonical grid coordinates.").volatile(),
     backgroundJson: schemastery.string().default(DEFAULT_MY_DESKTOP_HOST_CONFIG.backgroundJson).description("Serialized BackgroundConfig JSON (preset, local wallpaper fit mode, scrim, blur, vignette, saturation).").volatile(),

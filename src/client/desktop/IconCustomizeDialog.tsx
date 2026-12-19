@@ -1,7 +1,8 @@
 /**
- * Per-app appearance customization modal: custom display name, 10 handcrafted
- * iPadOS squircle palettes (plus Auto deterministic mode), live preview, and
- * one-click reset to defaults.
+ * Per-app appearance customization modal: custom display name, minimalist
+ * vector symbol & Emoji quick-picker, 10 handcrafted iPadOS squircle palettes
+ * (plus Auto deterministic mode), live preview synced with global icon style,
+ * and one-click reset to defaults.
  */
 import type React from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -10,17 +11,25 @@ import type {
   DiscoveredApp,
   IconOverride,
   IconOverridesMap,
+  IconStylePreset,
 } from '../../shared/types.ts'
-import { ICON_PALETTE } from '../../shared/icon-palette.ts'
+import {
+  ICON_EMOJI_PRESETS,
+  ICON_GLYPH_PREFIX,
+  ICON_GLYPH_PRESETS,
+  ICON_PALETTE,
+} from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
-import { AppIconVisual } from './AppIconTile.tsx'
+import { AppIconVisual, CustomVectorGlyph } from './AppIconTile.tsx'
 
 export interface IconCustomizeDialogProps {
   readonly app: DiscoveredApp | null
   readonly currentOverride: IconOverride | undefined
   readonly colorScheme: 'light' | 'dark'
+  readonly iconStyle?: IconStylePreset
+  readonly iconTintHue?: number
   readonly isZh: boolean
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
@@ -31,12 +40,14 @@ export interface IconCustomizeDialogProps {
 }
 
 /**
- * Portaled frosted-glass dialog for customizing one app icon's title and backdrop swatch.
+ * Portaled frosted-glass dialog for customizing one app icon's title, symbol/Emoji, and backdrop swatch.
  */
 export function IconCustomizeDialog({
   app,
   currentOverride,
   colorScheme,
+  iconStyle = 'default',
+  iconTintHue = 216,
   isZh,
   t,
   renderFactorySlot,
@@ -50,6 +61,7 @@ export function IconCustomizeDialog({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [nameDraft, setNameDraft] = useState('')
   const [paletteDraft, setPaletteDraft] = useState<string | undefined>(undefined)
+  const [symbolDraft, setSymbolDraft] = useState<string | undefined>(undefined)
   // Trap Tab inside the dialog, focus the name field first and restore focus
   // to the invoking app tile on close (with the hook's activeElement fallback).
   useFocusTrap(app !== null, formRef, { initialFocusRef: inputRef, restoreFocusRef: returnFocusRef })
@@ -63,6 +75,7 @@ export function IconCustomizeDialog({
     const latestOverride = currentOverrideRef.current
     setNameDraft(latestOverride?.customTitle ?? '')
     setPaletteDraft(latestOverride?.paletteId)
+    setSymbolDraft(latestOverride?.customSymbol)
     const timer = setTimeout(() => {
       const input = inputRef.current
       if (!input) return
@@ -96,28 +109,35 @@ export function IconCustomizeDialog({
   const previewOverrides = useMemo<IconOverridesMap>(() => {
     if (!app) return {}
     const trimmed = nameDraft.trim()
-    if (!trimmed && !paletteDraft) return {}
+    const sym = symbolDraft?.trim()
+    if (!trimmed && !paletteDraft && !sym) return {}
     return {
       [app.itemId]: {
         ...(trimmed ? { customTitle: trimmed } : {}),
         ...(paletteDraft ? { paletteId: paletteDraft } : {}),
+        ...(sym ? { customSymbol: sym } : {}),
       },
     }
-  }, [app, nameDraft, paletteDraft])
+  }, [app, nameDraft, paletteDraft, symbolDraft])
 
   if (!app || typeof document === 'undefined') return null
 
   const previewLabel = nameDraft.trim() || app.title
+  const backdropStyle = {
+    '--lp-icon-tint-hue': String(iconTintHue),
+  } as React.CSSProperties
 
   const handleSubmit = (event: React.FormEvent): void => {
     event.preventDefault()
     const trimmed = nameDraft.trim()
-    if (!trimmed && !paletteDraft) {
+    const sym = symbolDraft?.trim()
+    if (!trimmed && !paletteDraft && !sym) {
       onSave(app.itemId, null)
     } else {
       onSave(app.itemId, {
         ...(trimmed ? { customTitle: trimmed } : {}),
         ...(paletteDraft ? { paletteId: paletteDraft } : {}),
+        ...(sym ? { customSymbol: sym } : {}),
       })
     }
     onClose()
@@ -132,6 +152,8 @@ export function IconCustomizeDialog({
     <div
       className="dsh-lp-modal-backdrop"
       data-color-scheme={colorScheme}
+      data-icon-style={iconStyle}
+      style={backdropStyle}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -194,6 +216,76 @@ export function IconCustomizeDialog({
               setNameDraft(event.target.value)
             }}
           />
+        </div>
+
+        <div className="dsh-lp-field">
+          <div className="dsh-lp-field-label-row">
+            <span className="dsh-lp-field-label">{t('customize.symbolLabel')}</span>
+            {symbolDraft && (
+              <button
+                type="button"
+                className="dsh-lp-inline-clear-btn"
+                onClick={() => {
+                  setSymbolDraft(undefined)
+                }}
+              >
+                {t('customize.symbolAuto')}
+              </button>
+            )}
+          </div>
+          <div className="dsh-lp-symbol-picker" role="group" aria-label={t('customize.symbolLabel')}>
+            <div className="dsh-lp-symbol-sublabel">{t('customize.symbolVectors')}</div>
+            <div className="dsh-lp-symbol-grid">
+              <button
+                type="button"
+                className="dsh-lp-symbol-btn dsh-lp-symbol-btn--auto"
+                aria-pressed={symbolDraft === undefined}
+                title={t('customize.symbolAuto')}
+                onClick={() => {
+                  setSymbolDraft(undefined)
+                }}
+              >
+                {t('customize.symbolAuto')}
+              </button>
+              {ICON_GLYPH_PRESETS.map((glyph) => {
+                const token = `${ICON_GLYPH_PREFIX}${glyph.id}`
+                const label = isZh ? glyph.labelZh : glyph.labelEn
+                return (
+                  <button
+                    key={glyph.id}
+                    type="button"
+                    className="dsh-lp-symbol-btn"
+                    aria-label={label}
+                    aria-pressed={symbolDraft === token}
+                    title={label}
+                    onClick={() => {
+                      setSymbolDraft(token)
+                    }}
+                  >
+                    <CustomVectorGlyph glyphId={glyph.id} size={17} />
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="dsh-lp-symbol-sublabel">{t('customize.symbolEmojis')}</div>
+            <div className="dsh-lp-symbol-grid dsh-lp-symbol-grid--emoji">
+              {ICON_EMOJI_PRESETS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="dsh-lp-symbol-btn dsh-lp-symbol-btn--emoji"
+                  aria-label={emoji}
+                  aria-pressed={symbolDraft === emoji}
+                  onClick={() => {
+                    setSymbolDraft(emoji)
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="dsh-lp-field">

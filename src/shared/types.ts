@@ -64,11 +64,14 @@ export const CANONICAL_GRID_COLS = 6 as const
 /** Upper bound of supported desktop column counts (8-column wide mode). */
 export const MAX_GRID_COLS = 8 as const
 
-/** User-selectable maximum desktop column limits exposed in Desktop Settings. */
-export const MAX_GRID_COLUMNS_OPTIONS = [6, 8] as const
+/** User-selectable maximum desktop column limits exposed in Desktop Settings (5=spacious, 6=standard, 8=compact). */
+export const MAX_GRID_COLUMNS_OPTIONS = [5, 6, 8] as const
 
 /** Allowed maximum desktop column setting value. */
 export type MaxGridColumns = (typeof MAX_GRID_COLUMNS_OPTIONS)[number]
+
+/** Spacious desktop row count per page (5-column spacious mode). */
+export const SPACIOUS_GRID_ROWS = 3 as const
 
 /** Canonical desktop row count per page (6-column standard mode). */
 export const CANONICAL_GRID_ROWS = 4 as const
@@ -315,6 +318,12 @@ export interface WallpaperErrorResponse {
 // Unified versioned preferences (`preferencesJson`, v1)
 // ---------------------------------------------------------------------------
 
+export const ICON_STYLE_PRESETS = ['default', 'dark', 'tinted'] as const
+export type IconStylePreset = (typeof ICON_STYLE_PRESETS)[number]
+
+/** Default monochrome liquid-glass tint hue in degrees (iPadOS azure blue). */
+export const DEFAULT_ICON_TINT_HUE = 216 as const
+
 export const ICON_SIZE_PRESETS = ['compact', 'standard', 'large'] as const
 export type IconSizePreset = (typeof ICON_SIZE_PRESETS)[number]
 
@@ -339,6 +348,8 @@ export interface MyDesktopPreferencesV1 {
   readonly version: 1
   readonly wallpaperPair: WallpaperPairConfig
   readonly appearance: {
+    readonly iconStyle: IconStylePreset
+    readonly iconTintHue: number
     readonly iconSize: IconSizePreset
     readonly labelStyle: LabelStylePreset
     readonly glassStyle: GlassStylePreset
@@ -361,6 +372,8 @@ export interface IconPaletteEntry {
   readonly labelEn: string
   readonly gradient: string
   readonly accent: string
+  /** Soft luminous accent used for inner symbols & monograms in Dark Icon style. */
+  readonly darkAccent: string
   readonly rim: string
 }
 
@@ -368,6 +381,8 @@ export interface IconPaletteEntry {
 export interface IconOverride {
   readonly customTitle?: string
   readonly paletteId?: string
+  /** Custom symbol override: `'glyph:<id>'` for built-in vector glyphs or a short Emoji string. */
+  readonly customSymbol?: string
 }
 
 /** Map of `itemId -> IconOverride`. */

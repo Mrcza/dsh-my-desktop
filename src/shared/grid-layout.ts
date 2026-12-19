@@ -12,6 +12,7 @@ import {
   CANONICAL_GRID_ROWS,
   GRID_BREAKPOINTS,
   MAX_GRID_ROWS,
+  SPACIOUS_GRID_ROWS,
   WIDGET_SIZES,
   WIDGET_SIZE_SPANS,
 } from './types.ts'
@@ -93,25 +94,27 @@ function normalizeItemForPlacement(item: DesktopItem, col: number, row: number):
 
 /**
  * Resolve the canonical row count for a given maximum column ceiling:
- * 8-column wide mode uses 5 rows (`MAX_GRID_ROWS`), while standard 6-column
- * mode stays at 4 rows (`CANONICAL_GRID_ROWS`).
+ * 5-column spacious mode uses 3 rows (`SPACIOUS_GRID_ROWS`), standard 6-column
+ * mode uses 4 rows (`CANONICAL_GRID_ROWS`), and 8-column compact mode uses
+ * 5 rows (`MAX_GRID_ROWS`).
  */
 export function getCanonicalGridRows(maxCols: number = CANONICAL_GRID_COLS): number {
+  if (maxCols <= 5) return SPACIOUS_GRID_ROWS
   return maxCols >= 8 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS
 }
 
 /**
  * Compute responsive grid dimensions for a desktop container width, optional
- * stage height, and user-selected maximum column ceiling (`6` or `8`).
+ * stage height, and user-selected maximum column ceiling (`5`, `6`, or `8`).
  *
- * When `height` is omitted, returns width-only dimensions (`5` rows for 7/8-col
- * wide mode, `4` rows otherwise).
+ * When `height` is omitted, returns width-only dimensions (`3` rows for 5-col
+ * spacious mode, `5` rows for 7/8-col compact mode, `4` rows otherwise).
  * When `height` is provided, computes the maximum number of rows that fit
  * cleanly without vertical scrolling or bottom-row clipping.
  *
  * @param width - Desktop container width in CSS pixels.
  * @param height - Optional desktop stage viewport height in CSS pixels.
- * @param maxCols - User-selected column ceiling (`6` default, or `8` wide mode).
+ * @param maxCols - User-selected column ceiling (`5` spacious, `6` standard, or `8` compact).
  * @returns Active `(cols, rows)` dimensions.
  */
 export function getGridDimensions(
@@ -119,13 +122,13 @@ export function getGridDimensions(
   height?: number,
   maxCols: number = CANONICAL_GRID_COLS,
 ): GridDimensions {
-  const ceiling = maxCols >= 8 ? 8 : CANONICAL_GRID_COLS
+  const ceiling = maxCols <= 5 ? 5 : maxCols >= 8 ? 8 : CANONICAL_GRID_COLS
   let cols: number
   if (!Number.isFinite(width) || width < GRID_BREAKPOINTS.mediumMinWidth) {
     cols = 3
   } else if (width < GRID_BREAKPOINTS.wideMinWidth) {
     cols = 4
-  } else if (width < GRID_BREAKPOINTS.extraWideMinWidth) {
+  } else if (ceiling <= 5 || width < GRID_BREAKPOINTS.extraWideMinWidth) {
     cols = 5
   } else if (ceiling >= 8 && width >= GRID_BREAKPOINTS.ultraWide8MinWidth) {
     cols = 8
@@ -135,7 +138,11 @@ export function getGridDimensions(
     cols = CANONICAL_GRID_COLS
   }
 
+  const isSpaciousCeiling = ceiling <= 5
   if (height === undefined || !Number.isFinite(height) || height <= 0) {
+    if (isSpaciousCeiling && cols >= 5) {
+      return { cols, rows: SPACIOUS_GRID_ROWS }
+    }
     return { cols, rows: cols >= 7 ? MAX_GRID_ROWS : CANONICAL_GRID_ROWS }
   }
 
@@ -144,7 +151,7 @@ export function getGridDimensions(
   // Match actual CSS cell height, row gap, and slide vertical padding (+ safety margin)
   // so bottom-row 2-line labels never clip behind the page dots.
   const verticalPadding = isCompact ? 22 : 24
-  const rowGap = isCompact ? 16 : isMedium || cols >= 7 ? 20 : 22
+  const rowGap = isCompact ? 16 : isMedium || cols >= 7 ? 20 : isSpaciousCeiling ? 28 : 22
   const minRowHeight = isCompact
     ? 100
     : isMedium
@@ -153,8 +160,18 @@ export function getGridDimensions(
         ? 104
         : cols === 7
           ? 106
-          : 112
-  const maxRows = cols >= 7 ? MAX_GRID_ROWS : cols >= 5 ? CANONICAL_GRID_ROWS : isCompact ? 6 : 5
+          : isSpaciousCeiling
+            ? 126
+            : 112
+  const maxRows = isSpaciousCeiling
+    ? SPACIOUS_GRID_ROWS
+    : cols >= 7
+      ? MAX_GRID_ROWS
+      : cols >= 5
+        ? CANONICAL_GRID_ROWS
+        : isCompact
+          ? 6
+          : 5
 
   const availableHeight = Math.max(0, height - verticalPadding)
   const fittedRows = Math.floor((availableHeight + rowGap) / (minRowHeight + rowGap))

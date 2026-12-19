@@ -748,3 +748,49 @@ test('8-column wide mode expands to 5 rows (8x5 / 7x5) with height-adaptive fall
   assert.equal(projectedIds.size, 4)
   assert.equal(JSON.stringify(wide8x5), beforeJson)
 })
+
+test('Phase 3B: spacious 5x3 grid density projects losslessly from 6x4 without dropping any items', () => {
+  assert.equal(getCanonicalGridRows(5), 3)
+  assert.deepEqual(getGridDimensions(1440, 760, 5), { cols: 5, rows: 3 })
+  assert.deepEqual(getGridDimensions(1280, 720, 5), { cols: 5, rows: 3 })
+  assert.deepEqual(getGridDimensions(1040, 620, 5), { cols: 5, rows: 3 })
+  // Very short window falls back cleanly to 2 rows without clipping
+  assert.deepEqual(getGridDimensions(1280, 260, 5), { cols: 5, rows: 2 })
+
+  // A 6x4 page with 18 apps + 2x2 widget (22 cells) projected to 5x3 (15 cells per slice)
+  // splits cleanly into 2 horizontal slices with zero overlaps and zero dropped items.
+  const layout6x4 = {
+    version: 1,
+    pages: [
+      {
+        id: 'page-1',
+        items: [
+          makeWidget('clock', '2x2', 0, 0),
+          makeApp('c5r0', 5, 0),
+          makeApp('c5r3', 5, 3),
+          ...Array.from({ length: 16 }, (_, idx) =>
+            makeApp(`app_${idx}`, (idx % 4) + 1, Math.floor(idx / 4)),
+          ),
+        ],
+      },
+    ],
+  }
+  const beforeJson = JSON.stringify(layout6x4)
+
+  const proj5x3 = projectLayoutForViewport(layout6x4, 5, 3)
+  assert.ok(proj5x3.length >= 2)
+  const seenIds = new Set()
+  for (const slice of proj5x3) {
+    assert.equal(slice.cols, 5)
+    assert.equal(slice.rows, 3)
+    assertProjectedNoOverlaps(slice)
+    for (const entry of slice.items) {
+      assert.ok(entry.col + entry.colSpan <= 5)
+      assert.ok(entry.row + entry.rowSpan <= 3)
+      seenIds.add(entry.item.itemId)
+    }
+  }
+  assert.equal(seenIds.size, layout6x4.pages[0].items.length)
+  assert.equal(JSON.stringify(layout6x4), beforeJson)
+})
+

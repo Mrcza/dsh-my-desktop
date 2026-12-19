@@ -39,9 +39,9 @@ export function createMyDesktopConfigSchema(
       .description('Automatically open the MyDesktop desktop on DSH startup.')
       .volatile(),
     maxColumns: schemastery
-      .union([schemastery.const(6), schemastery.const(8)] as const)
+      .union([schemastery.const(5), schemastery.const(6), schemastery.const(8)] as const)
       .default(DEFAULT_MY_DESKTOP_HOST_CONFIG.maxColumns)
-      .description('Maximum number of desktop columns shown on wide screens (6 or 8).')
+      .description('Maximum number of desktop columns shown on wide screens (5 spacious, 6 standard, or 8 compact).')
       .volatile(),
     autoAlign: schemastery
       .boolean()

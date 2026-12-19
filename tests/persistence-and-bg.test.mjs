@@ -4,9 +4,17 @@ import assert from 'node:assert/strict'
 import {
   BACKGROUND_PRESETS,
   DEFAULT_BACKGROUND_CONFIG,
+  DEFAULT_ICON_TINT_HUE,
   DEFAULT_PREFERENCES_V1,
   DEFAULT_WALLPAPER_ID,
+  ICON_EMOJI_PRESETS,
+  ICON_GLYPH_PRESETS,
   ICON_PALETTE,
+  ICON_STYLE_PRESETS,
+  hexToHue,
+  parseCustomSymbol,
+  resolveIconCustomSymbol,
+  sanitizeIconTintHue,
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
   WALLPAPER_API_PATH,
   WALLPAPER_BLUR_INSET_MULTIPLIER,
@@ -307,6 +315,8 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
         iconSize: 'standard',
         labelStyle: 'auto',
         glassStyle: 'frosted',
+        iconStyle: 'default',
+        iconTintHue: 216,
         reduceMotion: false,
       },
       dock: {
@@ -545,4 +555,89 @@ test('Phase 3A: 6 presets, vignette/saturation CSS, multi-wallpaper URLs, and pr
     resolveEffectiveBackground(singleBg, dirtyPrefs, 'dark').wallpaperId,
     'wp-abcdef0123456789',
   )
+})
+
+test('Phase 3B: iconStyle, iconTintHue, wallpaper accent hexToHue, maxColumns=5, and customSymbol persistence', () => {
+  assert.deepEqual([...ICON_STYLE_PRESETS], ['default', 'dark', 'tinted'])
+  assert.equal(DEFAULT_ICON_TINT_HUE, 216)
+  assert.equal(ICON_GLYPH_PRESETS.length, 12)
+  assert.equal(ICON_EMOJI_PRESETS.length, 12)
+
+  // Every palette swatch has a valid darkAccent neon color
+  for (const swatch of ICON_PALETTE) {
+    assert.ok(typeof swatch.darkAccent === 'string' && swatch.darkAccent.startsWith('#'))
+  }
+
+  // Hue sanitization wraps/normalizes safely
+  assert.equal(sanitizeIconTintHue(216), 216)
+  assert.equal(sanitizeIconTintHue(360), 360)
+  assert.equal(sanitizeIconTintHue(405), 45)
+  assert.equal(sanitizeIconTintHue(-30), 330)
+  assert.equal(sanitizeIconTintHue(Number.NaN), DEFAULT_ICON_TINT_HUE)
+
+  // Wallpaper accent hex -> HSL hue extraction
+  assert.equal(hexToHue('#ff0000'), 0)
+  assert.equal(hexToHue('#00ff00'), 120)
+  assert.equal(hexToHue('#0000ff'), 240)
+  assert.equal(hexToHue('#2563eb'), 221)
+  assert.equal(hexToHue('not-a-color'), null)
+  assert.equal(hexToHue(null), null)
+
+  // Preferences sanitization for Dark / Tinted / Large mode
+  const styledPrefs = sanitizePreferences({
+    version: 1,
+    appearance: {
+      iconSize: 'large',
+      iconStyle: 'tinted',
+      iconTintHue: 185,
+    },
+  })
+  assert.equal(styledPrefs.appearance.iconSize, 'large')
+  assert.equal(styledPrefs.appearance.iconStyle, 'tinted')
+  assert.equal(styledPrefs.appearance.iconTintHue, 185)
+  assert.deepEqual(parsePreferencesJson(serializePreferencesJson(styledPrefs)), styledPrefs)
+
+  const fallbackStyle = sanitizePreferences({
+    version: 1,
+    appearance: {
+      iconStyle: 'neon-invalid',
+      iconTintHue: 'bad',
+    },
+  })
+  assert.equal(fallbackStyle.appearance.iconStyle, 'default')
+  assert.equal(fallbackStyle.appearance.iconTintHue, DEFAULT_ICON_TINT_HUE)
+
+  // maxColumns accepts 5 (5x3 spacious), 6 (6x4 standard), 8 (8x5 compact)
+  assert.equal(parseHostConfig({ maxColumns: 5 }).maxColumns, 5)
+  assert.equal(parseHostConfig({ maxColumns: 6 }).maxColumns, 6)
+  assert.equal(parseHostConfig({ maxColumns: 8 }).maxColumns, 8)
+
+  // Custom vector glyph & emoji overrides round-trip and sanitize cleanly
+  assert.deepEqual(parseCustomSymbol('glyph:terminal'), { kind: 'glyph', glyphId: 'terminal' })
+  assert.deepEqual(parseCustomSymbol('🚀'), { kind: 'emoji', text: '🚀' })
+  assert.equal(parseCustomSymbol('glyph:nonexistent'), null)
+  assert.equal(parseCustomSymbol('   '), null)
+
+  const overrides = parseIconOverridesJson(
+    serializeIconOverridesJson({
+      'panel:term': { customTitle: 'Shell', paletteId: 'indigo', customSymbol: 'glyph:terminal' },
+      'panel:rocket': { customSymbol: '🚀' },
+      'panel:empty': { customSymbol: '   ' },
+    }),
+  )
+  assert.deepEqual(overrides['panel:term'], {
+    customTitle: 'Shell',
+    paletteId: 'indigo',
+    customSymbol: 'glyph:terminal',
+  })
+  assert.deepEqual(overrides['panel:rocket'], { customSymbol: '🚀' })
+  assert.equal(overrides['panel:empty'], undefined)
+  assert.deepEqual(resolveIconCustomSymbol('panel:term', overrides), {
+    kind: 'glyph',
+    glyphId: 'terminal',
+  })
+  assert.deepEqual(resolveIconCustomSymbol('panel:rocket', overrides), {
+    kind: 'emoji',
+    text: '🚀',
+  })
 })

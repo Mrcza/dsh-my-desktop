@@ -1,19 +1,23 @@
 /**
- * iPadOS continuous-curve Squircle App Icon tile and reusable icon visual.
+ * iPadOS continuous-curve Squircle App Icon tile, minimalist vector glyph set,
+ * and reusable icon visual.
  *
  * Icon rendering priority:
- * 1. Loadable bundle custom `iconUrl` (`<img>` with per-URL error fallback so
+ * 1. User-selected `customSymbol` override (curated minimalist vector glyph or Emoji).
+ * 2. Loadable bundle custom `iconUrl` (`<img>` with per-URL error fallback so
  *    failed loads NEVER show a broken image placeholder).
- * 2. `renderFactorySlot('sidebar.panel.icon', { id, size, active: false })`
- *    in crisp white atop the deterministic/customized 10-palette Squircle gradient.
- * 3. Clean typographic monogram fallback for Class B/C bundles lacking icons.
+ * 3. `renderFactorySlot('sidebar.panel.icon', { id, size, active: false })`
+ *    in crisp white/neon/tinted foreground atop the deterministic/customized Squircle.
+ * 4. Clean typographic monogram fallback for Class B/C bundles lacking icons.
  */
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { DiscoveredApp, IconOverridesMap } from '../../shared/types.ts'
 import {
+  resolveIconCustomSymbol,
   resolveIconDisplayTitle,
   resolveIconPalette,
+  type IconGlyphId,
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import { shouldActivateAppInMode } from './motion-state.ts'
@@ -34,6 +38,132 @@ export function buildAppMonogram(title: string): string {
     return (a + b).toUpperCase()
   }
   return Array.from(cleaned).slice(0, 2).join('').toUpperCase()
+}
+
+export interface CustomVectorGlyphProps {
+  readonly glyphId: IconGlyphId
+  readonly size?: number
+}
+
+/**
+ * Handcrafted SF-Symbols-inspired minimalist vector glyph used for per-app
+ * icon customization and picker buttons. Uses `currentColor` so it responds
+ * seamlessly to Default, Dark, and Tinted icon visual styles.
+ */
+export function CustomVectorGlyph({
+  glyphId,
+  size = 28,
+}: CustomVectorGlyphProps): React.ReactElement {
+  const common = {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.85,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+
+  switch (glyphId) {
+    case 'terminal':
+      return (
+        <svg {...common}>
+          <rect x="3" y="4.5" width="18" height="15" rx="3.2" />
+          <path d="M7.5 10l3 2.5-3 2.5" />
+          <path d="M12.5 15h4" />
+        </svg>
+      )
+    case 'planet':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="5.5" />
+          <path d="M4.2 15.8c-1.4-.9-1.5-2.7.5-4.3" />
+          <path d="M19.8 8.2c1.4.9 1.5 2.7-.5 4.3-2.6 2.1-7.4 4.1-11.2 4.3-1.9.1-3.3-.2-3.9-1" />
+        </svg>
+      )
+    case 'book':
+      return (
+        <svg {...common}>
+          <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v16.5H7a2.5 2.5 0 0 0-2.5 2.5V5.5z" />
+          <path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h11.5" />
+          <path d="M9 8h6" />
+          <path d="M9 11.5h4.5" />
+        </svg>
+      )
+    case 'sparkles':
+      return (
+        <svg {...common}>
+          <path d="M12 3.5l1.7 4.8L18.5 10l-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7L12 3.5z" />
+          <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" />
+          <path d="M5.5 15.5l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4z" />
+        </svg>
+      )
+    case 'gauge':
+      return (
+        <svg {...common}>
+          <path d="M4.5 16.5a8.5 8.5 0 1 1 15 0" />
+          <path d="M12 14.5l4-4.5" />
+          <circle cx="12" cy="14.5" r="1.4" fill="currentColor" stroke="none" />
+          <path d="M7.5 17.5h9" />
+        </svg>
+      )
+    case 'bolt':
+      return (
+        <svg {...common}>
+          <path d="M13.2 3L5.5 13.2h6L10.8 21l7.7-10.2h-6L13.2 3z" />
+        </svg>
+      )
+    case 'compass':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="8.5" />
+          <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" />
+        </svg>
+      )
+    case 'layers':
+      return (
+        <svg {...common}>
+          <polygon points="12,4 20,8.5 12,13 4,8.5" />
+          <path d="M4 12.5L12 17l8-4.5" />
+          <path d="M4 16.5L12 21l8-4.5" />
+        </svg>
+      )
+    case 'cpu':
+      return (
+        <svg {...common}>
+          <rect x="7" y="7" width="10" height="10" rx="2" />
+          <rect x="10" y="10" width="4" height="4" rx="0.8" />
+          <path d="M9.5 4v3M14.5 4v3M9.5 17v3M14.5 17v3M4 9.5h3M4 14.5h3M17 9.5h3M17 14.5h3" />
+        </svg>
+      )
+    case 'palette':
+      return (
+        <svg {...common}>
+          <path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.2 2.2 0 0 0 1.6-3.7 1.8 1.8 0 0 1 1.3-3.1h1.7A4.5 4.5 0 0 0 20.5 9.8C20.5 6.3 16.7 3.5 12 3.5z" />
+          <circle cx="8.2" cy="10.2" r="1" fill="currentColor" stroke="none" />
+          <circle cx="11.4" cy="7.8" r="1" fill="currentColor" stroke="none" />
+          <circle cx="15.2" cy="9.2" r="1" fill="currentColor" stroke="none" />
+          <circle cx="8.6" cy="14.2" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      )
+    case 'music':
+      return (
+        <svg {...common}>
+          <path d="M9.5 17.5V6.5l10-2v11" />
+          <circle cx="7" cy="17.5" r="2.5" />
+          <circle cx="17" cy="15.5" r="2.5" />
+        </svg>
+      )
+    case 'shield':
+      return (
+        <svg {...common}>
+          <path d="M12 3.5l7 3v5.2c0 4.6-3 7.8-7 9.3-4-1.5-7-4.7-7-9.3V6.5l7-3z" />
+          <path d="M9.2 12.2l2 2 3.8-4" />
+        </svg>
+      )
+  }
 }
 
 export interface AppIconVisualProps {
@@ -58,8 +188,10 @@ export function AppIconVisual({
 }: AppIconVisualProps): React.ReactElement {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const palette = resolveIconPalette(app.itemId, overrides)
+  const customSymbol = resolveIconCustomSymbol(app.itemId, overrides)
   const hasExplicitPalette = Boolean(overrides?.[app.itemId]?.paletteId)
   const canUseCustomImg =
+    customSymbol === null &&
     typeof app.iconUrl === 'string' &&
     app.iconUrl.length > 0 &&
     app.iconUrl !== failedUrl
@@ -68,6 +200,24 @@ export function AppIconVisual({
   const glyphSize = variant === 'mini' ? 12 : compact ? 26 : 32
 
   const renderInner = (): React.ReactNode => {
+    if (customSymbol !== null) {
+      if (customSymbol.kind === 'glyph') {
+        return (
+          <span className="dsh-lp-squircle-glyph dsh-lp-squircle-custom-glyph">
+            <CustomVectorGlyph glyphId={customSymbol.glyphId} size={glyphSize} />
+          </span>
+        )
+      }
+      return (
+        <span
+          className="dsh-lp-squircle-emoji"
+          style={variant === 'mini' ? { fontSize: 11 } : undefined}
+        >
+          {customSymbol.text}
+        </span>
+      )
+    }
+
     if (canUseCustomImg && app.iconUrl) {
       return (
         <img
@@ -106,19 +256,19 @@ export function AppIconVisual({
 
   const className = variant === 'mini' ? 'dsh-lp-mini-squircle' : 'dsh-lp-squircle'
   const useNeutralImgBacking = canUseCustomImg && !hasExplicitPalette
+  const squircleStyle = {
+    ...(useNeutralImgBacking ? {} : { background: palette.gradient }),
+    '--lp-swatch-accent': palette.accent,
+    '--lp-swatch-dark-accent': palette.darkAccent,
+  } as React.CSSProperties
 
   return (
     <span
       className={className}
       data-lp-squircle={variant === 'full' ? 'true' : undefined}
       data-custom-icon={useNeutralImgBacking ? 'true' : undefined}
-      style={
-        useNeutralImgBacking
-          ? undefined
-          : {
-              background: palette.gradient,
-            }
-      }
+      data-has-custom-symbol={customSymbol !== null ? customSymbol.kind : undefined}
+      style={squircleStyle}
       aria-hidden="true"
     >
       {renderInner()}
@@ -146,8 +296,8 @@ export interface AppIconTileProps {
 
 /**
  * Interactive desktop / folder app icon button with hover spring lift,
- * specular squircle rim, optional animated folder-merge preview halo, and
- * iPadOS Jiggle Edit Mode quick-hide badge.
+ * specular squircle rim, optional animated folder-merge preview halo,
+ * Large Mode hover micro-tooltip, and iPadOS Jiggle Edit Mode quick-hide badge.
  */
 export function AppIconTile({
   app,
@@ -304,6 +454,9 @@ export function AppIconTile({
           />
         </span>
         <span className="dsh-lp-tile-label">{displayTitle}</span>
+        <span className="dsh-lp-tile-hover-tip" aria-hidden="true">
+          {displayTitle}
+        </span>
       </button>
 
       {editMode && onQuickRemove && (

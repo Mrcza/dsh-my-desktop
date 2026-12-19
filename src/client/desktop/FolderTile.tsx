@@ -200,6 +200,9 @@ export function FolderTile({
         </span>
       </span>
       <span className="dsh-lp-tile-label">{folder.title}</span>
+      <span className="dsh-lp-tile-hover-tip" aria-hidden="true">
+        {folder.title}
+      </span>
     </button>
   )
 }

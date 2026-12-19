@@ -18,6 +18,7 @@ import type {
   DiscoveredApp,
   FolderDesktopItem,
   IconOverridesMap,
+  IconStylePreset,
 } from '../../shared/types.ts'
 import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
@@ -54,6 +55,8 @@ export interface FolderModalProps {
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
   readonly colorScheme: 'light' | 'dark'
+  readonly iconStyle?: IconStylePreset
+  readonly iconTintHue?: number
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly onClose: () => void
@@ -103,6 +106,8 @@ export function FolderModal({
   appsById,
   overrides,
   colorScheme,
+  iconStyle = 'default',
+  iconTintHue = 216,
   t,
   renderFactorySlot,
   onClose,
@@ -620,11 +625,17 @@ export function FolderModal({
     else childNodesRef.current.delete(appId)
   }
 
+  const portalStyle = {
+    '--lp-icon-tint-hue': String(iconTintHue),
+  } as React.CSSProperties
+
   return createPortal(
     <div
       className="dsh-lp-modal-backdrop is-folder"
       data-color-scheme={colorScheme}
+      data-icon-style={iconStyle}
       data-closing={closing ? 'true' : undefined}
+      style={portalStyle}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) {
           if (editingTitle) commitTitle()

@@ -93,6 +93,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly open: boolean
     readonly onClose: () => void
     readonly colorScheme: 'light' | 'dark'
+    readonly wallpaperAccent?: string | null
   }) => React.ReactNode
   /** Optional Desktop Manager modal renderer. */
   readonly renderDesktopManager?: (args: {
@@ -1170,6 +1171,10 @@ export function MyDesktopView({
     )
   }
 
+  const iconStyle = state.preferences.appearance.iconStyle
+  const iconTintHue = state.preferences.appearance.iconTintHue
+  const iconSize = state.preferences.appearance.iconSize
+
   const renderDragGhost = (): React.ReactElement | null => {
     if (typeof document === 'undefined') return null
     const active = drag.activeDrag
@@ -1183,10 +1188,15 @@ export function MyDesktopView({
           ref={drag.ghostRef}
           className="dsh-lp-drag-ghost"
           data-color-scheme={colorScheme}
+          data-icon-style={iconStyle}
+          data-icon-size={iconSize}
           data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
-          style={{
-            transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
-          }}
+          style={
+            {
+              transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
+              '--lp-icon-tint-hue': String(iconTintHue),
+            } as React.CSSProperties
+          }
         >
           {inner}
         </div>,
@@ -1202,14 +1212,19 @@ export function MyDesktopView({
         <div
           className="dsh-lp-drag-ghost is-settling"
           data-color-scheme={colorScheme}
-          style={{
-            transform: settling.settling
-              ? `translate3d(${settling.toX}px, ${settling.toY}px, 0) scale(1)`
-              : `translate3d(${settling.fromX}px, ${settling.fromY}px, 0) scale(1.06)`,
-            transition: settling.settling
-              ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
-              : 'none',
-          }}
+          data-icon-style={iconStyle}
+          data-icon-size={iconSize}
+          style={
+            {
+              transform: settling.settling
+                ? `translate3d(${settling.toX}px, ${settling.toY}px, 0) scale(1)`
+                : `translate3d(${settling.fromX}px, ${settling.fromY}px, 0) scale(1.06)`,
+              transition: settling.settling
+                ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
+                : 'none',
+              '--lp-icon-tint-hue': String(iconTintHue),
+            } as React.CSSProperties
+          }
         >
           {inner}
         </div>,
@@ -1243,10 +1258,12 @@ export function MyDesktopView({
     wallpaperAnalysis?.tone === 'light-photo' &&
     effectiveBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
-  const rootAccentStyle: React.CSSProperties | undefined =
-    useWallpaperLightText && wallpaperAnalysis?.dominantAccent
-      ? ({ '--lp-wallpaper-accent': wallpaperAnalysis.dominantAccent } as React.CSSProperties)
-      : undefined
+  const rootAccentStyle = {
+    '--lp-icon-tint-hue': String(iconTintHue),
+    ...(useWallpaperLightText && wallpaperAnalysis?.dominantAccent
+      ? { '--lp-wallpaper-accent': wallpaperAnalysis.dominantAccent }
+      : {}),
+  } as React.CSSProperties
 
   return (
     <div
@@ -1254,6 +1271,9 @@ export function MyDesktopView({
       className={`dsh-lp-root${useWallpaperLightText ? ' dsh-lp-on-wallpaper' : ''}`}
       data-desktop-active={isDesktopActive ? 'true' : 'false'}
       data-color-scheme={colorScheme}
+      data-icon-style={iconStyle}
+      data-icon-size={iconSize}
+      data-density={state.maxColumns}
       data-cols={gridDims.cols}
       data-compact={gridDims.cols <= 3 ? 'true' : undefined}
       data-wallpaper-tone={useWallpaperLightText ? wallpaperAnalysis?.tone : undefined}
@@ -1535,6 +1555,8 @@ export function MyDesktopView({
         appsById={appsById}
         overrides={state.iconOverrides}
         colorScheme={colorScheme}
+        iconStyle={iconStyle}
+        iconTintHue={iconTintHue}
         t={t}
         renderFactorySlot={renderFactorySlot}
         onClose={() => {
@@ -1562,6 +1584,8 @@ export function MyDesktopView({
         currentOverride={customizingApp ? state.iconOverrides[customizingApp.itemId] : undefined}
         returnFocusRef={customizeReturnFocusRef}
         colorScheme={colorScheme}
+        iconStyle={iconStyle}
+        iconTintHue={iconTintHue}
         isZh={isZh}
         t={t}
         renderFactorySlot={renderFactorySlot}
@@ -1600,6 +1624,7 @@ export function MyDesktopView({
           setSettingsOpen(false)
         },
         colorScheme,
+        wallpaperAccent: wallpaperAnalysis?.dominantAccent ?? null,
       })}
 
       {renderDesktopManager?.({

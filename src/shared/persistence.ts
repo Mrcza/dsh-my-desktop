@@ -9,8 +9,10 @@
 
 import {
   CANONICAL_GRID_COLS,
+  DEFAULT_ICON_TINT_HUE,
   GLASS_STYLE_PRESETS,
   ICON_SIZE_PRESETS,
+  ICON_STYLE_PRESETS,
   LABEL_STYLE_PRESETS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
@@ -28,6 +30,7 @@ import type {
   IconOverride,
   IconOverridesMap,
   IconSizePreset,
+  IconStylePreset,
   LabelStylePreset,
   MaxGridColumns,
   MyDesktopConfigSnapshot,
@@ -40,6 +43,7 @@ import type {
   VisibilityConfig,
   WidgetDesktopItem,
 } from './types.ts'
+import { sanitizeIconTintHue } from './icon-palette.ts'
 import {
   createEmptyLayout,
   createPageId,
@@ -57,8 +61,10 @@ import { DEFAULT_BACKGROUND_CONFIG, sanitizeBackgroundConfig } from './backgroun
 const PHYSICAL_MODIFIER_ORDER: readonly PhysicalModifier[] = ['control', 'alt', 'shift', 'meta']
 const PHYSICAL_MODIFIER_SET: ReadonlySet<string> = new Set(PHYSICAL_MODIFIER_ORDER)
 const MAX_CUSTOM_TITLE_LENGTH = 80
+const MAX_CUSTOM_SYMBOL_LENGTH = 24
 const MAX_FOLDER_TITLE_LENGTH = 80
 
+const ICON_STYLE_SET: ReadonlySet<string> = new Set(ICON_STYLE_PRESETS)
 const ICON_SIZE_SET: ReadonlySet<string> = new Set(ICON_SIZE_PRESETS)
 const LABEL_STYLE_SET: ReadonlySet<string> = new Set(LABEL_STYLE_PRESETS)
 const GLASS_STYLE_SET: ReadonlySet<string> = new Set(GLASS_STYLE_PRESETS)
@@ -73,6 +79,8 @@ export const DEFAULT_PREFERENCES_V1: MyDesktopPreferencesV1 = {
     dark: { ...DEFAULT_BACKGROUND_CONFIG },
   },
   appearance: {
+    iconStyle: 'default',
+    iconTintHue: DEFAULT_ICON_TINT_HUE,
     iconSize: 'standard',
     labelStyle: 'auto',
     glassStyle: 'frosted',
@@ -111,9 +119,11 @@ export const DEFAULT_HOST_CONFIG: MyDesktopHostConfig = {
   displacedShortcutsJson: '[]',
 }
 
-/** Sanitize an untrusted `maxColumns` setting into `6` or `8` (default `6`). */
+/** Sanitize an untrusted `maxColumns` setting into `5`, `6`, or `8` (default `6`). */
 export function sanitizeMaxColumns(value: unknown): MaxGridColumns {
-  return value === 8 ? 8 : CANONICAL_GRID_COLS
+  if (value === 5) return 5
+  if (value === 8) return 8
+  return CANONICAL_GRID_COLS
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -334,11 +344,20 @@ function sanitizeIconOverridesValue(value: unknown): IconOverridesMap {
         ? entry.customTitle.trim().slice(0, MAX_CUSTOM_TITLE_LENGTH)
         : ''
     const rawPaletteId = typeof entry.paletteId === 'string' ? entry.paletteId.trim() : ''
+    const rawCustomSymbol =
+      typeof entry.customSymbol === 'string'
+        ? entry.customSymbol.trim().slice(0, MAX_CUSTOM_SYMBOL_LENGTH)
+        : ''
     const override: IconOverride = {
       ...(rawCustomTitle.length > 0 ? { customTitle: rawCustomTitle } : {}),
       ...(rawPaletteId.length > 0 ? { paletteId: rawPaletteId } : {}),
+      ...(rawCustomSymbol.length > 0 ? { customSymbol: rawCustomSymbol } : {}),
     }
-    if (override.customTitle !== undefined || override.paletteId !== undefined) {
+    if (
+      override.customTitle !== undefined ||
+      override.paletteId !== undefined ||
+      override.customSymbol !== undefined
+    ) {
       result[itemId] = override
     }
   }
@@ -400,6 +419,11 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
   const rawAppearance = isPlainRecord(value.appearance) ? value.appearance : {}
   const rawDock = isPlainRecord(value.dock) ? value.dock : {}
 
+  const iconStyle: IconStylePreset =
+    typeof rawAppearance.iconStyle === 'string' && ICON_STYLE_SET.has(rawAppearance.iconStyle)
+      ? (rawAppearance.iconStyle as IconStylePreset)
+      : DEFAULT_PREFERENCES_V1.appearance.iconStyle
+  const iconTintHue = sanitizeIconTintHue(rawAppearance.iconTintHue)
   const iconSize: IconSizePreset =
     typeof rawAppearance.iconSize === 'string' && ICON_SIZE_SET.has(rawAppearance.iconSize)
       ? (rawAppearance.iconSize as IconSizePreset)
@@ -434,6 +458,8 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
       dark: sanitizeBackgroundConfig(rawPair.dark),
     },
     appearance: {
+      iconStyle,
+      iconTintHue,
       iconSize,
       labelStyle,
       glassStyle,

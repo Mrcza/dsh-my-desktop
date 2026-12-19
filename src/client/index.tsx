@@ -368,10 +368,12 @@ function MyDesktopMainBridge({
       open,
       onClose,
       colorScheme,
+      wallpaperAccent,
     }: {
       readonly open: boolean
       readonly onClose: () => void
       readonly colorScheme: 'light' | 'dark'
+      readonly wallpaperAccent?: string | null
     }): React.ReactNode => (
       <SettingsDrawer
         open={open}
@@ -387,9 +389,13 @@ function MyDesktopMainBridge({
         }}
         background={state.background}
         preferences={state.preferences}
+        wallpaperAccent={wallpaperAccent}
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
           store.updateBackground(patch)
+        }}
+        onUpdatePreferences={(updater) => {
+          store.updatePreferences(updater)
         }}
         onSetWallpaperPairEnabled={(enabled) => {
           store.setWallpaperPairEnabled(enabled)
@@ -570,6 +576,9 @@ function MyDesktopSettingsBridge({
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
           store.updateBackground(patch)
+        }}
+        onUpdatePreferences={(updater) => {
+          store.updatePreferences(updater)
         }}
         onSetWallpaperPairEnabled={(enabled) => {
           store.setWallpaperPairEnabled(enabled)
