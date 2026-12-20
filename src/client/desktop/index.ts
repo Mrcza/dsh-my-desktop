@@ -67,3 +67,20 @@ export {
   type BackgroundLayerProps,
   type WallpaperLoadState,
 } from './BackgroundLayer.tsx'
+export {
+  DragGhost,
+  type DragGhostProps,
+} from './DragGhost.tsx'
+export {
+  buildAppContextMenuItems,
+  buildFolderContextMenuItems,
+  buildKeyboardMoveActions,
+  findIconTileOpener,
+  sortItemsByVisualOrder,
+} from './context-menu-builder.ts'
+export {
+  useTileLongPress,
+  type TileLongPressPoint,
+  type UseTileLongPressOptions,
+  type UseTileLongPressResult,
+} from './useTileLongPress.ts'

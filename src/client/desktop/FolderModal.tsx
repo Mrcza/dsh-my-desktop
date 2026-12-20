@@ -128,6 +128,7 @@ export function FolderModal({
   const modalCardRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
+  const titleButtonRef = useRef<HTMLButtonElement | null>(null)
   const ghostRef = useRef<HTMLDivElement | null>(null)
 
   const [editingTitle, setEditingTitle] = useState(false)
@@ -360,6 +361,9 @@ export function FolderModal({
         event.stopPropagation()
         setTitleDraft(folder.title)
         setEditingTitle(false)
+        window.requestAnimationFrame(() => {
+          titleButtonRef.current?.focus({ preventScroll: true })
+        })
         return
       }
       event.preventDefault()
@@ -400,15 +404,29 @@ export function FolderModal({
   const findHoveredChildIndex = useCallback((clientX: number, clientY: number): number | null => {
     const grid = gridRef.current
     if (!grid) return null
+    const gridRect = grid.getBoundingClientRect()
+    const relX = clientX - gridRect.left
+    const relY = clientY - gridRect.top
     const cells = grid.querySelectorAll<HTMLElement>('[data-lp-folder-child-index]')
     for (const cell of cells) {
-      const rect = cell.getBoundingClientRect()
-      if (
-        clientX >= rect.left &&
-        clientX <= rect.right &&
-        clientY >= rect.top &&
-        clientY <= rect.bottom
-      ) {
+      // Use layout geometry (offsetLeft/offsetTop) when positioned relative to `grid`
+      // so active FLIP translate3d() animations do not cause swap ping-pong under the pointer.
+      const useLayoutCoords = cell.offsetParent === grid && cell.offsetWidth > 0 && cell.offsetHeight > 0
+      const hit = useLayoutCoords
+        ? relX >= cell.offsetLeft &&
+          relX <= cell.offsetLeft + cell.offsetWidth &&
+          relY >= cell.offsetTop &&
+          relY <= cell.offsetTop + cell.offsetHeight
+        : (() => {
+            const rect = cell.getBoundingClientRect()
+            return (
+              clientX >= rect.left &&
+              clientX <= rect.right &&
+              clientY >= rect.top &&
+              clientY <= rect.bottom
+            )
+          })()
+      if (hit) {
         const parsed = parseFolderChildIndex(cell.getAttribute('data-lp-folder-child-index'))
         if (parsed !== null) return parsed
       }
@@ -683,6 +701,7 @@ export function FolderModal({
             />
           ) : (
             <button
+              ref={titleButtonRef}
               id={titleId}
               type="button"
               className="dsh-lp-folder-title-btn"
@@ -726,6 +745,7 @@ export function FolderModal({
           <div
             ref={gridRef}
             className="dsh-lp-folder-grid"
+            style={{ position: 'relative' }}
             data-edit-mode={editMode ? 'true' : undefined}
           >
             {childApps.map(({ app, rawIndex }) => {

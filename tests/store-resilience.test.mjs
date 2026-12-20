@@ -283,7 +283,7 @@ test('concurrent flushDirtyFields serializes writes and never rolls back on unch
 test('skips redundant persistence writes when local mutations produce identical serialized state', async () => {
   const { store, mutateCalls } = makeStoreHarness()
   const initialBg = store.getSnapshot().background
-  store.setBackground(initialBg)
+  store.updateBackground(initialBg)
   store.setDisplacedShortcuts([])
   store.setLayout(store.getSnapshot().layout, 0)
   await sleep(25)

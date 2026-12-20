@@ -11,7 +11,7 @@
  * 4. Clean typographic monogram fallback for Class B/C bundles lacking icons.
  */
 import type React from 'react'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useState } from 'react'
 import type { DesktopItem, DiscoveredApp, IconOverridesMap } from '../../shared/types.ts'
 import {
   resolveIconCustomSymbol,
@@ -21,6 +21,7 @@ import {
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import { shouldActivateAppInMode } from './motion-state.ts'
+import { useTileLongPress } from './useTileLongPress.ts'
 
 /** Extract a balanced 1–2 glyph monogram from a localized plugin title. */
 export function buildAppMonogram(title: string): string {
@@ -326,39 +327,10 @@ function AppIconTileInner({
   onItemPointerDown,
 }: AppIconTileProps): React.ReactElement {
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressResetTimerRef = useRef<number | null>(null)
-  const longPressFiredRef = useRef(false)
-  const pressOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null)
-
-  const clearLongPress = (): void => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    pressOriginRef.current = null
-  }
-
-  const clearLongPressReset = (): void => {
-    if (longPressResetTimerRef.current !== null) {
-      window.clearTimeout(longPressResetTimerRef.current)
-      longPressResetTimerRef.current = null
-    }
-  }
-
-  useEffect(
-    () => () => {
-      if (longPressTimerRef.current !== null) {
-        window.clearTimeout(longPressTimerRef.current)
-        longPressTimerRef.current = null
-      }
-      if (longPressResetTimerRef.current !== null) {
-        window.clearTimeout(longPressResetTimerRef.current)
-        longPressResetTimerRef.current = null
-      }
-    },
-    [],
-  )
+  const longPress = useTileLongPress({
+    disabled: editMode,
+    onLongPress: (point) => onContextMenu(point, app),
+  })
 
   return (
     <div className="dsh-lp-tile-shell" data-edit-mode={editMode ? 'true' : undefined}>
@@ -373,11 +345,7 @@ function AppIconTileInner({
         aria-label={displayTitle}
         title={app.description ? `${displayTitle} — ${app.description}` : displayTitle}
         onClick={() => {
-          if (longPressFiredRef.current) {
-            longPressFiredRef.current = false
-            clearLongPressReset()
-            return
-          }
+          if (longPress.consumeLongPressClick()) return
           if (!shouldActivateAppInMode(editMode, false)) return
           onActivate(app)
         }}
@@ -398,56 +366,15 @@ function AppIconTileInner({
           }
         }}
         onPointerDown={(event) => {
-          clearLongPressReset()
-          longPressFiredRef.current = false
           onPointerDown?.(event)
           if (item !== undefined && pageIndex !== undefined) {
             onItemPointerDown?.(event, item, pageIndex)
           }
-          if (editMode || event.pointerType === 'mouse') return
-          clearLongPress()
-          const rect = event.currentTarget.getBoundingClientRect()
-          pressOriginRef.current = {
-            x: event.clientX,
-            y: event.clientY,
-            pointerId: event.pointerId,
-          }
-          longPressTimerRef.current = window.setTimeout(() => {
-            longPressTimerRef.current = null
-            if (!pressOriginRef.current) return
-            longPressFiredRef.current = true
-            onContextMenu(
-              { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-              app,
-            )
-          }, 500)
+          longPress.onPointerDown(event)
         }}
-        onPointerMove={(event) => {
-          const origin = pressOriginRef.current
-          if (!origin || origin.pointerId !== event.pointerId) return
-          if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
-            clearLongPress()
-          }
-        }}
-        onPointerUp={() => {
-          if (longPressTimerRef.current !== null) {
-            window.clearTimeout(longPressTimerRef.current)
-            longPressTimerRef.current = null
-          }
-          pressOriginRef.current = null
-          if (longPressFiredRef.current) {
-            clearLongPressReset()
-            longPressResetTimerRef.current = window.setTimeout(() => {
-              longPressResetTimerRef.current = null
-              longPressFiredRef.current = false
-            }, 0)
-          }
-        }}
-        onPointerCancel={() => {
-          clearLongPress()
-          clearLongPressReset()
-          longPressFiredRef.current = false
-        }}
+        onPointerMove={longPress.onPointerMove}
+        onPointerUp={longPress.onPointerUp}
+        onPointerCancel={longPress.onPointerCancel}
       >
         <span className="dsh-lp-squircle-wrap">
           {isMergeTarget && (

@@ -342,7 +342,10 @@
   position: fixed;
   z-index: var(--lp-z-context-menu);
   min-width: 208px;
-  max-width: 272px;
+  max-width: 276px;
+  max-height: min(72vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   box-sizing: border-box;
   border-radius: 16px;
@@ -354,6 +357,10 @@
   -webkit-app-region: no-drag;
   animation: dsh-lp-menu-in 150ms var(--lp-ease-spring);
   transform-origin: top left;
+}
+
+.dsh-lp-menu-custom {
+  padding: 2px 2px 4px;
 }
 
 @keyframes dsh-lp-menu-in {
@@ -2079,25 +2086,37 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dsh-lp-root,
   .dsh-lp-root *,
+  .dsh-lp-root *::before,
+  .dsh-lp-root *::after,
   .dsh-lp-modal-backdrop,
-  .dsh-lp-folder-shell,
-  .dsh-lp-folder-modal,
-  .dsh-lp-modal,
+  .dsh-lp-modal-backdrop *,
   .dsh-lp-drawer-backdrop,
-  .dsh-lp-drawer,
+  .dsh-lp-drawer-backdrop *,
   .dsh-lp-context-menu,
-  .dsh-lp-toast,
-  .dsh-lp-spotlight-dock,
-  .dsh-lp-spotlight-pill,
+  .dsh-lp-context-menu *,
+  .dsh-lp-drag-ghost,
+  .dsh-lp-drag-ghost *,
   .dsh-lp-spotlight-backdrop,
-  .dsh-lp-spotlight-sheet,
+  .dsh-lp-spotlight-backdrop *,
+  .dsh-lp-spotlight-dock,
+  .dsh-lp-spotlight-dock *,
+  .dsh-lp-toast,
+  .dsh-lp-toast *,
   .dsh-lp-widget-card,
-  .dsh-lp-switch,
-  .dsh-lp-switch-thumb,
-  .dsh-lp-pill-btn {
+  .dsh-lp-widget-card *,
+  .dsh-lp-carousel-track,
+  .dsh-lp-wallpaper-canvas,
+  .dsh-lp-recent-status.is-running,
+  .dsh-lp-pulse-live-dot,
+  .dsh-lp-widget-head-dot--approval-live,
+  .dsh-lp-approval-indicator {
     animation: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
   .dsh-lp-spotlight-sheet {

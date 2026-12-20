@@ -4,15 +4,14 @@
  * Renders one placed `WidgetDesktopItem` via DSH's `my-desktop.widget` list slot,
  * wraps it in a per-instance `WidgetErrorBoundary` (with crash & retry state
  * strictly isolated by `item.itemId`), forwards `t`, `isPreview: false`,
- * sanitized `config`, and `updateConfig` to the widget, and provides a context
- * menu for resizing, generic Protocol v2 declarative settings, opening the
- * owning plugin, and removal.
+ * sanitized `config`, and `updateConfig` to the widget, and uses the shared
+ * `ContextMenu` for resizing, generic Protocol v2 declarative settings,
+ * full keyboard reordering, opening the owning plugin, and removal.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   MY_DESKTOP_WIDGET_SLOT,
-  WIDGET_SIZE_SPANS,
+  type GlassStylePreset,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
   type ResolvedWidgetSettingField,
@@ -29,6 +28,13 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import type { MyDesktopStore } from '../store/index.ts'
+import {
+  ContextMenu,
+  type ContextMenuActionItem,
+  type ContextMenuState,
+} from '../desktop/ContextMenu.tsx'
+import { buildKeyboardMoveActions } from '../desktop/context-menu-builder.ts'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
 import { resolveWidgetConfig, type MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
@@ -39,7 +45,9 @@ export interface WidgetCardProps {
   /** Effective rendered row span. */
   readonly rows: number
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly registry: MyDesktopWidgetRegistryHandle
+  readonly store?: MyDesktopStore
   readonly renderSlot?: RenderSlotFn
   /** Standard props forwarded only when directly retrying an abdicated slot entry. */
   readonly standardProps?: DshGlobalStandardProps
@@ -60,20 +68,6 @@ export interface WidgetCardProps {
 interface MenuCoords {
   readonly x: number
   readonly y: number
-}
-
-function formatSizeLabel(size: WidgetSize): string {
-  const span = WIDGET_SIZE_SPANS[size]
-  return `${span.cols}×${span.rows}`
-}
-
-function clampMenuCoords(x: number, y: number, width: number, height: number): MenuCoords {
-  if (typeof window === 'undefined') return { x, y }
-  const pad = 12
-  return {
-    x: Math.max(pad, Math.min(x, window.innerWidth - width - pad)),
-    y: Math.max(pad, Math.min(y, window.innerHeight - height - pad)),
-  }
 }
 
 type RawWidgetComponent = React.ComponentType<
@@ -118,7 +112,7 @@ function MissingWidgetCard({
 }
 
 /**
- * Generic Protocol v2 declarative setting control rendered inside the widget `⋯` menu.
+ * Generic Protocol v2 declarative setting control rendered inside the shared context menu.
  */
 function WidgetMenuSettingField({
   field,
@@ -134,8 +128,8 @@ function WidgetMenuSettingField({
       const current = typeof value === 'string' ? value : field.defaultValue
       return (
         <div className="dsh-lp-widget-menu-setting-block">
-          <div className="dsh-lp-widget-menu-section-title">{field.label}</div>
-          <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={field.label}>
+          <div className="dsh-lp-menu-section-label">{field.label}</div>
+          <div className="dsh-lp-menu-size-row" role="group" aria-label={field.label}>
             {field.options.map((opt) => {
               const active = opt.value === current
               return (
@@ -144,7 +138,8 @@ function WidgetMenuSettingField({
                   type="button"
                   role="menuitemradio"
                   aria-checked={active}
-                  className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
+                  className="dsh-lp-menu-size-chip"
+                  data-active={active ? 'true' : undefined}
                   onClick={() => {
                     if (!active) {
                       onChange(opt.value)
@@ -235,7 +230,7 @@ function WidgetMenuSettingField({
       const current = typeof value === 'string' ? value : field.defaultValue
       return (
         <label className="dsh-lp-widget-menu-setting-block is-text">
-          <span className="dsh-lp-widget-menu-section-title">{field.label}</span>
+          <span className="dsh-lp-menu-section-label">{field.label}</span>
           <input
             type="text"
             className="dsh-lp-widget-menu-input"
@@ -254,14 +249,16 @@ function WidgetMenuSettingField({
 }
 
 /**
- * Glassmorphic desktop widget card with per-instance error isolation and context menu.
+ * Glassmorphic desktop widget card with per-instance error isolation and shared context menu.
  */
 function WidgetCardInner({
   item,
   cols,
   rows,
   colorScheme,
+  glassStyle = 'balanced',
   registry,
+  store,
   renderSlot,
   standardProps,
   slotT,
@@ -293,8 +290,6 @@ function WidgetCardInner({
   const [retryKey, setRetryKey] = useState(0)
   const [directRetryMode, setDirectRetryMode] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuCoords | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const menuReturnFocusRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     setRetryKey(0)
@@ -364,8 +359,6 @@ function WidgetCardInner({
   const handleRetry = useCallback((): void => {
     registry.clearSlotCrash(item.widgetId, item.itemId)
     if (registry.isSlotAbdicated(item.widgetId)) {
-      // DSH's SlotCore permanently abdicates a crashed StoredEntry for its registration
-      // lifetime; re-mount its component directly inside our per-instance WidgetErrorBoundary.
       setDirectRetryMode(true)
     }
     setRetryKey((k) => k + 1)
@@ -376,101 +369,137 @@ function WidgetCardInner({
     onRemove(item.itemId)
   }, [onRemove, item.itemId])
 
+  const closeMenu = useCallback((): void => {
+    setMenuPos(null)
+  }, [])
+
   const settingFields = meta?.settings ?? []
   const hasDeclarativeSettings = settingFields.length > 0 && onUpdateConfig !== undefined
 
-  const openMenuAt = useCallback(
-    (clientX: number, clientY: number): void => {
-      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-        menuReturnFocusRef.current = document.activeElement
-      }
-      const menuWidth = hasDeclarativeSettings ? 248 : 224
-      const estimatedHeight = Math.min(480, 232 + settingFields.length * 56)
-      setMenuPos(clampMenuCoords(clientX, clientY, menuWidth, estimatedHeight))
-    },
-    [hasDeclarativeSettings, settingFields.length],
-  )
-
-  const handleContextMenu = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>): void => {
-      event.preventDefault()
-      event.stopPropagation()
-      openMenuAt(event.clientX, event.clientY)
-    },
-    [openMenuAt],
-  )
+  const handleContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setMenuPos({ x: event.clientX, y: event.clientY })
+  }, [])
 
   const handleMoreButtonClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>): void => {
       event.preventDefault()
       event.stopPropagation()
       const rect = event.currentTarget.getBoundingClientRect()
-      const menuWidth = hasDeclarativeSettings ? 240 : 216
-      openMenuAt(rect.right - menuWidth, rect.bottom + 6)
+      const estimatedWidth = hasDeclarativeSettings ? 248 : 224
+      setMenuPos({ x: rect.right - estimatedWidth, y: rect.bottom + 6 })
     },
-    [openMenuAt, hasDeclarativeSettings],
+    [hasDeclarativeSettings],
   )
 
-  useEffect(() => {
-    if (menuPos === null) return undefined
-    const focusTimer = window.setTimeout(() => {
-      const first = menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
-      first?.focus({ preventScroll: true })
-    }, 0)
-    const onPointerDownDoc = (event: PointerEvent): void => {
-      const target = event.target as Node | null
-      if (menuRef.current && target && menuRef.current.contains(target)) return
-      setMenuPos(null)
+  const handleCardKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault()
+      event.stopPropagation()
+      const rect = event.currentTarget.getBoundingClientRect()
+      setMenuPos({ x: rect.left + rect.width / 2, y: rect.top + 36 })
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        setMenuPos(null)
-      }
-    }
-    const onScroll = (): void => {
-      setMenuPos(null)
-    }
-    document.addEventListener('pointerdown', onPointerDownDoc, true)
-    document.addEventListener('keydown', onKeyDown, true)
-    window.addEventListener('resize', onScroll)
-    window.addEventListener('blur', onScroll)
-    return () => {
-      window.clearTimeout(focusTimer)
-      document.removeEventListener('pointerdown', onPointerDownDoc, true)
-      document.removeEventListener('keydown', onKeyDown, true)
-      window.removeEventListener('resize', onScroll)
-      window.removeEventListener('blur', onScroll)
-    }
-  }, [menuPos])
-
-  useEffect(() => {
-    if (menuPos !== null) return undefined
-    const target = menuReturnFocusRef.current
-    menuReturnFocusRef.current = null
-    const activeEl = document.activeElement
-    if (
-      target &&
-      target.isConnected &&
-      (!activeEl || activeEl === document.body || menuRef.current?.contains(activeEl))
-    ) {
-      target.focus({ preventScroll: true })
-    }
-    return undefined
-  }, [menuPos])
+  }, [])
 
   const widgetTitle = meta?.title ?? item.widgetId
   const allowedSizes: readonly WidgetSize[] = meta?.sizes ?? ['2x2']
 
-  // When DSH's inner SlotErrorBoundary caught a throw and abdicated the slot entry
-  // (before THIS instance retried), surface our localized crash fallback immediately.
+  const contextMenuState = useMemo<ContextMenuState | null>(() => {
+    if (menuPos === null) return null
+    const items: ContextMenuActionItem[] = [
+      {
+        kind: 'sizes',
+        id: 'widget-sizes',
+        label: t('menu.resizeWidget'),
+        sizes: allowedSizes,
+        currentSize: item.size,
+        onSelectSize: (candidate) => {
+          if (candidate !== item.size) {
+            onResize(item.itemId, candidate)
+          }
+        },
+      },
+    ]
+
+    if (hasDeclarativeSettings) {
+      items.push({ kind: 'separator', id: 'sep-settings' })
+      items.push({
+        kind: 'custom',
+        id: 'widget-settings',
+        render: () => (
+          <div className="dsh-lp-widget-menu-settings">
+            {settingFields.map((field) => (
+              <WidgetMenuSettingField
+                key={field.key}
+                field={field}
+                value={effectiveConfig[field.key] ?? field.defaultValue}
+                onChange={(nextValue) => {
+                  handleUpdateConfig({ [field.key]: nextValue })
+                }}
+              />
+            ))}
+          </div>
+        ),
+      })
+    }
+
+    const moveItems = store ? buildKeyboardMoveActions({ itemId: item.itemId, store, t }) : []
+    if (moveItems.length > 0) {
+      items.push({ kind: 'separator', id: 'sep-move' })
+      items.push(...moveItems)
+    }
+
+    items.push({ kind: 'separator', id: 'sep-actions' })
+
+    if (canOpenOwningPlugin) {
+      items.push({
+        kind: 'action',
+        id: 'open-owning-plugin',
+        label: t('menu.openOwningPlugin'),
+        onSelect: openApp,
+      })
+    }
+
+    items.push({
+      kind: 'action',
+      id: 'remove-widget',
+      label: t('menu.removeWidget'),
+      danger: true,
+      onSelect: handleRemove,
+    })
+
+    return {
+      x: menuPos.x,
+      y: menuPos.y,
+      ariaLabel: widgetTitle,
+      items,
+    }
+  }, [
+    menuPos,
+    t,
+    allowedSizes,
+    item.size,
+    item.itemId,
+    onResize,
+    hasDeclarativeSettings,
+    settingFields,
+    effectiveConfig,
+    handleUpdateConfig,
+    store,
+    canOpenOwningPlugin,
+    openApp,
+    handleRemove,
+    widgetTitle,
+  ])
+
   const externalError =
     !directRetryMode && (slotCrash !== undefined || slotAbdicated)
       ? (slotCrash?.message ?? t('widget.error.title'))
       : null
 
-  const forwardedTranslate: TranslateFn = slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params))
+  const forwardedTranslate: TranslateFn =
+    slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params))
 
   const renderWidgetBody = (): React.ReactNode => {
     if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
@@ -540,6 +569,7 @@ function WidgetCardInner({
       data-widget-size={item.size}
       data-color-scheme={colorScheme}
       onContextMenu={handleContextMenu}
+      onKeyDown={handleCardKeyDown}
       onPointerDown={onPointerDown}
     >
       <button
@@ -574,107 +604,13 @@ function WidgetCardInner({
         </WidgetErrorBoundary>
       </div>
 
-      {menuPos !== null &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <>
-            <div
-              className="dsh-lp-widget-menu-backdrop"
-              data-no-drag="true"
-              aria-hidden="true"
-              onPointerDown={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                setMenuPos(null)
-              }}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                setMenuPos(null)
-              }}
-            />
-            <div
-              ref={menuRef}
-              className={`dsh-lp-widget-menu${hasDeclarativeSettings ? ' has-settings' : ''}`}
-              role="menu"
-              aria-label={widgetTitle}
-              data-color-scheme={colorScheme}
-              data-no-drag="true"
-              style={{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }}
-              onPointerDown={(event) => {
-                event.stopPropagation()
-              }}
-            >
-              <div className="dsh-lp-widget-menu-section-title">{t('menu.resizeWidget')}</div>
-              <div className="dsh-lp-widget-menu-sizes" role="group" aria-label={t('menu.resizeWidget')}>
-                {allowedSizes.map((candidate) => {
-                  const active = candidate === item.size
-                  return (
-                    <button
-                      key={candidate}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={active}
-                      className={`dsh-lp-widget-size-chip${active ? ' is-active' : ''}`}
-                      onClick={() => {
-                        setMenuPos(null)
-                        if (!active) {
-                          onResize(item.itemId, candidate)
-                        }
-                      }}
-                    >
-                      <span>{formatSizeLabel(candidate)}</span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {hasDeclarativeSettings && (
-                <>
-                  <div className="dsh-lp-widget-menu-divider" role="separator" />
-                  <div className="dsh-lp-widget-menu-settings">
-                    {settingFields.map((field) => (
-                      <WidgetMenuSettingField
-                        key={field.key}
-                        field={field}
-                        value={effectiveConfig[field.key] ?? field.defaultValue}
-                        onChange={(nextValue) => {
-                          handleUpdateConfig({ [field.key]: nextValue })
-                        }}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-
-              <div className="dsh-lp-widget-menu-divider" role="separator" />
-
-              {canOpenOwningPlugin && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dsh-lp-widget-menu-item"
-                  onClick={() => {
-                    setMenuPos(null)
-                    openApp()
-                  }}
-                >
-                  <span>{t('menu.openOwningPlugin')}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                role="menuitem"
-                className="dsh-lp-widget-menu-item is-danger"
-                onClick={handleRemove}
-              >
-                <span>{t('menu.removeWidget')}</span>
-              </button>
-            </div>
-          </>,
-          document.body,
-        )}
+      <ContextMenu
+        menu={contextMenuState}
+        colorScheme={colorScheme}
+        glassStyle={glassStyle}
+        onClose={closeMenu}
+        t={t}
+      />
     </div>
   )
 }

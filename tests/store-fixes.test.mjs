@@ -302,8 +302,15 @@ test('hide-app Undo reinserts the app into a still-present folder at its origina
   store.dispose()
 })
 
-test('restoreApp does not insert a second copy when the hidden app already exists in a folder', () => {
+test('setAppsVisible(true) does not insert a second copy when the hidden app already exists in a folder', () => {
   const { store } = makeStoreHarness()
+  const pluginsApp = {
+    itemId: 'panel:plugins',
+    category: 'A',
+    title: 'Plugins',
+    enabled: true,
+    defaultVisible: true,
+  }
   store.setLayout({
     version: 1,
     pages: [
@@ -327,7 +334,7 @@ test('restoreApp does not insert a second copy when the hidden app already exist
   assert.ok(store.getSnapshot().visibility.hiddenIds.includes('panel:plugins'))
 
   // Simulate the layout (but not the visibility ledger) already containing the
-  // hidden app inside a folder when restoreApp runs.
+  // hidden app inside a folder when setAppsVisible runs.
   store.updateLayout((layout) => ({
     version: 1,
     pages: layout.pages.map((page) => ({
@@ -347,7 +354,7 @@ test('restoreApp does not insert a second copy when the hidden app already exist
     })),
   }))
 
-  store.restoreApp('panel:plugins')
+  store.setAppsVisible([pluginsApp], true)
   let layout = store.getSnapshot().layout
   assertUniqueApps(layout)
   assert.equal(findItemLocation(layout, 'panel:plugins'), null)
@@ -361,7 +368,7 @@ test('restoreApp does not insert a second copy when the hidden app already exist
   // A genuinely hidden, absent app still receives exactly one fresh slot.
   store.hideApp('panel:plugins', 'Undo', 'hidden')
   assert.equal(listAppOccurrences(store.getSnapshot().layout).filter((id) => id === 'panel:plugins').length, 0)
-  store.restoreApp('panel:plugins')
+  store.setAppsVisible([pluginsApp], true)
   layout = store.getSnapshot().layout
   assertUniqueApps(layout)
   assert.equal(listAppOccurrences(layout).filter((id) => id === 'panel:plugins').length, 1)
@@ -369,7 +376,7 @@ test('restoreApp does not insert a second copy when the hidden app already exist
   store.dispose()
 })
 
-test('setBackgroundPluginShown(true) does not duplicate an app already inside a folder', () => {
+test('setAppsVisible(true) on a background plugin does not duplicate an app already inside a folder', () => {
   const { store } = makeStoreHarness()
   store.setLayout({
     version: 1,
@@ -390,7 +397,18 @@ test('setBackgroundPluginShown(true) does not duplicate an app already inside a 
       },
     ],
   })
-  store.setBackgroundPluginShown('bundle:beta', true)
+  store.setAppsVisible(
+    [
+      {
+        itemId: 'bundle:beta',
+        category: 'C',
+        title: 'Beta',
+        enabled: true,
+        defaultVisible: false,
+      },
+    ],
+    true,
+  )
   const layout = store.getSnapshot().layout
   assertUniqueApps(layout)
   assert.equal(findItemLocation(layout, 'bundle:beta'), null)
@@ -591,7 +609,18 @@ test('setAppsVisible toggles single and batch system/marketplace apps atomically
 
 test('hideApp on a !defaultVisible plugin removes it from shownBackgroundIds without polluting hiddenIds', () => {
   const { store } = makeStoreHarness()
-  store.setBackgroundPluginShown('bundle:@local/mcp', true)
+  store.setAppsVisible(
+    [
+      {
+        itemId: 'bundle:@local/mcp',
+        category: 'C',
+        title: 'MCP',
+        enabled: true,
+        defaultVisible: false,
+      },
+    ],
+    true,
+  )
   assert.deepEqual(store.getSnapshot().visibility.shownBackgroundIds, ['bundle:@local/mcp'])
 
   store.hideApp('bundle:@local/mcp', 'Undo', 'hidden', { defaultVisible: false })
@@ -649,121 +678,6 @@ test('hideApp Undo does not resurrect a dissolved folder sibling that was also h
   assert.equal(listAppOccurrences(snap.layout).includes('panel:beta'), false)
   assert.equal(snap.visibility.hiddenIds.includes('panel:beta'), true)
   assert.equal(snap.visibility.hiddenIds.includes('panel:alpha'), false)
-  store.dispose()
-})
-
-test('compactLayout compacts fragmented layout, persists changes, and Undo restores exact snapshot and page', async () => {
-  const { store, mutateCalls, storage } = makeStoreHarness({ debounceMs: 5 })
-  const fragmentedLayout = {
-    version: 1,
-    pages: [
-      {
-        id: 'page-1',
-        items: [
-          {
-            kind: 'folder',
-            itemId: 'folder:work',
-            title: 'Work',
-            col: 2,
-            row: 0,
-            children: ['panel:a', 'panel:b'],
-          },
-          {
-            kind: 'widget',
-            itemId: 'widget:clock:1',
-            widgetId: 'my-desktop:clock',
-            size: '2x2',
-            col: 3,
-            row: 2,
-          },
-        ],
-      },
-      {
-        id: 'page-2',
-        items: [{ kind: 'app', itemId: 'panel:c', col: 4, row: 3 }],
-      },
-    ],
-  }
-  store.setLayout(fragmentedLayout, 1)
-  await sleep(25)
-  const initialMutateCount = mutateCalls.length
-  const beforeJson = serializeLayoutJson(store.getSnapshot().layout)
-  assert.equal(store.getSnapshot().activePageIndex, 1)
-
-  const changed = store.compactLayout({
-    undoLabel: 'Undo',
-    compactedText: 'Desktop layout auto-aligned',
-    alreadyCompactText: 'Already aligned',
-  })
-  assert.equal(changed, true)
-
-  let snap = store.getSnapshot()
-  assertUniqueApps(snap.layout)
-  assert.equal(snap.layout.pages.length, 1)
-  assert.equal(snap.activePageIndex, 0)
-  assert.equal(snap.toast?.text, 'Desktop layout auto-aligned')
-  assert.equal(snap.toast?.undoLabel, 'Undo')
-  assert.equal(typeof snap.toast?.onUndo, 'function')
-
-  // Warm cache & Host persistence updated
-  const warmAfterCompact = parseWarmCacheJson(storage.getItem(MY_DESKTOP_CACHE_KEY))
-  assert.equal(serializeLayoutJson(warmAfterCompact.snapshot.layout), serializeLayoutJson(snap.layout))
-  await sleep(25)
-  assert.equal(mutateCalls.length, initialMutateCount + 1)
-  assert.deepEqual(
-    mutateCalls[mutateCalls.length - 1].map((op) => op.path[0]),
-    ['layoutJson'],
-  )
-
-  // Undo restores exact pre-compaction layout & activePageIndex and dismisses toast
-  const undo = snap.toast.onUndo
-  undo()
-  snap = store.getSnapshot()
-  assert.equal(serializeLayoutJson(snap.layout), beforeJson)
-  assert.equal(snap.activePageIndex, 1)
-  assert.equal(snap.toast, null)
-  await sleep(25)
-  assert.equal(mutateCalls.length, initialMutateCount + 2)
-
-  // Repeating Undo is a safe no-op with zero extra writes
-  undo()
-  await sleep(25)
-  assert.equal(mutateCalls.length, initialMutateCount + 2)
-  store.dispose()
-})
-
-test('compactLayout on an already-compact layout skips writes and shows lightweight toast without Undo', async () => {
-  const { store, mutateCalls } = makeStoreHarness({ debounceMs: 5 })
-  const compactInitial = {
-    version: 1,
-    pages: [
-      {
-        id: 'page-1',
-        items: [
-          { kind: 'app', itemId: 'panel:a', col: 0, row: 0 },
-          { kind: 'app', itemId: 'panel:b', col: 1, row: 0 },
-        ],
-      },
-    ],
-  }
-  store.setLayout(compactInitial)
-  await sleep(25)
-  const mutateCountBefore = mutateCalls.length
-
-  const changed = store.compactLayout({
-    undoLabel: 'Undo',
-    compactedText: 'Desktop layout auto-aligned',
-    alreadyCompactText: 'Desktop layout is already aligned',
-  })
-  assert.equal(changed, false)
-
-  const snap = store.getSnapshot()
-  assert.equal(snap.toast?.text, 'Desktop layout is already aligned')
-  assert.equal(snap.toast?.undoLabel, undefined)
-  assert.equal(snap.toast?.onUndo, undefined)
-
-  await sleep(25)
-  assert.equal(mutateCalls.length, mutateCountBefore, 'already-compact layout must not trigger Host writes')
   store.dispose()
 })
 

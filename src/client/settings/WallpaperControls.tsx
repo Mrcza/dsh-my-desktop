@@ -454,6 +454,10 @@ export function WallpaperControls({
         setLocalMissing(false)
         onWallpaperMissingChange?.(false)
 
+        if (Array.isArray(uploaded?.items)) {
+          setLibraryItems(uploaded.items)
+          setLibraryLoaded(true)
+        }
         if (uploaded?.id) {
           applyBgPatch({
             mode: 'image',

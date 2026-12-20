@@ -12,7 +12,6 @@
  */
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import {
   MY_DESKTOP_PANEL_ID,
   type DiscoveredApp,
@@ -25,13 +24,9 @@ import {
 } from '../../shared/types.ts'
 import {
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
-  addAppToFolder,
-  computeDragPreview,
-  extractAppFromFolder,
   findItemLocation,
   getCanonicalGridRows,
   getGridDimensions,
-  moveItemAcrossPages,
   projectLayoutForViewport,
   renameFolder,
   reorderFolderChildren,
@@ -44,23 +39,25 @@ import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
 import { useDiscoveredApps, type PluginManagerBridge } from '../discovery/index.ts'
 import { useMyDesktopLocale } from '../i18n/index.ts'
 import { useMyDesktopStore, type MyDesktopStore } from '../store/index.ts'
-import { AppIconVisual } from './AppIconTile.tsx'
+import { useEffectiveColorScheme } from '../theme/useEffectiveColorScheme.ts'
 import { BackgroundLayer, type WallpaperLoadState } from './BackgroundLayer.tsx'
 import {
   ContextMenu,
-  type ContextMenuActionItem,
   type ContextMenuState,
 } from './ContextMenu.tsx'
+import {
+  buildAppContextMenuItems,
+  buildFolderContextMenuItems,
+  findIconTileOpener,
+} from './context-menu-builder.ts'
 import { DesktopGrid, type RenderWidgetItemArgs } from './DesktopGrid.tsx'
+import { DragGhost } from './DragGhost.tsx'
 import { FolderModal } from './FolderModal.tsx'
 import { IconCustomizeDialog } from './IconCustomizeDialog.tsx'
 import {
   BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
   BLANK_LONG_PRESS_MS,
-  FLIP_EASING,
-  GHOST_SETTLE_DURATION_MS,
   isBlankDesktopTarget,
-  resolveWidgetGhostSummary,
   shouldActivateAppInMode,
   type Point2D,
 } from './motion-state.ts'
@@ -135,26 +132,6 @@ function isEditableElement(el: Element | null): boolean {
   return el.isContentEditable
 }
 
-/**
- * The app tile behind a context menu is the element that opened the customize
- * dialog. Context-menu items unmount before the dialog closes, so remember the
- * tile itself to restore focus to it (mouse/pointer or keyboard invocation).
- */
-function findIconTileOpener(
-  itemId: string,
-  point: { readonly clientX: number; readonly clientY: number },
-): HTMLElement | null {
-  if (typeof document === 'undefined') return null
-  const hit = document.elementFromPoint(point.clientX, point.clientY)
-  const hitTile = hit instanceof Element ? hit.closest<HTMLElement>('[data-lp-item-id]') : null
-  if (hitTile?.dataset.lpItemId === itemId) return hitTile
-  const active = document.activeElement
-  if (active instanceof HTMLElement && active.dataset.lpItemId === itemId) return active
-  for (const tile of document.querySelectorAll<HTMLElement>('[data-lp-item-id]')) {
-    if (tile.dataset.lpItemId === itemId && tile.getClientRects().length > 0) return tile
-  }
-  return null
-}
 
 function ToolbarPlusIcon(): React.ReactElement {
   return (
@@ -254,6 +231,27 @@ const DesktopDock = memo(function DesktopDockInner({
   onActivateApp,
   renderSpotlight,
 }: DesktopDockProps): React.ReactElement {
+  const dotRefs = useRef<Array<HTMLButtonElement | null>>([])
+
+  const handleDotsKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (pageCount <= 1) return
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (safePageIndex - 1 + pageCount) % pageCount
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (safePageIndex + 1) % pageCount
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = pageCount - 1
+    }
+    if (nextIndex === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    goToDisplayPage(nextIndex)
+    dotRefs.current[nextIndex]?.focus({ preventScroll: true })
+  }
+
   return (
     <footer
       className="dsh-lp-footer"
@@ -269,10 +267,14 @@ const DesktopDock = memo(function DesktopDockInner({
               className="dsh-lp-page-dots"
               role="tablist"
               aria-label={t('desktop.page.dotsAria')}
+              onKeyDown={handleDotsKeyDown}
             >
               {projectedPages.map((projectedPage, index) => (
                 <button
                   key={projectedPage.key}
+                  ref={(el) => {
+                    dotRefs.current[index] = el
+                  }}
                   type="button"
                   role="tab"
                   className="dsh-lp-page-dot"
@@ -347,9 +349,7 @@ export function MyDesktopView({
   const showDock = state.preferences.dock.showDock
   const showSpotlight = state.preferences.dock.showSpotlight
 
-  const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme)
-  const colorScheme: 'light' | 'dark' =
-    themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? 'light'
+  const colorScheme = useEffectiveColorScheme(ctx, useTheme)
 
   const activePanelId = usePanelInfo?.((info) => info.activePanelId)
   const isDesktopActive = activePanelId === undefined || activePanelId === MY_DESKTOP_PANEL_ID
@@ -798,189 +798,19 @@ export function MyDesktopView({
       drag.cancelDrag()
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
       const returnFocusTarget = findIconTileOpener(app.itemId, point)
-      const items: ContextMenuActionItem[] = []
-
-      if (app.category === 'A' && app.panelId) {
-        items.push({
-          kind: 'action',
-          id: 'open-app',
-          label: t('menu.openApp'),
-          onSelect: () => {
-            setOpenFolderState(null)
-            ctx.layout.selectPanel(app.panelId ?? null)
-          },
-        })
-      }
-
-      if (app.packageName) {
-        items.push({
-          kind: 'action',
-          id: 'open-settings',
-          label: t('menu.openSettings'),
-          onSelect: () => {
-            setOpenFolderState(null)
-            ctx.get('pluginNavigation')?.openBundle(app.packageName!)
-          },
-        })
-      } else if (app.settingsSectionId) {
-        items.push({
-          kind: 'action',
-          id: 'open-settings',
-          label: t('menu.openSettings'),
-          onSelect: () => {
-            setOpenFolderState(null)
-            ctx.get('pluginNavigation')?.openItem(app.settingsSectionId!)
-          },
-        })
-      }
-
-      // Keyboard/touch-friendly non-drag layout operations.
-      const layout = store.getSnapshot().layout
-      const location = findItemLocation(layout, app.itemId)
-      if (!folderId && location && location.item.kind === 'app') {
-        const siblings = layout.pages[location.pageIndex]?.items ?? []
-        const prev = location.itemIndex > 0 ? siblings[location.itemIndex - 1] : undefined
-        const next =
-          location.itemIndex < siblings.length - 1
-            ? siblings[location.itemIndex + 1]
-            : undefined
-        if (prev) {
-          items.push({
-            kind: 'action',
-            id: 'move-earlier',
-            label: t('menu.moveEarlier'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                computeDragPreview(
-                  cur,
-                  location.item,
-                  location.pageIndex,
-                  prev.col,
-                  prev.row,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (next) {
-          items.push({
-            kind: 'action',
-            id: 'move-later',
-            label: t('menu.moveLater'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                computeDragPreview(
-                  cur,
-                  location.item,
-                  location.pageIndex,
-                  next.col,
-                  next.row,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (location.pageIndex > 0) {
-          items.push({
-            kind: 'action',
-            id: 'move-prev-page',
-            label: t('menu.movePrevPage'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                moveItemAcrossPages(
-                  cur,
-                  app.itemId,
-                  location.pageIndex - 1,
-                  undefined,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (location.pageIndex < layout.pages.length - 1) {
-          items.push({
-            kind: 'action',
-            id: 'move-next-page',
-            label: t('menu.moveNextPage'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                moveItemAcrossPages(
-                  cur,
-                  app.itemId,
-                  location.pageIndex + 1,
-                  undefined,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        const folders = layout.pages
-          .flatMap((page) => page.items)
-          .filter(
-            (item): item is FolderDesktopItem =>
-              item.kind === 'folder' && !item.children.includes(app.itemId),
-          )
-        for (const folder of folders.slice(0, 3)) {
-          items.push({
-            kind: 'action',
-            id: `move-into-folder:${folder.itemId}`,
-            label: t('menu.moveIntoFolder', { name: folder.title }),
-            onSelect: () => {
-              store.updateLayout((cur) => addAppToFolder(cur, app.itemId, folder.itemId))
-            },
-          })
-        }
-      }
-
-      items.push({
-        kind: 'action',
-        id: 'customize',
-        label: t('menu.customizeIcon'),
-        onSelect: () => {
+      const items = buildAppContextMenuItems({
+        app,
+        folderId,
+        store,
+        ctx,
+        iconOverrides: state.iconOverrides,
+        t,
+        onCloseFolder: () => setOpenFolderState(null),
+        onCustomize: () => {
           customizeReturnFocusRef.current = returnFocusTarget
           setCustomizingAppId(app.itemId)
         },
       })
-
-      if (folderId) {
-        items.push({
-          kind: 'action',
-          id: 'remove-from-folder',
-          label: t('menu.removeFromFolder'),
-          onSelect: () => {
-            store.updateLayout((cur) => extractAppFromFolder(cur, folderId, app.itemId))
-          },
-        })
-      }
-
-      items.push({ kind: 'separator', id: 'sep-danger' })
-      items.push({
-        kind: 'action',
-        id: 'hide-app',
-        label: t('menu.hideApp'),
-        danger: true,
-        onSelect: () => {
-          store.hideApp(
-            app.itemId,
-            t('toast.undo'),
-            t('toast.appHidden', { name: displayTitle }),
-            { defaultVisible: app.defaultVisible },
-          )
-        },
-      })
-
       setContextMenu({
         x: point.clientX,
         y: point.clientY,
@@ -997,124 +827,19 @@ export function MyDesktopView({
       folder: FolderDesktopItem,
     ): void => {
       drag.cancelDrag()
-      const items: ContextMenuActionItem[] = [
-        {
-          kind: 'action',
-          id: 'open-folder',
-          label: t('menu.openFolder'),
-          onSelect: () => {
-            setOpenFolderState({
-              folderId: folder.itemId,
-              autoFocusRename: false,
-              originPoint: { x: point.clientX, y: point.clientY },
-            })
-          },
+      const items = buildFolderContextMenuItems({
+        folder,
+        point,
+        store,
+        t,
+        onOpenFolder: (autoFocusRename) => {
+          setOpenFolderState({
+            folderId: folder.itemId,
+            autoFocusRename,
+            originPoint: { x: point.clientX, y: point.clientY },
+          })
         },
-        {
-          kind: 'action',
-          id: 'rename-folder',
-          label: t('menu.renameFolder'),
-          onSelect: () => {
-            setOpenFolderState({
-              folderId: folder.itemId,
-              autoFocusRename: true,
-              originPoint: { x: point.clientX, y: point.clientY },
-            })
-          },
-        },
-      ]
-      const layout = store.getSnapshot().layout
-      const location = findItemLocation(layout, folder.itemId)
-      if (location) {
-        const siblings = layout.pages[location.pageIndex]?.items ?? []
-        const prev = location.itemIndex > 0 ? siblings[location.itemIndex - 1] : undefined
-        const next =
-          location.itemIndex < siblings.length - 1
-            ? siblings[location.itemIndex + 1]
-            : undefined
-        if (prev) {
-          items.push({
-            kind: 'action',
-            id: 'move-earlier',
-            label: t('menu.moveEarlier'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                computeDragPreview(
-                  cur,
-                  location.item,
-                  location.pageIndex,
-                  prev.col,
-                  prev.row,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (next) {
-          items.push({
-            kind: 'action',
-            id: 'move-later',
-            label: t('menu.moveLater'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                computeDragPreview(
-                  cur,
-                  location.item,
-                  location.pageIndex,
-                  next.col,
-                  next.row,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (location.pageIndex > 0) {
-          items.push({
-            kind: 'action',
-            id: 'move-prev-page',
-            label: t('menu.movePrevPage'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                moveItemAcrossPages(
-                  cur,
-                  folder.itemId,
-                  location.pageIndex - 1,
-                  undefined,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-        if (location.pageIndex < layout.pages.length - 1) {
-          items.push({
-            kind: 'action',
-            id: 'move-next-page',
-            label: t('menu.moveNextPage'),
-            onSelect: () => {
-              const maxCols = store.getSnapshot().maxColumns
-              store.updateLayout((cur) =>
-                moveItemAcrossPages(
-                  cur,
-                  folder.itemId,
-                  location.pageIndex + 1,
-                  undefined,
-                  maxCols,
-                  getCanonicalGridRows(maxCols),
-                ),
-              )
-            },
-          })
-        }
-      }
+      })
       setContextMenu({
         x: point.clientX,
         y: point.clientY,
@@ -1275,142 +1000,9 @@ export function MyDesktopView({
     [drag.activeDrag, editMode, overlayActive],
   )
 
-  const renderGhostInner = (
-    item: NonNullable<typeof drag.activeDrag>['item'],
-    ghostWidth: number,
-    ghostHeight: number,
-  ): React.ReactNode => {
-    if (item.kind === 'app') {
-      const app = appsById.get(item.itemId)
-      if (!app) return null
-      const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
-      return (
-        <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
-          <AppIconVisual
-            app={app}
-            overrides={state.iconOverrides}
-            renderFactorySlot={renderFactorySlot}
-            variant="full"
-            compact={gridDims.cols <= 3}
-          />
-          <span className="dsh-lp-tile-label">{displayTitle}</span>
-        </div>
-      )
-    }
-    if (item.kind === 'folder') {
-      const previewApps = item.children
-        .map((cid) => appsById.get(cid))
-        .filter((a): a is DiscoveredApp => a !== undefined)
-        .slice(0, 4)
-      return (
-        <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
-          <span className="dsh-lp-folder-squircle">
-            {previewApps.map((childApp) => (
-              <AppIconVisual
-                key={childApp.itemId}
-                app={childApp}
-                overrides={state.iconOverrides}
-                renderFactorySlot={renderFactorySlot}
-                variant="mini"
-              />
-            ))}
-          </span>
-          <span className="dsh-lp-tile-label">{item.title}</span>
-        </div>
-      )
-    }
-    const summary = resolveWidgetGhostSummary(
-      item.widgetId,
-      item.size,
-      resolveWidgetTitle?.(item.widgetId),
-    )
-    return (
-      <div
-        className="dsh-lp-widget-drag-ghost"
-        style={{
-          width: Math.max(164, Math.min(ghostWidth, 340)),
-          height: Math.max(112, Math.min(ghostHeight, 224)),
-        }}
-      >
-        <div className="dsh-lp-widget-drag-ghost-head">
-          <span className="dsh-lp-widget-drag-ghost-dot" aria-hidden="true" />
-          <span className="dsh-lp-widget-drag-ghost-title">{summary.title}</span>
-          <span className="dsh-lp-widget-drag-ghost-badge">{summary.sizeLabel}</span>
-        </div>
-        <div className="dsh-lp-widget-drag-ghost-preview" aria-hidden="true">
-          <span className="dsh-lp-widget-drag-ghost-bar is-wide" />
-          <span className="dsh-lp-widget-drag-ghost-bar is-mid" />
-          {summary.rows >= 2 && <span className="dsh-lp-widget-drag-ghost-bar is-short" />}
-        </div>
-      </div>
-    )
-  }
-
   const iconStyle = state.preferences.appearance.iconStyle
   const iconTintHue = state.preferences.appearance.iconTintHue
   const iconSize = state.preferences.appearance.iconSize
-
-  const renderDragGhost = (): React.ReactElement | null => {
-    if (typeof document === 'undefined') return null
-    const active = drag.activeDrag
-    if (active) {
-      const inner = renderGhostInner(active.item, active.ghostWidth, active.ghostHeight)
-      if (!inner) return null
-      const initialX = active.pointerX - active.offsetX
-      const initialY = active.pointerY - active.offsetY
-      return createPortal(
-        <div
-          ref={drag.ghostRef}
-          className="dsh-lp-drag-ghost"
-          data-color-scheme={colorScheme}
-          data-glass-style={glassStyle}
-          data-icon-style={iconStyle}
-          data-icon-size={iconSize}
-          data-merge-armed={active.armedMerge !== null ? 'true' : undefined}
-          style={
-            {
-              transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
-              '--lp-icon-tint-hue': String(iconTintHue),
-            } as React.CSSProperties
-          }
-        >
-          {inner}
-        </div>,
-        document.body,
-      )
-    }
-
-    const settling = drag.settlingGhost
-    if (settling) {
-      const inner = renderGhostInner(settling.item, settling.ghostWidth, settling.ghostHeight)
-      if (!inner) return null
-      return createPortal(
-        <div
-          className="dsh-lp-drag-ghost is-settling"
-          data-color-scheme={colorScheme}
-          data-glass-style={glassStyle}
-          data-icon-style={iconStyle}
-          data-icon-size={iconSize}
-          style={
-            {
-              transform: settling.settling
-                ? `translate3d(${settling.toX}px, ${settling.toY}px, 0) scale(1)`
-                : `translate3d(${settling.fromX}px, ${settling.fromY}px, 0) scale(1.06)`,
-              transition: settling.settling
-                ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
-                : 'none',
-              '--lp-icon-tint-hue': String(iconTintHue),
-            } as React.CSSProperties
-          }
-        >
-          {inner}
-        </div>,
-        document.body,
-      )
-    }
-
-    return null
-  }
 
   const canShowRightEdgeZone = ((): boolean => {
     const active = drag.activeDrag
@@ -1644,7 +1236,7 @@ export function MyDesktopView({
                     key={projectedPage.key}
                     id={`dsh-lp-page-${projectedPage.key}`}
                     className="dsh-lp-page-slide"
-                    role="tabpanel"
+                    role={pageCount > 1 ? 'tabpanel' : undefined}
                     aria-label={t('desktop.page.label', { n: displayIdx + 1 })}
                     aria-hidden={displayIdx !== safePageIndex}
                     inert={displayIdx !== safePageIndex}
@@ -1656,6 +1248,7 @@ export function MyDesktopView({
                       cols={projectedPage.cols}
                       rows={projectedPage.rows}
                       colorScheme={colorScheme}
+                      glassStyle={glassStyle}
                       appsById={appsById}
                       overrides={state.iconOverrides}
                       activeDrag={pageActiveDrag}
@@ -1769,7 +1362,21 @@ export function MyDesktopView({
       />
 
       {/* Drag Ghost */}
-      {renderDragGhost()}
+      <DragGhost
+        activeDrag={drag.activeDrag}
+        settlingGhost={drag.settlingGhost}
+        ghostRef={drag.ghostRef}
+        appsById={appsById}
+        iconOverrides={state.iconOverrides}
+        renderFactorySlot={renderFactorySlot}
+        resolveWidgetTitle={resolveWidgetTitle}
+        compact={gridDims.cols <= 3}
+        colorScheme={colorScheme}
+        glassStyle={glassStyle}
+        iconStyle={iconStyle}
+        iconTintHue={iconTintHue}
+        iconSize={iconSize}
+      />
 
       {/* Ecosystem Overlay Slots */}
       {renderWidgetGallery?.({

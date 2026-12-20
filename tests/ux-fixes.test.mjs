@@ -126,9 +126,8 @@ test('widget menu hides cleanly at rest while keeping a 44px hit target and hove
     widgetsCss,
     /@media \(hover: none\) \{\s*\.dsh-lp-widget-more-btn \{\s*opacity:\s*0\.45;\s*\}\s*\}/u,
   )
-  const widgetBackdrop =
-    widgetsCss.match(/\.dsh-lp-widget-menu-backdrop \{([^}]*)\}/u)?.[1] ?? ''
-  assert.match(widgetBackdrop, /-webkit-app-region:\s*no-drag;/u)
+  // WidgetCard now shares ContextMenu.tsx; legacy .dsh-lp-widget-menu-backdrop is removed.
+  assert.doesNotMatch(widgetsCss, /\.dsh-lp-widget-menu-backdrop\b/u)
   const contextBackdrop =
     overlaysCss.match(/\.dsh-lp-context-menu-backdrop \{([^}]*)\}/u)?.[1] ?? ''
   assert.match(contextBackdrop, /-webkit-app-region:\s*no-drag;/u)

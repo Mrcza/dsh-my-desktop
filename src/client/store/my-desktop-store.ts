@@ -116,11 +116,6 @@ export interface MyDesktopStore {
     nextPageIndex?: number,
   ): void
   reconcileWithApps(apps: readonly DiscoveredApp[], options?: ReconcileOptions): void
-  compactLayout(options?: {
-    readonly undoLabel?: string
-    readonly compactedText?: string
-    readonly alreadyCompactText?: string
-  }): boolean
   resetLayout(apps: readonly DiscoveredApp[]): void
 
   hideApp(
@@ -129,8 +124,6 @@ export interface MyDesktopStore {
     hiddenText: string,
     options?: { readonly defaultVisible?: boolean },
   ): void
-  restoreApp(itemId: string): void
-  setBackgroundPluginShown(itemId: string, shown: boolean): void
   setAppsVisible(apps: readonly DiscoveredApp[], shown: boolean): void
   setIconOverride(itemId: string, override: IconOverride | null): void
   addWidget(widgetId: string, size: WidgetSize, pageIndex?: number, config?: WidgetConfigMap): string
@@ -142,7 +135,6 @@ export interface MyDesktopStore {
   removeWidget(itemId: string, undoLabel: string, removedText: string): void
 
   updateBackground(patch: Partial<BackgroundConfig>): void
-  setBackground(next: BackgroundConfig): void
   updatePreferences(
     updater:
       | Partial<MyDesktopPreferencesV1>
@@ -899,41 +891,6 @@ export function createMyDesktopStore(
       commitLocalChange({ layout: reconciled }, ['layoutJson'])
     },
 
-    compactLayout(compactOptions) {
-      const prevLayout = state.layout
-      const prevPageIndex = state.activePageIndex
-      const nextLayout = compactLayoutInGrid(
-        prevLayout,
-        state.maxColumns,
-        getCanonicalGridRows(state.maxColumns),
-      )
-      if (areLayoutsEqual(nextLayout, prevLayout)) {
-        if (compactOptions?.alreadyCompactText) {
-          showToast({
-            text: compactOptions.alreadyCompactText,
-            tone: 'neutral',
-          })
-        }
-        return false
-      }
-      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
-      if (compactOptions?.compactedText) {
-        showToast({
-          text: compactOptions.compactedText,
-          tone: 'success',
-          ...(compactOptions.undoLabel ? { undoLabel: compactOptions.undoLabel } : {}),
-          onUndo: () => {
-            commitLocalChange(
-              { layout: prevLayout, activePageIndex: prevPageIndex },
-              ['layoutJson'],
-            )
-            dismissToast()
-          },
-        })
-      }
-      return true
-    },
-
     resetLayout(apps) {
       const fresh = resetLayoutToDefault(
         apps,
@@ -1013,74 +970,6 @@ export function createMyDesktopStore(
           dismissToast()
         },
       })
-    },
-
-    restoreApp(itemId) {
-      const nextHidden = state.visibility.hiddenIds.filter((id) => id !== itemId)
-      if (nextHidden.length === state.visibility.hiddenIds.length) return
-      const canonicalRows = getCanonicalGridRows(state.maxColumns)
-      const nextVisibility: VisibilityConfig = {
-        ...state.visibility,
-        hiddenIds: nextHidden,
-      }
-      const rawNextLayout = isAppPresentAnywhere(state.layout, itemId)
-        ? state.layout
-        : placeItemInFirstFreeSlot(
-            state.layout,
-            {
-              kind: 'app',
-              itemId,
-              col: 0,
-              row: 0,
-            },
-            undefined,
-            state.maxColumns,
-            canonicalRows,
-          )
-      const nextLayout = state.autoAlign
-        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
-        : rawNextLayout
-      commitLocalChange(
-        { layout: nextLayout, visibility: nextVisibility },
-        ['layoutJson', 'visibilityJson'],
-      )
-    },
-
-    setBackgroundPluginShown(itemId, shown) {
-      const hasShown = state.visibility.shownBackgroundIds.includes(itemId)
-      if (shown === hasShown && !state.visibility.hiddenIds.includes(itemId)) return
-      const canonicalRows = getCanonicalGridRows(state.maxColumns)
-      const nextVisibility: VisibilityConfig = {
-        hiddenIds: state.visibility.hiddenIds.filter((id) => id !== itemId),
-        shownBackgroundIds: shown
-          ? hasShown
-            ? state.visibility.shownBackgroundIds
-            : [...state.visibility.shownBackgroundIds, itemId]
-          : state.visibility.shownBackgroundIds.filter((id) => id !== itemId),
-      }
-      const rawNextLayout = shown
-        ? isAppPresentAnywhere(state.layout, itemId)
-          ? state.layout
-          : placeItemInFirstFreeSlot(
-              state.layout,
-              {
-                kind: 'app',
-                itemId,
-                col: 0,
-                row: 0,
-              },
-              undefined,
-              state.maxColumns,
-              canonicalRows,
-            )
-        : removeAppEverywhere(state.layout, itemId)
-      const nextLayout = state.autoAlign
-        ? compactLayoutInGrid(rawNextLayout, state.maxColumns, canonicalRows)
-        : rawNextLayout
-      commitLocalChange(
-        { layout: nextLayout, visibility: nextVisibility },
-        ['layoutJson', 'visibilityJson'],
-      )
     },
 
     setAppsVisible(targetApps, shown) {
@@ -1304,14 +1193,6 @@ export function createMyDesktopStore(
           background: merged,
           ...(resetMissing ? { wallpaperMissing: false } : {}),
         },
-        ['backgroundJson'],
-      )
-    },
-
-    setBackground(next) {
-      const sanitized = sanitizeBackgroundConfig(next)
-      commitLocalChange(
-        { background: sanitized, wallpaperMissing: false },
         ['backgroundJson'],
       )
     },

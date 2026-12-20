@@ -1,7 +1,8 @@
 /**
  * Frosted glass context menu for desktop app icons, folders, and widgets.
- * Portaled to `document.body` with automatic viewport edge clamping and full
- * keyboard / Escape / outside-pointer dismissal.
+ * Portaled to `document.body` with automatic viewport edge clamping,
+ * singleton mutual exclusion across instances, and full keyboard
+ * (Arrow / Home / End / Escape / Tab) + outside-pointer dismissal.
  */
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -31,6 +32,11 @@ export type ContextMenuActionItem =
       readonly currentSize: WidgetSize
       readonly onSelectSize: (size: WidgetSize) => void
     }
+  | {
+      readonly kind: 'custom'
+      readonly id: string
+      readonly render: () => React.ReactNode
+    }
 
 export interface ContextMenuState {
   readonly x: number
@@ -49,6 +55,15 @@ export interface ContextMenuProps {
 
 const VIEWPORT_MARGIN = 12
 
+/** Ensures only one portaled ContextMenu can be open at any time. */
+let activeContextMenuEntry: { readonly id: symbol; readonly close: () => void } | null = null
+
+function isFormInputElement(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
 /**
  * Portaled context menu clamped safely inside viewport bounds.
  */
@@ -61,9 +76,16 @@ export function ContextMenu({
   const menuRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const isOpen = menu !== null
+  const anchorX = menu?.x ?? 0
+  const anchorY = menu?.y ?? 0
+  const itemCount = menu?.items.length ?? 0
 
   useLayoutEffect(() => {
-    if (!menu) {
+    if (!isOpen) {
       setPosition(null)
       return
     }
@@ -74,17 +96,26 @@ export function ContextMenu({
     const height = el?.offsetHeight ?? 200
     const left = Math.max(
       VIEWPORT_MARGIN,
-      Math.min(menu.x, vw - width - VIEWPORT_MARGIN),
+      Math.min(anchorX, vw - width - VIEWPORT_MARGIN),
     )
     const top = Math.max(
       VIEWPORT_MARGIN,
-      Math.min(menu.y, vh - height - VIEWPORT_MARGIN),
+      Math.min(anchorY, vh - height - VIEWPORT_MARGIN),
     )
     setPosition({ left, top })
-  }, [menu])
+  }, [isOpen, anchorX, anchorY, itemCount])
 
   useEffect(() => {
-    if (!menu) return
+    if (!isOpen) return
+    const entryId = Symbol('my-desktop-context-menu')
+    const selfClose = (): void => {
+      onCloseRef.current()
+    }
+    if (activeContextMenuEntry && activeContextMenuEntry.id !== entryId) {
+      activeContextMenuEntry.close()
+    }
+    activeContextMenuEntry = { id: entryId, close: selfClose }
+
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
       restoreFocusRef.current = document.activeElement
     }
@@ -97,13 +128,19 @@ export function ContextMenu({
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target
       if (target instanceof Node && menuRef.current?.contains(target)) return
-      onClose()
+      onCloseRef.current()
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
+        return
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        event.stopPropagation()
+        onCloseRef.current()
         return
       }
       if (
@@ -112,6 +149,7 @@ export function ContextMenu({
         event.key === 'Home' ||
         event.key === 'End'
       ) {
+        if (isFormInputElement(document.activeElement)) return
         const buttons = menuRef.current?.querySelectorAll<HTMLButtonElement>(
           'button[role="menuitem"]:not(:disabled)',
         )
@@ -131,7 +169,7 @@ export function ContextMenu({
       }
     }
     const onWindowDismiss = (): void => {
-      onClose()
+      onCloseRef.current()
     }
 
     window.addEventListener('pointerdown', onPointerDown, true)
@@ -139,6 +177,9 @@ export function ContextMenu({
     window.addEventListener('resize', onWindowDismiss)
     window.addEventListener('blur', onWindowDismiss)
     return () => {
+      if (activeContextMenuEntry?.id === entryId) {
+        activeContextMenuEntry = null
+      }
       window.cancelAnimationFrame(focusFrame)
       window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('keydown', onKeyDown, true)
@@ -153,7 +194,7 @@ export function ContextMenu({
         }
       }
     }
-  }, [menu, onClose])
+  }, [isOpen])
 
   if (!menu || typeof document === 'undefined') return null
 
@@ -193,6 +234,13 @@ export function ContextMenu({
         {menu.items.map((entry) => {
           if (entry.kind === 'separator') {
             return <div key={entry.id} role="separator" className="dsh-lp-menu-sep" />
+          }
+          if (entry.kind === 'custom') {
+            return (
+              <div key={entry.id} className="dsh-lp-menu-custom" data-lp-menu-custom="true">
+                {entry.render()}
+              </div>
+            )
           }
           if (entry.kind === 'sizes') {
             return (

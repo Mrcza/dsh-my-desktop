@@ -1,0 +1,222 @@
+/**
+ * Portaled floating drag ghost for desktop app icons, folders, and widgets.
+ * Renders both the live pointer-following ghost and the spring-settling
+ * handoff ghost on drop.
+ */
+import type React from 'react'
+import { createPortal } from 'react-dom'
+import type {
+  DesktopItem,
+  DiscoveredApp,
+  GlassStylePreset,
+  IconSizePreset,
+  IconStylePreset,
+  IconOverridesMap,
+} from '../../shared/types.ts'
+import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
+import type { RenderFactorySlotFn } from '../dsh-types.ts'
+import { AppIconVisual } from './AppIconTile.tsx'
+import {
+  FLIP_EASING,
+  GHOST_SETTLE_DURATION_MS,
+  resolveWidgetGhostSummary,
+} from './motion-state.ts'
+import type { ActiveDesktopDrag, SettlingDesktopGhost } from './useDesktopDrag.ts'
+
+export interface DragGhostProps {
+  readonly activeDrag: ActiveDesktopDrag | null
+  readonly settlingGhost: SettlingDesktopGhost | null
+  readonly ghostRef: React.RefObject<HTMLDivElement | null>
+  readonly appsById: ReadonlyMap<string, DiscoveredApp>
+  readonly iconOverrides: IconOverridesMap
+  readonly renderFactorySlot?: RenderFactorySlotFn
+  readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
+  readonly compact: boolean
+  readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
+  readonly iconStyle: IconStylePreset
+  readonly iconTintHue: number
+  readonly iconSize: IconSizePreset
+}
+
+function renderGhostInner(params: {
+  readonly item: DesktopItem
+  readonly ghostWidth: number
+  readonly ghostHeight: number
+  readonly appsById: ReadonlyMap<string, DiscoveredApp>
+  readonly iconOverrides: IconOverridesMap
+  readonly renderFactorySlot?: RenderFactorySlotFn
+  readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
+  readonly compact: boolean
+}): React.ReactNode {
+  const {
+    item,
+    ghostWidth,
+    ghostHeight,
+    appsById,
+    iconOverrides,
+    renderFactorySlot,
+    resolveWidgetTitle,
+    compact,
+  } = params
+
+  if (item.kind === 'app') {
+    const app = appsById.get(item.itemId)
+    if (!app) return null
+    const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, iconOverrides)
+    return (
+      <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
+        <AppIconVisual
+          app={app}
+          overrides={iconOverrides}
+          renderFactorySlot={renderFactorySlot}
+          variant="full"
+          compact={compact}
+        />
+        <span className="dsh-lp-tile-label">{displayTitle}</span>
+      </div>
+    )
+  }
+
+  if (item.kind === 'folder') {
+    const previewApps = item.children
+      .map((cid) => appsById.get(cid))
+      .filter((a): a is DiscoveredApp => a !== undefined)
+      .slice(0, 4)
+    return (
+      <div className="dsh-lp-tile" style={{ width: ghostWidth }}>
+        <span className="dsh-lp-folder-squircle">
+          {previewApps.map((childApp) => (
+            <AppIconVisual
+              key={childApp.itemId}
+              app={childApp}
+              overrides={iconOverrides}
+              renderFactorySlot={renderFactorySlot}
+              variant="mini"
+            />
+          ))}
+        </span>
+        <span className="dsh-lp-tile-label">{item.title}</span>
+      </div>
+    )
+  }
+
+  const summary = resolveWidgetGhostSummary(
+    item.widgetId,
+    item.size,
+    resolveWidgetTitle?.(item.widgetId),
+  )
+  return (
+    <div
+      className="dsh-lp-widget-drag-ghost"
+      style={{
+        width: Math.max(164, Math.min(ghostWidth, 340)),
+        height: Math.max(112, Math.min(ghostHeight, 224)),
+      }}
+    >
+      <div className="dsh-lp-widget-drag-ghost-head">
+        <span className="dsh-lp-widget-drag-ghost-dot" aria-hidden="true" />
+        <span className="dsh-lp-widget-drag-ghost-title">{summary.title}</span>
+        <span className="dsh-lp-widget-drag-ghost-badge">{summary.sizeLabel}</span>
+      </div>
+      <div className="dsh-lp-widget-drag-ghost-preview" aria-hidden="true">
+        <span className="dsh-lp-widget-drag-ghost-bar is-wide" />
+        <span className="dsh-lp-widget-drag-ghost-bar is-mid" />
+        {summary.rows >= 2 && <span className="dsh-lp-widget-drag-ghost-bar is-short" />}
+      </div>
+    </div>
+  )
+}
+
+export function DragGhost({
+  activeDrag,
+  settlingGhost,
+  ghostRef,
+  appsById,
+  iconOverrides,
+  renderFactorySlot,
+  resolveWidgetTitle,
+  compact,
+  colorScheme,
+  glassStyle,
+  iconStyle,
+  iconTintHue,
+  iconSize,
+}: DragGhostProps): React.ReactElement | null {
+  if (typeof document === 'undefined') return null
+
+  if (activeDrag) {
+    const inner = renderGhostInner({
+      item: activeDrag.item,
+      ghostWidth: activeDrag.ghostWidth,
+      ghostHeight: activeDrag.ghostHeight,
+      appsById,
+      iconOverrides,
+      renderFactorySlot,
+      resolveWidgetTitle,
+      compact,
+    })
+    if (!inner) return null
+    const initialX = activeDrag.pointerX - activeDrag.offsetX
+    const initialY = activeDrag.pointerY - activeDrag.offsetY
+    return createPortal(
+      <div
+        ref={ghostRef}
+        className="dsh-lp-drag-ghost"
+        data-color-scheme={colorScheme}
+        data-glass-style={glassStyle}
+        data-icon-style={iconStyle}
+        data-icon-size={iconSize}
+        data-merge-armed={activeDrag.armedMerge !== null ? 'true' : undefined}
+        style={
+          {
+            transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
+            '--lp-icon-tint-hue': String(iconTintHue),
+          } as React.CSSProperties
+        }
+      >
+        {inner}
+      </div>,
+      document.body,
+    )
+  }
+
+  if (settlingGhost) {
+    const inner = renderGhostInner({
+      item: settlingGhost.item,
+      ghostWidth: settlingGhost.ghostWidth,
+      ghostHeight: settlingGhost.ghostHeight,
+      appsById,
+      iconOverrides,
+      renderFactorySlot,
+      resolveWidgetTitle,
+      compact,
+    })
+    if (!inner) return null
+    return createPortal(
+      <div
+        className="dsh-lp-drag-ghost is-settling"
+        data-color-scheme={colorScheme}
+        data-glass-style={glassStyle}
+        data-icon-style={iconStyle}
+        data-icon-size={iconSize}
+        style={
+          {
+            transform: settlingGhost.settling
+              ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)`
+              : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,
+            transition: settlingGhost.settling
+              ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
+              : 'none',
+            '--lp-icon-tint-hue': String(iconTintHue),
+          } as React.CSSProperties
+        }
+      >
+        {inner}
+      </div>,
+      document.body,
+    )
+  }
+
+  return null
+}

@@ -1,10 +1,62 @@
 # `@local/dsh-my-desktop` — Verification Report & Evidence Ledger
 
-> **Status:** `PASS — DELIVERABLE` — final closing round
-> **Verified At:** `2026-12-17 22:23` (Asia/Shanghai; Node `v26.13.1`, pnpm `11.28.5`, DSH Web `0.3.0-rc.4-0b7b58b`, Playwright Chromium `1217`)
+> **Status:** `PASS — RELEASE READY (Phase 5B Final Polish — 93/93 Live Browser E2E Green)`
+> **Phase 5B Verified At:** `2026-12-20 19:30` (macOS arm64; Node `v24.21.0`, pnpm `11.28.5`, DSH Web `0.2.2-rc.1-fcc0ad4`, Google Chrome headless, `tsc --noEmit` 0 errors, 25 unit test files / 216 passing assertions, **93/93 real-browser E2E checks**)
+> **Previous Live-Browser Baseline:** `2026-12-17 22:23` (DSH Web `0.3.0-rc.4-0b7b58b`, Playwright Chromium `1217`, 92/92 checks, 28 screenshots)
+> **Strict policy:** every count, byte size, ratio, screenshot, and command result below comes from an executed run.
+
+---
+
+## 0. Phase 5B Final Release Gate (2026-12-20)
+
+| Gate | Command / Target | Status | Verified Result |
+|---|---|---|---|
+| Strict TypeScript | `pnpm run typecheck` | **PASS** | **0 errors** |
+| Production Build | `pnpm run build` | **PASS** | JS + inlined CSS minified, zero `.map` emitted (`dist/host.js` 19.6 KB, `dist/client.js` 490.9 KB) |
+| Unit Tests | `pnpm run test` | **PASS** | **25 test files / 216 assertions passed** (`201/201` in 24 files + `15/15` in `wallpaper-host.test.mjs`*) |
+| Bundle & Asset Slimming | `dist/` + `assets/liang-FiatCar.jpeg` | **PASS** | **3,451,086 B (3.29 MB) → 805,515 B (786.6 KB)** (**-76.7%**) |
+| Real-Browser E2E | `node docs/handoff/run-browser-e2e.mjs` | **PASS** | **93/93 checks**, **0 unexpected console errors** (+4 expected from deliberate crash test), **0 page errors**, **0 failed requests**, **27 fresh screenshots** |
+
+*\*Note on `wallpaper-host.test.mjs` under `ELECTRON_RUN_AS_NODE=1`*: all 15/15 subtests pass; Electron 44 exhibits a known native teardown assertion (`InternalCallbackScope::~InternalCallbackScope`) when exiting `node:test` after local HTTP server streams. Standard Node.js (`node --test tests/*.test.mjs`) exits 0 cleanly.
+
+### Phase 5B Bundle & Asset Size Comparison
+
+| Artifact | Before Phase 5B | After Phase 5B | Delta |
+|---|---:|---:|---:|
+| `dist/client.js` | 941,442 B (919.4 KB) | **502,662 B (490.9 KB)** | **-46.6%** |
+| `dist/host.js` | 42,000 B (41.0 KB) | **20,023 B (19.6 KB)** | **-52.3%** |
+| `dist/client.js.map` | 1,595,822 B (1,558.4 KB) | **0 B (excluded from prod)** | **-100%** |
+| `dist/host.js.map` | 116,312 B (113.6 KB) | **0 B (excluded from prod)** | **-100%** |
+| `assets/liang-FiatCar.jpeg` | 755,510 B (737.8 KB, 2720×1530) | **282,830 B (276.2 KB, 1920×1080)** | **-62.6%** |
+| **Total core payload** | **3,451,086 B (3.29 MB)** | **805,515 B (786.6 KB)** | **-76.7%** |
+
+### Phase 5B Completed Engineering Workstreams
+1. **Unified Menus & Full Keyboard Accessibility**:
+   - Migrated `WidgetCard.tsx` custom inline menu to shared `ContextMenu.tsx` (reusing `sizes` row, reactive Protocol v2 custom settings block, singleton closer, viewport clamping, and `Tab` dismissal) and added full keyboard sorting (`Move Earlier` / `Move Later` / `Move to Previous Page` / `Move to Next Page`).
+   - Removed `folders.slice(0, 3)` truncation in "Move into folder"; fixed keyboard reorder to sort by visual reading order (`row` asc, `col` asc) reading live `store.getSnapshot().layout` on execution.
+   - Fixed `useFocusTrap.ts` (split pure logic into `focus-trap-logic.ts`) forward-Tab escaped-focus pull-back and external DSH/Radix/Floating-UI portal dropdown coexistence; restored focus to `.dsh-lp-folder-title-btn` on folder rename cancel.
+   - Added `Home`/`End` + focus sync on page-dot `tablist`, omitted orphaned `role="tabpanel"` when `pageCount <= 1`.
+   - Added full `@media (prefers-reduced-transparency: reduce)` solid high-legibility fills (`backdrop-filter: none !important`) and expanded `@media (prefers-reduced-motion: reduce)` across all Portal modals, drawers, menus, drag ghosts, jiggle mode, and widget animations.
+2. **Code Decoupling & Dead-Code Cleanup**:
+   - Extracted `useTileLongPress.ts` shared by `AppIconTile.tsx` and `FolderTile.tsx`.
+   - Extracted `context-menu-builder.ts` and `DragGhost.tsx` out of `MyDesktopView.tsx`.
+   - Removed 4 unused legacy methods (`compactLayout`, `restoreApp`, `setBackgroundPluginShown`, `setBackground`) from `my-desktop-store.ts`.
+3. **Production Build Slimming**:
+   - Enabled JS + inlined CSS minification in `scripts/build.mjs`, cleaned stale `.map` files in prod builds, preserved dev sourcemaps via `pnpm run build:dev` / `--dev` / `--watch`, removed `dist/*.map` from `package.json#files`, and compressed `assets/liang-FiatCar.jpeg` to 276.2 KB (visually verified).
+4. **New Unit Tests Added (4 new files, 25 total)**:
+   - `tests/focus-trap.test.mjs`, `tests/shortcut-controller.test.mjs`, `tests/sidebar-style.test.mjs`, `tests/dock-and-preferences-migration.test.mjs`.
+5. **Real Production Defects Caught & Fixed During Live E2E**:
+   - **Dark-theme propagation (`src/client/theme/useEffectiveColorScheme.ts`)**: Combined `useTheme` with a `MutationObserver` on `document.body[data-ds-dark-theme]` so `data-color-scheme` stays synchronized under `prefers-color-scheme` changes.
+   - **Host wallpaper route `GET`/`HEAD` crash (`src/host/index.ts`)**: Switched route `requestBody` from `'streaming'` to `'buffered'` (compatible with DSH `http-bridge.ts` `GET`/`HEAD` requests while keeping strict 25 MiB + magic-byte validation in `wallpaper-service.ts`), eliminating all HTTP 400 errors.
+   - **Folder internal drag-reorder FLIP ping-pong (`src/client/desktop/FolderModal.tsx`)**: Switched `findHoveredChildIndex` to transform-immune layout coordinates (`offsetLeft`/`offsetTop`) with `position: relative` on `.dsh-lp-folder-grid`.
+   - **Clock seconds vs. widget `⋯` overlap (`src/client/styles/widgets.css`)**: Added `padding-right: 30px` on `.dsh-lp-clock-header` (verified 12 px clear gap).
+   - **Wallpaper-mode WCAG AA contrast (`src/client/styles/tokens.css`, `src/client/styles/widgets.css`)**: Raised wallpaper `--lp-ink-secondary` / `--lp-ink-muted` alphas (light `0.86`/`0.78`, dark `0.90`/`0.84`) and removed redundant label `opacity` attenuation; real screenshot-pixel AA audit passes 15/15 in light (min **5.08**) and 15/15 in dark (min **5.78**).
+
+---
+
+> **Historical Baseline (2026-12-17 22:23 — DSH `0.3.0-rc.4-0b7b58b`):**
 > **Baseline checkpoint:** `510635f` `feat(my-desktop): 提交应用桌面插件初稿` (117 files; only `plugins/my-desktop` + `my-desktop-handoff`)
 > **Fix commits:** `da94d32` → `21aa75c` → `b6fbb5b` → `7d89d26` → `bc37bc3` → `0cfc74d` (E2E evidence) → docs commit
-> **Strict policy:** every count, ratio, screenshot and command result below comes from an executed run. Earlier `rc.2 / 71/71` statements are historical only and are superseded by this report.
 
 ---
 

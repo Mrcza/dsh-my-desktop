@@ -14,6 +14,7 @@ import type {
   DesktopPage,
   DiscoveredApp,
   FolderDesktopItem,
+  GlassStylePreset,
   IconOverridesMap,
   ProjectedLayoutPage,
   WidgetDesktopItem,
@@ -42,6 +43,7 @@ export interface RenderWidgetItemArgs {
   readonly colSpan: number
   readonly rowSpan: number
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
   readonly isDragging: boolean
   readonly onResizeWidget: (itemId: string, newSize: WidgetSize) => void
   readonly onRemoveWidget: (itemId: string, displayName: string) => void
@@ -55,6 +57,7 @@ export interface DesktopGridProps {
   readonly cols: number
   readonly rows: number
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle?: GlassStylePreset
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides: IconOverridesMap
   readonly activeDrag: ActiveDesktopDrag | null
@@ -95,6 +98,7 @@ interface DesktopWidgetCellProps {
   readonly colSpan: number
   readonly rowSpan: number
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
   readonly isDraggedOrigin: boolean
   readonly isSettling: boolean
   readonly editMode: boolean
@@ -118,6 +122,7 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
   colSpan,
   rowSpan,
   colorScheme,
+  glassStyle,
   isDraggedOrigin,
   isSettling,
   editMode,
@@ -170,6 +175,7 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
             colSpan,
             rowSpan,
             colorScheme,
+            glassStyle,
             isDragging: isDraggedOrigin,
             onResizeWidget,
             onRemoveWidget,
@@ -207,6 +213,7 @@ function DesktopGridInner({
   cols,
   rows,
   colorScheme,
+  glassStyle = 'balanced',
   appsById,
   overrides,
   activeDrag,
@@ -462,6 +469,7 @@ function DesktopGridInner({
             colSpan={colSpan}
             rowSpan={rowSpan}
             colorScheme={colorScheme}
+            glassStyle={glassStyle}
             isDraggedOrigin={isDraggedOrigin}
             isSettling={isSettling}
             editMode={editMode}

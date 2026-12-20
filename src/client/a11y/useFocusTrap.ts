@@ -4,11 +4,31 @@
  * - Pushes onto a module-level stack so nested dialogs (e.g. the shortcut
  *   conflict confirmation inside the settings drawer) own Tab navigation.
  * - Focuses the first focusable control (or an explicit initial target) on open.
- * - Cycles Tab/Shift+Tab inside the container and restores focus to the
- *   previously focused element on close.
+ * - Cycles Tab/Shift+Tab inside the container and pulls escaped focus back into
+ *   the container on both forward Tab and Shift+Tab.
+ * - Avoids hijacking focus when the user is interacting with an external DSH /
+ *   Radix / Floating-UI portal dropdown (e.g. host select/popover menus).
+ * - Restores focus to the previously focused element on close.
  */
 import type React from 'react'
 import { useLayoutEffect, useRef } from 'react'
+import {
+  EXTERNAL_PORTAL_SELECTOR,
+  isFocusInsideExternalPortal,
+  resolveFocusTrapTabAction,
+  type FocusTrapContainerLike,
+  type FocusTrapElementLike,
+  type FocusTrapTabAction,
+} from './focus-trap-logic.ts'
+
+export {
+  EXTERNAL_PORTAL_SELECTOR,
+  isFocusInsideExternalPortal,
+  resolveFocusTrapTabAction,
+  type FocusTrapContainerLike,
+  type FocusTrapElementLike,
+  type FocusTrapTabAction,
+}
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -101,24 +121,18 @@ export function useFocusTrap(
     focusInitial()
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Tab' || trapStack[trapStack.length - 1] !== entry) return
-      const focusables = visibleFocusables(container)
-      if (focusables.length === 0) {
+      const action = resolveFocusTrapTabAction({
+        shiftKey: event.shiftKey,
+        activeEl: document.activeElement,
+        container,
+        focusables: visibleFocusables(container),
+      })
+      if (action.kind === 'focus-container') {
         event.preventDefault()
         container.focus({ preventScroll: true })
-        return
-      }
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (!first || !last) return
-      const activeEl = document.activeElement
-      if (event.shiftKey) {
-        if (activeEl === first || activeEl === container || !container.contains(activeEl)) {
-          event.preventDefault()
-          last.focus({ preventScroll: true })
-        }
-      } else if (activeEl === last) {
+      } else if (action.kind === 'focus-target') {
         event.preventDefault()
-        first.focus({ preventScroll: true })
+        action.target.focus({ preventScroll: true })
       }
     }
     document.addEventListener('keydown', onKeyDown, true)

@@ -73,7 +73,7 @@ export function apply(ctx: DshHostContext): void {
         connCtx.connection.fetch.register({
           path: WALLPAPER_API_PATH,
           methods: ['GET', 'HEAD', 'POST', 'DELETE'],
-          requestBody: 'streaming',
+          requestBody: 'buffered',
           fetch: (request) => service.handleRequest(request),
         }),
       `${MY_DESKTOP_NAMESPACE}: ${WALLPAPER_API_PATH}`,

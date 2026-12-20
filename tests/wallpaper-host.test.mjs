@@ -909,7 +909,7 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       assert.ok(registeredRoute !== null, 'Expected /api/my-desktop/wallpaper route to be registered')
       assert.equal(registeredRoute.path, WALLPAPER_API_PATH)
       assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST', 'DELETE'])
-      assert.equal(registeredRoute.requestBody, 'streaming')
+      assert.equal(registeredRoute.requestBody, 'buffered')
 
       // Trigger full disposal in LIFO order (matching Cordis Fiber disposal)
       for (const dispose of cleanups.reverse()) {

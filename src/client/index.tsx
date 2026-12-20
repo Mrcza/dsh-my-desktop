@@ -78,6 +78,7 @@ import {
   SettingsDrawer,
   SettingsSection,
 } from './settings/index.ts'
+import { useEffectiveColorScheme } from './theme/useEffectiveColorScheme.ts'
 
 const STARTUP_GUARD_SESSION_KEY = 'dsh.my-desktop.startup.triggered.v1'
 
@@ -396,6 +397,7 @@ function MyDesktopMainBridge({
       colSpan,
       rowSpan,
       colorScheme,
+      glassStyle,
       isDragging,
       onResizeWidget,
       onRemoveWidget,
@@ -407,7 +409,9 @@ function MyDesktopMainBridge({
           cols={colSpan}
           rows={rowSpan}
           colorScheme={colorScheme}
+          glassStyle={glassStyle}
           registry={widgetRegistry}
+          store={store}
           renderSlot={slotProps.renderSlot}
           standardProps={standardProps}
           slotT={slotProps.t}
@@ -651,9 +655,7 @@ function MyDesktopSettingsBridge({
   const { apps: discoveredApps } = useDiscoveredApps(ctx, pluginManagerBridge)
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
 
-  const themeColorScheme = useTheme?.((snap) => snap.active.colorScheme)
-  const colorScheme: 'light' | 'dark' =
-    themeColorScheme ?? ctx.theme?.getTheme().active.colorScheme ?? 'light'
+  const colorScheme = useEffectiveColorScheme(ctx, useTheme)
   const glassStyle = state.preferences.appearance.glassStyle
 
   const [managerOpen, setManagerOpen] = useState(false)

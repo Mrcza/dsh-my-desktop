@@ -8,9 +8,13 @@
  *   - dist/client.js  CJS browser bundle wrapped in DSH's
  *                     window.__ModuleLoader__.load({ id, factory(require) }) envelope,
  *                     keeping DSH PLATFORM_MODULES external.
+ *
+ * Production builds (`pnpm run build`) enable JS minification and esbuild CSS
+ * minification for inlined stylesheets, and omit `.map` files. Pass `--watch`,
+ * `--dev`, `--sourcemap`, or `DSH_DEV=1` to emit sourcemaps during development.
  */
 import * as esbuild from 'esbuild'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +22,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'))
 const PLUGIN_ID = pkg.name
 const WATCH = process.argv.includes('--watch')
+const DEV = WATCH || process.argv.includes('--dev') || process.env.DSH_DEV === '1'
+const SOURCEMAP = DEV || process.argv.includes('--sourcemap')
+const MINIFY = !DEV
 
 /**
  * Modules synchronously provided by DSH's browser module table (PLATFORM_MODULES,
@@ -42,6 +49,25 @@ export const PLATFORM_MODULES = [
   '@deepseek-ai/dsh-client-ui-dockkit/client',
 ]
 
+/** @type {esbuild.Plugin} */
+const minifyInlineCssPlugin = {
+  name: 'minify-inline-css',
+  setup(build) {
+    build.onLoad({ filter: /\.css$/ }, async (args) => {
+      const source = readFileSync(args.path, 'utf8')
+      if (!MINIFY) {
+        return { contents: source, loader: 'text' }
+      }
+      const transformed = await esbuild.transform(source, {
+        loader: 'css',
+        minify: true,
+        target: ['chrome120', 'safari17'],
+      })
+      return { contents: transformed.code, loader: 'text' }
+    })
+  },
+}
+
 mkdirSync(resolve(ROOT, 'dist'), { recursive: true })
 
 /** @type {esbuild.BuildOptions} */
@@ -53,7 +79,8 @@ const hostOptions = {
   platform: 'node',
   target: 'node24',
   packages: 'external',
-  sourcemap: true,
+  minify: MINIFY,
+  sourcemap: SOURCEMAP,
   logLevel: 'info',
 }
 
@@ -67,10 +94,12 @@ const clientOptions = {
   target: ['chrome120', 'safari17'],
   jsx: 'automatic',
   external: PLATFORM_MODULES,
+  plugins: [minifyInlineCssPlugin],
   loader: {
     '.css': 'text',
   },
-  sourcemap: true,
+  minify: MINIFY,
+  sourcemap: SOURCEMAP,
   banner: {
     js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;`,
   },
@@ -91,11 +120,18 @@ async function main() {
     return
   }
 
+  if (!SOURCEMAP) {
+    rmSync(resolve(ROOT, 'dist/host.js.map'), { force: true })
+    rmSync(resolve(ROOT, 'dist/client.js.map'), { force: true })
+  }
+
   await Promise.all([
     esbuild.build(hostOptions),
     esbuild.build(clientOptions),
   ])
-  console.log(`[build] built ${PLUGIN_ID} -> dist/host.js, dist/client.js`)
+  console.log(
+    `[build] built ${PLUGIN_ID} (${MINIFY ? 'prod-minified' : 'dev'}${SOURCEMAP ? '+sourcemap' : ''}) -> dist/host.js, dist/client.js`,
+  )
 }
 
 main().catch((error) => {

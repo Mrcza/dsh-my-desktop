@@ -4,7 +4,7 @@
  * over its 60% center zone.
  */
 import type React from 'react'
-import { memo, useEffect, useRef } from 'react'
+import { memo } from 'react'
 import type {
   DesktopItem,
   DiscoveredApp,
@@ -14,6 +14,7 @@ import type {
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
 import type { Point2D } from './motion-state.ts'
+import { useTileLongPress } from './useTileLongPress.ts'
 
 export interface FolderTileProps {
   readonly folder: FolderDesktopItem
@@ -54,36 +55,9 @@ function FolderTileInner({
   onPointerDown,
   onItemPointerDown,
 }: FolderTileProps): React.ReactElement {
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressResetTimerRef = useRef<number | null>(null)
-  const longPressFiredRef = useRef(false)
-  const pressOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null)
-  const clearLongPress = (): void => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-    pressOriginRef.current = null
-  }
-  const clearLongPressReset = (): void => {
-    if (longPressResetTimerRef.current !== null) {
-      window.clearTimeout(longPressResetTimerRef.current)
-      longPressResetTimerRef.current = null
-    }
-  }
-  useEffect(
-    () => () => {
-      if (longPressTimerRef.current !== null) {
-        window.clearTimeout(longPressTimerRef.current)
-        longPressTimerRef.current = null
-      }
-      if (longPressResetTimerRef.current !== null) {
-        window.clearTimeout(longPressResetTimerRef.current)
-        longPressResetTimerRef.current = null
-      }
-    },
-    [],
-  )
+  const longPress = useTileLongPress({
+    onLongPress: (point) => onContextMenu(point, folder),
+  })
   const previewApps = folder.children
     .map((childId) => appsById.get(childId))
     .filter((app): app is DiscoveredApp => app !== undefined)
@@ -101,11 +75,7 @@ function FolderTileInner({
       data-merge-target={isMergeTarget ? 'true' : undefined}
       aria-label={ariaLabel}
       onClick={(event) => {
-        if (longPressFiredRef.current) {
-          longPressFiredRef.current = false
-          clearLongPressReset()
-          return
-        }
+        if (longPress.consumeLongPressClick()) return
         const squircle =
           event.currentTarget.querySelector<HTMLElement>('[data-lp-squircle="true"]') ??
           event.currentTarget
@@ -133,56 +103,15 @@ function FolderTileInner({
         }
       }}
       onPointerDown={(event) => {
-        clearLongPressReset()
-        longPressFiredRef.current = false
         onPointerDown?.(event)
         if (pageIndex !== undefined) {
           onItemPointerDown?.(event, folder, pageIndex)
         }
-        if (event.pointerType === 'mouse') return
-        clearLongPress()
-        const rect = event.currentTarget.getBoundingClientRect()
-        pressOriginRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          pointerId: event.pointerId,
-        }
-        longPressTimerRef.current = window.setTimeout(() => {
-          longPressTimerRef.current = null
-          if (!pressOriginRef.current) return
-          longPressFiredRef.current = true
-          onContextMenu(
-            { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
-            folder,
-          )
-        }, 500)
+        longPress.onPointerDown(event)
       }}
-      onPointerMove={(event) => {
-        const origin = pressOriginRef.current
-        if (!origin || origin.pointerId !== event.pointerId) return
-        if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 6) {
-          clearLongPress()
-        }
-      }}
-      onPointerUp={() => {
-        if (longPressTimerRef.current !== null) {
-          window.clearTimeout(longPressTimerRef.current)
-          longPressTimerRef.current = null
-        }
-        pressOriginRef.current = null
-        if (longPressFiredRef.current) {
-          clearLongPressReset()
-          longPressResetTimerRef.current = window.setTimeout(() => {
-            longPressResetTimerRef.current = null
-            longPressFiredRef.current = false
-          }, 0)
-        }
-      }}
-      onPointerCancel={() => {
-        clearLongPress()
-        clearLongPressReset()
-        longPressFiredRef.current = false
-      }}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
     >
       <span className="dsh-lp-squircle-wrap">
         {isMergeTarget && (

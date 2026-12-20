@@ -19,24 +19,25 @@
    - 统一连续曲率 Squircle 图标（支持原插件彩色 `icon.svg`、10 套高质感渐变色板与右键「自定义外观」改名/换色）；
    - 响应式网格（`>=1040px` 5×4、`760–1039px` 4×4、`<760px` 3×4），窄屏采用无损投影，绝不破坏宽屏 5 列规范坐标；
    - 原生 Pointer Events 直接拖拽：实时让位重排预览、悬停目标中心 350ms 合并文件夹、毛玻璃文件夹弹层（原地改名、内部排序、拖出 300ms 无缝接回桌面、仅剩 1 个图标自动解散）、左右 48px 边缘悬停 400ms 跨页拖拽。
-3. **开放式小组件（Widget）协议**
-   - 对外暴露零耦合的 `my-desktop.widget` 子插槽与可选 `ctx.get('myDesktopWidgets')` 服务，支持 **6 种标准尺寸**（`1×2`、`2×1`、`2×2`、`3×2`、`4×2`、`4×3`）；
-   - 每个小组件实例享有双重崩溃隔离（React ErrorBoundary + DSH 槽位 `onEntryError` 兜底），单个小组件异常绝不影响桌面其余功能，且支持卡片内重试或移除；
-   - 内置 **3 个示范小组件**（覆盖全部 6 种尺寸）：
+3. **开放式小组件（Widget）协议 v2**
+   - 对外暴露零耦合的 `my-desktop.widget` 子插槽与可选 `ctx.get('myDesktopWidgets')` 服务，支持 **6 种标准尺寸**（`1×2`、`2×1`、`2×2`、`3×2`、`4×2`、`4×3`）、声明式设置项与小组件画廊实时微缩预览；
+   - 每个小组件实例享有双重崩溃隔离（React ErrorBoundary + DSH 槽位 `onEntryError` 兜底），统一复用 `ContextMenu` 实现视口自适应菜单、尺寸切换与全键盘排序（向前/向后移动、移至上一页/下一页）；
+   - 内置 **4 个示范小组件**（覆盖全部 6 种尺寸）：
      - **时钟与日期（`my-desktop:clock`）**：`1×2` / `2×1` / `2×2`（离开桌面或页面隐藏时自动暂停定时器）
      - **最近会话（`my-desktop:recent-sessions`）**：`2×1` / `2×2` / `3×2` / `4×2`（点击直达续聊）
      - **工作区脉搏（`my-desktop:workspace-pulse`）**：`2×1` / `2×2` / `3×2` / `4×2` / `4×3`（实时工作区指标、运行态统计与快捷启动）
-4. **底部 iOS 胶囊对话入口（Spotlight Pill）**
-   - 折叠态为 44px 毛玻璃圆角胶囊，含快捷键提示与未发草稿红点/预览；
-   - 单击丝滑展开为完整的 DSH 原生对话卡片（复用 `conversation.content` 工厂，完整保留工作区、模型、权限、Agent 预设、Plan、附件与 `@`/`/` 命令）；
+     - **待处理审批（`my-desktop:pending-approvals`）**：`2×1` / `2×2` / `4×2`（实时汇总待处理任务/审批动态）
+4. **底部悬浮 Dock 与 iOS 胶囊对话入口（Spotlight Pill）**
+   - 底部玻璃 Dock 整合页码指示器（支持 `ArrowLeft`/`ArrowRight`/`Home`/`End` 键盘焦点同步）与 Spotlight 对话胶囊，可在设置中自由切换显隐；
+   - 折叠态为 44px 毛玻璃圆角胶囊，含快捷键提示与未发草稿红点/预览；单击丝滑展开为完整的 DSH 原生对话卡片（复用 `conversation.content` 工厂）；
    - 发送后平滑切入该会话视图；点击外部或按 `Esc`（避开输入法组合与下拉菜单）收起并保留草稿。
 5. **快捷键自定义与双向恢复默认**
    - 接入 DSH 原生 `ctx.shortcuts` 体系，自动拦截系统保留固定键（红字拒绝）；
    - 命中可编辑快捷键时弹窗提示冲突命令名称，确认覆写后记录最早原绑定；一键「恢复默认」同步还原桌面快捷键与被顶替的原命令绑定。
-6. **本机壁纸（Windows 5 种显示模式）与极简预设**
-   - 内置 **3 套背景预设**：极简纯色（`minimal`）、柔和光晕（`glow`，默认）、细点阵网格（`dotgrid`）；
-   - 支持上传本机图片（PNG / JPEG / WebP / GIF / AVIF，单文件上限 **25 MiB**，Host 端执行二进制魔数校验与原子写入至 `runtime/`）；
-   - 完整提供 **填充（Fill）/ 适应（Fit）/ 拉伸（Stretch）/ 平铺（Tile）/ 居中（Center）** 5 种显示模式、边缘底色、压暗遮罩（`0–60%`）与背景模糊（`0–16px`，带边缘防露白补偿）。
+6. **壁纸工作室（明暗双壁纸、多图库、5 种显示模式）与图标风格**
+   - 内置精选预置壁纸与多套极简/光晕/网格预设，支持明暗主题独立配对、多壁纸图库管理（最多 8 张）与主色调自动提取；
+   - 支持上传本机图片（PNG / JPEG / WebP / GIF / AVIF，单文件上限 **25 MiB**，Host 端执行二进制魔数校验与原子写入至 `runtime/`），完整提供 **填充 / 适应 / 拉伸 / 平铺 / 居中** 5 种显示模式、边缘底色、压暗遮罩（`0–60%`）与背景模糊（`0–16px`）；
+   - 支持 iOS/iPadOS 18 风格图标外观（标准 / 深色 / 着色自定义色相）、3 档液态玻璃质感（通透 / 均衡 / 高对比度）与完整系统级无障碍适配（`prefers-reduced-transparency: reduce` 高可读实底回退、`prefers-reduced-motion: reduce` 全量 Portal/抖动/小组件动画降级）。
 
 ---
 
@@ -45,20 +46,28 @@
 ### 1. 构建与测试（从源码安装前执行）
 
 ```sh
-cd /Users/brucechen/dsh-my-desktop
+cd /Users/brucemba/deepseekHarness/dsh-my-desktop
 pnpm install
 pnpm run typecheck
 pnpm run build
 pnpm run test
 ```
 
-当前验证基线（2026-12-17 深夜，DSH **0.3.0-rc.4** / `0b7b58b`）：`pnpm run typecheck` 0 errors，`pnpm run test` **117/117** 通过（14 个测试文件）；真实 DSH Web + Chromium 隔离 E2E **92/92** 检查通过，0 unexpected console / 0 page error / 0 failed request（另有 4 条由故意注入的小组件崩溃回归产生的 expected console error），28 张稳态截图（`shot()` 等文档动画 + 450 ms）。证据与截图见 [`docs/handoff/VERIFICATION_REPORT.md`](docs/handoff/VERIFICATION_REPORT.md)。DSH 嵌套远程服务（如 `remote.pluginManager`）必须通过子 fiber `ctx.inject(['remote', 'remote.pluginManager'], ...)` 访问，不能从组件 fiber 直接读取 `ctx.get('remote')?.pluginManager`。
+当前发布级验证基线（**Phase 5B 终验，2026-12-20**）：
+- **类型检查**：`pnpm run typecheck` — **0 errors**
+- **生产包瘦身**：开启 JS + 内联 CSS 压缩，移除发布包内 `dist/*.map`（开发调试可用 `pnpm run build:dev`），内置壁纸 `assets/liang-FiatCar.jpeg` 视觉无损优化至 **276.2 KB**（-62.6%）；核心发布产物总体积由 **3.29 MB 缩减至 785.9 KB（-76.7%）**：
+  - `dist/host.js`：41.0 KB → **19.6 KB**（-52.3%）
+  - `dist/client.js`：919.4 KB → **490.1 KB**（-46.7%）
+  - `dist/*.map`：1,672.0 KB → **0 KB**（生产包移除）
+- **自动化单测**：**25 个测试文件 / 216 项用例全覆盖**（含 Phase 5B 新增的 `useFocusTrap`、`shortcut-controller`、`sidebar-style`、Dock 与偏好迁移及菜单构建器测试）。
+- **浏览器 E2E 脚本**：`docs/handoff/run-browser-e2e.mjs` 已同步便携路径解析、`ContextMenu` 统一选择器与 Phase 5B 键盘/无障碍检查项；历史实测基线 92/92 检查通过、0 unexpected console error / 0 page error / 0 failed request，详见 [`docs/handoff/VERIFICATION_REPORT.md`](docs/handoff/VERIFICATION_REPORT.md)。
 
-**最近收口（2026-12-17 夜）**：修复隐藏应用撤销重复、防抖卸载冲刷、快捷键冲突事务/卸载还原、文件夹原始索引重排、拖到空白后点击被吞、Spotlight 菜单 Esc 误收起、自定义图标弹窗焦点、时钟 2×2 秒数与 `⋯` 重叠、合并标签重影、文件夹弹窗关闭按钮、小组件 `⋯` 常显与 44px 热区、触摸 `touch-action`、壁纸玻璃对比度（浅色最低 4.72:1 / 深色 5.73:1）、工作区名称与裸包名/默认图标兜底。
+DSH 嵌套远程服务（如 `remote.pluginManager`）必须通过子 fiber `ctx.inject(['remote', 'remote.pluginManager'], ...)` 访问，不能从组件 fiber 直接读取 `ctx.get('remote')?.pluginManager`。
 
-开发时可使用监听编译：
+开发时可使用监听编译或带 Sourcemap 的开发构建：
 
 ```sh
+pnpm run build:dev
 pnpm run build:watch
 ```
 
