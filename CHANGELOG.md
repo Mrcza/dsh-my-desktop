@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to `dsh-my-desktop` will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.1] - 2026-12-24
+
+### Added
+- **DeepSeek Balance Widget (`my-desktop:deepseek-balance`)**: Added the 5th built-in widget supporting `2×1`, `2×2`, `3×2`, and `4×2` sizes with live balance, daily spend tracking (Beijing Time `UTC+8`), peak/off-peak pricing status and countdown, and optional 24-hour timeline bar.
+- **Host DeepSeek Balance Service (`/api/my-desktop/deepseek-balance`)**: Added a read-only Host proxy that resolves credentials strictly without persisting or exposing API keys (`ctx.credentials` → `deepseekAccount` → environment variable), caches responses safely, and persists daily spend deltas in `$DSH_HOME/data/dsh-my-desktop/deepseek-usage.json`.
+- **Wallpaper Studio v2/v3 Atmospheric Engine**: Upgraded built-in presets to 4 hybrid WebGL/Canvas 2D interactive worlds (`glow`, `dotgrid`, `horizon`, `caustics`) with palette/color customization, motion speed controls, and wallpaper slideshow playback.
+- **Curated Built-in Wallpapers**: Added two new bundled wallpapers (`assets/whale-chan.jpg` and `assets/liang-wufeng.jpg`) alongside the default `assets/liang-FiatCar.jpeg`.
+
+### Fixed
+- **Desktop Click-Drag & Popover Conflicts**: Prevented accidental blank-desktop drag interactions from conflicting with open popovers, Spotlight chat overlays, and interactive surfaces.
+- **Floating Drawer Top Clearance (Windows Electron)**: Added dynamic top titlebar clearance measurement for `SettingsDrawer` and `WidgetGalleryDrawer` so plugin drawers sit cleanly beneath native host window controls.
+- **Plugin Count & Auto-Align Ghost Gaps**: Fixed ghost-app gap elimination and live visible app count calculation on auto-aligned grids.
+- **Windows Test Portability**: Updated Host wallpaper test suites to handle Windows paths, `file://` URLs, read-only/EISDIR cache verification, and unprivileged symlink fallbacks; updated route registration assertions for the new DeepSeek Balance route.
+
+## [1.0.0] - 2026-12-24
+
+### Added
+- Initial public release of `dsh-my-desktop` with non-destructive sidebar simplification, iPadOS-style multi-page desktop grid & folders, Widget Protocol v2 with 4 built-in widgets (`clock`, `recent-sessions`, `workspace-pulse`, `pending-approvals`), Spotlight chat pill, custom shortcuts with bidirectional restore, and local wallpaper persistence via `/api/my-desktop/wallpaper`.

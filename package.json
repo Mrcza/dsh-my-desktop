@@ -1,6 +1,6 @@
 {
   "name": "dsh-my-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "type": "module",
   "main": "./dist/host.js",
@@ -39,6 +39,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "docs/WIDGET_PROTOCOL.md"
   ],

@@ -11,20 +11,21 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, describe, it } from 'node:test'
+import { pathToFileURL } from 'node:url'
 import {
   createWallpaperService,
   DEFAULT_WALLPAPER_FILENAME,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
 } from '../src/host/wallpaper-service.ts'
-import { WALLPAPER_API_PATH } from '../src/shared/types.ts'
+import { DEEPSEEK_BALANCE_API_PATH, WALLPAPER_API_PATH } from '../src/shared/types.ts'
 
 const BASE_URL = `http://127.0.0.1:3080${WALLPAPER_API_PATH}`
 
@@ -121,13 +122,13 @@ describe('Phase 3: streaming route registration and POST ?action=delete protocol
 
     try {
       const hostMod = await import(`../src/host/index.ts?phase3=${Date.now()}`)
-      let registeredRoute = null
+      const registeredRoutes = []
       const cleanups = []
       const mockConnCtx = {
         connection: {
           fetch: {
             register(route) {
-              registeredRoute = route
+              registeredRoutes.push(route)
               return () => {}
             },
           },
@@ -139,8 +140,10 @@ describe('Phase 3: streaming route registration and POST ?action=delete protocol
         },
       }
       hostMod.apply({
-        inject(_deps, cb) {
-          cb(mockConnCtx)
+        inject(deps, cb) {
+          if (Array.isArray(deps) && deps.includes('connection')) {
+            cb(mockConnCtx)
+          }
         },
         effect(fn) {
           const disposer = fn()
@@ -149,9 +152,15 @@ describe('Phase 3: streaming route registration and POST ?action=delete protocol
         },
       })
 
-      assert.ok(registeredRoute, 'Expected wallpaper route to be registered')
-      assert.equal(registeredRoute.requestBody, 'streaming')
-      assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST'])
+      const wallpaperRoute = registeredRoutes.find((r) => r.path === WALLPAPER_API_PATH)
+      assert.ok(wallpaperRoute, 'Expected wallpaper route to be registered')
+      assert.equal(wallpaperRoute.requestBody, 'streaming')
+      assert.deepEqual(wallpaperRoute.methods, ['GET', 'HEAD', 'POST'])
+
+      const deepSeekRoute = registeredRoutes.find((r) => r.path === DEEPSEEK_BALANCE_API_PATH)
+      assert.ok(deepSeekRoute, 'Expected deepseek balance route to be registered')
+      assert.equal(deepSeekRoute.requestBody, 'buffered')
+      assert.deepEqual(deepSeekRoute.methods, ['GET', 'POST'])
 
       for (const dispose of cleanups.reverse()) await dispose()
     } finally {
@@ -262,21 +271,25 @@ describe('Phase 3: streaming route registration and POST ?action=delete protocol
 
 describe('Phase 3: default mutable data dir and one-time copy migration', () => {
   it('resolves $DSH_HOME/data/dsh-my-desktop and falls back to ~/.dsh/data/dsh-my-desktop while keeping default image in assets/', () => {
+    const customDshHome = resolve('/tmp/custom-dsh-home')
+    const fakeUserHome = resolve('/tmp/fake-user-home')
+    const pluginRoot = resolve('/opt/plugins/my-desktop')
+
     const withDshHome = resolveDefaultRuntimeDir({
       env: { DSH_HOME: '/tmp/custom-dsh-home' },
       homeDir: '/tmp/fake-user-home',
     })
-    assert.equal(withDshHome, join('/tmp/custom-dsh-home', 'data', 'dsh-my-desktop'))
+    assert.equal(withDshHome, join(customDshHome, 'data', 'dsh-my-desktop'))
 
     const fallbackHome = resolveDefaultRuntimeDir({
       env: { DSH_HOME: '   ' },
       homeDir: '/tmp/fake-user-home',
     })
-    assert.equal(fallbackHome, join('/tmp/fake-user-home', '.dsh', 'data', 'dsh-my-desktop'))
+    assert.equal(fallbackHome, join(fakeUserHome, '.dsh', 'data', 'dsh-my-desktop'))
 
     assert.equal(
-      resolveDefaultWallpaperPath('file:///opt/plugins/my-desktop/dist/host.js'),
-      `/opt/plugins/my-desktop/assets/${DEFAULT_WALLPAPER_FILENAME}`,
+      resolveDefaultWallpaperPath(pathToFileURL(join(pluginRoot, 'dist', 'host.js')).href),
+      join(pluginRoot, 'assets', DEFAULT_WALLPAPER_FILENAME),
     )
   })
 
@@ -1196,11 +1209,14 @@ describe('Phase 4: P1-1 non-destructive corrupt manifest recovery and P2-2 cache
     assert.equal(upRes.status, 200)
 
     const targetPath = join(runtimeDir, 'wallpaper.png')
-    // Capture stat before chmod (since chmod updates POSIX ctimeMs), then make contents unreadable.
-    // A warmed ETag cache hits via lstat without invoking createReadStream; a cold instance fails with 500.
+    const backupPath = `${targetPath}.bak`
+    // Capture stat before swapping file with a directory so a warmed ETag cache
+    // hits via frozenStat without invoking createReadStream, while a cold instance
+    // hits EISDIR (mapped to 404 by wallpaper-service.ts) across Windows, macOS, and Linux.
     frozenStat = await realLstat(targetPath)
     freezeTargetStat = true
-    await chmod(targetPath, 0o000)
+    await rename(targetPath, backupPath)
+    await mkdir(targetPath)
     try {
       const warmHead = await svc.handleRequest(new Request(BASE_URL, { method: 'HEAD' }))
       assert.equal(warmHead.status, 200)
@@ -1215,11 +1231,12 @@ describe('Phase 4: P1-1 non-destructive corrupt manifest recovery and P2-2 cache
       // Cold service has an empty cache, proving HEAD actually needed the warmed cache entry above.
       const coldSvc = createWallpaperService({ runtimeDir, fsOps: makeStatFsOps() })
       const coldHead = await coldSvc.handleRequest(new Request(BASE_URL, { method: 'HEAD' }))
-      assert.equal(coldHead.status, 500)
+      assert.equal(coldHead.status, 404)
       coldSvc.dispose()
     } finally {
       freezeTargetStat = false
-      await chmod(targetPath, 0o600)
+      await rm(targetPath, { recursive: true, force: true })
+      await rename(backupPath, targetPath)
     }
 
     // Verify ctimeMs change invalidated cache cleanly and a normal GET still succeeds once readable.

@@ -9,9 +9,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, describe, it } from 'node:test'
+import { pathToFileURL } from 'node:url'
 import {
   createWallpaperService,
   DEFAULT_WALLPAPER_FILENAME,
@@ -133,33 +134,37 @@ afterEach(async () => {
 
 describe('Host module path resolution', () => {
   it('resolves plugin root cleanly from dist/, src/host/, and root entrypoints', () => {
+    const pluginRoot = resolve('/opt/plugins/my-desktop')
+    const dshHome = resolve('/opt/dsh-home')
+    const fakeHome = resolve('/Users/example')
+
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/dist/host.js'),
-      '/opt/plugins/my-desktop',
+      resolvePluginRootFromModuleUrl(pathToFileURL(join(pluginRoot, 'dist', 'host.js')).href),
+      pluginRoot,
     )
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/src/host/wallpaper-service.ts'),
-      '/opt/plugins/my-desktop',
+      resolvePluginRootFromModuleUrl(pathToFileURL(join(pluginRoot, 'src', 'host', 'wallpaper-service.ts')).href),
+      pluginRoot,
     )
     assert.equal(
-      resolvePluginRootFromModuleUrl('file:///opt/plugins/my-desktop/index.js'),
-      '/opt/plugins/my-desktop',
+      resolvePluginRootFromModuleUrl(pathToFileURL(join(pluginRoot, 'index.js')).href),
+      pluginRoot,
     )
     assert.equal(
-      resolveLegacyRuntimeDir('file:///opt/plugins/my-desktop/dist/host.js'),
-      '/opt/plugins/my-desktop/runtime',
+      resolveLegacyRuntimeDir(pathToFileURL(join(pluginRoot, 'dist', 'host.js')).href),
+      join(pluginRoot, 'runtime'),
     )
     assert.equal(
       resolveDefaultRuntimeDir({ env: { DSH_HOME: '/opt/dsh-home' }, homeDir: '/Users/example' }),
-      '/opt/dsh-home/data/dsh-my-desktop',
+      join(dshHome, 'data', 'dsh-my-desktop'),
     )
     assert.equal(
       resolveDefaultRuntimeDir({ env: {}, homeDir: '/Users/example' }),
-      '/Users/example/.dsh/data/dsh-my-desktop',
+      join(fakeHome, '.dsh', 'data', 'dsh-my-desktop'),
     )
     assert.equal(
-      resolveDefaultWallpaperPath('file:///opt/plugins/my-desktop/dist/host.js'),
-      `/opt/plugins/my-desktop/assets/${DEFAULT_WALLPAPER_FILENAME}`,
+      resolveDefaultWallpaperPath(pathToFileURL(join(pluginRoot, 'dist', 'host.js')).href),
+      join(pluginRoot, 'assets', DEFAULT_WALLPAPER_FILENAME),
     )
   })
 })
@@ -551,7 +556,7 @@ describe('Wallpaper HTTP service: GET / HEAD / POST (upload & action=delete) lif
     // Symlink inside runtimeDir must be refused (lstat.isFile() === false)
     const outsideFile = join(runtimeDir, '..', 'outside-secret.png')
     await writeFile(outsideFile, makePng(16))
-    await symlink(outsideFile, join(runtimeDir, 'wallpaper.png'))
+    const wallpaperLinkPath = join(runtimeDir, 'wallpaper.png')
     await writeFile(
       join(runtimeDir, 'wallpaper.meta.json'),
       JSON.stringify({
@@ -562,8 +567,37 @@ describe('Wallpaper HTTP service: GET / HEAD / POST (upload & action=delete) lif
         sha256: validSha,
       }),
     )
-    const symlinkRes = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
-    assert.equal(symlinkRes.status, 404)
+    let symlinkCreated = false
+    try {
+      await symlink(outsideFile, wallpaperLinkPath)
+      symlinkCreated = true
+    } catch (err) {
+      if (!(process.platform === 'win32' && (err?.code === 'EPERM' || err?.code === 'EACCES'))) {
+        throw err
+      }
+    }
+    if (symlinkCreated) {
+      const symlinkRes = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
+      assert.equal(symlinkRes.status, 404)
+    } else {
+      const { lstat: realLstat } = await import('node:fs/promises')
+      await writeFile(wallpaperLinkPath, makePng(16))
+      const symlinkGuardService = createWallpaperService({
+        runtimeDir,
+        fsOps: {
+          async lstat(targetPath) {
+            const info = await realLstat(targetPath)
+            if (targetPath === wallpaperLinkPath) {
+              return { ...info, isFile: () => false }
+            }
+            return info
+          },
+        },
+      })
+      const symlinkRes = await symlinkGuardService.handleRequest(new Request(BASE_URL, { method: 'GET' }))
+      assert.equal(symlinkRes.status, 404)
+      symlinkGuardService.dispose()
+    }
 
     // Malformed multipart header (missing boundary) returns clean 400
     const badMp = await service.handleRequest(
@@ -880,18 +914,18 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
         assert.equal(fieldSchema.meta.volatile, true, `${field} MUST be .volatile()`)
       }
 
-      // Verify apply(ctx) registers route with streaming body + all 4 methods and disposes cleanly
-      let registeredRoute = null
-      let routeDisposed = false
+      // Verify apply(ctx) registers route with streaming body + all 3 methods and disposes cleanly
+      const registeredRoutes = []
+      const disposedPaths = new Set()
       const cleanups = []
 
       const mockConnCtx = {
         connection: {
           fetch: {
             register(route) {
-              registeredRoute = route
+              registeredRoutes.push(route)
               return () => {
-                routeDisposed = true
+                disposedPaths.add(route.path)
               }
             },
           },
@@ -903,11 +937,13 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
         },
       }
 
-      let injectedDeps = null
+      const injectedDepLists = []
       const mockCtx = {
         inject(deps, cb) {
-          injectedDeps = deps
-          cb(mockConnCtx)
+          injectedDepLists.push(deps)
+          if (Array.isArray(deps) && deps.includes('connection')) {
+            cb(mockConnCtx)
+          }
         },
         effect(fn) {
           const disposer = fn()
@@ -917,20 +953,24 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       }
 
       hostMod.apply(mockCtx)
-      assert.deepEqual(injectedDeps, ['connection'])
-      assert.ok(registeredRoute !== null, 'Expected /api/my-desktop/wallpaper route to be registered')
-      assert.equal(registeredRoute.path, WALLPAPER_API_PATH)
-      assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST'])
-      assert.equal(registeredRoute.requestBody, 'streaming')
+      assert.ok(
+        injectedDepLists.some((deps) => Array.isArray(deps) && deps.length === 1 && deps[0] === 'connection'),
+        'Expected apply(ctx) to inject [\"connection\"]',
+      )
+      const wallpaperRoute = registeredRoutes.find((r) => r.path === WALLPAPER_API_PATH)
+      assert.ok(wallpaperRoute !== undefined, 'Expected /api/my-desktop/wallpaper route to be registered')
+      assert.equal(wallpaperRoute.path, WALLPAPER_API_PATH)
+      assert.deepEqual(wallpaperRoute.methods, ['GET', 'HEAD', 'POST'])
+      assert.equal(wallpaperRoute.requestBody, 'streaming')
 
       // Trigger full disposal in LIFO order (matching Cordis Fiber disposal)
       for (const dispose of cleanups.reverse()) {
         await dispose()
       }
-      assert.equal(routeDisposed, true, 'Expected fetch route disposer to run on plugin unload')
+      assert.equal(disposedPaths.has(WALLPAPER_API_PATH), true, 'Expected fetch route disposer to run on plugin unload')
 
       // Service must reject writes after disposal
-      const postAfterDispose = await registeredRoute.fetch(
+      const postAfterDispose = await wallpaperRoute.fetch(
         new Request(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: makePng(16) }),
       )
       assert.equal(postAfterDispose.status, 503)
@@ -1067,12 +1107,21 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
     const realFile = join(assetDir, 'default.jpg')
     const jpegV1 = makeJpeg(256)
     await writeFile(realFile, jpegV1)
-    await symlink(realFile, linkPath)
+    let defaultPath = linkPath
+    try {
+      await symlink(realFile, linkPath)
+    } catch (err) {
+      if (process.platform === 'win32' && (err?.code === 'EPERM' || err?.code === 'EACCES')) {
+        defaultPath = realFile
+      } else {
+        throw err
+      }
+    }
 
     let diskReads = 0
     const service = createWallpaperService({
       runtimeDir,
-      defaultWallpaperPath: linkPath,
+      defaultWallpaperPath: defaultPath,
       onDefaultWallpaperDiskRead: () => {
         diskReads += 1
       },

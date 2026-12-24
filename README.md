@@ -33,11 +33,12 @@
    - 对外暴露零耦合的 `my-desktop.widget` 子插槽与可选 `ctx.get('myDesktopWidgets')` 服务（待 `myDesktopWidgets` 进入 Cordis `ACTIVE` 后声明子槽，并保留 `my-desktop:` 命名空间），支持 **6 种标准尺寸**（`1×2`、`2×1`、`2×2`、`3×2`、`4×2`、`4×3`）、声明式设置项与基于独立 `PreviewErrorBoundary`（不共享可弃用槽位）的小组件画廊实时微缩预览；
    - 每个小组件实例享有双重崩溃隔离（React `WidgetErrorBoundary` + DSH 槽位 `onEntryError` 兜底，含 `2×1` 单行紧凑兜底卡），画廊外层具备 `GalleryDrawerErrorBoundary` 兜底，支持崩溃后完整 React 元素重试与按 entry/winner 维度隔离故障状态；已卸载或失效的小组件在桌面展示占位提示并提供一键清理入口（`pruneMissingWidgets`）；
    - 统一复用 `ContextMenu` 实现视口自适应菜单、尺寸切换与全键盘排序（向前/向后移动、移至上一页/下一页）；
-   - 内置 **4 个示范小组件**（覆盖全部 6 种尺寸）：
+   - 内置 **5 个示范小组件**（覆盖全部 6 种尺寸）：
      - **时钟与日期（`my-desktop:clock`）**：`1×2` / `2×1` / `2×2`（离开桌面或页面隐藏时自动暂停定时器）
      - **最近会话（`my-desktop:recent-sessions`）**：`2×1` / `2×2` / `3×2` / `4×2`（点击直达续聊）
      - **工作区脉搏（`my-desktop:workspace-pulse`）**：`2×1` / `2×2` / `3×2` / `4×2` / `4×3`（实时工作区指标、运行态统计与快捷启动）
      - **待处理审批（`my-desktop:pending-approvals`）**：`2×1` / `2×2` / `3×2` / `4×2`（实时汇总待审批会话动态，点击直达）
+     - **DeepSeek 余额与峰谷时段（`my-desktop:deepseek-balance`）**：`2×1` / `2×2` / `3×2` / `4×2`（实时余额、北京时间今日消耗、峰谷定价状态与倒计时，以及宽卡 24h 时间轴；通过 Host 只读代理 `/api/my-desktop/deepseek-balance` 复用 `ctx.credentials` / `deepseekAccount` / 环境变量凭据）
 4. **底部悬浮 Dock 与 iOS 胶囊对话入口（Spotlight Pill）**
    - 底部玻璃 Dock 整合页码指示器（支持 `ArrowLeft`/`ArrowRight`/`Home`/`End` 键盘焦点同步）与 Spotlight 对话胶囊，可在设置中自由切换显隐；关闭 Spotlight 时仍保留新建对话回退入口；
    - 折叠态为 44px 毛玻璃圆角胶囊，含快捷键提示、无障碍草稿名称/描述与未发草稿红点/预览；单击丝滑展开为完整的 DSH 原生对话卡片（复用 `conversation.content` 工厂）；
@@ -45,8 +46,8 @@
 5. **快捷键自定义与双向恢复默认**
    - 接入 DSH 原生 `ctx.shortcuts` 体系，自动拦截系统保留固定键（红字拒绝）；录制器仅在聚焦态捕获按键，失焦自动取消并放行 `Tab` 导航；
    - 命中可编辑快捷键时弹窗提示冲突命令名称，确认覆写后记录最早原绑定；一键「恢复默认」同步还原桌面快捷键与被顶替的原命令绑定。
-6. **壁纸工作室（明暗双壁纸、多图库、5 种显示模式）、数据安全与无障碍**
-   - 内置精选预置壁纸与多套极简/光晕/网格预设，支持明暗主题独立配对、多壁纸图库管理（最多 8 张）与主色调自动提取；删除图库壁纸时原子修补明暗双配对引用，防止失效引用残留；
+6. **壁纸工作室（4 大交互式光影预设、轮播、明暗双壁纸、多图库、5 种显示模式）、数据安全与无障碍**
+   - 内置 4 套 WebGL / Canvas 2D 混合渲染的交互式大气背景预设（`glow` 液态丝绸、`dotgrid` 动态矩阵、`horizon` 远山视差、`caustics` 光学焦散）与 **3 张精选预置壁纸**（`liang-FiatCar.jpeg`、`whale-chan.jpg`、`liang-wufeng.jpg`），支持轮播播放、明暗主题独立配对、多壁纸图库管理（最多 8 张）与主色调自动提取；删除图库壁纸时原子修补明暗双配对引用，防止失效引用残留；
    - 支持上传本机图片（PNG / JPEG / WebP / GIF / AVIF，单文件上限 **25 MiB**，Host 端流式读取、二进制魔数校验、原子写入与失败回滚/孤儿清理，默认持久化至 `$DSH_HOME/data/dsh-my-desktop` 并兼容旧 `runtime/` 自动迁移），完整提供 **填充 / 适应 / 拉伸 / 平铺 / 居中** 5 种显示模式、边缘底色、压暗遮罩（`0–60%`）与背景模糊（`0–16px`）；
    - 持久化安全保障：损坏或未知高版本 `layoutJson` 进入只读恢复态（不静默覆写用户数据），并提供乐观并发冲突保护；
    - 支持 iOS/iPadOS 18 风格图标外观（标准 / 深色 / 着色自定义色相）、3 档液态玻璃质感（通透 / 均衡 / 高对比度）与完整系统级无障碍适配（`prefers-reduced-transparency: reduce` 高可读实底回退、`prefers-reduced-motion: reduce` 全量动画降级、焦点陷阱 `tabIndex < 0` 过滤、列表语义包裹及设置项 `radiogroup`/`tablist` roving 键盘导航）。
@@ -262,7 +263,8 @@ export function registerMyMyDesktopWidget(ctx: any) {
 - **代码许可**：本项目源码采用 **MIT License**，详见根目录 [`LICENSE`](LICENSE)。
 - **内置资源**：
   - `icon.svg`：项目原创 SVG 插件图标，随项目以 MIT License 分发。
-  - `assets/liang-FiatCar.jpeg`：仓库作者提供的内置默认桌面背景图（1920×1080 优化版本，约 276 KB），随本插件包本地分发；如需替换为自有壁纸，可直接在「桌面设置 → 壁纸」上传本地图片或切换纯色/渐变预设。
+  - `assets/liang-FiatCar.jpeg`：内置默认桌面背景图（1920×1080 优化版本，约 276 KB）。
+  - `assets/whale-chan.jpg`、`assets/liang-wufeng.jpg`：新增精选内置桌面壁纸，随本插件包本地分发；如需替换为自有壁纸，可直接在「桌面设置 → 壁纸」上传本地图片或切换交互式预设。
 
 ---
 
@@ -274,10 +276,10 @@ export function registerMyMyDesktopWidget(ctx: any) {
 ### Highlights
 - **Non-destructive Sidebar Simplification:** Keeps branding/collapse, New Chat, Workspaces/Sessions, and Settings intact while leaving only **MyDesktop** in the plugin rail (expanded, 56px icon rail, and drawer modes).
 - **Multi-Page 2D Grid, Drag & Folders:** Default **`6×4`** canonical grid (configurable `5×3` spacious / `6×4` standard / `8×5` compact densities preserving sparse `5×3` coordinates and lossless responsive viewport projection), `ctx.modules.subscribeModules` + `modulesSettled` discovery gating, pointer-capture-guarded drag with live reflow preview, 350ms hover folder merge, frosted folder modal (inline rename, drag-out handoff, single-icon auto-dissolve), 48px edge-drag page flips, and per-icon customization.
-- **Open Widget Ecosystem (Protocol v2):** Zero-coupling `my-desktop.widget` child slot + optional `ctx.get('myDesktopWidgets')` service supporting 6 grid sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), `renderSlot`-powered gallery previews (`only` + `isPreview`), dual crash isolation with full React element retry & entry-scoped error tracking, missing-widget placeholders with one-click cleanup (`pruneMissingWidgets`), and **4 built-in widgets** (`my-desktop:clock`, `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`, and `my-desktop:pending-approvals` supporting `2x1` / `2x2` / `3x2` / `4x2`).
+- **Open Widget Ecosystem (Protocol v2):** Zero-coupling `my-desktop.widget` child slot + optional `ctx.get('myDesktopWidgets')` service supporting 6 grid sizes (`1x2`, `2x1`, `2x2`, `3x2`, `4x2`, `4x3`), `renderSlot`-powered gallery previews (`only` + `isPreview`), dual crash isolation with full React element retry & entry-scoped error tracking, missing-widget placeholders with one-click cleanup (`pruneMissingWidgets`), and **5 built-in widgets** (`my-desktop:clock`, `my-desktop:recent-sessions`, `my-desktop:workspace-pulse`, `my-desktop:pending-approvals`, and `my-desktop:deepseek-balance` backed by read-only Host proxy `/api/my-desktop/deepseek-balance`).
 - **Bottom iOS Spotlight Chat Pill & Unified Accessibility:** Translucent 44px pill morphing smoothly into DSH's native `conversation.content` embedded hero composer with unsent draft preservation (and a New Chat fallback when Spotlight is disabled), unified LIFO Escape stack, focus-trapped dialogs (`tabIndex < 0` filtered), and roving keyboard navigation on settings `radiogroup`/`tablist` controls.
 - **Custom Shortcuts with Bidirectional Restore:** Registers `my-desktop.open`, focus-scoped recording with blur cancellation and Tab passthrough, fixed-key blocking, conflict confirmation, and one-click bidirectional restore.
-- **Local Wallpaper Studio & Data Integrity:** Host `/api/my-desktop/wallpaper` API with streaming upload (`requestBody: 'streaming'`, 25 MiB cap, binary magic-byte validation, atomic writes with rollback & orphan cleanup), deletion via `POST ?action=delete`, default storage under `$DSH_HOME/data/dsh-my-desktop` (with legacy `runtime/` auto-migration), atomic light/dark wallpaper-pair cleanup on delete, 5 display modes (`fill`, `fit`, `stretch`, `tile`, `center`), and read-only recovery for corrupted or future-version `layoutJson`.
+- **Local Wallpaper Studio & Data Integrity:** 4 hybrid WebGL/Canvas 2D interactive presets (`glow`, `dotgrid`, `horizon`, `caustics`), slideshow mode, 3 curated bundled wallpapers (`liang-FiatCar.jpeg`, `whale-chan.jpg`, `liang-wufeng.jpg`), Host `/api/my-desktop/wallpaper` API with streaming upload (`requestBody: 'streaming'`, 25 MiB cap, binary magic-byte validation, atomic writes with rollback & orphan cleanup), deletion via `POST ?action=delete`, default storage under `$DSH_HOME/data/dsh-my-desktop` (with legacy `runtime/` auto-migration), atomic light/dark wallpaper-pair cleanup on delete, 5 display modes (`fill`, `fit`, `stretch`, `tile`, `center`), and read-only recovery for corrupted or future-version `layoutJson`.
 
 ### Quick Install
 ```sh
