@@ -1,5 +1,5 @@
 /**
- * Sidebar simplification exports for `@local/dsh-my-desktop`.
+ * Sidebar simplification exports for `dsh-my-desktop`.
  */
 export {
   MY_DESKTOP_SIDEBAR_ENTRY_ATTR,

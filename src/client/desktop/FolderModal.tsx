@@ -24,6 +24,7 @@ import type {
 import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconTile, AppIconVisual } from './AppIconTile.tsx'
 import { createBrowserClickSuppression, type ClickSuppression } from './click-suppression.ts'
@@ -54,6 +55,7 @@ export interface FolderModalProps {
   readonly folderPageIndex: number
   readonly originPoint?: Point2D | null
   readonly autoFocusRename?: boolean
+  readonly returnFocusRef?: React.RefObject<HTMLElement | null>
   readonly editMode?: boolean
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides?: IconOverridesMap
@@ -106,6 +108,7 @@ export function FolderModal({
   folderPageIndex,
   originPoint = null,
   autoFocusRename = false,
+  returnFocusRef,
   editMode = false,
   appsById,
   overrides,
@@ -161,6 +164,13 @@ export function FolderModal({
   const clickSuppression =
     clickSuppressionRef.current ?? (clickSuppressionRef.current = createBrowserClickSuppression())
   const windowCleanupRef = useRef<(() => void) | null>(null)
+  const pointerPressedRef = useRef(false)
+  const gestureGenerationRef = useRef(0)
+  const capturedPointerRef = useRef<{
+    readonly el: Element
+    readonly pointerId: number
+    readonly generation: number
+  } | null>(null)
   const rafRef = useRef<number | null>(null)
 
   // FLIP refs for 3×3 child grid reorder
@@ -171,7 +181,9 @@ export function FolderModal({
   const flipTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const flipRafRef = useRef<number | null>(null)
 
-  useFocusTrap(folder !== null && !closing, shellRef)
+  useFocusTrap(folder !== null && !closing, shellRef, {
+    restoreFocusRef: returnFocusRef,
+  })
 
   const folderId = folder?.itemId ?? null
   const folderTitle = folder?.title ?? ''
@@ -320,14 +332,30 @@ export function FolderModal({
     }
   }, [])
 
+  const releaseCapturedPointer = useCallback((): void => {
+    const captured = capturedPointerRef.current
+    capturedPointerRef.current = null
+    if (!captured) return
+    try {
+      if (captured.el.hasPointerCapture?.(captured.pointerId)) {
+        captured.el.releasePointerCapture?.(captured.pointerId)
+      }
+    } catch {
+      // Ignore release errors when the element is detached or capture was lost.
+    }
+  }, [])
+
   const stopInternalDrag = useCallback((): void => {
+    gestureGenerationRef.current += 1
     clearDragTimers()
+    pointerPressedRef.current = false
     windowCleanupRef.current?.()
     windowCleanupRef.current = null
+    releaseCapturedPointer()
     pendingRef.current = null
     dragRef.current = null
     setInternalDrag(null)
-  }, [clearDragTimers])
+  }, [clearDragTimers, releaseCapturedPointer])
 
   useEffect(() => {
     return () => {
@@ -346,37 +374,26 @@ export function FolderModal({
     }
   }, [stopInternalDrag, clearSettle, clearCloseTimer, clickSuppression])
 
-  useEffect(() => {
-    if (!folder) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      if (dragRef.current) {
-        event.preventDefault()
-        event.stopPropagation()
-        stopInternalDrag()
-        return
-      }
-      if (editingTitle) {
-        event.preventDefault()
-        event.stopPropagation()
-        setTitleDraft(folder.title)
-        setEditingTitle(false)
-        window.requestAnimationFrame(() => {
-          titleButtonRef.current?.focus({ preventScroll: true })
-        })
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-      requestClose()
+  useEscapeLayer(folder !== null, () => {
+    const currentFolder = folderRef.current
+    if (!currentFolder) return false
+    if (dragRef.current) {
+      stopInternalDrag()
+      return true
     }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true)
+    if (editingTitle) {
+      setTitleDraft(currentFolder.title)
+      setEditingTitle(false)
+      window.requestAnimationFrame(() => {
+        titleButtonRef.current?.focus({ preventScroll: true })
+      })
+      return true
     }
-  }, [folder, editingTitle, requestClose, stopInternalDrag])
+    requestClose()
+    return true
+  })
 
-  const commitTitle = (): void => {
+  const commitTitle = (restoreFocusToButton = false): void => {
     if (!folder) return
     const trimmed = titleDraft.trim()
     if (trimmed.length > 0 && trimmed !== folder.title) {
@@ -385,6 +402,11 @@ export function FolderModal({
       setTitleDraft(folder.title)
     }
     setEditingTitle(false)
+    if (restoreFocusToButton) {
+      window.requestAnimationFrame(() => {
+        titleButtonRef.current?.focus({ preventScroll: true })
+      })
+    }
   }
 
   const updateGhostPosition = useCallback((clientX: number, clientY: number): void => {
@@ -442,6 +464,18 @@ export function FolderModal({
     if (event.button !== 0 || editingTitle || closing || !folder) return
     if (dragRef.current || pendingRef.current) return
     clearSettle()
+    pointerPressedRef.current = true
+    const generation = (gestureGenerationRef.current += 1)
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      capturedPointerRef.current = {
+        el: event.currentTarget,
+        pointerId: event.pointerId,
+        generation,
+      }
+    } catch {
+      capturedPointerRef.current = null
+    }
     const rect = event.currentTarget.getBoundingClientRect()
     const ghostWidth = Math.max(72, Math.round(rect.width))
     const ghostHeight = Math.max(72, Math.round(rect.height))
@@ -458,7 +492,74 @@ export function FolderModal({
     }
     clickSuppression.reset()
 
+    const onEnd = (endEvent: Event): void => {
+      if (generation !== gestureGenerationRef.current) return
+      const pointerId =
+        'pointerId' in endEvent ? (endEvent as PointerEvent).pointerId : undefined
+      const active = dragRef.current
+      const pending = pendingRef.current
+      if (pointerId !== undefined) {
+        if (active && pointerId !== active.pointerId) return
+        if (!active && pending && pointerId !== pending.pointerId) return
+      }
+      pointerPressedRef.current = false
+      const wasDragging = active !== null
+      const fromX = active ? lastPointerRef.current.x - active.offsetX : 0
+      const fromY = active ? lastPointerRef.current.y - active.offsetY : 0
+
+      stopInternalDrag()
+
+      if (wasDragging && (endEvent.type === 'pointerup' || endEvent.type === 'pointermove')) {
+        clickSuppression.expireAfterPointerUp()
+        if (active && !prefersReducedMotion()) {
+          clearSettle()
+          setSettlingGhost({
+            appId: active.appId,
+            ghostWidth: active.ghostWidth,
+            ghostHeight: active.ghostHeight,
+            fromX,
+            fromY,
+            toX: fromX,
+            toY: fromY,
+            settling: false,
+          })
+          settleRafRef.current = requestAnimationFrame(() => {
+            settleRafRef.current = null
+            const tile = gridRef.current?.querySelector<HTMLElement>(
+              `[data-lp-item-id="${CSS.escape(active.appId)}"]`,
+            )
+            const targetRect = tile?.getBoundingClientRect()
+            if (!targetRect || targetRect.width <= 0 || targetRect.height <= 0) {
+              setSettlingGhost(null)
+              return
+            }
+            setSettlingGhost((prev) =>
+              prev && prev.appId === active.appId
+                ? {
+                    ...prev,
+                    toX: targetRect.left,
+                    toY: targetRect.top,
+                    settling: true,
+                  }
+                : prev,
+            )
+            settleTimerRef.current = setTimeout(() => {
+              settleTimerRef.current = null
+              setSettlingGhost(null)
+            }, GHOST_SETTLE_DURATION_MS + 20)
+          })
+        }
+      } else if (endEvent.type !== 'pointerup' && endEvent.type !== 'pointermove') {
+        clickSuppression.reset()
+      }
+    }
+
     const onMove = (moveEvent: PointerEvent): void => {
+      const owner = dragRef.current?.pointerId ?? pendingRef.current?.pointerId
+      if (owner !== undefined && moveEvent.pointerId === owner && moveEvent.buttons === 0) {
+        onEnd(moveEvent)
+        return
+      }
       const pending = pendingRef.current
       if (pending && moveEvent.pointerId === pending.pointerId && !dragRef.current) {
         const dist = Math.hypot(
@@ -510,7 +611,10 @@ export function FolderModal({
             outsideTimerRef.current = null
             const liveDrag = dragRef.current
             const liveFolder = folderRef.current
-            if (!liveDrag || !liveFolder) return
+            if (!liveDrag || !liveFolder || !pointerPressedRef.current) {
+              stopInternalDrag()
+              return
+            }
             const pointer = lastPointerRef.current
             stopInternalDrag()
             clickSuppression.reset()
@@ -560,64 +664,18 @@ export function FolderModal({
       }
     }
 
-    const onEnd = (endEvent: Event): void => {
-      const pointerId =
-        'pointerId' in endEvent ? (endEvent as PointerEvent).pointerId : undefined
-      const active = dragRef.current
-      const pending = pendingRef.current
-      if (pointerId !== undefined) {
-        if (active && pointerId !== active.pointerId) return
-        if (!active && pending && pointerId !== pending.pointerId) return
-      }
-      const wasDragging = active !== null
-      const fromX = active ? lastPointerRef.current.x - active.offsetX : 0
-      const fromY = active ? lastPointerRef.current.y - active.offsetY : 0
-
-      stopInternalDrag()
-
-      if (wasDragging && endEvent.type === 'pointerup') {
-        clickSuppression.expireAfterPointerUp()
-        if (active && !prefersReducedMotion()) {
-          clearSettle()
-          setSettlingGhost({
-            appId: active.appId,
-            ghostWidth: active.ghostWidth,
-            ghostHeight: active.ghostHeight,
-            fromX,
-            fromY,
-            toX: fromX,
-            toY: fromY,
-            settling: false,
-          })
-          settleRafRef.current = requestAnimationFrame(() => {
-            settleRafRef.current = null
-            const tile = gridRef.current?.querySelector<HTMLElement>(
-              `[data-lp-item-id="${CSS.escape(active.appId)}"]`,
-            )
-            const targetRect = tile?.getBoundingClientRect()
-            if (!targetRect || targetRect.width <= 0 || targetRect.height <= 0) {
-              setSettlingGhost(null)
-              return
-            }
-            setSettlingGhost((prev) =>
-              prev && prev.appId === active.appId
-                ? {
-                    ...prev,
-                    toX: targetRect.left,
-                    toY: targetRect.top,
-                    settling: true,
-                  }
-                : prev,
-            )
-            settleTimerRef.current = setTimeout(() => {
-              settleTimerRef.current = null
-              setSettlingGhost(null)
-            }, GHOST_SETTLE_DURATION_MS + 20)
-          })
-        }
-      } else if (endEvent.type !== 'pointerup') {
-        clickSuppression.reset()
-      }
+    const onLostPointerCapture = (event: Event): void => {
+      if (generation !== gestureGenerationRef.current) return
+      const captured = capturedPointerRef.current
+      if (!captured || captured.generation !== generation) return
+      if (event.target !== captured.el) return
+      const pointerEvent = 'pointerId' in event ? (event as PointerEvent) : null
+      const pointerId = pointerEvent?.pointerId
+      if (pointerId !== undefined && pointerId !== captured.pointerId) return
+      capturedPointerRef.current = null
+      const buttonsStillPressed = pointerEvent !== null && (pointerEvent.buttons & 1) !== 0
+      if (dragRef.current !== null || buttonsStillPressed) return
+      onEnd(event)
     }
 
     windowCleanupRef.current?.()
@@ -625,12 +683,14 @@ export function FolderModal({
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onEnd)
       window.removeEventListener('pointercancel', onEnd)
+      window.removeEventListener('lostpointercapture', onLostPointerCapture, true)
       window.removeEventListener('blur', onEnd)
     }
     windowCleanupRef.current = cleanup
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onEnd)
     window.addEventListener('pointercancel', onEnd)
+    window.addEventListener('lostpointercapture', onLostPointerCapture, true)
     window.addEventListener('blur', onEnd)
   }
 
@@ -691,11 +751,14 @@ export function FolderModal({
               onChange={(event) => {
                 setTitleDraft(event.target.value)
               }}
-              onBlur={commitTitle}
+              onBlur={() => {
+                commitTitle(false)
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return
                 if (event.key === 'Enter') {
                   event.preventDefault()
-                  commitTitle()
+                  commitTitle(true)
                 }
               }}
             />
@@ -747,6 +810,7 @@ export function FolderModal({
             className="dsh-lp-folder-grid"
             style={{ position: 'relative' }}
             data-edit-mode={editMode ? 'true' : undefined}
+            data-internal-dragging={internalDrag ? 'true' : undefined}
           >
             {childApps.map(({ app, rawIndex }) => {
               const isBeingDragged = internalDrag?.appId === app.itemId
@@ -782,6 +846,7 @@ export function FolderModal({
                     }}
                     onQuickRemove={onQuickHideApp}
                     onContextMenu={(point, target) => {
+                      stopInternalDrag()
                       onAppContextMenu(point, target, folder.itemId)
                     }}
                     onPointerDown={(event) => {

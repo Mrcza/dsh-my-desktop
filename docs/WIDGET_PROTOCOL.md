@@ -1,19 +1,19 @@
 # MyDesktop 开放小组件与设置协议规范（Widget Protocol v2）
 
-> **文档状态**：设计规范（Design Spec）· 适用插件 `@local/dsh-my-desktop`（DSH `^0.3.0-rc.1`）  
-> **目标读者**：为 `dsh-my-desktop` 实现协议升级的 Agent，以及开发第三方 DSH 小组件的 Agent / 开发者。  
+> **文档状态**：已落地规范（Implemented · Protocol v2）· 适用插件 `dsh-my-desktop`（DSH `^0.3.0-rc.4`）  
+> **目标读者**：开发第三方 DSH 小组件的 Agent / 开发者，以及维护 `dsh-my-desktop` 小组件协议的贡献者。  
 > **兼容性**：100% 向后兼容当前已实现的 v1 协议（`my-desktop.widget` 插槽 + `myDesktopWidgets` 服务）。
 
 ---
 
 ## 1. 工作原理与核心原则
 
-`@local/dsh-my-desktop` 不扫描其他插件的源码，也不要求第三方插件在 `package.json` 中依赖自己。自动发现通过 DeepSeek Harness（Cordis）的**插槽注入 + 可选服务注册**完成：
+`dsh-my-desktop` 不扫描其他插件的源码，也不要求第三方插件在 `package.json` 中依赖自己。自动发现通过 DeepSeek Harness（Cordis）的**插槽注入 + 可选服务注册**完成：
 
 1. **零耦合**：第三方插件仅需调用 `ctx.slots.inject('my-desktop.widget', ...)`。
 2. **无感降级**：用户未安装或停用 `MyDesktop` 时，`inject` 回调不会触发，零报错、零性能开销。
-3. **启动顺序无关**：无论 `MyDesktop` 先启动还是第三方插件先启动，双方都启用后会自动完成关联，并实时反映在「`+` 添加小组件」画廊（`WidgetGalleryDrawer`）中。
-4. **双重崩溃隔离**：每个小组件实例运行在独立的 `WidgetErrorBoundary` + DSH `ctx.slots.onEntryError` 保护下，单个小组件报错不影响桌面其余内容；画廊预览运行在独立的 `PreviewErrorBoundary` 中。
+3. **启动顺序无关与热重载安全**：MyDesktop 会在 `myDesktopWidgets` 服务进入 Cordis `ACTIVE` 状态后才声明 `my-desktop.widget` 子槽，因此无论 `MyDesktop` 先启动、第三方插件先启动，还是 `MyDesktop` 发生热重载，在 `ctx.slots.inject('my-desktop.widget', ...)` 回调内调用 `ctx.get('myDesktopWidgets')?.registerMeta(...)` 都能稳定获取服务并完成注册/重注册（亦可独立通过 `ctx.inject(['myDesktopWidgets'], ...)` 注册元数据）。
+4. **双重崩溃隔离与预览隔离**：每个桌面小组件实例运行在独立的 `WidgetErrorBoundary` + DSH `ctx.slots.onEntryError` 保护下，单个小组件报错不影响桌面其余内容；画廊预览通过 `PreviewErrorBoundary` 独立渲染（不复用可弃用的共享槽位条目），预览态抛错绝不会污染全局崩溃状态或导致桌面卡片异常；画廊抽屉本身亦有外层 `GalleryDrawerErrorBoundary` 兜底。
 5. **单一配置真相**：小组件实例的设置值（`config`）统一持久化在 `MyDesktop` 的 `layoutJson`（`WidgetDesktopItem.config`）中，由 `MyDesktop` 负责校验、在画廊与卡片 `⋯` 菜单中渲染设置控件，并实时注入给组件。
 
 ---
@@ -24,13 +24,13 @@
 
 | 项 | 级别 | 说明 |
 |---|---|---|
-| `ctx.slots.inject('my-desktop.widget', ...)` | **必要（MUST）** | 声明式等待 `MyDesktop` 插槽就绪；严禁在 `package.json` 硬依赖 `@local/dsh-my-desktop` |
-| `ctx.slots.register({ name: 'my-desktop.widget', id, label }, Component)` | **必要（MUST）** | 注册小组件渲染组件；`id` 推荐 `<plugin-short-name>:<widget-name>`（全局唯一） |
+| `ctx.slots.inject('my-desktop.widget', ...)` | **必要（MUST）** | 声明式等待 `MyDesktop` 插槽就绪；严禁在 `package.json` 硬依赖 `dsh-my-desktop` |
+| `ctx.slots.register({ name: 'my-desktop.widget', id, label }, Component)` | **必要（MUST）** | 注册小组件渲染组件；`id` 推荐 `<plugin-short-name>:<widget-name>`（全局唯一）；**禁止使用保留前缀 `my-desktop:`**（由内置小组件独占） |
 | 返回组合清理函数 `() => { disposeSlot(); disposeMeta?.() }` | **必要（MUST）** | 确保插件停用、热重载或卸载时零残留、零内存泄漏 |
 | 响应 `size` / `cols` / `rows` 与 `colorScheme` | **必要（MUST）** | 适配声明的每一种尺寸，并同时支持浅色/深色主题与壁纸模式 |
 | 尊重 `isPreview === true` | **必要（MUST）** | 在画廊预览态禁止高频轮询、重型副作用或写操作，确保秒开不报错 |
 | 交互元素标记 `data-no-drag="true"` | **必要（MUST）** | 按钮、输入框等避免触发桌面拖拽；避开右上角 `44×44px` 的 `⋯` 菜单热区 |
-| `ctx.get('myDesktopWidgets')?.registerMeta(...)` | **可选（OPTIONAL）** | 注册描述、多尺寸列表、默认尺寸、所属插件包名、`panelId` 与声明式设置项；不调用时自动降级为 `sizes: ['2x2']` + slot `label` |
+| `ctx.get('myDesktopWidgets')?.registerMeta(...)` | **可选（OPTIONAL）** | 注册描述、多尺寸列表、默认尺寸、所属插件包名、`panelId` 与声明式设置项；MyDesktop 保证触发 `my-desktop.widget` 回调时 `myDesktopWidgets` 已处于 `ACTIVE` 态，也可改用 `ctx.inject(['myDesktopWidgets'], ...)` 独立注册；不调用时自动降级为 `sizes: ['2x2']` + slot `label` |
 | `meta.settings` + `meta.defaultConfig` | **可选（OPTIONAL）** | 声明小组件专属设置项（最多 6 项）；声明后自动出现在「添加小组件」画廊与卡片 `⋯` 菜单中 |
 | `meta.panelId` / `meta.pluginName` | **可选（OPTIONAL）** | 用于卡片菜单「打开所属插件」、`props.openApp()` 跳转以及画廊分组显示插件正式标题与图标 |
 | 调用 `props.updateConfig(patch)` | **可选（OPTIONAL）** | 允许小组件内部交互直接修改并持久化自身 `config`（预览态下为 `undefined`） |
@@ -367,24 +367,13 @@ export function registerDiskWidget(ctx: any): () => void {
 
 ---
 
-## 6. `dsh-my-desktop` 宿主升级落地清单（供后续编码 Agent 执行）
+## 6. `dsh-my-desktop` 宿主实现总览（已落地）
 
-若要将上述 v2 协议完整落地到当前代码库，仅需按以下 6 个文件增量修改，保持 100% 向后兼容：
+上述 Protocol v2 契约已在当前代码库中完整落地，并保持 100% 向后兼容 v1：
 
-1. **`src/shared/types.ts`**
-   - 新增 `WidgetConfigValue`、`WidgetSettingOption`、`WidgetSettingField`、`ResolvedWidgetSettingField`。
-   - 扩展 `MyDesktopWidgetMeta`（`settings?`、`defaultConfig?`）、`ResolvedMyDesktopWidget`（`settings`、`defaultConfig`）与 `MyDesktopWidgetOwnerProps`（`isPreview`、`updateConfig?`）。
-2. **`src/client/widgets/widget-registry.ts`**
-   - 新增纯校验函数 `sanitizeWidgetSettings(settings)` 与 `resolveWidgetConfig(meta, rawConfig)`（强类型校验、上限 6 项、动态 label/options 异常捕获）。
-   - 在 `resolveFromMeta` 中解析并输出 `settings` 与 `defaultConfig`。
-3. **`src/client/widgets/ClockWidget.tsx`**
-   - 将内置时钟的 `clockStyle`（`digital` / `analog`）迁移到 `createClockWidgetMeta` 的 `settings` 声明中，作为协议的首个官方参照实现。
-4. **`src/client/widgets/WidgetGalleryDrawer.tsx`**
-   - 移除 `isClock` 硬编码分支，改为通用渲染 `widget.settings`（支持 `segmented` / `select` / `toggle` / `number` / `text`），按小组件维护预览态 `draftConfig`，添加时一并传给 `onAddWidget`。
-   - 预览组件统一传入 `isPreview: true`（不传 `updateConfig`）。
-   - 接收 `discoveredApps`（可选 prop），按 `pluginName` 匹配真实插件标题与图标作为分组头。
-5. **`src/client/widgets/WidgetCard.tsx`**
-   - 移除 `isClockWidget` 硬编码分支，改为在 `⋯` 菜单中通用渲染 `meta.settings`，直接调用 `onUpdateConfig(item.itemId, { [field.key]: value })`。
-   - 向小组件注入经过 `resolveWidgetConfig` 补齐的 `config`、`isPreview: false` 以及 `updateConfig` 回调。
-6. **`tests/widget-registry.test.mjs` & `tests/phase4b-spotlight-widgets.test.mjs`**
-   - 补充单测：v1 无 `settings` 降级兼容、6 项上限截断、非法类型/越界数值自动回退 `defaultValue`、`options()` 抛错隔离、画廊与卡片菜单动态渲染第三方设置项、`isPreview` 正确传递。
+1. **`src/shared/types.ts`**：已定义 `WidgetConfigValue`、`WidgetSettingOption`、`WidgetSettingField`、`ResolvedWidgetSettingField` 及扩展后的 `MyDesktopWidgetMeta` / `ResolvedMyDesktopWidget` / `MyDesktopWidgetOwnerProps`。
+2. **`src/client/widgets/widget-registry.ts`**：已实现 `sanitizeWidgetSettings`、`resolveWidgetConfig`、`scheduleWhenServiceActive()`（待 `myDesktopWidgets` 进入 Cordis `ACTIVE` 后声明子槽）、`my-desktop:` 命名空间保护与同名 id 注册栈，并忽略 `preview:*` 崩溃上报。
+3. **`src/client/widgets/ClockWidget.tsx`**：已将内置时钟的 `clockStyle` 迁移为声明式 `settings` 官方参照实现。
+4. **`src/client/widgets/WidgetGalleryDrawer.tsx`**：通用渲染 `widget.settings`（`segmented` / `select` / `toggle` / `number` / `text`）与 `radiogroup` roving 键盘导航；预览通过独立 `PreviewErrorBoundary` 渲染（不共享可弃用 `renderSlot`），外层带 `GalleryDrawerErrorBoundary` 兜底。
+5. **`src/client/widgets/WidgetCard.tsx` & `WidgetErrorBoundary.tsx`**：在统一 `ContextMenu` 中渲染 `meta.settings`（支持 `Tab` / `Arrow` 键盘可达），注入校验后的 `config` / `isPreview: false` / `updateConfig`，并对 `rows <= 1`（`2x1`）提供单行紧凑崩溃兜底卡。
+6. **回归测试**：覆盖于 `tests/widget-registry.test.mjs`、`tests/phase4-third-party-widgets.test.mjs` 与 `tests/phase4b-spotlight-widgets.test.mjs`。

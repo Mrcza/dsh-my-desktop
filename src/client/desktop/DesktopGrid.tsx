@@ -54,6 +54,8 @@ export interface DesktopGridProps {
   /** Pre-projected viewport-bounded slice from `projectLayoutForViewport`. */
   readonly projectedPage?: ProjectedLayoutPage
   readonly pageIndex: number
+  /** Whether this page is currently active/visible in the desktop carousel. */
+  readonly isActive?: boolean
   readonly cols: number
   readonly rows: number
   readonly colorScheme: 'light' | 'dark'
@@ -210,6 +212,7 @@ function DesktopGridInner({
   page,
   projectedPage,
   pageIndex,
+  isActive = true,
   cols,
   rows,
   colorScheme,
@@ -261,11 +264,41 @@ function DesktopGridInner({
   const draggedItemId = activeDrag?.item.itemId ?? null
 
   useLayoutEffect(() => {
+    if (!isActive) {
+      if (flipRafRef.current !== null) {
+        cancelAnimationFrame(flipRafRef.current)
+        flipRafRef.current = null
+      }
+      for (const timer of flipCleanupTimersRef.current.values()) {
+        clearTimeout(timer)
+      }
+      flipCleanupTimersRef.current.clear()
+      for (const el of cellNodesRef.current.values()) {
+        if (!el.isConnected) continue
+        el.style.transition = ''
+        el.style.transform = ''
+      }
+      prevRectsRef.current = new Map()
+      prevContextRef.current = {
+        pageIndex,
+        cols: projected.cols,
+        rows: projected.rows,
+      }
+      return
+    }
+
+    const gridRect = gridNodeRef.current?.getBoundingClientRect()
+    const originLeft = gridRect?.left ?? 0
+    const originTop = gridRect?.top ?? 0
     const nextRects = new Map<string, { readonly left: number; readonly top: number }>()
     for (const [id, el] of cellNodesRef.current) {
       if (!el.isConnected) continue
       const rect = el.getBoundingClientRect()
-      nextRects.set(id, { left: rect.left, top: rect.top })
+      if (rect.width === 0 && rect.height === 0) continue
+      nextRects.set(id, {
+        left: rect.left - originLeft,
+        top: rect.top - originTop,
+      })
     }
 
     const prevCtx = prevContextRef.current
@@ -326,7 +359,7 @@ function DesktopGridInner({
       cols: projected.cols,
       rows: projected.rows,
     }
-  }, [layoutSignature, pageIndex, projected.cols, projected.rows, draggedItemId, settlingItemId])
+  }, [isActive, layoutSignature, pageIndex, projected.cols, projected.rows, draggedItemId, settlingItemId])
 
   useLayoutEffect(() => {
     return () => {

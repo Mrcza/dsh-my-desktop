@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-my-desktop — Phase 1 Single Design Token Source (`tokens.css`)
+   dsh-my-desktop — Phase 1 Single Design Token Source (`tokens.css`)
    Apple iPadOS 18 / visionOS Liquid Frosted Glass Design System.
    Strictly scoped under `.dsh-lp-*` roots & portaled overlays (zero host bleed).
    ========================================================================== */
@@ -568,5 +568,82 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
   .dsh-lp-drawer-backdrop,
   .dsh-lp-spotlight-backdrop {
     background: rgba(15, 23, 42, 0.62) !important;
+  }
+}
+
+/* ==========================================================================
+   Accessibility: Increased Contrast & Forced Colors Tokens (P3-9)
+   ========================================================================== */
+@media (prefers-contrast: more) {
+  .dsh-lp-root,
+  .dsh-lp-modal-backdrop,
+  .dsh-lp-drawer-backdrop,
+  .dsh-lp-context-menu,
+  .dsh-lp-drag-ghost,
+  .dsh-lp-spotlight-backdrop,
+  .dsh-lp-spotlight-dock,
+  .dsh-lp-widget-card,
+  .dsh-lp-settings,
+  .dsh-lp-settings-slot-host {
+    --lp-glass-bg: rgba(255, 255, 255, 0.96);
+    --lp-glass-bg-strong: #ffffff;
+    --lp-glass-border: rgba(15, 23, 42, 0.34);
+    --lp-glass-border-strong: rgba(15, 23, 42, 0.56);
+    --lp-ink-primary: #090d16;
+    --lp-ink-secondary: #1e293b;
+    --lp-ink-muted: #334155;
+    --lp-dot-inactive: rgba(15, 23, 42, 0.45);
+    --lp-dot-active: #090d16;
+  }
+
+  .dsh-lp-root[data-color-scheme='dark'],
+  .dsh-lp-modal-backdrop[data-color-scheme='dark'],
+  .dsh-lp-drawer-backdrop[data-color-scheme='dark'],
+  .dsh-lp-context-menu[data-color-scheme='dark'],
+  .dsh-lp-drag-ghost[data-color-scheme='dark'],
+  .dsh-lp-spotlight-backdrop[data-color-scheme='dark'],
+  .dsh-lp-spotlight-dock[data-color-scheme='dark'],
+  .dsh-lp-widget-card[data-color-scheme='dark'],
+  .dsh-lp-settings[data-color-scheme='dark'],
+  .dsh-lp-settings-slot-host[data-color-scheme='dark'],
+  body[data-ds-dark-theme] .dsh-lp-root,
+  body[data-ds-dark-theme] .dsh-lp-modal-backdrop,
+  body[data-ds-dark-theme] .dsh-lp-drawer-backdrop,
+  body[data-ds-dark-theme] .dsh-lp-context-menu,
+  body[data-ds-dark-theme] .dsh-lp-spotlight-backdrop {
+    --lp-glass-bg: rgba(18, 22, 32, 0.96);
+    --lp-glass-bg-strong: #0e121b;
+    --lp-glass-border: rgba(255, 255, 255, 0.36);
+    --lp-glass-border-strong: rgba(255, 255, 255, 0.58);
+    --lp-ink-primary: #ffffff;
+    --lp-ink-secondary: #e2e8f0;
+    --lp-ink-muted: #cbd5e1;
+    --lp-dot-inactive: rgba(255, 255, 255, 0.52);
+    --lp-dot-active: #ffffff;
+  }
+}
+
+@media (forced-colors: active) {
+  .dsh-lp-root,
+  .dsh-lp-modal-backdrop,
+  .dsh-lp-drawer-backdrop,
+  .dsh-lp-context-menu,
+  .dsh-lp-drag-ghost,
+  .dsh-lp-spotlight-backdrop,
+  .dsh-lp-spotlight-dock,
+  .dsh-lp-widget-card,
+  .dsh-lp-settings,
+  .dsh-lp-settings-slot-host {
+    --lp-accent: Highlight;
+    --lp-accent-ink: HighlightText;
+    --lp-ink-primary: CanvasText;
+    --lp-ink-secondary: CanvasText;
+    --lp-ink-muted: GrayText;
+    --lp-glass-bg: Canvas;
+    --lp-glass-bg-strong: Canvas;
+    --lp-glass-bg-subtle: Canvas;
+    --lp-glass-border: CanvasText;
+    --lp-glass-border-strong: CanvasText;
+    --lp-glass-blur: none;
   }
 }

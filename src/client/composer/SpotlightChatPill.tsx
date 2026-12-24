@@ -15,7 +15,7 @@
  * - **Quick Search**: real-time fuzzy matching across installed plugins/apps,
  *   recent sessions, and workspaces with Up/Down arrow highlight + Enter launch.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   MY_DESKTOP_COMPOSER_SLOT,
@@ -25,6 +25,7 @@ import {
 } from '../../shared/types.ts'
 import type {
   DshComposerSlotProps,
+  DshInputActions,
   DshInputState,
   DshLayoutService,
   DshSessionListState,
@@ -36,17 +37,22 @@ import type {
   SessionProviderComponent,
 } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import {
   createEscDoubleCloseGuard,
   hasOpenComposerPopover,
 } from './composer-popover.ts'
 import {
+  buildSpotlightPillAccessibility,
+} from './spotlight-pill-a11y.ts'
+import {
   searchSpotlightItems,
   type SpotlightSearchItem,
 } from './spotlight-search.ts'
 import { useEmbeddedBlankSession } from './useEmbeddedBlankSession.ts'
 import {
+  createLatestLaunchController,
   enterSessionWithSidebar,
   enterWorkspaceBlankSession,
 } from '../widgets/widget-helpers.ts'
@@ -63,6 +69,29 @@ export interface MyDesktopComposerSlotOwnerProps extends DshComposerSlotProps {
   /** When false, keeps observing draft/submission state without rendering composer DOM. */
   readonly expanded?: boolean
   readonly onDraftInfoChange?: (info: SpotlightDraftInfo) => void
+  readonly pendingPrompt?: string | null
+  readonly onPendingPromptConsumed?: () => void
+}
+
+/**
+ * Apply a queued Quick Prompt through DSH's public `inputActions.setDraft(text)` API.
+ * Consumes `pendingPrompt` ONLY after `setDraft` succeeds without throwing.
+ */
+export function applyPendingPromptToInputActions(
+  pendingPrompt: string | null | undefined,
+  inputActions: DshInputActions | undefined,
+  onConsumed?: () => void,
+): boolean {
+  if (!pendingPrompt || typeof inputActions?.setDraft !== 'function') {
+    return false
+  }
+  try {
+    inputActions.setDraft(pendingPrompt)
+  } catch {
+    return false
+  }
+  onConsumed?.()
+  return true
 }
 
 /**
@@ -123,11 +152,14 @@ export function MyDesktopComposerSlot({
   sessionId,
   useSession,
   useInput,
+  inputActions,
   renderFactorySlot,
   onWorkspaceSelected,
   onDraftChange,
   onDraftInfoChange,
   onSessionSubmitted,
+  pendingPrompt,
+  onPendingPromptConsumed,
   expanded = true,
 }: MyDesktopComposerSlotOwnerProps): React.ReactElement | null {
   const session = useSession ? useSession((s) => s) : undefined
@@ -140,6 +172,11 @@ export function MyDesktopComposerSlot({
     onDraftChange?.(draftText)
     onDraftInfoChange?.({ text: draftText, attachmentCount })
   }, [draftText, attachmentCount, onDraftChange, onDraftInfoChange])
+
+  useEffect(() => {
+    if (!expanded || !pendingPrompt) return
+    applyPendingPromptToInputActions(pendingPrompt, inputActions, onPendingPromptConsumed)
+  }, [expanded, pendingPrompt, inputActions, onPendingPromptConsumed])
 
   const submitted =
     sessionId !== undefined &&
@@ -212,50 +249,7 @@ function truncatePreview(text: string, maxLength = 42): string {
   return `${singleLine.slice(0, maxLength - 1)}…`
 }
 
-/**
- * Inject text into DSH's native composer input (`textarea`, `input`, or `contenteditable`)
- * and dispatch standard input events so React / rich-text state updates immediately.
- */
-function prefillComposerEditable(editable: HTMLElement, text: string): boolean {
-  if (!editable.isConnected) return false
-  editable.focus({ preventScroll: true })
 
-  if (editable instanceof HTMLTextAreaElement || editable instanceof HTMLInputElement) {
-    const proto =
-      editable instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype
-    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
-    if (setter) {
-      setter.call(editable, text)
-    } else {
-      editable.value = text
-    }
-    editable.dispatchEvent(new Event('input', { bubbles: true }))
-    editable.setSelectionRange(text.length, text.length)
-    return true
-  }
-
-  if (editable.isContentEditable) {
-    const selection = window.getSelection()
-    if (selection) {
-      const range = document.createRange()
-      range.selectNodeContents(editable)
-      selection.removeAllRanges()
-      selection.addRange(range)
-    }
-    const inserted =
-      typeof document.execCommand === 'function' &&
-      document.execCommand('insertText', false, text)
-    if (!inserted) {
-      editable.textContent = text
-      editable.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    return true
-  }
-
-  return false
-}
 
 function SearchKindGlyph({
   kind,
@@ -344,7 +338,15 @@ export function SpotlightChatPill({
   const composingRef = useRef(false)
   const lastCompositionEndRef = useRef(0)
   const escGuardRef = useRef(createEscDoubleCloseGuard())
+  const workspaceLaunchControllerRef = useRef(createLatestLaunchController())
   const prevExpandedRef = useRef(false)
+
+  useEffect(() => {
+    const controller = workspaceLaunchControllerRef.current
+    return () => {
+      controller.cancel()
+    }
+  }, [])
 
   const setExpanded = useCallback(
     (next: boolean): void => {
@@ -501,34 +503,7 @@ export function SpotlightChatPill({
     }
   }, [expanded, mode, sessionRef])
 
-  // Pre-fill a prompt queued from the Quick Prompts widget once the composer mounts.
-  useEffect(() => {
-    if (!expanded || mode !== 'chat' || !pendingPrompt) return undefined
-    let attempts = 0
-    let timer: number | null = null
 
-    const tryPrefill = (): void => {
-      const container = dialogRef.current
-      const editable = container?.querySelector<HTMLElement>(
-        '[data-spotlight-composer="true"] [contenteditable="true"], [data-spotlight-composer="true"] textarea, [data-spotlight-composer="true"] input[type="text"]',
-      )
-      if (editable && prefillComposerEditable(editable, pendingPrompt)) {
-        onPendingPromptConsumed?.()
-        return
-      }
-      attempts += 1
-      if (attempts < 12) {
-        timer = window.setTimeout(tryPrefill, 80)
-      } else {
-        onPendingPromptConsumed?.()
-      }
-    }
-
-    timer = window.setTimeout(tryPrefill, 100)
-    return () => {
-      if (timer !== null) window.clearTimeout(timer)
-    }
-  }, [expanded, mode, pendingPrompt, sessionRef, onPendingPromptConsumed])
 
   const searchResults = useMemo(
     () =>
@@ -586,10 +561,13 @@ export function SpotlightChatPill({
         return
       }
       if (item.kind === 'workspace' && item.workspaceId) {
+        const launch = workspaceLaunchControllerRef.current.begin()
         void enterWorkspaceBlankSession({
           workspaceId: item.workspaceId,
           uiWorkspace: getUiWorkspace(),
           getLayout,
+          signal: launch.signal,
+          isCurrent: launch.isCurrent,
         })
       }
     },
@@ -633,6 +611,12 @@ export function SpotlightChatPill({
     )
   }, [])
 
+  const pillDraftDescId = useId()
+  const searchListboxId = useId()
+  const activeSearchOptionId =
+    searchResults.length > 0 && activeResultIndex >= 0 && activeResultIndex < searchResults.length
+      ? `${searchListboxId}-opt-${activeResultIndex}`
+      : undefined
   const trimmedDraft = draftInfo.text.trim()
   const hasDraft = trimmedDraft.length > 0 || draftInfo.attachmentCount > 0
 
@@ -646,6 +630,17 @@ export function SpotlightChatPill({
     return t('spotlight.placeholder')
   }, [trimmedDraft, draftInfo.attachmentCount, t])
 
+  const pillA11y = useMemo(
+    () =>
+      buildSpotlightPillAccessibility({
+        openAriaLabel: t('spotlight.openAria'),
+        draftPrefix: t('spotlight.draftPrefix'),
+        draftText: draftInfo.text,
+        attachmentCount: draftInfo.attachmentCount,
+      }),
+    [t, draftInfo.text, draftInfo.attachmentCount],
+  )
+
   const canMountComposer = Boolean(SessionProvider && renderSlot)
   const composerExpanded = expanded && mode === 'chat'
   const shouldKeepSessionTreeMounted =
@@ -656,9 +651,18 @@ export function SpotlightChatPill({
       onWorkspaceSelected: handleWorkspaceSelected,
       onDraftInfoChange: handleDraftInfoChange,
       onSessionSubmitted: handleSessionSubmitted,
+      pendingPrompt: composerExpanded ? pendingPrompt : null,
+      onPendingPromptConsumed,
       expanded: composerExpanded,
     }),
-    [handleWorkspaceSelected, handleDraftInfoChange, handleSessionSubmitted, composerExpanded],
+    [
+      handleWorkspaceSelected,
+      handleDraftInfoChange,
+      handleSessionSubmitted,
+      pendingPrompt,
+      onPendingPromptConsumed,
+      composerExpanded,
+    ],
   )
 
   const renderComposerTree = (): React.ReactNode => {
@@ -691,7 +695,8 @@ export function SpotlightChatPill({
           ref={pillRef}
           type="button"
           className={`dsh-lp-spotlight-pill${hasDraft ? ' has-draft' : ''}`}
-          aria-label={t('spotlight.openAria')}
+          aria-label={pillA11y.ariaLabel}
+          aria-describedby={pillA11y.hasDraft ? pillDraftDescId : undefined}
           aria-expanded={expanded}
           aria-haspopup="dialog"
           onClick={handleOpenPill}
@@ -711,7 +716,12 @@ export function SpotlightChatPill({
             )}
           </span>
 
-          <span className="dsh-lp-spotlight-pill-text">{pillPreviewLabel}</span>
+          <span
+            id={pillA11y.hasDraft ? pillDraftDescId : undefined}
+            className="dsh-lp-spotlight-pill-text"
+          >
+            {pillPreviewLabel}
+          </span>
 
           {draftInfo.attachmentCount > 0 && (
             <span className="dsh-lp-spotlight-attach-badge" aria-hidden="true">
@@ -753,11 +763,26 @@ export function SpotlightChatPill({
             >
               {/* Sleek top segmented bar: AI Chat <-> Quick Search + Close */}
               <div className="dsh-lp-spotlight-topbar">
-                <div className="dsh-lp-spotlight-tabs" role="tablist">
+                <div
+                  className="dsh-lp-spotlight-tabs"
+                  role="tablist"
+                  aria-label={t('spotlight.openAria')}
+                  onKeyDown={(event) => {
+                    handleRovingSelectionKeyDown(event, {
+                      currentIndex: mode === 'chat' ? 0 : 1,
+                      count: 2,
+                      itemSelector: '[role="tab"]',
+                      onSelectIndex: (nextIndex) => {
+                        setMode(nextIndex === 0 ? 'chat' : 'search')
+                      },
+                    })
+                  }}
+                >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={mode === 'chat'}
+                    tabIndex={mode === 'chat' ? 0 : -1}
                     className={`dsh-lp-spotlight-tab${mode === 'chat' ? ' is-active' : ''}`}
                     onClick={() => {
                       setMode('chat')
@@ -777,6 +802,7 @@ export function SpotlightChatPill({
                     type="button"
                     role="tab"
                     aria-selected={mode === 'search'}
+                    tabIndex={mode === 'search' ? 0 : -1}
                     className={`dsh-lp-spotlight-tab${mode === 'search' ? ' is-active' : ''}`}
                     onClick={() => {
                       setMode('search')
@@ -831,6 +857,11 @@ export function SpotlightChatPill({
                       <input
                         ref={searchInputRef}
                         type="text"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded={searchResults.length > 0}
+                        aria-controls={searchListboxId}
+                        aria-activedescendant={activeSearchOptionId}
                         className="dsh-lp-spotlight-search-input"
                         value={searchQuery}
                         onChange={(event) => {
@@ -874,6 +905,7 @@ export function SpotlightChatPill({
                       </div>
                     ) : (
                       <div
+                        id={searchListboxId}
                         className="dsh-lp-spotlight-results"
                         role="listbox"
                         data-spotlight-search-results="true"
@@ -884,11 +916,13 @@ export function SpotlightChatPill({
                           return (
                             <button
                               key={item.id}
+                              id={`${searchListboxId}-opt-${idx}`}
                               ref={(el) => {
                                 resultRefs.current.set(idx, el)
                               }}
                               type="button"
                               role="option"
+                              tabIndex={-1}
                               aria-selected={active}
                               className={`dsh-lp-spotlight-result-row${active ? ' is-active' : ''}`}
                               onMouseEnter={() => {

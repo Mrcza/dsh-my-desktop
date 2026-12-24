@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-my-desktop — Desktop Canvas, Wallpaper, Grid, Icons & Shared Primitives
+   dsh-my-desktop — Desktop Canvas, Wallpaper, Grid, Icons & Shared Primitives
    ========================================================================== */
 
 .dsh-lp-root {
@@ -1281,6 +1281,11 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   opacity: 0.6;
 }
 
+.dsh-lp-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .dsh-lp-switch:focus-visible {
   outline: 2px solid var(--lp-accent);
   outline-offset: 2px;
@@ -1339,6 +1344,11 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   background: var(--lp-glass-bg-strong);
   color: var(--lp-ink-primary);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.dsh-lp-segmented-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .dsh-lp-inline-notice {
@@ -1466,6 +1476,62 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
 .dsh-lp-toast-dismiss:focus-visible {
   outline: 2px solid var(--lp-accent);
   outline-offset: 2px;
+}
+
+/* Save Conflict & Layout Recovery Status Banners */
+.dsh-lp-status-banner-stack {
+  position: relative;
+  z-index: var(--lp-z-toast);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dsh-lp-status-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  width: min(720px, 100%);
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--lp-glass-bg-strong);
+  border: 1px solid var(--lp-glass-border-strong);
+  box-shadow: var(--lp-glass-specular), var(--lp-shadow-md);
+  backdrop-filter: var(--lp-glass-blur);
+  -webkit-backdrop-filter: var(--lp-glass-blur);
+  color: var(--lp-ink-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+.dsh-lp-status-banner[data-tone='warn'] {
+  border-color: color-mix(in srgb, var(--lp-warn) 42%, var(--lp-glass-border-strong));
+}
+
+.dsh-lp-status-banner[data-tone='danger'] {
+  border-color: color-mix(in srgb, var(--lp-danger) 44%, var(--lp-glass-border-strong));
+}
+
+.dsh-lp-status-banner-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.dsh-lp-status-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 /* ==========================================================================
@@ -1837,6 +1903,24 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   }
 }
 
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-grid-cell[data-edit-mode='true'] .dsh-lp-tile-shell,
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-grid-cell[data-edit-mode='true'] > .dsh-lp-tile,
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-folder-cell[data-edit-mode='true'] .dsh-lp-tile-shell,
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap {
+  animation: none !important;
+  transform: none !important;
+  rotate: none !important;
+  translate: none !important;
+}
+
+.dsh-lp-root[data-reduce-motion='true'] *,
+.dsh-lp-root[data-reduce-motion='true'] *::before,
+.dsh-lp-root[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 /* ==========================================================================
    Phase 3B — Custom Emoji Symbols, Large Minimalist Mode & iPadOS 18 Icon Styles
    ========================================================================== */
@@ -2072,5 +2156,78 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
   color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
   filter: none;
+}
+
+/* ==========================================================================
+   Forced Colors / Windows High Contrast Mode Support (P3-9)
+   ========================================================================== */
+
+@media (forced-colors: active) {
+  .dsh-lp-segmented,
+  .dsh-lp-page-dots,
+  .dsh-lp-toolbar,
+  .dsh-lp-toast,
+  .dsh-lp-status-banner,
+  .dsh-lp-widget-surface {
+    border: 1px solid CanvasText;
+  }
+
+  .dsh-lp-segmented-btn.is-active,
+  .dsh-lp-pill-btn--primary,
+  .dsh-lp-toolbar-btn[aria-expanded='true'],
+  .dsh-lp-toolbar-btn[data-active='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    border: 2px solid Highlight;
+    forced-color-adjust: none;
+  }
+
+  .dsh-lp-pill-btn--subtle,
+  .dsh-lp-pill-btn--ghost,
+  .dsh-lp-pill-btn--danger,
+  .dsh-lp-pill-btn--danger-solid,
+  .dsh-lp-toolbar-done-btn {
+    border: 1px solid ButtonText;
+  }
+
+  .dsh-lp-switch {
+    border: 2px solid ButtonText;
+    background-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .dsh-lp-switch.is-on {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .dsh-lp-switch-thumb {
+    background-color: ButtonText;
+  }
+
+  .dsh-lp-switch.is-on .dsh-lp-switch-thumb {
+    background-color: HighlightText;
+  }
+
+  .dsh-lp-page-dot::before {
+    border: 1px solid ButtonText;
+    background-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .dsh-lp-page-dot[aria-selected='true']::before {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .dsh-lp-tile:focus-visible .dsh-lp-squircle,
+  .dsh-lp-tile:focus-visible .dsh-lp-folder-squircle,
+  .dsh-lp-pill-btn:focus-visible,
+  .dsh-lp-switch:focus-visible,
+  .dsh-lp-toolbar-btn:focus-visible,
+  .dsh-lp-page-dot:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 

@@ -7,6 +7,7 @@ import {
   getVisibleApps,
   isAppVisible,
   mergePluginSources,
+  pruneMissingWidgets,
   reconcileLayout,
   resetLayoutToDefault,
   toBundleItemId,
@@ -15,7 +16,7 @@ import {
 } from '../src/shared/index.ts'
 
 const SAMPLE_PANELS = [
-  { id: 'my-desktop', label: 'MyDesktop', order: -100, module: '@local/dsh-my-desktop' },
+  { id: 'my-desktop', label: 'MyDesktop', order: -100, module: 'dsh-my-desktop' },
   { id: 'plugins', label: 'Plugins', order: 10, module: '@deepseek-ai/dsh-client-ui-plugin-manager' },
   { id: 'disk-monitor', label: 'Disk Monitor', order: 20 },
   { id: 'reader', label: 'Reader', order: 30, module: '@acme/reader-ui' },
@@ -23,12 +24,12 @@ const SAMPLE_PANELS = [
 
 const SAMPLE_BUNDLES = [
   {
-    name: '@local/dsh-my-desktop',
+    name: 'dsh-my-desktop',
     title: 'MyDesktop',
     enabled: true,
     hasClientModule: true,
     hasConfigUi: true,
-    rowModules: ['@local/dsh-my-desktop'],
+    rowModules: ['dsh-my-desktop'],
   },
   {
     name: '@deepseek-ai/dsh-client-ui-plugin-manager',
@@ -104,12 +105,12 @@ test('mergePluginSources classifies A/B/C accurately, excludes my-desktop, keeps
   const byId = new Map(merged.map((app) => [app.itemId, app]))
 
   // Class A enriched with bundle packageName, iconUrl, description, settingsSectionId
-  // System plugin (`@deepseek-ai/...`) is hidden by default until opted in.
+  // Official Class A sidebar panels (e.g. `panel:plugins`) are visible by default.
   const pluginsApp = byId.get('panel:plugins')
   assert.equal(pluginsApp.category, 'A')
   assert.equal(pluginsApp.source, 'system')
   assert.equal(pluginsApp.enabled, true)
-  assert.equal(pluginsApp.defaultVisible, false)
+  assert.equal(pluginsApp.defaultVisible, true)
   assert.equal(pluginsApp.packageName, '@deepseek-ai/dsh-client-ui-plugin-manager')
   assert.equal(pluginsApp.iconUrl, 'data:image/svg+xml;base64,PM')
 
@@ -161,16 +162,17 @@ test('mergePluginSources gracefully degrades to Class A only when bundle source 
   )
   assert.equal(merged.every((a) => a.category === 'A'), true)
   const byId = new Map(merged.map((a) => [a.itemId, a]))
-  assert.equal(byId.get('panel:plugins')?.defaultVisible, false)
+  assert.equal(byId.get('panel:plugins')?.defaultVisible, true)
   assert.equal(byId.get('panel:reader')?.defaultVisible, true)
 })
 
-test('visibility rules hide system & C apps by default, hide opted-out A/B apps, and reveal opted-in apps', () => {
+test('visibility rules show Class A/B apps by default, hide Class C apps by default, and respect overrides', () => {
   const merged = mergePluginSources(SAMPLE_PANELS, SAMPLE_BUNDLES)
   const defaultVis = getVisibleApps(merged, DEFAULT_VISIBILITY_CONFIG)
   assert.deepEqual(
     defaultVis.map((a) => a.itemId),
     [
+      'panel:plugins',
       'panel:disk-monitor',
       'panel:reader',
       'bundle:@local/dsh-theme-pack',
@@ -178,14 +180,13 @@ test('visibility rules hide system & C apps by default, hide opted-out A/B apps,
   )
 
   const customVisibility = {
-    hiddenIds: ['panel:reader'],
-    shownBackgroundIds: ['panel:plugins', 'bundle:@local/dsh-mcp-bridge'],
+    hiddenIds: ['panel:plugins', 'panel:reader'],
+    shownBackgroundIds: ['bundle:@local/dsh-mcp-bridge'],
   }
   const customVis = getVisibleApps(merged, customVisibility)
   assert.deepEqual(
     customVis.map((a) => a.itemId),
     [
-      'panel:plugins',
       'panel:disk-monitor',
       'bundle:@local/dsh-theme-pack',
       'bundle:@local/dsh-mcp-bridge',
@@ -194,8 +195,8 @@ test('visibility rules hide system & C apps by default, hide opted-out A/B apps,
 
   const plugins = merged.find((a) => a.itemId === 'panel:plugins')
   const mcp = merged.find((a) => a.itemId === 'bundle:@local/dsh-mcp-bridge')
-  assert.equal(isAppVisible(plugins, DEFAULT_VISIBILITY_CONFIG), false)
-  assert.equal(isAppVisible(plugins, customVisibility), true)
+  assert.equal(isAppVisible(plugins, DEFAULT_VISIBILITY_CONFIG), true)
+  assert.equal(isAppVisible(plugins, customVisibility), false)
   assert.equal(isAppVisible(mcp, DEFAULT_VISIBILITY_CONFIG), false)
   assert.equal(isAppVisible(mcp, customVisibility), true)
 })
@@ -258,9 +259,13 @@ test('reconcileLayout preserves exact coordinates, auto-dissolves depleted folde
   assert.deepEqual({ col: reader.col, row: reader.row }, { col: 2, row: 0 })
   assert.deepEqual({ col: theme.col, row: theme.row }, { col: 3, row: 0 })
 
-  // Optional registeredWidgetIds prunes unregistered widgets when explicitly supplied
-  const prunedWidgets = reconcileLayout(savedLayout, merged, optInPluginsVis, new Set(['other:widget']))
-  assert.equal(prunedWidgets.pages[0].items.some((i) => i.kind === 'widget'), false)
+  // Missing widgets are preserved across reconcileLayout (for fallback + re-enable restore)
+  // and only removed via explicit pruneMissingWidgets().
+  const preservedWidgets = reconcileLayout(savedLayout, merged, optInPluginsVis, new Set(['other:widget']))
+  assert.equal(preservedWidgets.pages[0].items.some((i) => i.kind === 'widget'), true)
+  const prunedWidgets = pruneMissingWidgets(preservedWidgets, new Set(['other:widget']))
+  assert.equal(prunedWidgets.removedCount, 1)
+  assert.equal(prunedWidgets.layout.pages[0].items.some((i) => i.kind === 'widget'), false)
 })
 
 test('reconcileLayout appends newly visible apps to a new page when last page is full, and resetLayoutToDefault packs cleanly', () => {
@@ -446,4 +451,26 @@ test('mergePluginSources keeps official system bundles with hasConfigUi or setti
     merged.map((app) => app.itemId),
     ['bundle:@deepseek-ai/dsh-config-only', 'bundle:@deepseek-ai/dsh-settings-only'],
   )
+})
+
+test('mergePluginSources excludes both dsh-my-desktop and legacy @local/dsh-my-desktop', () => {
+  const merged = mergePluginSources([], [
+    {
+      name: 'dsh-my-desktop',
+      title: 'MyDesktop',
+      enabled: true,
+      hasClientModule: true,
+      hasConfigUi: true,
+      rowModules: ['dsh-my-desktop'],
+    },
+    {
+      name: '@local/dsh-my-desktop',
+      title: 'Legacy MyDesktop',
+      enabled: true,
+      hasClientModule: true,
+      hasConfigUi: true,
+      rowModules: ['@local/dsh-my-desktop'],
+    },
+  ])
+  assert.deepEqual(merged, [])
 })

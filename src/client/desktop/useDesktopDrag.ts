@@ -523,10 +523,31 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   }, [clickSuppression])
 
   const activeCleanupRef = useRef<(() => void) | null>(null)
+  const gestureGenerationRef = useRef(0)
+  const capturedPointerRef = useRef<{
+    readonly el: Element
+    readonly pointerId: number
+    readonly generation: number
+  } | null>(null)
+
+  const releaseCapturedPointer = useCallback((): void => {
+    const captured = capturedPointerRef.current
+    capturedPointerRef.current = null
+    if (!captured) return
+    try {
+      if (captured.el.hasPointerCapture?.(captured.pointerId)) {
+        captured.el.releasePointerCapture?.(captured.pointerId)
+      }
+    } catch {
+      // Ignore release errors when the element is already detached or capture was lost.
+    }
+  }, [])
 
   const resetAllDragState = useCallback(
     (restorePage: boolean): void => {
+      gestureGenerationRef.current += 1
       activeCleanupRef.current?.()
+      releaseCapturedPointer()
       clearTimers()
       clearSettle()
       const current = activeRef.current
@@ -1138,19 +1159,46 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
   // Attach global pointer/key listeners whenever a pending or active drag exists.
   const bindWindowListeners = useCallback((): (() => void) => {
+    const generation = gestureGenerationRef.current
     const onMove = (event: PointerEvent): void => {
+      if (generation !== gestureGenerationRef.current) return
+      const owner = activeRef.current?.pointerId ?? pendingRef.current?.pointerId
+      if (owner !== undefined && event.pointerId === owner && event.buttons === 0) {
+        if (handlePointerUp(event)) cleanup()
+        return
+      }
       handlePointerMove(event)
     }
     const onUp = (event: PointerEvent): void => {
+      if (generation !== gestureGenerationRef.current) return
       if (handlePointerUp(event)) cleanup()
     }
     const onCancel = (event: PointerEvent): void => {
+      if (generation !== gestureGenerationRef.current) return
       const owner = activeRef.current?.pointerId ?? pendingRef.current?.pointerId
       if (owner !== undefined && event.pointerId !== owner) return
       resetAllDragState(true)
       cleanup()
     }
+    const onLostPointerCapture = (event: Event): void => {
+      if (generation !== gestureGenerationRef.current) return
+      const captured = capturedPointerRef.current
+      if (!captured || captured.generation !== generation) return
+      if (event.target !== captured.el) return
+      const pointerEvent = 'pointerId' in event ? (event as PointerEvent) : null
+      const pointerId = pointerEvent?.pointerId
+      if (pointerId !== undefined && pointerId !== captured.pointerId) return
+      // Clear capture reference; keep tracking via window listeners when an active
+      // drag is running or the primary button is still pressed (e.g. DOM reflow
+      // during live reorder or delayed release from a folder handoff).
+      capturedPointerRef.current = null
+      const buttonsStillPressed = pointerEvent !== null && (pointerEvent.buttons & 1) !== 0
+      if (activeRef.current !== null || buttonsStillPressed) return
+      resetAllDragState(true)
+      cleanup()
+    }
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (generation !== gestureGenerationRef.current) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
@@ -1159,6 +1207,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       }
     }
     const onBlur = (): void => {
+      if (generation !== gestureGenerationRef.current) return
       resetAllDragState(true)
       cleanup()
     }
@@ -1167,9 +1216,11 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('lostpointercapture', onLostPointerCapture, true)
       window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('blur', onBlur)
       activeCleanupRef.current = null
+      releaseCapturedPointer()
     }
 
     activeCleanupRef.current?.()
@@ -1177,10 +1228,11 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('lostpointercapture', onLostPointerCapture, true)
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('blur', onBlur)
     return cleanup
-  }, [handlePointerMove, handlePointerUp, resetAllDragState])
+  }, [handlePointerMove, handlePointerUp, releaseCapturedPointer, resetAllDragState])
 
   useEffect(() => {
     if (options.disabled && (activeRef.current || pendingRef.current)) {
@@ -1191,12 +1243,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
   useEffect(() => {
     return () => {
       activeCleanupRef.current?.()
+      releaseCapturedPointer()
       clearTimers()
       clearSettle()
       geometryCacheRef.current = null
       clickSuppression.reset()
     }
-  }, [clearSettle, clearTimers, clickSuppression])
+  }, [clearSettle, clearTimers, clickSuppression, releaseCapturedPointer])
 
   const onItemPointerDown = useCallback(
     (
@@ -1211,6 +1264,17 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
 
       clearSettle()
       resetClickSuppression()
+      const generation = (gestureGenerationRef.current += 1)
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        capturedPointerRef.current = {
+          el: event.currentTarget,
+          pointerId: event.pointerId,
+          generation,
+        }
+      } catch {
+        capturedPointerRef.current = null
+      }
       const rect = event.currentTarget.getBoundingClientRect()
       pendingRef.current = {
         pointerId: event.pointerId,
@@ -1232,6 +1296,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     (args: StartExtractedAppDragArgs): void => {
       // Do NOT guard on `optionsRef.current.disabled` here: FolderModal invokes this
       // in the same event tick as `onClose()`, before React commits `openFolderState = null`.
+      gestureGenerationRef.current += 1
+      capturedPointerRef.current = null
       clearSettle()
       resetClickSuppression()
       lastPointerRef.current = { x: args.clientX, y: args.clientY }

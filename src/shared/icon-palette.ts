@@ -1,7 +1,7 @@
 /**
  * Built-in 10-swatch iPadOS squircle gradient palette, deterministic FNV-1a
  * hashing, custom symbol presets, hue extraction, and per-item override lookup
- * for `@local/dsh-my-desktop`.
+ * for `dsh-my-desktop`.
  */
 
 import { DEFAULT_ICON_TINT_HUE, type IconOverridesMap, type IconPaletteEntry } from './types.ts'

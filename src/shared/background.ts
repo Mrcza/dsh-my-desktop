@@ -2,7 +2,7 @@
  * Pure desktop background configuration, validation/clamping, Windows-style
  * 5-mode wallpaper CSS generator, blur bleed compensation, radial vignette,
  * saturation optical tuning, and automatic text-legibility helpers for
- * `@local/dsh-my-desktop`.
+ * `dsh-my-desktop`.
  */
 
 import {
@@ -15,6 +15,7 @@ import type {
   BackgroundConfig,
   BackgroundMode,
   BackgroundPreset,
+  MyDesktopPreferencesV1,
   WallpaperFitMode,
 } from './types.ts'
 
@@ -424,4 +425,73 @@ export function shouldUseLightForegroundOverImage(
   wallpaperAvailable: boolean = true,
 ): boolean {
   return useLightForegroundOverImage(config, wallpaperAvailable)
+}
+
+export interface WallpaperDeletionFallback {
+  readonly wallpaperId: string
+  readonly imageVersion: number
+}
+
+function patchDeletedWallpaperSlot(
+  slot: BackgroundConfig,
+  deletedWallpaperId: string,
+  fallback: WallpaperDeletionFallback | null,
+): { readonly next: BackgroundConfig; readonly changed: boolean } {
+  if (slot.mode !== 'image' || slot.wallpaperId !== deletedWallpaperId) {
+    return { next: slot, changed: false }
+  }
+  const patched = sanitizeBackgroundConfig({
+    ...slot,
+    mode: 'image',
+    wallpaperId: fallback ? fallback.wallpaperId : DEFAULT_WALLPAPER_ID,
+    imageVersion: fallback ? fallback.imageVersion : 0,
+  })
+  return { next: patched, changed: true }
+}
+
+/**
+ * Atomically reconcile every reference to a deleted wallpaper library item
+ * across the base `background` and both `preferences.wallpaperPair.light/dark`
+ * slots, falling back to `fallback` (the remaining first item) or the bundled
+ * default wallpaper (`DEFAULT_WALLPAPER_ID`, `imageVersion: 0`).
+ */
+export function reconcileDeletedWallpaperReferences(
+  background: BackgroundConfig,
+  preferences: MyDesktopPreferencesV1,
+  deletedWallpaperId: string,
+  fallback: WallpaperDeletionFallback | null,
+): {
+  readonly background: BackgroundConfig
+  readonly preferences: MyDesktopPreferencesV1
+  readonly backgroundChanged: boolean
+  readonly preferencesChanged: boolean
+} {
+  const baseResult = patchDeletedWallpaperSlot(background, deletedWallpaperId, fallback)
+  const lightResult = patchDeletedWallpaperSlot(
+    preferences.wallpaperPair.light,
+    deletedWallpaperId,
+    fallback,
+  )
+  const darkResult = patchDeletedWallpaperSlot(
+    preferences.wallpaperPair.dark,
+    deletedWallpaperId,
+    fallback,
+  )
+  const preferencesChanged = lightResult.changed || darkResult.changed
+  const nextPreferences: MyDesktopPreferencesV1 = preferencesChanged
+    ? {
+        ...preferences,
+        wallpaperPair: {
+          ...preferences.wallpaperPair,
+          light: lightResult.next,
+          dark: darkResult.next,
+        },
+      }
+    : preferences
+  return {
+    background: baseResult.next,
+    preferences: nextPreferences,
+    backgroundChanged: baseResult.changed,
+    preferencesChanged,
+  }
 }

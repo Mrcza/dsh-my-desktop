@@ -1,5 +1,5 @@
 /**
- * Host entrypoint for `@local/dsh-my-desktop`.
+ * Host entrypoint for `dsh-my-desktop`.
  *
  * Exports the volatile Cordis `Config` schema and mounts the authenticated
  * `/api/my-desktop/wallpaper` streaming Fetch route on `ctx.connection.fetch`
@@ -22,7 +22,10 @@ import {
   MIME_TO_EXTENSION,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
+  resolveLegacyRuntimeDir,
   resolvePluginRootFromModuleUrl,
+  type ResolveDefaultRuntimeDirOptions,
+  type WallpaperFsOps,
   type WallpaperService,
   type WallpaperServiceOptions,
 } from './wallpaper-service.ts'
@@ -40,13 +43,16 @@ export {
   MIME_TO_EXTENSION,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
+  resolveLegacyRuntimeDir,
   resolvePluginRootFromModuleUrl,
+  type ResolveDefaultRuntimeDirOptions,
+  type WallpaperFsOps,
   type WallpaperService,
   type WallpaperServiceOptions,
 }
 
 /**
- * Mount the Host service of `@local/dsh-my-desktop` onto the Cordis context.
+ * Mount the Host service of `dsh-my-desktop` onto the Cordis context.
  *
  * Uses `requestBody: 'streaming'` so 25 MiB wallpapers bypass configurable host
  * buffered JSON caps and enforce the exact size ceiling streamingly without
@@ -57,7 +63,8 @@ export {
 export function apply(ctx: DshHostContext): void {
   ctx.inject(['connection'], (connCtx) => {
     const service = createWallpaperService({
-      runtimeDir: resolveDefaultRuntimeDir(import.meta.url),
+      runtimeDir: resolveDefaultRuntimeDir(),
+      legacyRuntimeDir: resolveLegacyRuntimeDir(import.meta.url),
       defaultWallpaperPath: resolveDefaultWallpaperPath(import.meta.url),
     })
 
@@ -72,8 +79,8 @@ export function apply(ctx: DshHostContext): void {
       () =>
         connCtx.connection.fetch.register({
           path: WALLPAPER_API_PATH,
-          methods: ['GET', 'HEAD', 'POST', 'DELETE'],
-          requestBody: 'buffered',
+          methods: ['GET', 'HEAD', 'POST'],
+          requestBody: 'streaming',
           fetch: (request) => service.handleRequest(request),
         }),
       `${MY_DESKTOP_NAMESPACE}: ${WALLPAPER_API_PATH}`,

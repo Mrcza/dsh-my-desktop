@@ -1,6 +1,6 @@
 /**
  * Pure pixel-level wallpaper luminance sensing and dominant accent extraction
- * for `@local/dsh-my-desktop`.
+ * for `dsh-my-desktop`.
  *
  * Designed to run on a 32×32 offscreen Canvas RGBA buffer in the browser while
  * remaining 100% pure and unit-testable in Node without DOM dependencies.

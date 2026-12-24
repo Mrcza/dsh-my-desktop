@@ -1,6 +1,6 @@
 /**
  * Frozen domain types, protocol constants, and pure-engine contracts for
- * `@local/dsh-my-desktop`. Zero DOM or Node built-in dependencies so every
+ * `dsh-my-desktop`. Zero DOM or Node built-in dependencies so every
  * module in `src/shared/`, `src/host/`, `src/client/`, and `tests/` can
  * import directly under strict TypeScript and native Node 26 strip-types.
  */
@@ -156,6 +156,9 @@ export const CLOCK_STYLES = ['digital', 'analog'] as const
 /** Built-in Clock widget style (`'digital'` modern numerals or `'analog'` Apple dial). */
 export type ClockStyle = (typeof CLOCK_STYLES)[number]
 
+/** Hard ceiling for `text` widget setting character length (Protocol v2). */
+export const MAX_WIDGET_TEXT_LENGTH = 80 as const
+
 /** JSON-safe primitive value stored in a widget instance's `config`. */
 export type WidgetConfigValue = string | number | boolean
 
@@ -188,10 +191,46 @@ export interface DesktopPage {
   readonly items: readonly DesktopItem[]
 }
 
-/** Versioned persisted desktop layout (always stored in canonical 5×4 coordinates). */
+/** Versioned persisted desktop layout (always stored in canonical coordinates). */
 export interface DesktopLayoutV1 {
   readonly version: 1
   readonly pages: readonly DesktopPage[]
+}
+
+/** Classification of persisted `layoutJson` health. */
+export type LayoutLoadStatus = 'ok' | 'missing' | 'invalid' | 'unsupported'
+
+/** Read-only recovery state entered when persisted `layoutJson` is corrupted or from an unknown future version. */
+export interface LayoutRecoveryState {
+  readonly status: 'invalid' | 'unsupported'
+  readonly rawLayoutJson: string
+  readonly detectedVersion?: number
+}
+
+/** Structured result of inspecting `layoutJson` without silently overwriting corrupted/future data. */
+export type LayoutParseResult =
+  | { readonly status: 'ok'; readonly layout: DesktopLayoutV1 }
+  | { readonly status: 'missing'; readonly layout: DesktopLayoutV1 }
+  | { readonly status: 'invalid'; readonly rawLayoutJson: string; readonly layout: DesktopLayoutV1 }
+  | {
+      readonly status: 'unsupported'
+      readonly rawLayoutJson: string
+      readonly detectedVersion?: number
+      readonly layout: DesktopLayoutV1
+    }
+
+/** Structured result of parsing a Host Config object including layout recovery diagnostics. */
+export interface HostConfigParseResult {
+  readonly snapshot: MyDesktopConfigSnapshot
+  readonly layoutStatus: LayoutLoadStatus
+  readonly layoutRecovery: LayoutRecoveryState | null
+}
+
+/** Optimistic-concurrency conflict surfaced when Host revision advanced while local edits were pending. */
+export interface SaveConflictState {
+  readonly baseRevision: number | undefined
+  readonly hostRevision: number | undefined
+  readonly fields: readonly (keyof MyDesktopHostConfig)[]
 }
 
 /** Lossless viewport-projected placement for rendering on 5/4/3-column viewports. */
@@ -418,6 +457,8 @@ export type ProfileImportErrorCode =
   | 'unsupported_schema'
   | 'unsupported_version'
   | 'missing_sections'
+  | 'invalid_section'
+  | 'layout_recovery_blocked'
 
 /** Sanitized subset applied atomically on profile import. */
 export interface SanitizedProfileImportPayload {
@@ -428,6 +469,12 @@ export interface SanitizedProfileImportPayload {
   readonly layout?: DesktopLayoutV1
   readonly iconOverrides?: IconOverridesMap
   readonly visibility?: VisibilityConfig
+}
+
+/** Options controlling `parseProfileImport` strictness. */
+export interface ProfileImportOptions {
+  /** Allow importing a partial subset of sections instead of a full backup (default: `false`). */
+  readonly allowPartial?: boolean
 }
 
 /** Result of parsing and sanitizing an imported desktop profile JSON string. */
@@ -817,8 +864,8 @@ export interface MyDesktopWidgetsService {
 // Host Cordis Fetch route interfaces (for `src/host/`)
 // ---------------------------------------------------------------------------
 
-/** HTTP methods handled by MyDesktop's wallpaper route. */
-export type HostFetchMethod = 'GET' | 'HEAD' | 'POST' | 'DELETE'
+/** HTTP methods handled by MyDesktop's wallpaper route (DSH 0.3.0-rc.4 Fetch contract). */
+export type HostFetchMethod = 'GET' | 'HEAD' | 'POST'
 
 /** Exact route registration object accepted by DSH `connection.fetch.register`. */
 export interface HostFetchRoute {

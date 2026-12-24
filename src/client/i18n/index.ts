@@ -1,5 +1,5 @@
 /**
- * Bilingual locale helpers shared across all `@local/dsh-my-desktop` client UI
+ * Bilingual locale helpers shared across all `dsh-my-desktop` client UI
  * subsystems (desktop, widgets, spotlight composer, shortcuts, settings).
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'

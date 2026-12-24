@@ -1,5 +1,5 @@
 /**
- * Browser client entry point for `@local/dsh-my-desktop`.
+ * Browser client entry point for `dsh-my-desktop`.
  *
  * Registers every verified DeepSeek Harness extension point with deterministic
  * `ctx.effect()` teardown so disabling or uninstalling the plugin restores
@@ -13,6 +13,7 @@
  * - Optional once-per-session `openOnStartup` trigger after Host config hydration
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { findMissingWidgetItems } from '../shared/index.ts'
 import {
   MY_DESKTOP_COMPOSER_SLOT,
   MY_DESKTOP_LOCALE_NS,
@@ -28,7 +29,6 @@ import {
 } from '../shared/types.ts'
 import type {
   DshClientContext,
-  DshGlobalStandardProps,
   DshMainSlotProps,
   DshSettingsSectionSlotProps,
   DshShortcutsService,
@@ -61,7 +61,9 @@ import {
   WidgetCard,
   WidgetGalleryDrawer,
   createMyDesktopWidgetRegistry,
+  extractForwardableSlotProps,
   registerBuiltinWidgets,
+  scheduleWhenServiceActive,
   type MyDesktopWidgetRegistryHandle,
 } from './widgets/index.ts'
 import {
@@ -69,6 +71,7 @@ import {
   SpotlightChatPill,
   type SpotlightMode,
 } from './composer/index.ts'
+import { startNewChatOrOpenSpotlight } from './composer/start-new-chat.ts'
 import {
   registerMyDesktopShortcut,
 } from './shortcuts/index.ts'
@@ -193,7 +196,7 @@ interface MainBridgeProps extends DshMainSlotProps {
   readonly widgetRegistry: MyDesktopWidgetRegistryHandle
   readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
-  readonly onRegisterSpotlightOpener: (opener: ((options?: SpotlightOpenOptions) => void) | null) => void
+  readonly onRegisterSpotlightOpener: (opener: ((options?: SpotlightOpenOptions) => boolean) | null) => void
 }
 
 function SettingsDrawerBridge({
@@ -239,6 +242,7 @@ function SettingsDrawerBridge({
       }}
       background={state.background}
       preferences={state.preferences}
+      layoutRecovery={state.layoutRecovery}
       wallpaperAccent={wallpaperAccent}
       wallpaperMissing={state.wallpaperMissing}
       onUpdateBackground={(patch) => {
@@ -253,6 +257,9 @@ function SettingsDrawerBridge({
       onUpdatePairedBackground={(scheme, patch) => {
         store.updatePairedBackground(scheme, patch)
       }}
+      onReconcileDeletedWallpaper={(deletedId, fallback) => {
+        store.reconcileDeletedWallpaper(deletedId, fallback)
+      }}
       onWallpaperMissingChange={(missing) => {
         store.setWallpaperMissing(missing)
       }}
@@ -262,9 +269,7 @@ function SettingsDrawerBridge({
       onImportProfile={(rawJson) => store.importProfile(rawJson)}
       shortcuts={shortcuts}
       displacedShortcuts={state.displacedShortcuts}
-      onSaveDisplacedShortcuts={(records) => {
-        store.setDisplacedShortcuts(records)
-      }}
+      onSaveDisplacedShortcuts={(records) => store.setDisplacedShortcuts(records)}
       onNotify={onNotify}
       getLayout={getLayout}
       t={t}
@@ -274,6 +279,7 @@ function SettingsDrawerBridge({
 
 function DesktopManagerBridge({
   store,
+  widgetRegistry,
   open,
   onClose,
   discoveredApps,
@@ -282,6 +288,7 @@ function DesktopManagerBridge({
   t,
 }: {
   readonly store: MyDesktopStore
+  readonly widgetRegistry: MyDesktopWidgetRegistryHandle
   readonly open: boolean
   readonly onClose: () => void
   readonly discoveredApps: readonly DiscoveredApp[]
@@ -290,6 +297,27 @@ function DesktopManagerBridge({
   readonly t: ReturnType<typeof useMyDesktopLocale>['t']
 }): React.ReactElement {
   const state = useMyDesktopStore(store)
+  const subscribeRegistry = useCallback(
+    (listener: () => void) => widgetRegistry.subscribe(listener),
+    [widgetRegistry],
+  )
+  const getRegistrySnapshot = useCallback(
+    () => widgetRegistry.getSnapshot(),
+    [widgetRegistry],
+  )
+  const registeredWidgets = useSyncExternalStore(
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot,
+  )
+  const registeredWidgetIds = useMemo(
+    () => new Set(registeredWidgets.map((widget) => widget.id)),
+    [registeredWidgets],
+  )
+  const missingWidgetCount = useMemo(
+    () => findMissingWidgetItems(state.layout, registeredWidgetIds).length,
+    [state.layout, registeredWidgetIds],
+  )
 
   return (
     <DesktopManagerModal
@@ -298,19 +326,41 @@ function DesktopManagerBridge({
       apps={discoveredApps}
       visibility={state.visibility}
       autoAlign={state.autoAlign}
+      layoutRecovery={state.layoutRecovery}
+      missingWidgetCount={missingWidgetCount}
       onSetAppsVisible={(targetApps, shown) => {
         store.setAppsVisible(targetApps, shown)
       }}
       onSetAutoAlign={(enabled) => {
         store.setAutoAlign(enabled)
       }}
+      onPruneMissingWidgets={() => {
+        const removed = store.pruneMissingWidgets(registeredWidgetIds)
+        if (removed > 0) {
+          store.showToast({
+            text: t('toast.missingWidgetsPruned', { count: removed }),
+            tone: 'success',
+          })
+        }
+      }}
       onResetLayout={() => {
-        store.resetLayout(discoveredApps)
-        store.showToast({
-          text: t('toast.layoutReset'),
-          tone: 'success',
-        })
-        onClose()
+        if (state.layoutRecovery !== null) {
+          store.confirmResetLayoutRecovery(discoveredApps)
+          store.showToast({
+            text: t('toast.layoutReset'),
+            tone: 'success',
+          })
+          onClose()
+          return
+        }
+        const didReset = store.resetLayout(discoveredApps)
+        if (didReset) {
+          store.showToast({
+            text: t('toast.layoutReset'),
+            tone: 'success',
+          })
+          onClose()
+        }
       }}
       colorScheme={colorScheme}
       glassStyle={glassStyle}
@@ -352,33 +402,28 @@ function MyDesktopMainBridge({
 
   useEffect(() => {
     onRegisterSpotlightOpener((options) => {
+      if (!store.getSnapshot().preferences.dock.showSpotlight) {
+        return false
+      }
+      const expand = expandSpotlightRef.current
+      if (!expand) {
+        return false
+      }
       if (options?.promptText) {
         setPendingPrompt(options.promptText)
       }
-      expandSpotlightRef.current?.(true)
+      expand(true)
+      return true
     })
     return () => {
+      expandSpotlightRef.current = null
       onRegisterSpotlightOpener(null)
     }
-  }, [onRegisterSpotlightOpener])
+  }, [onRegisterSpotlightOpener, store])
 
-  const standardProps = useMemo<DshGlobalStandardProps>(
-    () => ({
-      ...(slotProps.useTheme ? { useTheme: slotProps.useTheme } : {}),
-      ...(slotProps.useSessions ? { useSessions: slotProps.useSessions } : {}),
-      ...(slotProps.useSessionStatus ? { useSessionStatus: slotProps.useSessionStatus } : {}),
-      ...(slotProps.useWorkspaces ? { useWorkspaces: slotProps.useWorkspaces } : {}),
-      ...(slotProps.usePanelInfo ? { usePanelInfo: slotProps.usePanelInfo } : {}),
-      ...(slotProps.renderFactorySlot ? { renderFactorySlot: slotProps.renderFactorySlot } : {}),
-    }),
-    [
-      slotProps.useTheme,
-      slotProps.useSessions,
-      slotProps.useSessionStatus,
-      slotProps.useWorkspaces,
-      slotProps.usePanelInfo,
-      slotProps.renderFactorySlot,
-    ],
+  const standardProps = useMemo(
+    () => extractForwardableSlotProps(slotProps as Record<string, unknown>),
+    [slotProps],
   )
 
   const handleSettingsNotify = useCallback(
@@ -524,6 +569,7 @@ function MyDesktopMainBridge({
         onClose={onClose}
         registry={widgetRegistry}
         discoveredApps={discoveredApps}
+        renderSlot={slotProps.renderSlot}
         standardProps={standardProps}
         slotT={slotProps.t}
         colorScheme={colorScheme}
@@ -539,7 +585,7 @@ function MyDesktopMainBridge({
         t={t}
       />
     ),
-    [widgetRegistry, standardProps, slotProps.t, store, t],
+    [widgetRegistry, slotProps.renderSlot, standardProps, slotProps.t, store, t],
   )
 
   const renderSettingsDrawer = useCallback(
@@ -596,6 +642,7 @@ function MyDesktopMainBridge({
       return (
         <DesktopManagerBridge
           store={store}
+          widgetRegistry={widgetRegistry}
           open={open}
           onClose={onClose}
           discoveredApps={discoveredApps}
@@ -605,7 +652,7 @@ function MyDesktopMainBridge({
         />
       )
     },
-    [store, t],
+    [store, widgetRegistry, t],
   )
 
   const resolveWidgetTitle = useCallback(
@@ -632,6 +679,7 @@ function MyDesktopMainBridge({
 interface SettingsBridgeProps extends DshSettingsSectionSlotProps {
   readonly ctx: DshClientContext
   readonly store: MyDesktopStore
+  readonly widgetRegistry: MyDesktopWidgetRegistryHandle
   readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
 }
@@ -644,6 +692,7 @@ interface SettingsBridgeProps extends DshSettingsSectionSlotProps {
 function MyDesktopSettingsBridge({
   ctx,
   store,
+  widgetRegistry,
   pluginManagerBridge,
   shortcutsHandle,
   t: slotT,
@@ -654,6 +703,27 @@ function MyDesktopSettingsBridge({
   const { t } = useMyDesktopLocale(ctx.locale, slotT)
   const { apps: discoveredApps } = useDiscoveredApps(ctx, pluginManagerBridge)
   const shortcuts = useReactiveShortcuts(shortcutsHandle)
+  const subscribeRegistry = useCallback(
+    (listener: () => void) => widgetRegistry.subscribe(listener),
+    [widgetRegistry],
+  )
+  const getRegistrySnapshot = useCallback(
+    () => widgetRegistry.getSnapshot(),
+    [widgetRegistry],
+  )
+  const registeredWidgets = useSyncExternalStore(
+    subscribeRegistry,
+    getRegistrySnapshot,
+    getRegistrySnapshot,
+  )
+  const registeredWidgetIds = useMemo(
+    () => new Set(registeredWidgets.map((widget) => widget.id)),
+    [registeredWidgets],
+  )
+  const missingWidgetCount = useMemo(
+    () => findMissingWidgetItems(state.layout, registeredWidgetIds).length,
+    [state.layout, registeredWidgetIds],
+  )
 
   const colorScheme = useEffectiveColorScheme(ctx, useTheme)
   const glassStyle = state.preferences.appearance.glassStyle
@@ -692,9 +762,17 @@ function MyDesktopSettingsBridge({
 
   const getLayout = useCallback(() => ctx.get('layout') ?? ctx.layout, [ctx])
 
-  const handleResetLayout = useCallback((): void => {
-    store.resetLayout(discoveredApps)
-    handleNotify(t('toast.layoutReset'), 'success')
+  const handleResetLayout = useCallback((): boolean => {
+    if (store.getSnapshot().layoutRecovery !== null) {
+      store.confirmResetLayoutRecovery(discoveredApps)
+      handleNotify(t('toast.layoutReset'), 'success')
+      return true
+    }
+    const didReset = store.resetLayout(discoveredApps)
+    if (didReset) {
+      handleNotify(t('toast.layoutReset'), 'success')
+    }
+    return didReset
   }, [discoveredApps, handleNotify, store, t])
 
   return (
@@ -735,6 +813,7 @@ function MyDesktopSettingsBridge({
         }}
         background={state.background}
         preferences={state.preferences}
+        layoutRecovery={state.layoutRecovery}
         wallpaperMissing={state.wallpaperMissing}
         onUpdateBackground={(patch) => {
           store.updateBackground(patch)
@@ -748,6 +827,9 @@ function MyDesktopSettingsBridge({
         onUpdatePairedBackground={(scheme, patch) => {
           store.updatePairedBackground(scheme, patch)
         }}
+        onReconcileDeletedWallpaper={(deletedId, fallback) => {
+          store.reconcileDeletedWallpaper(deletedId, fallback)
+        }}
         onWallpaperMissingChange={(missing) => {
           store.setWallpaperMissing(missing)
         }}
@@ -759,9 +841,7 @@ function MyDesktopSettingsBridge({
         onImportProfile={(rawJson) => store.importProfile(rawJson)}
         shortcuts={shortcuts}
         displacedShortcuts={state.displacedShortcuts}
-        onSaveDisplacedShortcuts={(records) => {
-          store.setDisplacedShortcuts(records)
-        }}
+        onSaveDisplacedShortcuts={(records) => store.setDisplacedShortcuts(records)}
         onNotify={handleNotify}
         getLayout={getLayout}
         onClose={close}
@@ -776,15 +856,24 @@ function MyDesktopSettingsBridge({
         apps={discoveredApps}
         visibility={state.visibility}
         autoAlign={state.autoAlign}
+        layoutRecovery={state.layoutRecovery}
+        missingWidgetCount={missingWidgetCount}
         onSetAppsVisible={(targetApps, shown) => {
           store.setAppsVisible(targetApps, shown)
         }}
         onSetAutoAlign={(enabled) => {
           store.setAutoAlign(enabled)
         }}
+        onPruneMissingWidgets={() => {
+          const removed = store.pruneMissingWidgets(registeredWidgetIds)
+          if (removed > 0) {
+            handleNotify(t('toast.missingWidgetsPruned', { count: removed }), 'success')
+          }
+        }}
         onResetLayout={() => {
-          handleResetLayout()
-          setManagerOpen(false)
+          if (handleResetLayout()) {
+            setManagerOpen(false)
+          }
         }}
         colorScheme={colorScheme}
         glassStyle={glassStyle}
@@ -816,7 +905,7 @@ function markStartupTriggeredInSession(): void {
 }
 
 /**
- * Mount the browser half of `@local/dsh-my-desktop`.
+ * Mount the browser half of `dsh-my-desktop`.
  * @param ctx - DSH client Cordis context.
  */
 export function apply(ctx: DshClientContext): void {
@@ -847,8 +936,9 @@ export function apply(ctx: DshClientContext): void {
   }, 'my-desktop: store')
 
   const widgetRegistry = createMyDesktopWidgetRegistry(ctx)
+  const publicWidgetsService = widgetRegistry.toPublicService()
   ctx.effect(() => {
-    const disposeProvide = ctx.reflect.provide('myDesktopWidgets', widgetRegistry)
+    const disposeProvide = ctx.reflect.provide('myDesktopWidgets', publicWidgetsService)
     return () => {
       widgetRegistry.dispose()
       void disposeProvide()
@@ -863,9 +953,9 @@ export function apply(ctx: DshClientContext): void {
   }, 'my-desktop: plugin-manager bridge')
 
   // Track mounted Spotlight opener so built-in widgets can expand Spotlight directly.
-  let openSpotlightHandler: ((options?: SpotlightOpenOptions) => void) | null = null
+  let openSpotlightHandler: ((options?: SpotlightOpenOptions) => boolean) | null = null
   const onRegisterSpotlightOpener = (
-    opener: ((options?: SpotlightOpenOptions) => void) | null,
+    opener: ((options?: SpotlightOpenOptions) => boolean) | null,
   ): void => {
     openSpotlightHandler = opener
   }
@@ -898,11 +988,19 @@ export function apply(ctx: DshClientContext): void {
   }
 
   const onStartNewChat = (): void => {
-    if (openSpotlightHandler) {
-      openSpotlightHandler({ mode: 'chat' })
-      return
-    }
-    ctx.get('uiWorkspace')?.startSession()
+    const layout = ctx.get('layout') ?? ctx.layout
+    startNewChatOrOpenSpotlight({
+      showSpotlight: store.getSnapshot().preferences.dock.showSpotlight,
+      openSpotlight: openSpotlightHandler
+        ? () => openSpotlightHandler?.({ mode: 'chat' }) === true
+        : null,
+      startSession: () => {
+        ctx.get('uiWorkspace')?.startSession()
+      },
+      selectPanel: (panelId) => {
+        layout?.selectPanel(panelId)
+      },
+    })
   }
 
 
@@ -931,53 +1029,69 @@ export function apply(ctx: DshClientContext): void {
   )
 
   // 4. Register top sidebar entry (`id: 'my-desktop', order: -100`).
-  ctx.slots.inject('sidebar.panellist', () =>
-    ctx.slots.register(
-      {
-        name: 'sidebar.panellist',
-        id: MY_DESKTOP_PANEL_ID,
-        order: -100,
-        label: () => liveT('nav.label'),
-        locale: MY_DESKTOP_LOCALE_NS,
-      },
-      MyDesktopSidebarIcon,
-    ),
+  ctx.effect(
+    () =>
+      ctx.slots.inject('sidebar.panellist', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: MY_DESKTOP_PANEL_ID,
+            order: -100,
+            label: () => liveT('nav.label'),
+            locale: MY_DESKTOP_LOCALE_NS,
+          },
+          MyDesktopSidebarIcon,
+        ),
+      ),
+    'my-desktop: sidebar entry',
   )
 
   // 5. Register `main` (`key: 'my-desktop'`) with both open widget & session-maybe composer child slots.
-  ctx.slots.inject('main', () =>
-    ctx.slots.register(
-      {
-        name: 'main',
-        key: MY_DESKTOP_PANEL_ID,
-        locale: MY_DESKTOP_LOCALE_NS,
-        children: {
-          [MY_DESKTOP_WIDGET_SLOT]: { kind: 'list', scope: 'root' },
-          [MY_DESKTOP_COMPOSER_SLOT]: { kind: 'single', scope: 'session-maybe' },
-        },
-      },
-      (props: DshMainSlotProps) => (
-        <MyDesktopMainBridge
-          {...props}
-          ctx={ctx}
-          store={store}
-          widgetRegistry={widgetRegistry}
-          pluginManagerBridge={pluginManagerBridge}
-          shortcutsHandle={shortcutsHandle}
-          onRegisterSpotlightOpener={onRegisterSpotlightOpener}
-        />
+  // Defer until `myDesktopWidgets` is ACTIVE in Cordis so pre-loaded third-party plugins
+  // (and MyDesktop hot-reloads) always receive the live service inside `ctx.slots.inject('my-desktop.widget')`.
+  ctx.effect(
+    () =>
+      scheduleWhenServiceActive(ctx, 'myDesktopWidgets', () =>
+        ctx.slots.inject('main', () =>
+          ctx.slots.register(
+            {
+              name: 'main',
+              key: MY_DESKTOP_PANEL_ID,
+              locale: MY_DESKTOP_LOCALE_NS,
+              children: {
+                [MY_DESKTOP_WIDGET_SLOT]: { kind: 'list', scope: 'root' },
+                [MY_DESKTOP_COMPOSER_SLOT]: { kind: 'single', scope: 'session-maybe' },
+              },
+            },
+            (props: DshMainSlotProps) => (
+              <MyDesktopMainBridge
+                {...props}
+                ctx={ctx}
+                store={store}
+                widgetRegistry={widgetRegistry}
+                pluginManagerBridge={pluginManagerBridge}
+                shortcutsHandle={shortcutsHandle}
+                onRegisterSpotlightOpener={onRegisterSpotlightOpener}
+              />
+            ),
+          ),
+        ),
       ),
-    ),
+    'my-desktop: main panel slot',
   )
 
   // 6. Register embedded Spotlight composer occupant into our `my-desktop.composer` child slot.
-  ctx.slots.inject(MY_DESKTOP_COMPOSER_SLOT, () =>
-    ctx.slots.register(
-      {
-        name: MY_DESKTOP_COMPOSER_SLOT,
-      },
-      MyDesktopComposerSlot,
-    ),
+  ctx.effect(
+    () =>
+      ctx.slots.inject(MY_DESKTOP_COMPOSER_SLOT, () =>
+        ctx.slots.register(
+          {
+            name: MY_DESKTOP_COMPOSER_SLOT,
+          },
+          MyDesktopComposerSlot,
+        ),
+      ),
+    'my-desktop: composer slot',
   )
 
   // 7. Register 4 built-in boutique widgets (clock, recent-sessions, workspace-pulse, pending-approvals).
@@ -992,35 +1106,44 @@ export function apply(ctx: DshClientContext): void {
   )
 
   // 8. Register DSH Settings section (`id: 'my-desktop'`) and matching nav icon.
-  ctx.slots.inject('settings.section', () =>
-    ctx.slots.register(
-      {
-        name: 'settings.section',
-        id: MY_DESKTOP_PANEL_ID,
-        order: 45,
-        label: () => liveT('settings.nav'),
-        locale: MY_DESKTOP_LOCALE_NS,
-      },
-      (props: DshSettingsSectionSlotProps) => (
-        <MyDesktopSettingsBridge
-          {...props}
-          ctx={ctx}
-          store={store}
-          pluginManagerBridge={pluginManagerBridge}
-          shortcutsHandle={shortcutsHandle}
-        />
+  ctx.effect(
+    () =>
+      ctx.slots.inject('settings.section', () =>
+        ctx.slots.register(
+          {
+            name: 'settings.section',
+            id: MY_DESKTOP_PANEL_ID,
+            order: 45,
+            label: () => liveT('settings.nav'),
+            locale: MY_DESKTOP_LOCALE_NS,
+          },
+          (props: DshSettingsSectionSlotProps) => (
+            <MyDesktopSettingsBridge
+              {...props}
+              ctx={ctx}
+              store={store}
+              widgetRegistry={widgetRegistry}
+              pluginManagerBridge={pluginManagerBridge}
+              shortcutsHandle={shortcutsHandle}
+            />
+          ),
+        ),
       ),
-    ),
+    'my-desktop: settings section',
   )
 
-  ctx.slots.inject('settings.section.icon', () =>
-    ctx.slots.register(
-      {
-        name: 'settings.section.icon',
-        id: MY_DESKTOP_PANEL_ID,
-      },
-      MyDesktopSettingsNavIcon,
-    ),
+  ctx.effect(
+    () =>
+      ctx.slots.inject('settings.section.icon', () =>
+        ctx.slots.register(
+          {
+            name: 'settings.section.icon',
+            id: MY_DESKTOP_PANEL_ID,
+          },
+          MyDesktopSettingsNavIcon,
+        ),
+      ),
+    'my-desktop: settings section icon',
   )
 
   // 9. Register global shortcut `my-desktop.open` whenever DSH `shortcuts` service is active.
@@ -1037,21 +1160,23 @@ export function apply(ctx: DshClientContext): void {
         // user rebound later; failures keep that record in the ledger.
         const displaced = store.getSnapshot().displacedShortcuts
         if (liveShortcuts !== undefined && displaced.length > 0) {
-          void restoreDisplacedShortcutsOnDispose(liveShortcuts, displaced, (remaining) => {
+          void restoreDisplacedShortcutsOnDispose(liveShortcuts, displaced, async (remaining) => {
             if (!storeDisposed) {
-              store.setDisplacedShortcuts(remaining)
-              return
+              return store.setDisplacedShortcuts(remaining)
             }
             const form = ctx.configForms?.get<MyDesktopHostConfig>(MY_DESKTOP_NAMESPACE)
-            if (!form) return
+            if (!form) return false
             const serialized = JSON.stringify(remaining)
-            const persist =
-              typeof form.mutate === 'function'
-                ? form.mutate([{ op: 'set', path: ['displacedShortcutsJson'], value: serialized }])
-                : form.set('displacedShortcutsJson', serialized)
-            void Promise.resolve(persist).catch((error: unknown) => {
+            try {
+              const ok =
+                typeof form.mutate === 'function'
+                  ? await form.mutate([{ op: 'set', path: ['displacedShortcutsJson'], value: serialized }])
+                  : await form.set('displacedShortcutsJson', serialized)
+              return ok !== false
+            } catch (error: unknown) {
               console.warn('[dsh-my-desktop] shortcut ledger write-back failed:', error)
-            })
+              return false
+            }
           }).catch((error: unknown) => {
             console.warn('[dsh-my-desktop] shortcut cleanup failed:', error)
           })

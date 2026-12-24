@@ -8,7 +8,12 @@ import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { GlassStylePreset, WidgetSize } from '../../shared/types.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import {
+  CONTEXT_MENU_TABBABLE_SELECTOR,
+  resolveContextMenuKeyAction,
+} from './context-menu-nav.ts'
 
 export type ContextMenuActionItem =
   | {
@@ -80,6 +85,10 @@ export function ContextMenu({
   onCloseRef.current = onClose
 
   const isOpen = menu !== null
+  useEscapeLayer(isOpen, () => {
+    onCloseRef.current()
+    return true
+  })
   const anchorX = menu?.x ?? 0
   const anchorY = menu?.y ?? 0
   const itemCount = menu?.items.length ?? 0
@@ -119,10 +128,26 @@ export function ContextMenu({
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
       restoreFocusRef.current = document.activeElement
     }
+    const getMenuControls = (): HTMLElement[] => {
+      const menuEl = menuRef.current
+      if (!menuEl) return []
+      return Array.from(
+        menuEl.querySelectorAll<HTMLElement>(CONTEXT_MENU_TABBABLE_SELECTOR),
+      ).filter(
+        (el) =>
+          el.getClientRects().length > 0 &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          !el.hasAttribute('inert') &&
+          !el.closest('[inert]'),
+      )
+    }
+
     const focusFrame = window.requestAnimationFrame(() => {
-      menuRef.current
-        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')
-        ?.focus({ preventScroll: true })
+      const preferred =
+        menuRef.current?.querySelector<HTMLElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        ) ?? getMenuControls()[0]
+      preferred?.focus({ preventScroll: true })
     })
 
     const onPointerDown = (event: PointerEvent): void => {
@@ -131,41 +156,20 @@ export function ContextMenu({
       onCloseRef.current()
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
+      const controls = getMenuControls()
+      if (controls.length === 0) return
+      const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      const action = resolveContextMenuKeyAction({
+        key: event.key,
+        shiftKey: event.shiftKey,
+        isFormInput: isFormInputElement(activeEl),
+        count: controls.length,
+        currentIndex: activeEl ? controls.indexOf(activeEl) : -1,
+      })
+      if (action.kind === 'focus') {
         event.preventDefault()
         event.stopPropagation()
-        onCloseRef.current()
-        return
-      }
-      if (event.key === 'Tab') {
-        event.preventDefault()
-        event.stopPropagation()
-        onCloseRef.current()
-        return
-      }
-      if (
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'Home' ||
-        event.key === 'End'
-      ) {
-        if (isFormInputElement(document.activeElement)) return
-        const buttons = menuRef.current?.querySelectorAll<HTMLButtonElement>(
-          'button[role="menuitem"]:not(:disabled)',
-        )
-        if (!buttons || buttons.length === 0) return
-        event.preventDefault()
-        const list = Array.from(buttons)
-        const currentIndex = list.indexOf(document.activeElement as HTMLButtonElement)
-        let nextIndex = 0
-        if (event.key === 'ArrowDown') {
-          nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % list.length
-        } else if (event.key === 'ArrowUp') {
-          nextIndex = currentIndex <= 0 ? list.length - 1 : currentIndex - 1
-        } else if (event.key === 'End') {
-          nextIndex = list.length - 1
-        }
-        list[nextIndex]?.focus()
+        controls[action.index]?.focus({ preventScroll: true })
       }
     }
     const onWindowDismiss = (): void => {

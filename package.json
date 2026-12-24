@@ -1,8 +1,24 @@
 {
-  "name": "@local/dsh-my-desktop",
+  "name": "dsh-my-desktop",
   "version": "1.0.0",
-  "private": true,
+  "license": "MIT",
   "type": "module",
+  "main": "./dist/host.js",
+  "author": "Mrcza",
+  "homepage": "https://github.com/Mrcza/dsh-my-desktop#readme",
+  "bugs": {
+    "url": "https://github.com/Mrcza/dsh-my-desktop/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "desktop",
+    "launcher",
+    "widgets",
+    "ipados"
+  ],
   "description": "iPadOS-style desktop launcher with folders, open widgets, local wallpaper, and Spotlight-style chat pill for DeepSeek Harness",
   "repository": {
     "type": "git",
@@ -22,11 +38,13 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "docs/WIDGET_PROTOCOL.md"
   ],
   "engines": {
-    "node": ">=24.22.3",
-    "dsh": "^0.3.0-rc.1"
+    "node": ">=22.22.0",
+    "dsh": "^0.3.0-rc.4 || ^0.4.0-alpha.1"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -58,6 +76,8 @@
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
     "build:watch": "node scripts/build.mjs --watch",
+    "check:dist": "node scripts/check-dist.mjs",
+    "prepack": "pnpm run typecheck && pnpm run build && pnpm run check:dist",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   },

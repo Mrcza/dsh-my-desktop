@@ -19,6 +19,7 @@ import {
 } from '../../shared/types.ts'
 import type { DshGlobalStandardProps, DshLocaleService, TranslateFn } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
+import { BUILTIN_WIDGET_PLUGIN_NAME } from './widget-registry.ts'
 import {
   computeAnalogHandAngles,
   computeMsUntilNextMinute,
@@ -212,7 +213,7 @@ function AnalogClockFace({
 export function createClockWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: CLOCK_WIDGET_ID,
-    pluginName: '@local/dsh-my-desktop',
+    pluginName: BUILTIN_WIDGET_PLUGIN_NAME,
     title: () => t('widget.clock.title'),
     description: () => t('widget.clock.description'),
     sizes: ['1x2', '2x1', '2x2'],

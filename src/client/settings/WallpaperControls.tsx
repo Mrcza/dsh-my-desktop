@@ -1,5 +1,5 @@
 /**
- * Wallpaper Atmosphere Studio for `@local/dsh-my-desktop`.
+ * Wallpaper Atmosphere Studio for `dsh-my-desktop`.
  *
  * Embedded inside `SettingsSection` (shared by both DSH native `settings.section`
  * and MyDesktop's in-desktop quick settings drawer).
@@ -17,7 +17,10 @@
  *   Blur (0–16px), and Saturation (80–130%).
  */
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { buildWallpaperUrl } from '../../shared/background.ts'
+import {
+  buildWallpaperUrl,
+  type WallpaperDeletionFallback,
+} from '../../shared/background.ts'
 import {
   BACKGROUND_PRESETS,
   DEFAULT_WALLPAPER_ID,
@@ -36,6 +39,7 @@ import {
   type WallpaperMime,
   type WallpaperUploadResponse,
 } from '../../shared/types.ts'
+import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 
 export interface WallpaperControlsProps {
@@ -47,6 +51,10 @@ export interface WallpaperControlsProps {
   readonly onUpdatePairedBackground?: (
     scheme: 'light' | 'dark',
     patch: Partial<BackgroundConfig>,
+  ) => void
+  readonly onReconcileDeletedWallpaper?: (
+    deletedWallpaperId: string,
+    fallback: WallpaperDeletionFallback | null,
   ) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
   readonly colorScheme?: 'light' | 'dark'
@@ -266,6 +274,23 @@ function parseUploadResponse(text: string): WallpaperUploadResponse | null {
   }
 }
 
+function parseDeleteResponse(text: string): { readonly ok: true; readonly items: readonly WallpaperLibraryItem[] } | null {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      (parsed as { ok?: unknown }).ok === true &&
+      Array.isArray((parsed as { items?: unknown }).items)
+    ) {
+      return parsed as { readonly ok: true; readonly items: readonly WallpaperLibraryItem[] }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Wallpaper Atmosphere Studio control cluster for MyDesktop settings.
  */
@@ -276,6 +301,7 @@ export function WallpaperControls({
   onUpdateBackground,
   onSetWallpaperPairEnabled,
   onUpdatePairedBackground,
+  onReconcileDeletedWallpaper,
   onWallpaperMissingChange,
   colorScheme = 'dark',
   t,
@@ -317,11 +343,25 @@ export function WallpaperControls({
   const saturationId = useId()
   const colorId = useId()
 
+  const mountedRef = useRef(true)
+  const uploadAbortRef = useRef<AbortController | null>(null)
+  const libraryAbortRef = useRef<AbortController | null>(null)
   const onMissingChangeRef = useRef(onWallpaperMissingChange)
   onMissingChangeRef.current = onWallpaperMissingChange
   const activeBgRef = useRef(activeBg)
   activeBgRef.current = activeBg
   const uploadingRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      uploadAbortRef.current?.abort()
+      uploadAbortRef.current = null
+      libraryAbortRef.current?.abort()
+      libraryAbortRef.current = null
+    }
+  }, [])
 
   const applyBgPatch = useCallback(
     (patch: Partial<BackgroundConfig>): void => {
@@ -335,18 +375,32 @@ export function WallpaperControls({
   )
 
   // Fetch multi-wallpaper library list from Host.
-  const refreshLibrary = useCallback(async (): Promise<void> => {
+  const refreshLibrary = useCallback(async (): Promise<readonly WallpaperLibraryItem[] | null> => {
+    libraryAbortRef.current?.abort()
+    const controller = new AbortController()
+    libraryAbortRef.current = controller
     try {
-      const res = await fetch(`${WALLPAPER_API_PATH}?list=1`, { method: 'GET' })
+      const res = await fetch(`${WALLPAPER_API_PATH}?list=1`, {
+        method: 'GET',
+        signal: controller.signal,
+      })
+      if (!mountedRef.current || controller.signal.aborted) return null
       const rawText = await res.text().catch(() => '')
-      if (!res.ok) return
+      if (!mountedRef.current || controller.signal.aborted) return null
+      if (!res.ok) return null
       const payload = parseLibraryResponse(rawText)
-      if (!payload) return
+      if (!payload) return null
       setLibraryItems(payload.items)
       setLibraryMaxItems(payload.maxItems || WALLPAPER_LIBRARY_MAX_ITEMS)
       setLibraryLoaded(true)
+      return payload.items
     } catch {
-      // Ignore transient offline errors; keep existing list state.
+      // Ignore transient offline or aborted errors; keep existing list state.
+      return null
+    } finally {
+      if (libraryAbortRef.current === controller) {
+        libraryAbortRef.current = null
+      }
     }
   }, [])
 
@@ -417,6 +471,13 @@ export function WallpaperControls({
         return
       }
 
+      const targetPairEnabled = pairEnabled
+      const targetScheme = editingScheme
+      const baseVersion = activeBgRef.current.imageVersion
+      const controller = new AbortController()
+      uploadAbortRef.current?.abort()
+      uploadAbortRef.current = controller
+
       uploadingRef.current = true
       setUploading(true)
       try {
@@ -425,8 +486,11 @@ export function WallpaperControls({
           method: 'POST',
           headers: { 'Content-Type': mime },
           body: file,
+          signal: controller.signal,
         })
+        if (!mountedRef.current || controller.signal.aborted) return
         const rawText = await res.text().catch(() => '')
+        if (!mountedRef.current || controller.signal.aborted) return
         if (!res.ok) {
           const payload = parseErrorPayload(rawText)
           if (res.status === 409 || payload?.error === 'library_full') {
@@ -450,43 +514,56 @@ export function WallpaperControls({
         }
 
         const uploaded = parseUploadResponse(rawText)
-        const nextVersion = Math.max(activeBgRef.current.imageVersion + 1, Date.now())
+        const nextVersion = Math.max(baseVersion + 1, Date.now())
         setLocalMissing(false)
-        onWallpaperMissingChange?.(false)
+        if (!targetPairEnabled || targetScheme === colorScheme) {
+          onWallpaperMissingChange?.(false)
+        }
 
         if (Array.isArray(uploaded?.items)) {
           setLibraryItems(uploaded.items)
           setLibraryLoaded(true)
         }
-        if (uploaded?.id) {
-          applyBgPatch({
-            mode: 'image',
-            wallpaperId: uploaded.id,
-            imageVersion: nextVersion,
-          })
+        const nextPatch: Partial<BackgroundConfig> = uploaded?.id
+          ? {
+              mode: 'image',
+              wallpaperId: uploaded.id,
+              imageVersion: nextVersion,
+            }
+          : {
+              mode: 'image',
+              wallpaperId: null,
+              imageVersion: nextVersion,
+            }
+        if (targetPairEnabled && onUpdatePairedBackground) {
+          onUpdatePairedBackground(targetScheme, nextPatch)
         } else {
-          applyBgPatch({
-            mode: 'image',
-            wallpaperId: null,
-            imageVersion: nextVersion,
-          })
+          onUpdateBackground(nextPatch)
         }
         await refreshLibrary()
       } catch (error) {
+        if (!mountedRef.current || controller.signal.aborted) return
         setErrorMessage(
           t('settings.wallpaper.uploadFailed', {
             reason: error instanceof Error ? error.message : String(error),
           }),
         )
       } finally {
+        if (uploadAbortRef.current === controller) {
+          uploadAbortRef.current = null
+        }
         uploadingRef.current = false
-        setUploading(false)
+        if (mountedRef.current) setUploading(false)
       }
     },
     [
       libraryItems.length,
       libraryMaxItems,
-      applyBgPatch,
+      pairEnabled,
+      editingScheme,
+      colorScheme,
+      onUpdatePairedBackground,
+      onUpdateBackground,
       onWallpaperMissingChange,
       refreshLibrary,
       t,
@@ -518,10 +595,14 @@ export function WallpaperControls({
     setDeletingId(item.id)
     setErrorMessage(null)
     try {
-      const res = await fetch(`${WALLPAPER_API_PATH}?id=${encodeURIComponent(item.id)}`, {
-        method: 'DELETE',
-      })
+      const res = await fetch(
+        `${WALLPAPER_API_PATH}?action=delete&id=${encodeURIComponent(item.id)}`,
+        {
+          method: 'POST',
+        },
+      )
       const rawText = await res.text().catch(() => '')
+      if (!mountedRef.current) return
       if (!res.ok) {
         const payload = parseErrorPayload(rawText)
         setErrorMessage(
@@ -532,34 +613,63 @@ export function WallpaperControls({
         return
       }
 
-      const remaining = libraryItems.filter((entry) => entry.id !== item.id)
-      setLibraryItems(remaining)
-
-      // If the deleted item was currently selected, switch cleanly to the next remaining item or FiatCar.
-      if (activeBgRef.current.mode === 'image' && activeBgRef.current.wallpaperId === item.id) {
-        const fallback = remaining[0]
-        if (fallback) {
-          applyBgPatch({
-            mode: 'image',
-            wallpaperId: fallback.id,
-            imageVersion: libraryItemVersion(fallback),
-          })
+      // Prefer Host-authoritative `items` from delete response; if absent/unparseable,
+      // re-fetch `?list=1` before reconciling fallback selection.
+      const deletedPayload = parseDeleteResponse(rawText)
+      let remaining: readonly WallpaperLibraryItem[]
+      if (deletedPayload) {
+        remaining = deletedPayload.items
+        setLibraryItems(remaining)
+      } else {
+        const refreshed = await refreshLibrary()
+        if (!mountedRef.current) return
+        if (refreshed !== null) {
+          remaining = refreshed
         } else {
-          applyBgPatch({
-            mode: 'image',
-            wallpaperId: DEFAULT_WALLPAPER_ID,
-            imageVersion: 0,
-          })
+          remaining = libraryItems.filter((entry) => entry.id !== item.id)
+          setLibraryItems(remaining)
+        }
+      }
+
+      // Atomically reconcile every reference to the deleted wallpaper across base background
+      // and light/dark paired backgrounds, falling back to the remaining first item or default.
+      const fallbackItem = remaining[0]
+      const fallback: WallpaperDeletionFallback | null = fallbackItem
+        ? { wallpaperId: fallbackItem.id, imageVersion: libraryItemVersion(fallbackItem) }
+        : null
+      if (onReconcileDeletedWallpaper) {
+        onReconcileDeletedWallpaper(item.id, fallback)
+      } else {
+        const replacementPatch: Partial<BackgroundConfig> = fallback
+          ? { mode: 'image', wallpaperId: fallback.wallpaperId, imageVersion: fallback.imageVersion }
+          : { mode: 'image', wallpaperId: DEFAULT_WALLPAPER_ID, imageVersion: 0 }
+        if (background.mode === 'image' && background.wallpaperId === item.id) {
+          onUpdateBackground(replacementPatch)
+        }
+        if (preferences && onUpdatePairedBackground) {
+          if (
+            preferences.wallpaperPair.light.mode === 'image' &&
+            preferences.wallpaperPair.light.wallpaperId === item.id
+          ) {
+            onUpdatePairedBackground('light', replacementPatch)
+          }
+          if (
+            preferences.wallpaperPair.dark.mode === 'image' &&
+            preferences.wallpaperPair.dark.wallpaperId === item.id
+          ) {
+            onUpdatePairedBackground('dark', replacementPatch)
+          }
         }
       }
     } catch (error) {
+      if (!mountedRef.current) return
       setErrorMessage(
         t('settings.wallpaper.removeFailed', {
           reason: error instanceof Error ? error.message : String(error),
         }),
       )
     } finally {
-      setDeletingId(null)
+      if (mountedRef.current) setDeletingId(null)
     }
   }
 
@@ -602,11 +712,22 @@ export function WallpaperControls({
               className="dsh-lp-segmented dsh-lp-wp-scheme-tabs"
               role="radiogroup"
               aria-label={t('settings.wallpaper.pairTitle')}
+              onKeyDown={(event) => {
+                handleRovingSelectionKeyDown(event, {
+                  currentIndex: editingScheme === 'light' ? 0 : 1,
+                  count: 2,
+                  itemSelector: '[role="radio"]',
+                  onSelectIndex: (nextIndex) => {
+                    setEditingScheme(nextIndex === 0 ? 'light' : 'dark')
+                  },
+                })
+              }}
             >
               <button
                 type="button"
                 role="radio"
                 aria-checked={editingScheme === 'light'}
+                tabIndex={editingScheme === 'light' ? 0 : -1}
                 className={`dsh-lp-segmented-btn${editingScheme === 'light' ? ' is-active' : ''}`}
                 onClick={() => {
                   setEditingScheme('light')
@@ -621,6 +742,7 @@ export function WallpaperControls({
                 type="button"
                 role="radio"
                 aria-checked={editingScheme === 'dark'}
+                tabIndex={editingScheme === 'dark' ? 0 : -1}
                 className={`dsh-lp-segmented-btn${editingScheme === 'dark' ? ' is-active' : ''}`}
                 onClick={() => {
                   setEditingScheme('dark')
@@ -637,11 +759,29 @@ export function WallpaperControls({
       )}
 
       {/* Strictly separated 2-tab Studio navigation */}
-      <div className="dsh-lp-segmented" role="tablist" aria-label={t('settings.backgroundTitle')}>
+      <div
+        className="dsh-lp-segmented"
+        role="tablist"
+        aria-label={t('settings.backgroundTitle')}
+        onKeyDown={(event) => {
+          handleRovingSelectionKeyDown(event, {
+            currentIndex: activeTab === 'curated' ? 0 : 1,
+            count: 2,
+            itemSelector: '[role="tab"]',
+            orientation: 'horizontal',
+            onSelectIndex: (nextIndex) => {
+              const nextTab: StudioTab = nextIndex === 0 ? 'curated' : 'local'
+              setActiveTab(nextTab)
+              if (nextTab === 'local') void refreshLibrary()
+            },
+          })
+        }}
+      >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'curated'}
+          tabIndex={activeTab === 'curated' ? 0 : -1}
           className={`dsh-lp-segmented-btn${activeTab === 'curated' ? ' is-active' : ''}`}
           onClick={() => {
             setActiveTab('curated')
@@ -653,6 +793,7 @@ export function WallpaperControls({
           type="button"
           role="tab"
           aria-selected={activeTab === 'local'}
+          tabIndex={activeTab === 'local' ? 0 : -1}
           className={`dsh-lp-segmented-btn${activeTab === 'local' ? ' is-active' : ''}`}
           onClick={() => {
             setActiveTab('local')
@@ -713,15 +854,32 @@ export function WallpaperControls({
             className="dsh-lp-preset-grid"
             role="radiogroup"
             aria-label={t('settings.tabCurated')}
+            onKeyDown={(event) => {
+              const currentPresetIndex =
+                activeBg.mode === 'preset'
+                  ? Math.max(0, BACKGROUND_PRESETS.indexOf(activeBg.preset))
+                  : 0
+              handleRovingSelectionKeyDown(event, {
+                currentIndex: currentPresetIndex,
+                count: BACKGROUND_PRESETS.length,
+                itemSelector: '[role="radio"]',
+                onSelectIndex: (nextIndex) => {
+                  const nextPreset = BACKGROUND_PRESETS[nextIndex]
+                  if (nextPreset) applyBgPatch({ mode: 'preset', preset: nextPreset })
+                },
+              })
+            }}
           >
-            {BACKGROUND_PRESETS.map((preset) => {
+            {BACKGROUND_PRESETS.map((preset, index) => {
               const active = activeBg.mode === 'preset' && activeBg.preset === preset
+              const isTabStop = active || (activeBg.mode !== 'preset' && index === 0)
               return (
                 <button
                   key={preset}
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={isTabStop ? 0 : -1}
                   className={`dsh-lp-preset-card${active ? ' is-active' : ''}`}
                   onClick={() => {
                     applyBgPatch({ mode: 'preset', preset })
@@ -894,6 +1052,17 @@ export function WallpaperControls({
               className="dsh-lp-fit-modes"
               role="radiogroup"
               aria-label={t('settings.wallpaper.fitLabel')}
+              onKeyDown={(event) => {
+                handleRovingSelectionKeyDown(event, {
+                  currentIndex: Math.max(0, WALLPAPER_FIT_MODES.indexOf(activeBg.imageFit)),
+                  count: WALLPAPER_FIT_MODES.length,
+                  itemSelector: '[role="radio"]',
+                  onSelectIndex: (nextIndex) => {
+                    const nextFit = WALLPAPER_FIT_MODES[nextIndex]
+                    if (nextFit) applyBgPatch({ imageFit: nextFit })
+                  },
+                })
+              }}
             >
               {WALLPAPER_FIT_MODES.map((fit) => {
                 const active = activeBg.imageFit === fit
@@ -903,6 +1072,7 @@ export function WallpaperControls({
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     className={`dsh-lp-fit-btn${active ? ' is-active' : ''}`}
                     onClick={() => {
                       applyBgPatch({ imageFit: fit })

@@ -16,6 +16,7 @@ import {
   LABEL_STYLE_PRESETS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
+  MAX_WIDGET_TEXT_LENGTH,
   MY_DESKTOP_PROFILE_SCHEMA,
   SPOTLIGHT_STYLE_PRESETS,
 } from './types.ts'
@@ -28,12 +29,15 @@ import type {
   DisplacedShortcutRecord,
   FolderDesktopItem,
   GlassStylePreset,
+  HostConfigParseResult,
   HostIntegrationPreferences,
   IconOverride,
   IconOverridesMap,
   IconSizePreset,
   IconStylePreset,
   LabelStylePreset,
+  LayoutParseResult,
+  LayoutRecoveryState,
   MaxGridColumns,
   MyDesktopConfigSnapshot,
   MyDesktopHostConfig,
@@ -42,6 +46,7 @@ import type {
   MyDesktopWarmCacheV1,
   NormalizedBinding,
   PhysicalModifier,
+  ProfileImportOptions,
   ProfileImportResult,
   SanitizedProfileImportPayload,
   SpotlightStylePreset,
@@ -196,11 +201,8 @@ export function sanitizeWidgetConfig(value: unknown): WidgetConfigMap | undefine
     const key = rawKey.trim()
     if (key.length === 0 || key.length > 48) continue
     if (typeof rawVal === 'string') {
-      const trimmed = rawVal.trim().slice(0, 64)
-      if (trimmed.length > 0) {
-        result[key] = trimmed
-        count += 1
-      }
+      result[key] = rawVal.slice(0, MAX_WIDGET_TEXT_LENGTH)
+      count += 1
     } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
       result[key] = rawVal
       count += 1
@@ -681,6 +683,106 @@ export function areLayoutsEqual(a: DesktopLayoutV1, b: DesktopLayoutV1): boolean
 }
 
 /**
+ * Inspect and validate `layoutJson`, distinguishing `ok`, `missing`, `invalid`
+ * (corrupted JSON or malformed v1 structure), and `unsupported` (unknown schema
+ * version such as `version: 2`) so callers can enter read-only recovery mode
+ * without silently overwriting user data.
+ */
+function isValidRawDesktopItem(raw: unknown): boolean {
+  if (!isPlainRecord(raw)) return false
+  const kind = raw.kind
+  if (kind !== 'app' && kind !== 'folder' && kind !== 'widget') return false
+  if (typeof raw.itemId !== 'string' || raw.itemId.trim().length === 0) return false
+  if (raw.col !== undefined && (typeof raw.col !== 'number' || !Number.isFinite(raw.col))) return false
+  if (raw.row !== undefined && (typeof raw.row !== 'number' || !Number.isFinite(raw.row))) return false
+  if (kind === 'folder') {
+    if (raw.title !== undefined && typeof raw.title !== 'string') return false
+    if (!Array.isArray(raw.children) || raw.children.length === 0) return false
+    if (raw.children.some((child) => typeof child !== 'string' || child.trim().length === 0)) {
+      return false
+    }
+  }
+  if (kind === 'widget') {
+    if (typeof raw.widgetId !== 'string' || raw.widgetId.trim().length === 0) return false
+    if (raw.size !== undefined && typeof raw.size !== 'string') return false
+    if (raw.config !== undefined && !isPlainRecord(raw.config)) return false
+  }
+  return true
+}
+
+function isValidRawLayoutV1(value: unknown): boolean {
+  if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
+    return false
+  }
+  for (const rawPage of value.pages) {
+    if (!isPlainRecord(rawPage) || !Array.isArray(rawPage.items)) return false
+    if (rawPage.id !== undefined && (typeof rawPage.id !== 'string' || rawPage.id.trim().length === 0)) {
+      return false
+    }
+    for (const rawItem of rawPage.items) {
+      if (!isValidRawDesktopItem(rawItem)) return false
+    }
+  }
+  return true
+}
+
+export function inspectLayoutJson(
+  raw: unknown,
+  fallbackCols: number = CANONICAL_GRID_COLS,
+): LayoutParseResult {
+  if (raw === undefined || raw === null) {
+    return { status: 'missing', layout: createEmptyLayout('page-1') }
+  }
+  if (typeof raw !== 'string') {
+    return {
+      status: 'invalid',
+      rawLayoutJson: String(raw),
+      layout: createEmptyLayout('page-1'),
+    }
+  }
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) {
+    return { status: 'missing', layout: createEmptyLayout('page-1') }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch (_error) {
+    return {
+      status: 'invalid',
+      rawLayoutJson: raw,
+      layout: createEmptyLayout('page-1'),
+    }
+  }
+  if (!isPlainRecord(parsed)) {
+    return {
+      status: 'invalid',
+      rawLayoutJson: raw,
+      layout: createEmptyLayout('page-1'),
+    }
+  }
+  if (typeof parsed.version === 'number' && Number.isFinite(parsed.version) && parsed.version !== 1) {
+    return {
+      status: 'unsupported',
+      rawLayoutJson: raw,
+      detectedVersion: parsed.version,
+      layout: createEmptyLayout('page-1'),
+    }
+  }
+  if (!isValidRawLayoutV1(parsed)) {
+    return {
+      status: 'invalid',
+      rawLayoutJson: raw,
+      layout: createEmptyLayout('page-1'),
+    }
+  }
+  return {
+    status: 'ok',
+    layout: sanitizeLayoutValue(parsed, fallbackCols),
+  }
+}
+
+/**
  * Parse and validate `layoutJson` into a collision-free `DesktopLayoutV1`.
  *
  * @param raw - Serialized JSON string (or untrusted input).
@@ -809,24 +911,60 @@ export function serializeDisplacedShortcutsJson(
  * @param raw - Raw Host Config values from `ctx.configForms.get('dsh-my-desktop')`.
  * @returns Validated `MyDesktopConfigSnapshot`.
  */
+/**
+ * Parse a complete or partial Host Config object (`dsh-my-desktop`) together
+ * with layout health diagnostics so the store can enter read-only recovery
+ * when `layoutJson` is corrupted or from an unsupported future version.
+ */
+export function parseHostConfigResult(
+  raw: Partial<Record<keyof MyDesktopHostConfig, unknown>> | null | undefined,
+): HostConfigParseResult {
+  if (!isPlainRecord(raw)) {
+    return {
+      snapshot: createDefaultSnapshot(),
+      layoutStatus: 'missing',
+      layoutRecovery: null,
+    }
+  }
+  const maxColumns = sanitizeMaxColumns(raw.maxColumns)
+  const inspectedLayout = inspectLayoutJson(raw.layoutJson, maxColumns)
+  const layoutRecovery: LayoutRecoveryState | null =
+    inspectedLayout.status === 'invalid'
+      ? {
+          status: 'invalid',
+          rawLayoutJson: inspectedLayout.rawLayoutJson,
+        }
+      : inspectedLayout.status === 'unsupported'
+        ? {
+            status: 'unsupported',
+            rawLayoutJson: inspectedLayout.rawLayoutJson,
+            ...(inspectedLayout.detectedVersion !== undefined
+              ? { detectedVersion: inspectedLayout.detectedVersion }
+              : {}),
+          }
+        : null
+
+  return {
+    snapshot: {
+      openOnStartup: typeof raw.openOnStartup === 'boolean' ? raw.openOnStartup : false,
+      maxColumns,
+      autoAlign: typeof raw.autoAlign === 'boolean' ? raw.autoAlign : false,
+      layout: inspectedLayout.layout,
+      background: parseBackgroundJson(raw.backgroundJson),
+      preferences: parsePreferencesJson(raw.preferencesJson),
+      iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
+      visibility: parseVisibilityJson(raw.visibilityJson),
+      displacedShortcuts: parseDisplacedShortcutsJson(raw.displacedShortcutsJson),
+    },
+    layoutStatus: inspectedLayout.status,
+    layoutRecovery,
+  }
+}
+
 export function parseHostConfig(
   raw: Partial<Record<keyof MyDesktopHostConfig, unknown>> | null | undefined,
 ): MyDesktopConfigSnapshot {
-  if (!isPlainRecord(raw)) {
-    return createDefaultSnapshot()
-  }
-  const maxColumns = sanitizeMaxColumns(raw.maxColumns)
-  return {
-    openOnStartup: typeof raw.openOnStartup === 'boolean' ? raw.openOnStartup : false,
-    maxColumns,
-    autoAlign: typeof raw.autoAlign === 'boolean' ? raw.autoAlign : false,
-    layout: sanitizeLayoutValue(safeJsonParse(raw.layoutJson), maxColumns),
-    background: parseBackgroundJson(raw.backgroundJson),
-    preferences: parsePreferencesJson(raw.preferencesJson),
-    iconOverrides: parseIconOverridesJson(raw.iconOverridesJson),
-    visibility: parseVisibilityJson(raw.visibilityJson),
-    displacedShortcuts: parseDisplacedShortcutsJson(raw.displacedShortcutsJson),
-  }
+  return parseHostConfigResult(raw).snapshot
 }
 
 /**
@@ -952,7 +1090,137 @@ export function serializeProfileExport(
  * Rejects empty, malformed, wrong-schema, wrong-version, or sectionless files
  * without throwing, and runs every accepted section through the canonical sanitizers.
  */
-export function parseProfileImport(raw: unknown): ProfileImportResult {
+function isValidRawBackgroundSection(value: unknown, requireMode: boolean): boolean {
+  if (!isPlainRecord(value)) return false
+  if (value.version !== undefined && value.version !== 1) return false
+  const keys = Object.keys(value)
+  if (keys.length === 0) return false
+  if (value.mode !== undefined) {
+    if (value.mode !== 'preset' && value.mode !== 'image') return false
+  } else if (requireMode) {
+    return false
+  }
+  if (value.preset !== undefined && typeof value.preset !== 'string') return false
+  if (value.wallpaperId !== undefined && value.wallpaperId !== null && typeof value.wallpaperId !== 'string') {
+    return false
+  }
+  if (value.imageFit !== undefined && typeof value.imageFit !== 'string') return false
+  if (value.imageBgColor !== undefined && typeof value.imageBgColor !== 'string') return false
+  for (const numKey of ['imageVersion', 'scrimOpacity', 'blurPx', 'vignetteOpacity', 'saturation'] as const) {
+    const field = value[numKey]
+    if (field !== undefined && (typeof field !== 'number' || !Number.isFinite(field))) return false
+  }
+  return true
+}
+
+function isOptionalEnumString(
+  value: unknown,
+  allowed: ReadonlySet<string>,
+  strict: boolean,
+): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'string') return false
+  return strict ? allowed.has(value) : true
+}
+
+function isOptionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean'
+}
+
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || (typeof value === 'number' && Number.isFinite(value))
+}
+
+function isValidRawPreferencesSection(value: unknown, strict: boolean): boolean {
+  if (!isPlainRecord(value)) return false
+  if (value.version !== undefined && value.version !== 1) return false
+  if (strict && value.version !== 1) return false
+  if (value.wallpaperPair !== undefined) {
+    if (!isPlainRecord(value.wallpaperPair)) return false
+    if (!isOptionalBoolean(value.wallpaperPair.enabled)) {
+      return false
+    }
+    if (value.wallpaperPair.light !== undefined && !isValidRawBackgroundSection(value.wallpaperPair.light, strict)) {
+      return false
+    }
+    if (value.wallpaperPair.dark !== undefined && !isValidRawBackgroundSection(value.wallpaperPair.dark, strict)) {
+      return false
+    }
+  } else if (strict) {
+    return false
+  }
+  if (value.appearance !== undefined) {
+    if (!isPlainRecord(value.appearance)) return false
+    const a = value.appearance
+    if (!isOptionalEnumString(a.iconStyle, ICON_STYLE_SET, strict)) return false
+    if (!isOptionalFiniteNumber(a.iconTintHue)) return false
+    if (!isOptionalEnumString(a.iconSize, ICON_SIZE_SET, strict)) return false
+    if (!isOptionalEnumString(a.labelStyle, LABEL_STYLE_SET, strict)) return false
+    if (!isOptionalEnumString(a.glassStyle, GLASS_STYLE_SET, strict)) return false
+    if (!isOptionalBoolean(a.autoHideToolbar)) return false
+    if (!isOptionalBoolean(a.reduceMotion)) return false
+  } else if (strict) {
+    return false
+  }
+  if (value.dock !== undefined) {
+    if (!isPlainRecord(value.dock)) return false
+    const d = value.dock
+    if (!isOptionalBoolean(d.showDock)) return false
+    if (!isOptionalBoolean(d.showSpotlight)) return false
+    if (!isOptionalEnumString(d.spotlightStyle, SPOTLIGHT_STYLE_SET, strict)) return false
+    if (!isOptionalBoolean(d.showPageDots)) return false
+  } else if (strict) {
+    return false
+  }
+  if (value.hostIntegration !== undefined) {
+    if (!isPlainRecord(value.hostIntegration)) return false
+    const h = value.hostIntegration
+    if (!isOptionalBoolean(h.simplifySidebar)) return false
+    if (!isOptionalBoolean(h.autoCollapseSidebar)) return false
+    if (!isOptionalBoolean(h.showLeadingHomeButton)) return false
+  } else if (strict) {
+    return false
+  }
+  return true
+}
+
+function isValidRawIconOverridesSection(value: unknown): boolean {
+  if (!isPlainRecord(value)) return false
+  for (const entry of Object.values(value)) {
+    if (!isPlainRecord(entry)) return false
+    if (entry.customTitle !== undefined && typeof entry.customTitle !== 'string') return false
+    if (entry.paletteId !== undefined && typeof entry.paletteId !== 'string') return false
+    if (entry.customSymbol !== undefined && typeof entry.customSymbol !== 'string') return false
+  }
+  return true
+}
+
+function isValidRawVisibilitySection(value: unknown, strict: boolean): boolean {
+  if (!isPlainRecord(value)) return false
+  if (value.hiddenIds !== undefined) {
+    if (!Array.isArray(value.hiddenIds) || value.hiddenIds.some((id) => typeof id !== 'string')) {
+      return false
+    }
+  } else if (strict) {
+    return false
+  }
+  if (value.shownBackgroundIds !== undefined) {
+    if (
+      !Array.isArray(value.shownBackgroundIds) ||
+      value.shownBackgroundIds.some((id) => typeof id !== 'string')
+    ) {
+      return false
+    }
+  } else if (strict) {
+    return false
+  }
+  return true
+}
+
+export function parseProfileImport(
+  raw: unknown,
+  options?: ProfileImportOptions,
+): ProfileImportResult {
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     return { ok: false, error: 'empty' }
   }
@@ -968,12 +1236,53 @@ export function parseProfileImport(raw: unknown): ProfileImportResult {
     return { ok: false, error: 'not_object' }
   }
 
-  if (parsed.schema !== undefined && parsed.schema !== MY_DESKTOP_PROFILE_SCHEMA) {
+  if (parsed.schema !== MY_DESKTOP_PROFILE_SCHEMA) {
     return { ok: false, error: 'unsupported_schema' }
   }
 
-  if (parsed.version !== undefined && parsed.version !== 1) {
+  if (parsed.version !== 1) {
     return { ok: false, error: 'unsupported_version' }
+  }
+
+  const allowPartial = options?.allowPartial === true
+  const strict = !allowPartial
+
+  if (strict) {
+    // Full backup requires every core section (including visibility) to be present before deep validation.
+    if (
+      parsed.maxColumns === undefined ||
+      parsed.autoAlign === undefined ||
+      parsed.background === undefined ||
+      parsed.preferences === undefined ||
+      parsed.layout === undefined ||
+      parsed.iconOverrides === undefined ||
+      parsed.visibility === undefined
+    ) {
+      return { ok: false, error: 'missing_sections' }
+    }
+  }
+
+  // Strict pre-sanitization structural checks for every provided section.
+  if (parsed.autoAlign !== undefined && typeof parsed.autoAlign !== 'boolean') {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (strict && parsed.maxColumns !== undefined && parsed.maxColumns !== 5 && parsed.maxColumns !== 6 && parsed.maxColumns !== 8) {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (parsed.background !== undefined && !isValidRawBackgroundSection(parsed.background, strict)) {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (parsed.preferences !== undefined && !isValidRawPreferencesSection(parsed.preferences, strict)) {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (parsed.layout !== undefined && !isValidRawLayoutV1(parsed.layout)) {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (parsed.iconOverrides !== undefined && !isValidRawIconOverridesSection(parsed.iconOverrides)) {
+    return { ok: false, error: 'invalid_section' }
+  }
+  if (parsed.visibility !== undefined && !isValidRawVisibilitySection(parsed.visibility, strict)) {
+    return { ok: false, error: 'invalid_section' }
   }
 
   const hasMaxColumns = parsed.maxColumns === 5 || parsed.maxColumns === 6 || parsed.maxColumns === 8
@@ -986,9 +1295,7 @@ export function parseProfileImport(raw: unknown): ProfileImportResult {
     ? sanitizePreferences(parsed.preferences)
     : undefined
   const layout =
-    isPlainRecord(parsed.layout) &&
-    parsed.layout.version === 1 &&
-    Array.isArray(parsed.layout.pages)
+    isPlainRecord(parsed.layout)
       ? sanitizeLayoutValue(parsed.layout, maxColumns ?? CANONICAL_GRID_COLS)
       : undefined
   const iconOverrides = isPlainRecord(parsed.iconOverrides)
@@ -998,7 +1305,20 @@ export function parseProfileImport(raw: unknown): ProfileImportResult {
     ? sanitizeVisibilityValue(parsed.visibility)
     : undefined
 
-  if (
+  if (strict) {
+    // Full backup requires every core section (including visibility) to be present and valid.
+    if (
+      maxColumns === undefined ||
+      autoAlign === undefined ||
+      background === undefined ||
+      preferences === undefined ||
+      layout === undefined ||
+      iconOverrides === undefined ||
+      visibility === undefined
+    ) {
+      return { ok: false, error: 'missing_sections' }
+    }
+  } else if (
     maxColumns === undefined &&
     autoAlign === undefined &&
     background === undefined &&

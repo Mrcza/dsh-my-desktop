@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build script for @local/dsh-my-desktop.
+ * Build script for dsh-my-desktop.
  *
  * Produces:
  *   - dist/host.js    ESM bundle for Node 24/26 (packages kept external so DSH
@@ -49,67 +49,79 @@ export const PLATFORM_MODULES = [
   '@deepseek-ai/dsh-client-ui-dockkit/client',
 ]
 
-/** @type {esbuild.Plugin} */
-const minifyInlineCssPlugin = {
-  name: 'minify-inline-css',
-  setup(build) {
-    build.onLoad({ filter: /\.css$/ }, async (args) => {
-      const source = readFileSync(args.path, 'utf8')
-      if (!MINIFY) {
-        return { contents: source, loader: 'text' }
-      }
-      const transformed = await esbuild.transform(source, {
-        loader: 'css',
-        minify: true,
-        target: ['chrome120', 'safari17'],
+export function createBuildOptions({
+  minify = MINIFY,
+  sourcemap = SOURCEMAP,
+  outdir = resolve(ROOT, 'dist'),
+} = {}) {
+  /** @type {esbuild.Plugin} */
+  const cssPlugin = {
+    name: 'minify-inline-css',
+    setup(build) {
+      build.onLoad({ filter: /\.css$/ }, async (args) => {
+        const source = readFileSync(args.path, 'utf8')
+        if (!minify) {
+          return { contents: source, loader: 'text' }
+        }
+        const transformed = await esbuild.transform(source, {
+          loader: 'css',
+          minify: true,
+          target: ['chrome120', 'safari17'],
+        })
+        return { contents: transformed.code, loader: 'text' }
       })
-      return { contents: transformed.code, loader: 'text' }
-    })
-  },
-}
+    },
+  }
 
-mkdirSync(resolve(ROOT, 'dist'), { recursive: true })
+  /** @type {esbuild.BuildOptions} */
+  const host = {
+    entryPoints: [resolve(ROOT, 'src/host/index.ts')],
+    outfile: resolve(outdir, 'host.js'),
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'node22',
+    packages: 'external',
+    minify,
+    sourcemap,
+    logLevel: 'info',
+  }
 
-/** @type {esbuild.BuildOptions} */
-const hostOptions = {
-  entryPoints: [resolve(ROOT, 'src/host/index.ts')],
-  outfile: resolve(ROOT, 'dist/host.js'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  target: 'node24',
-  packages: 'external',
-  minify: MINIFY,
-  sourcemap: SOURCEMAP,
-  logLevel: 'info',
-}
+  /** @type {esbuild.BuildOptions} */
+  const client = {
+    entryPoints: [resolve(ROOT, 'src/client/index.tsx')],
+    outfile: resolve(outdir, 'client.js'),
+    bundle: true,
+    format: 'cjs',
+    platform: 'browser',
+    target: ['chrome120', 'safari17'],
+    jsx: 'automatic',
+    external: PLATFORM_MODULES,
+    plugins: [cssPlugin],
+    loader: {
+      '.css': 'text',
+    },
+    minify,
+    sourcemap,
+    banner: {
+      js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;`,
+    },
+    footer: {
+      js: 'return module.exports; } });',
+    },
+    logLevel: 'info',
+  }
 
-/** @type {esbuild.BuildOptions} */
-const clientOptions = {
-  entryPoints: [resolve(ROOT, 'src/client/index.tsx')],
-  outfile: resolve(ROOT, 'dist/client.js'),
-  bundle: true,
-  format: 'cjs',
-  platform: 'browser',
-  target: ['chrome120', 'safari17'],
-  jsx: 'automatic',
-  external: PLATFORM_MODULES,
-  plugins: [minifyInlineCssPlugin],
-  loader: {
-    '.css': 'text',
-  },
-  minify: MINIFY,
-  sourcemap: SOURCEMAP,
-  banner: {
-    js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;`,
-  },
-  footer: {
-    js: 'return module.exports; } });',
-  },
-  logLevel: 'info',
+  return { host, client }
 }
 
 async function main() {
+  mkdirSync(resolve(ROOT, 'dist'), { recursive: true })
+  const { host: hostOptions, client: clientOptions } = createBuildOptions({
+    minify: MINIFY,
+    sourcemap: SOURCEMAP,
+  })
+
   if (WATCH) {
     const [hostCtx, clientCtx] = await Promise.all([
       esbuild.context(hostOptions),
@@ -134,7 +146,9 @@ async function main() {
   )
 }
 
-main().catch((error) => {
-  console.error('[build] failed:', error)
-  process.exitCode = 1
-})
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error('[build] failed:', error)
+    process.exitCode = 1
+  })
+}

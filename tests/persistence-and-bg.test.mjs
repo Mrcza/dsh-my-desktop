@@ -777,7 +777,7 @@ test('Phase 3C: glassStyle 3-tier migration, UI element & hostIntegration flags,
       ],
     },
   })
-  const sanitizedImport = parseProfileImport(dirtyProfileJson)
+  const sanitizedImport = parseProfileImport(dirtyProfileJson, { allowPartial: true })
   assert.equal(sanitizedImport.ok, true)
   assert.equal(sanitizedImport.profile.maxColumns, undefined)
   assert.equal(sanitizedImport.profile.background.scrimOpacity, 0.6)
@@ -805,6 +805,130 @@ test('Phase 3C: glassStyle 3-tier migration, UI element & hostIntegration flags,
   assert.deepEqual(
     parseProfileImport(JSON.stringify({ schema: MY_DESKTOP_PROFILE_SCHEMA, version: 1 })),
     { ok: false, error: 'missing_sections' },
+  )
+})
+
+test('P2-1: parseProfileImport strictly validates preferences.appearance, dock, and hostIntegration sub-fields', () => {
+  const baseProfile = JSON.parse(
+    serializeProfileExport(createDefaultSnapshot(), '2026-12-23T00:00:00.000Z'),
+  )
+  assert.equal(parseProfileImport(JSON.stringify(baseProfile)).ok, true)
+
+  const invalidAppearanceCases = [
+    { iconStyle: 123 },
+    { iconStyle: 'neon-invalid' },
+    { iconTintHue: 'blue' },
+    { iconTintHue: null },
+    { iconSize: 42 },
+    { iconSize: 'jumbo' },
+    { labelStyle: false },
+    { labelStyle: 'hidden' },
+    { glassStyle: 'clear' }, // legacy alias rejected in strict full import
+    { glassStyle: 9 },
+    { autoHideToolbar: 'yes' },
+    { reduceMotion: 1 },
+  ]
+  for (const patch of invalidAppearanceCases) {
+    const candidate = {
+      ...baseProfile,
+      preferences: {
+        ...baseProfile.preferences,
+        appearance: { ...baseProfile.preferences.appearance, ...patch },
+      },
+    }
+    assert.deepEqual(
+      parseProfileImport(JSON.stringify(candidate)),
+      { ok: false, error: 'invalid_section' },
+      `expected strict invalid_section for appearance=${JSON.stringify(patch)}`,
+    )
+  }
+
+  const invalidDockCases = [
+    { showDock: 'yes' },
+    { showSpotlight: 0 },
+    { spotlightStyle: 'floating' },
+    { spotlightStyle: true },
+    { showPageDots: 'true' },
+  ]
+  for (const patch of invalidDockCases) {
+    const candidate = {
+      ...baseProfile,
+      preferences: {
+        ...baseProfile.preferences,
+        dock: { ...baseProfile.preferences.dock, ...patch },
+      },
+    }
+    assert.deepEqual(
+      parseProfileImport(JSON.stringify(candidate)),
+      { ok: false, error: 'invalid_section' },
+      `expected strict invalid_section for dock=${JSON.stringify(patch)}`,
+    )
+  }
+
+  const invalidHostCases = [
+    { simplifySidebar: 'false' },
+    { autoCollapseSidebar: 1 },
+    { showLeadingHomeButton: null },
+  ]
+  for (const patch of invalidHostCases) {
+    const candidate = {
+      ...baseProfile,
+      preferences: {
+        ...baseProfile.preferences,
+        hostIntegration: { ...baseProfile.preferences.hostIntegration, ...patch },
+      },
+    }
+    assert.deepEqual(
+      parseProfileImport(JSON.stringify(candidate)),
+      { ok: false, error: 'invalid_section' },
+      `expected strict invalid_section for hostIntegration=${JSON.stringify(patch)}`,
+    )
+  }
+
+  // Partial mode still rejects wrong types while keeping legacy string aliases compatible.
+  assert.deepEqual(
+    parseProfileImport(
+      JSON.stringify({
+        schema: MY_DESKTOP_PROFILE_SCHEMA,
+        version: 1,
+        preferences: { dock: { showDock: 'yes' } },
+      }),
+      { allowPartial: true },
+    ),
+    { ok: false, error: 'invalid_section' },
+  )
+  assert.deepEqual(
+    parseProfileImport(
+      JSON.stringify({
+        schema: MY_DESKTOP_PROFILE_SCHEMA,
+        version: 1,
+        preferences: { appearance: { iconTintHue: 'blue' } },
+      }),
+      { allowPartial: true },
+    ),
+    { ok: false, error: 'invalid_section' },
+  )
+  assert.deepEqual(
+    parseProfileImport(
+      JSON.stringify({
+        schema: MY_DESKTOP_PROFILE_SCHEMA,
+        version: 1,
+        preferences: { hostIntegration: { simplifySidebar: 'no' } },
+      }),
+      { allowPartial: true },
+    ),
+    { ok: false, error: 'invalid_section' },
+  )
+  assert.equal(
+    parseProfileImport(
+      JSON.stringify({
+        schema: MY_DESKTOP_PROFILE_SCHEMA,
+        version: 1,
+        preferences: { appearance: { glassStyle: 'clear' } },
+      }),
+      { allowPartial: true },
+    ).ok,
+    true,
   )
 })
 

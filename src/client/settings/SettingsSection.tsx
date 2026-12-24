@@ -19,6 +19,7 @@
  * - Open on Startup toggle & Global ShortcutRecorder
  */
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   DEFAULT_ICON_TINT_HUE,
   GLASS_STYLE_PRESETS,
@@ -30,15 +31,20 @@ import {
   type GlassStylePreset,
   type HostIntegrationPreferences,
   type IconStylePreset,
+  type LayoutRecoveryState,
   type MaxGridColumns,
   type MyDesktopPreferencesV1,
   type ProfileImportErrorCode,
   type ProfileImportResult,
 } from '../../shared/types.ts'
 import { hexToHue, sanitizeIconTintHue } from '../../shared/icon-palette.ts'
+import { parseProfileImport } from '../../shared/persistence.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
+import type { WallpaperDeletionFallback } from '../../shared/background.ts'
 import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
+import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { WallpaperControls } from './WallpaperControls.tsx'
 
@@ -54,6 +60,7 @@ export interface SettingsSectionProps {
   readonly onSetMaxColumns: (value: MaxGridColumns) => void
   readonly background: BackgroundConfig
   readonly preferences?: MyDesktopPreferencesV1
+  readonly layoutRecovery?: LayoutRecoveryState | null
   readonly wallpaperAccent?: string | null
   readonly wallpaperMissing?: boolean
   readonly onUpdateBackground: (patch: Partial<BackgroundConfig>) => void
@@ -65,6 +72,10 @@ export interface SettingsSectionProps {
     scheme: 'light' | 'dark',
     patch: Partial<BackgroundConfig>,
   ) => void
+  readonly onReconcileDeletedWallpaper?: (
+    deletedWallpaperId: string,
+    fallback: WallpaperDeletionFallback | null,
+  ) => void
   readonly onWallpaperMissingChange?: (missing: boolean) => void
   readonly onOpenDesktopManager?: () => void
   readonly onResetLayout?: () => void
@@ -72,7 +83,9 @@ export interface SettingsSectionProps {
   readonly onImportProfile?: (rawJson: string) => ProfileImportResult
   readonly shortcuts: DshShortcutsService | undefined
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
-  readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
+  readonly onSaveDisplacedShortcuts: (
+    records: readonly DisplacedShortcutRecord[],
+  ) => void | boolean | Promise<void | boolean>
   readonly onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void
   readonly getLayout?: () => DshLayoutService | undefined
   readonly onClose?: () => void
@@ -129,6 +142,10 @@ function profileImportErrorKey(code: ProfileImportErrorCode): MyDesktopLocaleKey
       return 'settings.backupImportError.unsupportedVersion'
     case 'missing_sections':
       return 'settings.backupImportError.missingSections'
+    case 'invalid_section':
+      return 'settings.backupImportError.invalidSection'
+    case 'layout_recovery_blocked':
+      return 'settings.backupImportError.layoutRecoveryBlocked'
   }
 }
 
@@ -184,12 +201,14 @@ export function SettingsSection({
   onSetMaxColumns,
   background,
   preferences,
+  layoutRecovery = null,
   wallpaperAccent,
   wallpaperMissing = false,
   onUpdateBackground,
   onUpdatePreferences,
   onSetWallpaperPairEnabled,
   onUpdatePairedBackground,
+  onReconcileDeletedWallpaper,
   onWallpaperMissingChange,
   onOpenDesktopManager,
   onResetLayout,
@@ -205,6 +224,7 @@ export function SettingsSection({
   t,
 }: SettingsSectionProps): React.ReactElement {
   const isDrawer = mode === 'drawer'
+  const isLayoutRecovery = layoutRecovery !== null
   const iconStyle: IconStylePreset = preferences?.appearance.iconStyle ?? 'default'
   const iconTintHue: number = sanitizeIconTintHue(
     preferences?.appearance.iconTintHue ?? DEFAULT_ICON_TINT_HUE,
@@ -221,11 +241,42 @@ export function SettingsSection({
   }
 
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const resetLayoutBtnRef = useRef<HTMLButtonElement | null>(null)
+  const resetLayoutCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const prevConfirmingResetRef = useRef(false)
+  const [pendingImport, setPendingImport] = useState<{
+    readonly fileName: string
+    readonly rawJson: string
+  } | null>(null)
+  const importBtnRef = useRef<HTMLButtonElement | null>(null)
+  const importCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const prevPendingImportRef = useRef(false)
   const [backupNotice, setBackupNotice] = useState<{
     readonly tone: 'success' | 'error'
     readonly text: string
   } | null>(null)
   const importInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    const wasConfirming = prevConfirmingResetRef.current
+    prevConfirmingResetRef.current = confirmingReset
+    if (confirmingReset && !wasConfirming) {
+      resetLayoutCancelBtnRef.current?.focus({ preventScroll: true })
+    } else if (!confirmingReset && wasConfirming) {
+      resetLayoutBtnRef.current?.focus({ preventScroll: true })
+    }
+  }, [confirmingReset])
+
+  useEffect(() => {
+    const hasPending = pendingImport !== null
+    const hadPending = prevPendingImportRef.current
+    prevPendingImportRef.current = hasPending
+    if (hasPending && !hadPending) {
+      importCancelBtnRef.current?.focus({ preventScroll: true })
+    } else if (!hasPending && hadPending) {
+      importBtnRef.current?.focus({ preventScroll: true })
+    }
+  }, [pendingImport])
 
   const handleOpenMyDesktop = (): void => {
     getLayout?.()?.selectPanel(MY_DESKTOP_PANEL_ID)
@@ -360,22 +411,39 @@ export function SettingsSection({
     void file
       .text()
       .then((content) => {
-        const result = onImportProfile(content)
-        if (!result.ok) {
-          const errText = t(profileImportErrorKey(result.error))
+        const validation = parseProfileImport(content)
+        if (!validation.ok) {
+          setPendingImport(null)
+          const errText = t(profileImportErrorKey(validation.error))
           setBackupNotice({ tone: 'error', text: errText })
           onNotify?.(errText, 'error')
           return
         }
-        const okText = t('settings.backupImportSuccess')
-        setBackupNotice({ tone: 'success', text: okText })
-        onNotify?.(okText, 'success')
+        setBackupNotice(null)
+        setPendingImport({ fileName: file.name, rawJson: content })
       })
       .catch(() => {
+        setPendingImport(null)
         const errText = t('settings.backupImportError.readFailed')
         setBackupNotice({ tone: 'error', text: errText })
         onNotify?.(errText, 'error')
       })
+  }
+
+  const handleConfirmProfileImport = (): void => {
+    if (!pendingImport || !onImportProfile) return
+    const { rawJson } = pendingImport
+    setPendingImport(null)
+    const result = onImportProfile(rawJson)
+    if (!result.ok) {
+      const errText = t(profileImportErrorKey(result.error))
+      setBackupNotice({ tone: 'error', text: errText })
+      onNotify?.(errText, 'error')
+      return
+    }
+    const okText = t('settings.backupImportSuccess')
+    setBackupNotice({ tone: 'success', text: okText })
+    onNotify?.(okText, 'success')
   }
 
   const densityLabelKey = (colsOption: MaxGridColumns) => {
@@ -443,6 +511,17 @@ export function SettingsSection({
                 className="dsh-lp-icon-style-grid"
                 role="radiogroup"
                 aria-label={t('settings.iconStyleTitle')}
+                onKeyDown={(event) => {
+                  handleRovingSelectionKeyDown(event, {
+                    currentIndex: Math.max(0, ICON_STYLE_PRESETS.indexOf(iconStyle)),
+                    count: ICON_STYLE_PRESETS.length,
+                    itemSelector: '[role="radio"]',
+                    onSelectIndex: (nextIndex) => {
+                      const nextPreset = ICON_STYLE_PRESETS[nextIndex]
+                      if (nextPreset) handleSetIconStyle(nextPreset)
+                    },
+                  })
+                }}
               >
                 {ICON_STYLE_PRESETS.map((preset) => {
                   const active = iconStyle === preset
@@ -452,6 +531,7 @@ export function SettingsSection({
                       type="button"
                       role="radio"
                       aria-checked={active}
+                      tabIndex={active ? 0 : -1}
                       className={`dsh-lp-icon-style-card${active ? ' is-active' : ''}`}
                       onClick={() => {
                         handleSetIconStyle(preset)
@@ -522,11 +602,22 @@ export function SettingsSection({
                   className="dsh-lp-segmented"
                   role="radiogroup"
                   aria-label={t('settings.iconModeTitle')}
+                  onKeyDown={(event) => {
+                    handleRovingSelectionKeyDown(event, {
+                      currentIndex: isLargeMode ? 1 : 0,
+                      count: 2,
+                      itemSelector: '[role="radio"]',
+                      onSelectIndex: (nextIndex) => {
+                        handleSetLargeMode(nextIndex === 1)
+                      },
+                    })
+                  }}
                 >
                   <button
                     type="button"
                     role="radio"
                     aria-checked={!isLargeMode}
+                    tabIndex={!isLargeMode ? 0 : -1}
                     className={`dsh-lp-segmented-btn${!isLargeMode ? ' is-active' : ''}`}
                     onClick={() => {
                       handleSetLargeMode(false)
@@ -538,6 +629,7 @@ export function SettingsSection({
                     type="button"
                     role="radio"
                     aria-checked={isLargeMode}
+                    tabIndex={isLargeMode ? 0 : -1}
                     className={`dsh-lp-segmented-btn${isLargeMode ? ' is-active' : ''}`}
                     onClick={() => {
                       handleSetLargeMode(true)
@@ -560,6 +652,17 @@ export function SettingsSection({
                   className="dsh-lp-segmented"
                   role="radiogroup"
                   aria-label={t('settings.glassStyleTitle')}
+                  onKeyDown={(event) => {
+                    handleRovingSelectionKeyDown(event, {
+                      currentIndex: Math.max(0, GLASS_STYLE_PRESETS.indexOf(glassStyle)),
+                      count: GLASS_STYLE_PRESETS.length,
+                      itemSelector: '[role="radio"]',
+                      onSelectIndex: (nextIndex) => {
+                        const nextPreset = GLASS_STYLE_PRESETS[nextIndex]
+                        if (nextPreset) handleSetGlassStyle(nextPreset)
+                      },
+                    })
+                  }}
                 >
                   {GLASS_STYLE_PRESETS.map((preset) => {
                     const active = glassStyle === preset
@@ -570,6 +673,7 @@ export function SettingsSection({
                         type="button"
                         role="radio"
                         aria-checked={active}
+                        tabIndex={active ? 0 : -1}
                         className={`dsh-lp-segmented-btn dsh-lp-segmented-btn--stacked${active ? ' is-active' : ''}`}
                         onClick={() => {
                           handleSetGlassStyle(preset)
@@ -661,6 +765,19 @@ export function SettingsSection({
               className="dsh-lp-segmented"
               role="radiogroup"
               aria-label={t('settings.maxColumns')}
+              aria-disabled={isLayoutRecovery || undefined}
+              onKeyDown={(event) => {
+                if (isLayoutRecovery) return
+                handleRovingSelectionKeyDown(event, {
+                  currentIndex: Math.max(0, MAX_GRID_COLUMNS_OPTIONS.indexOf(maxColumns)),
+                  count: MAX_GRID_COLUMNS_OPTIONS.length,
+                  itemSelector: '[role="radio"]',
+                  onSelectIndex: (nextIndex) => {
+                    const nextCols = MAX_GRID_COLUMNS_OPTIONS[nextIndex]
+                    if (nextCols !== undefined) onSetMaxColumns(nextCols)
+                  },
+                })
+              }}
             >
               {MAX_GRID_COLUMNS_OPTIONS.map((colsOption) => {
                 const active = maxColumns === colsOption
@@ -670,8 +787,11 @@ export function SettingsSection({
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    disabled={isLayoutRecovery}
+                    tabIndex={isLayoutRecovery ? -1 : active ? 0 : -1}
                     className={`dsh-lp-segmented-btn${active ? ' is-active' : ''}`}
                     onClick={() => {
+                      if (isLayoutRecovery) return
                       onSetMaxColumns(colsOption)
                     }}
                   >
@@ -680,6 +800,11 @@ export function SettingsSection({
                 )
               })}
             </div>
+            {isLayoutRecovery && (
+              <div className="dsh-lp-inline-notice is-warn" role="status">
+                <span>{t('settings.layoutRecoveryHint')}</span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -694,6 +819,7 @@ export function SettingsSection({
               onUpdateBackground={onUpdateBackground}
               onSetWallpaperPairEnabled={onSetWallpaperPairEnabled}
               onUpdatePairedBackground={onUpdatePairedBackground}
+              onReconcileDeletedWallpaper={onReconcileDeletedWallpaper}
               onWallpaperMissingChange={onWallpaperMissingChange}
               colorScheme={colorScheme}
               t={t}
@@ -780,6 +906,11 @@ export function SettingsSection({
             <h3 className="dsh-lp-settings-group-title">{t('settings.manageTitle')}</h3>
             <div className="dsh-lp-settings-card dsh-lp-toggle-stack">
               <div className="dsh-lp-toggle-desc">{t('settings.manageDesc')}</div>
+              {isLayoutRecovery && (
+                <div className="dsh-lp-inline-notice is-warn" role="status">
+                  <span>{t('settings.layoutRecoveryHint')}</span>
+                </div>
+              )}
               <div className="dsh-lp-settings-actions-row">
                 {onOpenDesktopManager && (
                   <button
@@ -792,6 +923,7 @@ export function SettingsSection({
                 )}
                 {onResetLayout && !confirmingReset && (
                   <button
+                    ref={resetLayoutBtnRef}
                     type="button"
                     className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
                     onClick={() => {
@@ -808,6 +940,7 @@ export function SettingsSection({
                   <div className="dsh-lp-toggle-desc">{t('manager.resetConfirmBody')}</div>
                   <div className="dsh-lp-settings-reset-confirm-actions">
                     <button
+                      ref={resetLayoutCancelBtnRef}
                       type="button"
                       className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
                       onClick={() => {
@@ -852,6 +985,7 @@ export function SettingsSection({
                 {onImportProfile && (
                   <>
                     <button
+                      ref={importBtnRef}
                       type="button"
                       className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
                       onClick={() => {
@@ -871,6 +1005,33 @@ export function SettingsSection({
                   </>
                 )}
               </div>
+              {pendingImport && (
+                <div className="dsh-lp-settings-reset-confirm" role="alert">
+                  <div className="dsh-lp-toggle-title">{t('settings.backupImportConfirmTitle')}</div>
+                  <div className="dsh-lp-toggle-desc">
+                    {t('settings.backupImportConfirmBody', { name: pendingImport.fileName })}
+                  </div>
+                  <div className="dsh-lp-settings-reset-confirm-actions">
+                    <button
+                      ref={importCancelBtnRef}
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                      onClick={() => {
+                        setPendingImport(null)
+                      }}
+                    >
+                      {t('settings.backupImportCancel')}
+                    </button>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+                      onClick={handleConfirmProfileImport}
+                    >
+                      {t('settings.backupImportConfirmAction')}
+                    </button>
+                  </div>
+                </div>
+              )}
               {backupNotice && (
                 <div
                   className={`dsh-lp-inline-notice ${backupNotice.tone === 'error' ? 'is-error' : 'is-success'}`}
@@ -943,33 +1104,21 @@ export function SettingsDrawer({
   const drawerRef = useRef<HTMLElement | null>(null)
   const glassStyle: GlassStylePreset = rest.preferences?.appearance.glassStyle ?? 'balanced'
   useFocusTrap(open, drawerRef)
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      // Do not close the drawer if ShortcutRecorder is actively recording or showing a conflict modal.
-      if (document.querySelector('[data-shortcut-modal="shortcut-edit"], .dsh-lp-conflict-modal')) {
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-    }
-    document.addEventListener('keydown', onKeyDown, false)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, false)
-    }
-  }, [open, onClose])
+  useEscapeLayer(open, onClose)
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
       className="dsh-lp-drawer-backdrop"
       role="presentation"
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
-      onClick={onClose}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose()
+        }
+      }}
     >
       <aside
         ref={drawerRef}
@@ -989,6 +1138,7 @@ export function SettingsDrawer({
           t={t}
         />
       </aside>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1,6 +1,6 @@
 /**
  * Pure 2D grid geometry, occupancy tracking, collision-free reflow, live drag
- * preview, and lossless responsive projection for `@local/dsh-my-desktop`.
+ * preview, and lossless responsive projection for `dsh-my-desktop`.
  *
  * Canonical persistence always uses 5x4 coordinates (`CANONICAL_GRID_COLS` x
  * `CANONICAL_GRID_ROWS`). Responsive narrow viewports (4 or 3 columns) use
@@ -815,11 +815,7 @@ export function projectLayoutForViewport(
       continue
     }
 
-    if (
-      targetCols >= CANONICAL_GRID_COLS &&
-      targetRows >= CANONICAL_GRID_ROWS &&
-      !hasPageCollisions(page.items, targetCols, targetRows)
-    ) {
+    if (!hasPageCollisions(page.items, targetCols, targetRows)) {
       const projectedItems: ProjectedDesktopItem[] = page.items.map((item) => {
         const span = getItemSpan(item, targetCols, targetRows)
         return {

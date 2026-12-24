@@ -5,7 +5,7 @@
  * grid size!) showing active workspaces, live running session count, installed
  * plugin/app count, quick-launch workspace pills, and a New Chat CTA.
  */
-import React, { useMemo, useSyncExternalStore } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { MyDesktopWidgetMeta, MyDesktopWidgetOwnerProps } from '../../shared/types.ts'
 import type {
   DshGlobalStandardProps,
@@ -18,7 +18,13 @@ import type {
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
 import { resolveWorkspaceDisplayTitle } from '../../shared/workspace-name.ts'
-import { enterSessionWithSidebar, enterWorkspaceBlankSession } from './widget-helpers.ts'
+import { BUILTIN_WIDGET_PLUGIN_NAME } from './widget-registry.ts'
+import {
+  createLatestLaunchController,
+  enterSessionWithSidebar,
+  enterWorkspaceBlankSession,
+  resolveWidgetDataState,
+} from './widget-helpers.ts'
 
 export const WORKSPACE_PULSE_WIDGET_ID = 'my-desktop:workspace-pulse' as const
 
@@ -32,6 +38,7 @@ export interface BuiltinWorkspacePulseWidgetProps
   readonly getInstalledAppCount?: () => number
   readonly subscribeInstalledAppCount?: (listener: () => void) => () => void
   readonly onStartNewChat?: () => void
+  readonly onRetry?: () => void
 }
 
 interface WorkspaceQuickItem {
@@ -66,7 +73,7 @@ function basenameOfPath(path: string): string {
 export function createWorkspacePulseWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: WORKSPACE_PULSE_WIDGET_ID,
-    pluginName: '@local/dsh-my-desktop',
+    pluginName: BUILTIN_WIDGET_PLUGIN_NAME,
     title: () => t('widget.pulse.title'),
     description: () => t('widget.pulse.description'),
     sizes: ['2x1', '2x2', '3x2', '4x2', '4x3'],
@@ -89,6 +96,7 @@ export function WorkspacePulseWidget({
   cols,
   rows,
   colorScheme,
+  isPreview = false,
   useSessions,
   useWorkspaces,
   t: slotT,
@@ -98,6 +106,7 @@ export function WorkspacePulseWidget({
   getInstalledAppCount,
   subscribeInstalledAppCount,
   onStartNewChat,
+  onRetry,
 }: BuiltinWorkspacePulseWidgetProps): React.ReactElement {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT)
   const useSessionsHook = useSessions ?? useFallbackSessions
@@ -189,11 +198,50 @@ export function WorkspacePulseWidget({
     }
   }, [sessionsState, workspacesState, t, localeId, localizedDefaultWorkspaceName])
 
+  const launchControllerRef = useRef<ReturnType<typeof createLatestLaunchController> | null>(null)
+  if (launchControllerRef.current === null) {
+    launchControllerRef.current = createLatestLaunchController()
+  }
+  const [launchError, setLaunchError] = useState<string | null>(null)
+  const launchErrorTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      launchControllerRef.current?.cancel()
+      if (launchErrorTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(launchErrorTimerRef.current)
+        launchErrorTimerRef.current = null
+      }
+    }
+  }, [])
+
+  const showLaunchError = (): void => {
+    setLaunchError(t('widget.pulse.launchFailed'))
+    if (typeof window !== 'undefined') {
+      if (launchErrorTimerRef.current !== null) {
+        window.clearTimeout(launchErrorTimerRef.current)
+      }
+      launchErrorTimerRef.current = window.setTimeout(() => {
+        launchErrorTimerRef.current = null
+        setLaunchError(null)
+      }, 3500)
+    }
+  }
+
   const handleOpenWorkspace = (workspaceId: string): void => {
+    setLaunchError(null)
+    const launch = launchControllerRef.current!.begin()
     void enterWorkspaceBlankSession({
       workspaceId,
       uiWorkspace: getUiWorkspace?.(),
       getLayout,
+      signal: launch.signal,
+      isCurrent: launch.isCurrent,
+      onError: () => {
+        if (launch.isCurrent()) {
+          showLaunchError()
+        }
+      },
     })
   }
 
@@ -221,34 +269,67 @@ export function WorkspacePulseWidget({
   const isSquare = cols <= 2 && rows >= 2
   const isLargeDashboard = cols >= 4 && rows >= 3
   const maxWorkspaces = isLargeDashboard ? 6 : cols >= 3 ? 4 : 2
+  const dataState = isPreview
+    ? 'ready'
+    : resolveWidgetDataState({
+        sessionsState,
+        workspacesState,
+        hasItems: metrics.workspaceCount > 0 || metrics.activeSessions > 0,
+      })
 
   if (isCompactStrip) {
     return (
-      <div className="dsh-lp-pulse dsh-lp-pulse--2x1" data-color-scheme={colorScheme}>
-        <div className="dsh-lp-pulse-strip-metrics">
-          <div className="dsh-lp-pulse-mini-kpi">
-            <span className="dsh-lp-pulse-kpi-val">{metrics.workspaceCount}</span>
-            <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.workspaces')}</span>
+      <div
+        className="dsh-lp-pulse dsh-lp-pulse--2x1"
+        data-color-scheme={colorScheme}
+        data-widget-state={dataState}
+      >
+        {dataState === 'loading' ? (
+          <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
+            <div className="dsh-lp-skeleton-bar" />
           </div>
-          <div className="dsh-lp-pulse-mini-kpi">
-            <span className={`dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? ' is-live' : ''}`}>
-              {metrics.runningSessions}
-            </span>
-            <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.running')}</span>
+        ) : dataState === 'error' ? (
+          <div className="dsh-lp-widget-data-error is-compact" role="alert">
+            <span className="dsh-lp-widget-data-error-text">{t('widget.loadError')}</span>
+            {onRetry !== undefined && (
+              <button
+                type="button"
+                className="dsh-lp-pill-btn dsh-lp-pill-btn--xs"
+                data-no-drag="true"
+                onClick={onRetry}
+              >
+                {t('widget.retry')}
+              </button>
+            )}
           </div>
-          <div className="dsh-lp-pulse-mini-kpi">
-            <span className="dsh-lp-pulse-kpi-val">{installedAppCount}</span>
-            <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.apps')}</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-          data-no-drag="true"
-          onClick={handleNewChat}
-        >
-          {t('widget.pulse.newChat')}
-        </button>
+        ) : (
+          <>
+            <div className="dsh-lp-pulse-strip-metrics">
+              <div className="dsh-lp-pulse-mini-kpi">
+                <span className="dsh-lp-pulse-kpi-val">{metrics.workspaceCount}</span>
+                <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.workspaces')}</span>
+              </div>
+              <div className="dsh-lp-pulse-mini-kpi">
+                <span className={`dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? ' is-live' : ''}`}>
+                  {metrics.runningSessions}
+                </span>
+                <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.running')}</span>
+              </div>
+              <div className="dsh-lp-pulse-mini-kpi">
+                <span className="dsh-lp-pulse-kpi-val">{installedAppCount}</span>
+                <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.apps')}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+              data-no-drag="true"
+              onClick={handleNewChat}
+            >
+              {t('widget.pulse.newChat')}
+            </button>
+          </>
+        )}
       </div>
     )
   }
@@ -257,6 +338,7 @@ export function WorkspacePulseWidget({
     <div
       className={`dsh-lp-pulse${isSquare ? ' dsh-lp-pulse--square' : ''}${isLargeDashboard ? ' dsh-lp-pulse--dashboard' : ''}`}
       data-color-scheme={colorScheme}
+      data-widget-state={dataState}
     >
       <div className="dsh-lp-widget-head">
         <div className="dsh-lp-widget-head-left">
@@ -266,88 +348,119 @@ export function WorkspacePulseWidget({
           />
           <span className="dsh-lp-widget-head-title">{t('widget.pulse.title')}</span>
         </div>
-        <button
-          type="button"
-          className="dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pill-btn--xs"
-          data-no-drag="true"
-          onClick={handleNewChat}
-        >
-          {t('widget.pulse.newChat')}
-        </button>
-      </div>
-
-      <div className={`dsh-lp-pulse-kpis${isSquare ? ' is-2col' : ' is-4col'}`}>
-        <div className="dsh-lp-pulse-kpi">
-          <span className="dsh-lp-pulse-kpi-val">{metrics.workspaceCount}</span>
-          <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.workspaces')}</span>
-        </div>
-        <div className="dsh-lp-pulse-kpi">
-          <span className={`dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? ' is-live' : ''}`}>
-            {metrics.runningSessions > 0 && <span className="dsh-lp-pulse-live-dot" aria-hidden="true" />}
-            {metrics.runningSessions}
-          </span>
-          <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.running')}</span>
-        </div>
-        {!isSquare && (
-          <div className="dsh-lp-pulse-kpi">
-            <span className="dsh-lp-pulse-kpi-val">{metrics.activeSessions}</span>
-            <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.sessions')}</span>
-          </div>
-        )}
-        {!isSquare && (
-          <div className="dsh-lp-pulse-kpi">
-            <span className="dsh-lp-pulse-kpi-val">{installedAppCount}</span>
-            <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.apps')}</span>
-          </div>
+        {dataState !== 'loading' && dataState !== 'error' && (
+          <button
+            type="button"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pill-btn--xs"
+            data-no-drag="true"
+            onClick={handleNewChat}
+          >
+            {t('widget.pulse.newChat')}
+          </button>
         )}
       </div>
 
-      <div className="dsh-lp-pulse-section">
-        <div className="dsh-lp-pulse-section-label">{t('widget.pulse.quickLaunch')}</div>
-        {metrics.workspaceItems.length === 0 ? (
-          <div className="dsh-lp-pulse-empty">{t('widget.pulse.noWorkspaces')}</div>
-        ) : (
-          <div className="dsh-lp-pulse-pills">
-            {metrics.workspaceItems.slice(0, maxWorkspaces).map((ws) => (
-              <button
-                key={ws.workspaceId}
-                type="button"
-                className="dsh-lp-pulse-ws-pill"
-                data-no-drag="true"
-                onClick={() => {
-                  handleOpenWorkspace(ws.workspaceId)
-                }}
-                title={ws.title}
-              >
-                <span className={`dsh-lp-pulse-ws-dot${ws.runningCount > 0 ? ' is-running' : ''}`} aria-hidden="true" />
-                <span className="dsh-lp-pulse-ws-name">{ws.title}</span>
-                <span className="dsh-lp-pulse-ws-count">{ws.sessionCount}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {isLargeDashboard && metrics.liveActivity.length > 0 && (
-        <div className="dsh-lp-pulse-section dsh-lp-pulse-activity">
-          <div className="dsh-lp-pulse-section-label">{t('widget.recent.title')}</div>
-          <div className="dsh-lp-pulse-activity-grid">
-            {metrics.liveActivity.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="dsh-lp-pulse-activity-row"
-                data-no-drag="true"
-                onClick={() => {
-                  handleOpenSession(item.id)
-                }}
-              >
-                <span className={`dsh-lp-recent-status${item.running ? ' is-running' : ''}`} aria-hidden="true" />
-                <span className="dsh-lp-pulse-activity-title">{item.title}</span>
-              </button>
-            ))}
-          </div>
+      {dataState === 'loading' ? (
+        <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
+          <div className="dsh-lp-skeleton-bar" />
+          <div className="dsh-lp-skeleton-bar" />
+          <div className="dsh-lp-skeleton-bar" />
         </div>
+      ) : dataState === 'error' ? (
+        <div className="dsh-lp-widget-data-error" role="alert">
+          <span className="dsh-lp-widget-data-error-text">{t('widget.loadError')}</span>
+          {onRetry !== undefined && (
+            <button
+              type="button"
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--xs"
+              data-no-drag="true"
+              onClick={onRetry}
+            >
+              {t('widget.retry')}
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className={`dsh-lp-pulse-kpis${isSquare ? ' is-2col' : ' is-4col'}`}>
+            <div className="dsh-lp-pulse-kpi">
+              <span className="dsh-lp-pulse-kpi-val">{metrics.workspaceCount}</span>
+              <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.workspaces')}</span>
+            </div>
+            <div className="dsh-lp-pulse-kpi">
+              <span className={`dsh-lp-pulse-kpi-val${metrics.runningSessions > 0 ? ' is-live' : ''}`}>
+                {metrics.runningSessions > 0 && <span className="dsh-lp-pulse-live-dot" aria-hidden="true" />}
+                {metrics.runningSessions}
+              </span>
+              <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.running')}</span>
+            </div>
+            {!isSquare && (
+              <div className="dsh-lp-pulse-kpi">
+                <span className="dsh-lp-pulse-kpi-val">{metrics.activeSessions}</span>
+                <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.sessions')}</span>
+              </div>
+            )}
+            {!isSquare && (
+              <div className="dsh-lp-pulse-kpi">
+                <span className="dsh-lp-pulse-kpi-val">{installedAppCount}</span>
+                <span className="dsh-lp-pulse-kpi-lbl">{t('widget.pulse.apps')}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="dsh-lp-pulse-section">
+            <div className="dsh-lp-pulse-section-label">{t('widget.pulse.quickLaunch')}</div>
+            {launchError && (
+              <div className="dsh-lp-pulse-launch-error" role="status">
+                {launchError}
+              </div>
+            )}
+            {metrics.workspaceItems.length === 0 ? (
+              <div className="dsh-lp-pulse-empty">{t('widget.pulse.noWorkspaces')}</div>
+            ) : (
+              <div className="dsh-lp-pulse-pills">
+                {metrics.workspaceItems.slice(0, maxWorkspaces).map((ws) => (
+                  <button
+                    key={ws.workspaceId}
+                    type="button"
+                    className="dsh-lp-pulse-ws-pill"
+                    data-no-drag="true"
+                    onClick={() => {
+                      handleOpenWorkspace(ws.workspaceId)
+                    }}
+                    title={ws.title}
+                  >
+                    <span className={`dsh-lp-pulse-ws-dot${ws.runningCount > 0 ? ' is-running' : ''}`} aria-hidden="true" />
+                    <span className="dsh-lp-pulse-ws-name">{ws.title}</span>
+                    <span className="dsh-lp-pulse-ws-count">{ws.sessionCount}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {isLargeDashboard && metrics.liveActivity.length > 0 && (
+            <div className="dsh-lp-pulse-section dsh-lp-pulse-activity">
+              <div className="dsh-lp-pulse-section-label">{t('widget.recent.title')}</div>
+              <div className="dsh-lp-pulse-activity-grid">
+                {metrics.liveActivity.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="dsh-lp-pulse-activity-row"
+                    data-no-drag="true"
+                    onClick={() => {
+                      handleOpenSession(item.id)
+                    }}
+                  >
+                    <span className={`dsh-lp-recent-status${item.running ? ' is-running' : ''}`} aria-hidden="true" />
+                    <span className="dsh-lp-pulse-activity-title">{item.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

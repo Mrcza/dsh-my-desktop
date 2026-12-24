@@ -1,5 +1,5 @@
 /**
- * Volatile Host `Config` schema for `@local/dsh-my-desktop`.
+ * Volatile Host `Config` schema for `dsh-my-desktop`.
  *
  * Every field is marked `.volatile()` so layout edits, background updates,
  * icon customizations, visibility changes, and displaced shortcut records

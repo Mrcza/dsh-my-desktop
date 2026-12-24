@@ -16,9 +16,15 @@ import {
 } from '../src/client/composer/blank-session-logic.ts'
 import { createEscDoubleCloseGuard } from '../src/client/composer/composer-popover.ts'
 import {
+  createLatestLaunchController,
   isPreviewWidgetInstance,
+  resolveWidgetDataState,
   selectPendingApprovalSessions,
 } from '../src/client/widgets/widget-helpers.ts'
+import {
+  parseWidgetNumberDraft,
+  scheduleWhenServiceActive,
+} from '../src/client/widgets/widget-registry.ts'
 import { EN_DICTIONARY, ZH_DICTIONARY } from '../src/client/i18n/dictionaries.ts'
 
 function createTestTranslate(dict) {
@@ -50,7 +56,7 @@ test('scoreFuzzyToken ranks exact > prefix > word boundary > subsequence and rej
 })
 
 test('scoreFuzzyFields requires all tokens to match across primary and secondary fields', () => {
-  assert.ok(scoreFuzzyFields('my desk', 'MyDesktop', ['@local/dsh-my-desktop']) > 0)
+  assert.ok(scoreFuzzyFields('my desk', 'MyDesktop', ['dsh-my-desktop']) > 0)
   assert.ok(scoreFuzzyFields('git diff', 'Diff Viewer', ['git plugin']) > 0)
   assert.equal(scoreFuzzyFields('git nonexistent', 'Diff Viewer', ['git plugin']), 0)
 })
@@ -711,4 +717,333 @@ test('PendingApprovalsWidget invariants: preview detection, session jump, and qu
   assert.ok(approvalsSrc.includes('enterSessionWithSidebar('))
   assert.ok(approvalsSrc.includes('useSessionStatus'))
   assert.ok(approvalsSrc.includes("widget.approvals.badge"))
+})
+
+// ---------------------------------------------------------------------------
+// 5. Phase 4 regressions: P2-5, P3-5, P3-6, P3-7
+// ---------------------------------------------------------------------------
+
+test('Phase 4 (P2-5): Spotlight Quick Prompt uses public inputActions.setDraft and removes DOM execCommand/timeout hack', () => {
+  const spotlightSrc = readFileSync(
+    new URL('../src/client/composer/SpotlightChatPill.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.ok(spotlightSrc.includes('applyPendingPromptToInputActions'))
+  assert.ok(spotlightSrc.includes('inputActions.setDraft'))
+  assert.ok(!spotlightSrc.includes('execCommand'))
+  assert.ok(!spotlightSrc.includes('prefillComposerEditable'))
+})
+
+test('Phase 4 (P3-5): parseWidgetNumberDraft preserves intermediate out-of-range drafts and clamps on commit', () => {
+  // Typing "6" on the way to "65" with min=10, max=95 must NOT be treated as in-range
+  const intermediate = parseWidgetNumberDraft('6', { min: 10, max: 95 })
+  assert.deepEqual(intermediate, { valid: true, inRange: false, value: 6, clamped: 10 })
+
+  // Typing "65" is valid and in-range -> safe to commit immediately
+  const validInRange = parseWidgetNumberDraft('65', { min: 10, max: 95 })
+  assert.deepEqual(validInRange, { valid: true, inRange: true, value: 65, clamped: 65 })
+
+  // Out-of-bounds high value clamps on blur/Enter
+  const tooHigh = parseWidgetNumberDraft('120', { min: 10, max: 95 })
+  assert.deepEqual(tooHigh, { valid: true, inRange: false, value: 120, clamped: 95 })
+
+  // Empty or non-numeric draft is invalid so blur/Enter reverts to current value
+  assert.deepEqual(parseWidgetNumberDraft('', { min: 10, max: 95 }), { valid: false, inRange: false })
+  assert.deepEqual(parseWidgetNumberDraft('-', { min: 10, max: 95 }), { valid: false, inRange: false })
+})
+
+test('Phase 4 (P3-6): resolveWidgetDataState distinguishes loading, error, empty, and ready states', () => {
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'pending' }, workspacesState: { phase: 'ready' }, hasItems: false }),
+    'loading',
+  )
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'ready' }, workspacesState: { state: 'loading' }, hasItems: false }),
+    'loading',
+  )
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'error' }, workspacesState: { phase: 'ready' }, hasItems: false }),
+    'error',
+  )
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'ready' }, workspacesState: { state: 'error' }, hasItems: false }),
+    'error',
+  )
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'ready' }, workspacesState: { phase: 'ready', state: 'idle' }, hasItems: false }),
+    'empty',
+  )
+  assert.equal(
+    resolveWidgetDataState({ sessionsState: { phase: 'pending' }, workspacesState: { state: 'error' }, hasItems: true }),
+    'ready',
+  )
+})
+
+test('Phase 4 (P3-7): createLatestLaunchController & enterWorkspaceBlankSession ignore stale async completion and report errors', async () => {
+  const { enterWorkspaceBlankSession } = await import('../src/client/widgets/widget-helpers.ts')
+  const controller = createLatestLaunchController()
+  const opened = []
+  const errors = []
+
+  let resolveFirst
+  let resolveSecond
+  const firstGate = new Promise((r) => { resolveFirst = r })
+  const secondGate = new Promise((r) => { resolveSecond = r })
+
+  const uiWorkspace = {
+    connectWorkspace: async (wsId) => {
+      if (wsId === 'ws-slow') {
+        await firstGate
+        return 'sess-slow'
+      }
+      await secondGate
+      return 'sess-fast'
+    },
+    openSession: (sid) => opened.push(sid),
+    startSession: () => {},
+  }
+  const getLayout = () => ({
+    selectPanel: (id) => opened.push(`panel:${String(id)}`),
+    toggleSidebar: () => {},
+  })
+
+  const launch1 = controller.begin()
+  const p1 = enterWorkspaceBlankSession({
+    workspaceId: 'ws-slow',
+    uiWorkspace,
+    getLayout,
+    signal: launch1.signal,
+    isCurrent: launch1.isCurrent,
+    onError: (e) => errors.push(e),
+  })
+
+  // User immediately clicks a second workspace before the first resolves
+  const launch2 = controller.begin()
+  const p2 = enterWorkspaceBlankSession({
+    workspaceId: 'ws-fast',
+    uiWorkspace,
+    getLayout,
+    signal: launch2.signal,
+    isCurrent: launch2.isCurrent,
+    onError: (e) => errors.push(e),
+  })
+
+  assert.equal(launch1.signal.aborted, true)
+  assert.equal(launch1.isCurrent(), false)
+  assert.equal(launch2.isCurrent(), true)
+
+  // Second resolves first, then slow first resolves later -> slow launch MUST NOT steal navigation
+  resolveSecond()
+  assert.equal(await p2, true)
+  resolveFirst()
+  assert.equal(await p1, false)
+  assert.deepEqual(opened, ['sess-fast', 'panel:null'])
+  assert.equal(errors.length, 0)
+
+  // Failure case invokes onError and returns false
+  const launch3 = controller.begin()
+  const failed = await enterWorkspaceBlankSession({
+    workspaceId: 'ws-broken',
+    uiWorkspace: {
+      connectWorkspace: async () => { throw new Error('connect failed') },
+      openWorkspace: async () => { throw new Error('open failed') },
+      openSession: () => {},
+    },
+    getLayout,
+    signal: launch3.signal,
+    isCurrent: launch3.isCurrent,
+    onError: (e) => errors.push(e),
+  })
+  assert.equal(failed, false)
+  assert.equal(errors.length, 1)
+})
+
+// ---------------------------------------------------------------------------
+// 6. P1-4, P1-5, P1-6, P1-2, P2-3 regressions
+// ---------------------------------------------------------------------------
+
+test('P1-6: scheduleWhenServiceActive wakes on internal/status, async macrotask, and cleans up on dispose', async () => {
+  // Case 1: wakes on internal/status alone (no internal/service, no ready)
+  let serviceValue = undefined
+  const listeners = new Map()
+  const addListener = (event, fn) => {
+    let bucket = listeners.get(event)
+    if (!bucket) {
+      bucket = new Set()
+      listeners.set(event, bucket)
+    }
+    bucket.add(fn)
+    return () => bucket.delete(fn)
+  }
+  const emit = (event) => {
+    for (const fn of [...(listeners.get(event) ?? [])]) fn()
+  }
+
+  let started = 0
+  let cleaned = 0
+  const dispose1 = scheduleWhenServiceActive(
+    {
+      get: (name) => (name === 'myDesktopWidgets' ? serviceValue : undefined),
+      on: addListener,
+    },
+    'myDesktopWidgets',
+    () => {
+      started += 1
+      return () => {
+        cleaned += 1
+      }
+    },
+  )
+
+  assert.equal(started, 0)
+  assert.equal(listeners.get('internal/status')?.size ?? 0, 1)
+  serviceValue = { ok: true }
+  emit('internal/status')
+  assert.equal(started, 1)
+  assert.equal(listeners.get('internal/status')?.size ?? 0, 0)
+  assert.equal(listeners.get('internal/service')?.size ?? 0, 0)
+  assert.equal(listeners.get('ready')?.size ?? 0, 0)
+  dispose1()
+  assert.equal(cleaned, 1)
+
+  // Case 2: wakes on async macrotask when no event fires
+  let macroService = undefined
+  let macroStarted = 0
+  let macroCleaned = 0
+  const dispose2 = scheduleWhenServiceActive(
+    {
+      get: (name) => (name === 'myDesktopWidgets' ? macroService : undefined),
+      on: addListener,
+    },
+    'myDesktopWidgets',
+    () => {
+      macroStarted += 1
+      return () => {
+        macroCleaned += 1
+      }
+    },
+  )
+
+  queueMicrotask(() => {
+    // Still unavailable during microtask; becomes available before setTimeout(0)
+    macroService = { ok: true }
+  })
+
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  assert.equal(macroStarted, 1)
+  dispose2()
+  assert.equal(macroCleaned, 1)
+
+  // Case 3: dispose before activation clears listeners and never starts
+  const disposeListeners = new Map()
+  let neverStarted = 0
+  const dispose3 = scheduleWhenServiceActive(
+    {
+      get: () => undefined,
+      on: (event, fn) => {
+        let bucket = disposeListeners.get(event)
+        if (!bucket) {
+          bucket = new Set()
+          disposeListeners.set(event, bucket)
+        }
+        bucket.add(fn)
+        return () => bucket.delete(fn)
+      },
+    },
+    'myDesktopWidgets',
+    () => {
+      neverStarted += 1
+    },
+  )
+  dispose3()
+  assert.equal(disposeListeners.get('internal/status')?.size ?? 0, 0)
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  assert.equal(neverStarted, 0)
+})
+
+test('P1-4: built-in widgets guard preview polling, drop placebo retry, and handle pulse loading/error', () => {
+  const recentSrc = readFileSync(
+    new URL('../src/client/widgets/RecentSessionsWidget.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.ok(!recentSrc.includes('setRetryTick'), 'RecentSessionsWidget must not use placebo setRetryTick')
+  assert.ok(recentSrc.includes('isPreview = false'), 'RecentSessionsWidget must destructure isPreview')
+  assert.ok(
+    recentSrc.includes('if (isPreview || typeof document === \'undefined\') return undefined'),
+    'RecentSessionsWidget must skip visibilitychange listener in preview mode',
+  )
+  assert.ok(
+    recentSrc.includes('const timerActive = !isPreview && isDesktopActive && docVisible'),
+    'RecentSessionsWidget must pause 60s timer in preview mode',
+  )
+  assert.ok(
+    recentSrc.includes('onRetry !== undefined'),
+    'RecentSessionsWidget must only render Retry button when real onRetry prop is supplied',
+  )
+
+  const approvalsSrc = readFileSync(
+    new URL('../src/client/widgets/PendingApprovalsWidget.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.ok(!approvalsSrc.includes('setRetryTick'), 'PendingApprovalsWidget must not use placebo setRetryTick')
+  assert.ok(
+    approvalsSrc.includes('onRetry !== undefined'),
+    'PendingApprovalsWidget must only render Retry button when real onRetry prop is supplied',
+  )
+
+  const pulseSrc = readFileSync(
+    new URL('../src/client/widgets/WorkspacePulseWidget.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.ok(pulseSrc.includes('resolveWidgetDataState'), 'WorkspacePulseWidget must use resolveWidgetDataState')
+  assert.ok(pulseSrc.includes('data-widget-state={dataState}'), 'WorkspacePulseWidget must expose data-widget-state')
+  assert.ok(pulseSrc.includes("dataState === 'loading'"), 'WorkspacePulseWidget must render loading state')
+  assert.ok(pulseSrc.includes("dataState === 'error'"), 'WorkspacePulseWidget must render error state')
+  assert.ok(pulseSrc.includes('role="alert"'), 'WorkspacePulseWidget error state must use role="alert"')
+})
+
+test('P1-5, P1-2, P2-3: WidgetGalleryDrawer Escape stack & img safety, index.tsx ctx.effect wrapping & layoutRecovery', () => {
+  const gallerySrc = readFileSync(
+    new URL('../src/client/widgets/WidgetGalleryDrawer.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.ok(gallerySrc.includes('useEscapeLayer(open, onClose)'), 'WidgetGalleryDrawer must use useEscapeLayer')
+  assert.ok(
+    !gallerySrc.includes("document.addEventListener('keydown'"),
+    'WidgetGalleryDrawer must not attach raw keydown Escape listener',
+  )
+  assert.ok(
+    gallerySrc.includes('referrerPolicy="no-referrer"'),
+    'WidgetGalleryDrawer must set referrerPolicy="no-referrer" on plugin icons',
+  )
+  assert.ok(gallerySrc.includes('sanitizePluginIconUrl('), 'WidgetGalleryDrawer must guard group.iconUrl via sanitizePluginIconUrl')
+
+  const indexSrc = readFileSync(
+    new URL('../src/client/index.tsx', import.meta.url),
+    'utf8',
+  )
+  const indexCodeOnly = indexSrc.replace(/\/\/.*$/gm, '')
+  const injectMatches = [...indexCodeOnly.matchAll(/ctx\.slots\.inject\(/g)]
+  assert.equal(injectMatches.length, 5, 'Expected 5 ctx.slots.inject calls in src/client/index.tsx')
+  for (const match of injectMatches) {
+    const start = Math.max(0, (match.index ?? 0) - 180)
+    const preceding = indexCodeOnly.slice(start, match.index ?? 0)
+    assert.ok(
+      preceding.includes('ctx.effect('),
+      `ctx.slots.inject at offset ${match.index} must be wrapped in ctx.effect(...)`,
+    )
+  }
+
+  assert.ok(
+    indexSrc.includes('layoutRecovery={state.layoutRecovery}'),
+    'src/client/index.tsx must pass layoutRecovery to settings & manager UI',
+  )
+  assert.ok(
+    indexSrc.includes('store.confirmResetLayoutRecovery(discoveredApps)'),
+    'src/client/index.tsx must call confirmResetLayoutRecovery when layoutRecovery is active',
+  )
+  assert.ok(
+    indexSrc.includes('const didReset = store.resetLayout(discoveredApps)'),
+    'src/client/index.tsx must check resetLayout return value before toasting',
+  )
 })

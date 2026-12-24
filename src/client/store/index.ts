@@ -1,5 +1,5 @@
 /**
- * Dual-write store exports for `@local/dsh-my-desktop`.
+ * Dual-write store exports for `dsh-my-desktop`.
  */
 export {
   createMyDesktopStore,

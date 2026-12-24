@@ -8,7 +8,7 @@
  * `ContextMenu` for resizing, generic Protocol v2 declarative settings,
  * full keyboard reordering, opening the owning plugin, and removal.
  */
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   MY_DESKTOP_WIDGET_SLOT,
   type GlassStylePreset,
@@ -35,8 +35,14 @@ import {
   type ContextMenuState,
 } from '../desktop/ContextMenu.tsx'
 import { buildKeyboardMoveActions } from '../desktop/context-menu-builder.ts'
-import { WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
-import { resolveWidgetConfig, type MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
+import { WidgetCrashFallback, WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
+import { resolveAbdicatedRetryStrategy } from './widget-helpers.ts'
+import {
+  BUILTIN_WIDGET_PLUGIN_NAME,
+  parseWidgetNumberDraft,
+  resolveWidgetConfig,
+  type MyDesktopWidgetRegistryHandle,
+} from './widget-registry.ts'
 
 export interface WidgetCardProps {
   readonly item: WidgetDesktopItem
@@ -49,8 +55,8 @@ export interface WidgetCardProps {
   readonly registry: MyDesktopWidgetRegistryHandle
   readonly store?: MyDesktopStore
   readonly renderSlot?: RenderSlotFn
-  /** Standard props forwarded only when directly retrying an abdicated slot entry. */
-  readonly standardProps?: DshGlobalStandardProps
+  /** Standard/host slot props forwarded when directly retrying an abdicated slot entry. */
+  readonly standardProps?: DshGlobalStandardProps & Readonly<Record<string, unknown>>
   /** Host slot `t` translator forwarded during direct retry / fallback rendering. */
   readonly slotT?: TranslateFn
   readonly getLayout?: () => DshLayoutService | undefined
@@ -58,6 +64,8 @@ export interface WidgetCardProps {
   readonly onResize: (itemId: string, size: WidgetSize) => void
   readonly onUpdateConfig?: (itemId: string, patch: WidgetConfigPatch) => void
   readonly onRemove: (itemId: string) => void
+  /** Optional reload trigger when an abdicated widget cannot recover without host context. */
+  readonly onReloadHost?: () => void
   /** Optional pointerdown hook forwarded from `DesktopGrid` drag engine. */
   readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
   /** True while this widget instance is currently being dragged. */
@@ -70,28 +78,29 @@ interface MenuCoords {
   readonly y: number
 }
 
-type RawWidgetComponent = React.ComponentType<
+type RawWidgetComponent = React.ElementType<
   MyDesktopWidgetOwnerProps & DshGlobalStandardProps & { readonly t?: TranslateFn }
 >
-
-function isReactComponentFn(value: unknown): value is RawWidgetComponent {
-  return typeof value === 'function'
-}
 
 /**
  * Fallback rendered when a placed widget's plugin was disabled or uninstalled.
  */
 function MissingWidgetCard({
   widgetId,
+  compact = false,
   onRemove,
   t,
 }: {
   readonly widgetId: string
+  readonly compact?: boolean
   readonly onRemove: () => void
   readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
   return (
-    <div className="dsh-lp-widget-fallback is-missing">
+    <div
+      className={`dsh-lp-widget-fallback is-missing${compact ? ' is-compact' : ''}`}
+      data-compact={compact ? 'true' : undefined}
+    >
       <div className="dsh-lp-widget-fallback-copy">
         <div className="dsh-lp-widget-fallback-title">{t('widget.missing.title')}</div>
         <div className="dsh-lp-widget-fallback-sub" title={widgetId}>
@@ -108,6 +117,81 @@ function MissingWidgetCard({
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Local-draft number input for widget context-menu settings so multi-digit
+ * typing is never clamped mid-keystroke; commits immediately when in-range or
+ * clamps/reverts on blur or Enter.
+ */
+function WidgetMenuNumberSettingRow({
+  field,
+  current,
+  onCommit,
+}: {
+  readonly field: Extract<ResolvedWidgetSettingField, { readonly type: 'number' }>
+  readonly current: number
+  readonly onCommit: (next: number) => void
+}): React.ReactElement {
+  const [draft, setDraft] = useState<string>(() => String(current))
+  const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(current))
+    }
+  }, [current, focused])
+
+  const commitDraft = (raw: string): void => {
+    const parsed = parseWidgetNumberDraft(raw, { min: field.min, max: field.max })
+    if (parsed.valid && parsed.clamped !== undefined) {
+      setDraft(String(parsed.clamped))
+      if (parsed.clamped !== current) {
+        onCommit(parsed.clamped)
+      }
+      return
+    }
+    setDraft(String(current))
+  }
+
+  return (
+    <label className="dsh-lp-widget-menu-setting-row">
+      <span className="dsh-lp-widget-menu-setting-label">{field.label}</span>
+      <span className="dsh-lp-widget-menu-number-wrap">
+        <input
+          type="number"
+          className="dsh-lp-widget-menu-input is-number"
+          aria-label={field.label}
+          value={draft}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          onFocus={() => {
+            setFocused(true)
+          }}
+          onChange={(event) => {
+            const raw = event.target.value
+            setDraft(raw)
+            const parsed = parseWidgetNumberDraft(raw, { min: field.min, max: field.max })
+            if (parsed.valid && parsed.inRange && parsed.value !== undefined) {
+              onCommit(parsed.value)
+            }
+          }}
+          onBlur={() => {
+            setFocused(false)
+            commitDraft(draft)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commitDraft(draft)
+            }
+          }}
+        />
+        {field.unit && <span className="dsh-lp-widget-menu-unit">{field.unit}</span>}
+      </span>
+    </label>
   )
 }
 
@@ -202,27 +286,11 @@ function WidgetMenuSettingField({
     case 'number': {
       const current = typeof value === 'number' && Number.isFinite(value) ? value : field.defaultValue
       return (
-        <label className="dsh-lp-widget-menu-setting-row">
-          <span className="dsh-lp-widget-menu-setting-label">{field.label}</span>
-          <span className="dsh-lp-widget-menu-number-wrap">
-            <input
-              type="number"
-              className="dsh-lp-widget-menu-input is-number"
-              aria-label={field.label}
-              value={current}
-              min={field.min}
-              max={field.max}
-              step={field.step}
-              onChange={(event) => {
-                const parsed = Number(event.target.value)
-                if (Number.isFinite(parsed)) {
-                  onChange(parsed)
-                }
-              }}
-            />
-            {field.unit && <span className="dsh-lp-widget-menu-unit">{field.unit}</span>}
-          </span>
-        </label>
+        <WidgetMenuNumberSettingRow
+          field={field}
+          current={current}
+          onCommit={onChange}
+        />
       )
     }
 
@@ -267,6 +335,7 @@ function WidgetCardInner({
   onResize,
   onUpdateConfig,
   onRemove,
+  onReloadHost,
   onPointerDown,
   isDragging = false,
   t,
@@ -289,19 +358,38 @@ function WidgetCardInner({
 
   const [retryKey, setRetryKey] = useState(0)
   const [directRetryMode, setDirectRetryMode] = useState(false)
+  const [directRetryFailed, setDirectRetryFailed] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuCoords | null>(null)
 
   useEffect(() => {
     setRetryKey(0)
     setDirectRetryMode(false)
+    setDirectRetryFailed(false)
     return () => {
       registry.clearInstanceState(item.itemId)
     }
   }, [registry, item.itemId])
 
   const slotCrash = registry.getSlotCrash(item.widgetId, item.itemId)
+  const slotLive = registry.isSlotLive(item.widgetId)
   const slotAbdicated = registry.isSlotAbdicated(item.widgetId)
   const slotEntry = registry.getSlotEntry(item.widgetId)
+
+  // When a new healthy live winner takes over the same widget ID, exit direct-retry
+  // mode automatically so the widget resumes normal DSH renderSlot rendering.
+  const prevSlotEntryRef = useRef(slotEntry)
+  useEffect(() => {
+    if (slotLive && slotEntry !== undefined && slotEntry !== prevSlotEntryRef.current) {
+      prevSlotEntryRef.current = slotEntry
+      if (directRetryMode || directRetryFailed) {
+        setDirectRetryMode(false)
+        setDirectRetryFailed(false)
+        setRetryKey((k) => k + 1)
+      }
+      return
+    }
+    prevSlotEntryRef.current = slotEntry
+  }, [slotLive, slotEntry, directRetryMode, directRetryFailed])
 
   const openApp = useCallback((): void => {
     if (meta?.panelId) {
@@ -314,7 +402,7 @@ function WidgetCardInner({
   }, [meta?.panelId, meta?.pluginName, getLayout, getPluginNavigation])
 
   const canOpenOwningPlugin = Boolean(
-    meta?.panelId || (meta?.pluginName && meta.pluginName !== '@local/dsh-my-desktop'),
+    meta?.panelId || (meta?.pluginName && meta.pluginName !== BUILTIN_WIDGET_PLUGIN_NAME),
   )
 
   const effectiveConfig = useMemo(
@@ -358,11 +446,24 @@ function WidgetCardInner({
 
   const handleRetry = useCallback((): void => {
     registry.clearSlotCrash(item.widgetId, item.itemId)
+    setDirectRetryFailed(false)
     if (registry.isSlotAbdicated(item.widgetId)) {
       setDirectRetryMode(true)
+    } else {
+      setDirectRetryMode(false)
     }
     setRetryKey((k) => k + 1)
   }, [registry, item.widgetId, item.itemId])
+
+  const handleReload = useCallback((): void => {
+    if (onReloadHost) {
+      onReloadHost()
+      return
+    }
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload()
+    }
+  }, [onReloadHost])
 
   const handleRemove = useCallback((): void => {
     setMenuPos(null)
@@ -501,20 +602,40 @@ function WidgetCardInner({
   const forwardedTranslate: TranslateFn =
     slotT ?? ((key, params) => t(key as Parameters<MyDesktopTranslateFn>[0], params))
 
+  const renderStrategy = resolveAbdicatedRetryStrategy({
+    isAbdicated: slotAbdicated,
+    directRetryMode,
+    component: slotEntry?.component,
+    hasRenderSlot: renderSlot !== undefined,
+  })
+
+  const isCompactFallback = rows <= 1 || item.size === '2x1'
+
   const renderWidgetBody = (): React.ReactNode => {
-    if (directRetryMode && slotEntry && isReactComponentFn(slotEntry.component)) {
-      const DirectWidget = slotEntry.component
+    if (renderStrategy === 'direct-component' && slotEntry) {
+      return React.createElement(slotEntry.component as RawWidgetComponent, {
+        key: `${item.itemId}:${retryKey}`,
+        ...standardProps,
+        ...ownerProps,
+        t: forwardedTranslate,
+      })
+    }
+
+    if (renderStrategy === 'degraded-reload') {
       return (
-        <DirectWidget
-          key={`${item.itemId}:${retryKey}`}
-          {...standardProps}
-          {...ownerProps}
-          t={forwardedTranslate}
+        <WidgetCrashFallback
+          widgetTitle={widgetTitle}
+          errorMessage={slotCrash?.message ?? t('widget.error.title')}
+          degradedHint={t('widget.error.degradedHint')}
+          compact={isCompactFallback}
+          onReload={handleReload}
+          onRemove={handleRemove}
+          t={t}
         />
       )
     }
 
-    if (renderSlot) {
+    if (renderStrategy === 'render-slot' && renderSlot) {
       return (
         <React.Fragment key={`${item.itemId}:${retryKey}`}>
           {renderSlot(
@@ -535,6 +656,7 @@ function WidgetCardInner({
               fallback: (
                 <MissingWidgetCard
                   widgetId={item.widgetId}
+                  compact={isCompactFallback}
                   onRemove={handleRemove}
                   t={t}
                 />
@@ -545,20 +667,17 @@ function WidgetCardInner({
       )
     }
 
-    if (slotEntry && isReactComponentFn(slotEntry.component)) {
-      const FallbackWidget = slotEntry.component
-      return (
-        <FallbackWidget
-          key={`${item.itemId}:${retryKey}`}
-          {...standardProps}
-          {...ownerProps}
-          t={forwardedTranslate}
-        />
-      )
-    }
-
-    return <MissingWidgetCard widgetId={item.widgetId} onRemove={handleRemove} t={t} />
+    return (
+      <MissingWidgetCard
+        widgetId={item.widgetId}
+        compact={isCompactFallback}
+        onRemove={handleRemove}
+        t={t}
+      />
+    )
   }
+
+  const showReloadDegradation = directRetryMode && directRetryFailed
 
   return (
     <div
@@ -595,9 +714,17 @@ function WidgetCardInner({
           widgetId={item.widgetId}
           widgetTitle={widgetTitle}
           resetKey={retryKey}
+          compact={isCompactFallback}
           externalError={externalError}
+          degradedHint={showReloadDegradation ? t('widget.error.degradedHint') : null}
           onRetry={handleRetry}
+          onReload={slotAbdicated || showReloadDegradation ? handleReload : undefined}
           onRemove={handleRemove}
+          onError={() => {
+            if (directRetryMode) {
+              setDirectRetryFailed(true)
+            }
+          }}
           t={t}
         >
           {renderWidgetBody()}

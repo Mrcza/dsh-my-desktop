@@ -12,15 +12,19 @@
  * Settings first.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { isAppVisible } from '../../shared/plugin-merge.ts'
 import type {
   AppCategory,
   DiscoveredApp,
   GlassStylePreset,
+  LayoutRecoveryState,
   PluginSourceKind,
   VisibilityConfig,
 } from '../../shared/types.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
+import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 
 export interface DesktopManagerModalProps {
@@ -29,8 +33,11 @@ export interface DesktopManagerModalProps {
   readonly apps: readonly DiscoveredApp[]
   readonly visibility: VisibilityConfig
   readonly autoAlign: boolean
+  readonly layoutRecovery?: LayoutRecoveryState | null
+  readonly missingWidgetCount?: number
   readonly onSetAppsVisible: (apps: readonly DiscoveredApp[], shown: boolean) => void
   readonly onSetAutoAlign: (enabled: boolean) => void
+  readonly onPruneMissingWidgets?: () => void
   readonly onResetLayout: () => void
   readonly colorScheme?: 'light' | 'dark'
   readonly glassStyle?: GlassStylePreset
@@ -97,19 +104,37 @@ export function DesktopManagerModal({
   apps,
   visibility,
   autoAlign,
+  layoutRecovery = null,
+  missingWidgetCount = 0,
   onSetAppsVisible,
   onSetAutoAlign,
+  onPruneMissingWidgets,
   onResetLayout,
   colorScheme = 'dark',
   glassStyle = 'balanced',
   t,
 }: DesktopManagerModalProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<ManagerTab>('system')
+  const isLayoutRecovery = layoutRecovery !== null
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [disabledNotice, setDisabledNotice] = useState<string | null>(null)
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const modalRef = useRef<HTMLDivElement | null>(null)
+  const resetBtnRef = useRef<HTMLButtonElement | null>(null)
+  const resetCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const prevConfirmingResetRef = useRef(false)
   useFocusTrap(open, modalRef)
+
+  useEffect(() => {
+    const isConfirming = open && confirmingReset
+    const wasConfirming = prevConfirmingResetRef.current
+    prevConfirmingResetRef.current = isConfirming
+    if (isConfirming && !wasConfirming) {
+      resetCancelBtnRef.current?.focus({ preventScroll: true })
+    } else if (!isConfirming && wasConfirming && open) {
+      resetBtnRef.current?.focus({ preventScroll: true })
+    }
+  }, [open, confirmingReset])
 
   const clearDisabledNotice = useCallback((): void => {
     if (noticeTimerRef.current !== null) {
@@ -134,24 +159,16 @@ export function DesktopManagerModal({
     if (!open) {
       setConfirmingReset(false)
       clearDisabledNotice()
-      return undefined
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        if (confirmingReset) {
-          setConfirmingReset(false)
-        } else {
-          onClose()
-        }
-      }
+  }, [open, clearDisabledNotice])
+
+  useEscapeLayer(open, () => {
+    if (confirmingReset) {
+      setConfirmingReset(false)
+    } else {
+      onClose()
     }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [open, confirmingReset, onClose, clearDisabledNotice])
+  })
 
   useEffect(() => {
     return () => {
@@ -186,15 +203,19 @@ export function DesktopManagerModal({
 
   const allShown = enabledApps.length > 0 && shownCount === enabledApps.length
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
       className="dsh-lp-modal-backdrop"
       role="presentation"
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
-      onClick={onClose}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose()
+        }
+      }}
     >
       {disabledNotice !== null && (
         <div
@@ -250,11 +271,27 @@ export function DesktopManagerModal({
         </header>
 
         <div className="dsh-lp-manager-body">
-          <div className="dsh-lp-segmented" role="tablist">
+          <div
+            className="dsh-lp-segmented"
+            role="tablist"
+            aria-label={t('manager.title')}
+            onKeyDown={(event) => {
+              handleRovingSelectionKeyDown(event, {
+                currentIndex: activeTab === 'system' ? 0 : 1,
+                count: 2,
+                itemSelector: '[role="tab"]',
+                orientation: 'horizontal',
+                onSelectIndex: (nextIndex) => {
+                  setActiveTab(nextIndex === 0 ? 'system' : 'marketplace')
+                },
+              })
+            }}
+          >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'system'}
+              tabIndex={activeTab === 'system' ? 0 : -1}
               className={`dsh-lp-segmented-btn${activeTab === 'system' ? ' is-active' : ''}`}
               onClick={() => {
                 setActiveTab('system')
@@ -266,6 +303,7 @@ export function DesktopManagerModal({
               type="button"
               role="tab"
               aria-selected={activeTab === 'marketplace'}
+              tabIndex={activeTab === 'marketplace' ? 0 : -1}
               className={`dsh-lp-segmented-btn${activeTab === 'marketplace' ? ' is-active' : ''}`}
               onClick={() => {
                 setActiveTab('marketplace')
@@ -372,26 +410,57 @@ export function DesktopManagerModal({
                   <div className="dsh-lp-manager-reset-copy">
                     <div className="dsh-lp-manager-reset-title">{t('manager.compactSectionTitle')}</div>
                     <div className="dsh-lp-manager-reset-desc">{t('manager.compactSectionDesc')}</div>
+                    {isLayoutRecovery && (
+                      <div className="dsh-lp-inline-notice is-warn" role="status">
+                        <span>{t('settings.layoutRecoveryHint')}</span>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={autoAlign}
+                    aria-disabled={isLayoutRecovery || undefined}
+                    disabled={isLayoutRecovery}
                     aria-label={t('manager.compactSectionTitle')}
-                    className={`dsh-lp-switch${autoAlign ? ' is-on' : ''}`}
+                    className={`dsh-lp-switch${autoAlign ? ' is-on' : ''}${isLayoutRecovery ? ' is-disabled' : ''}`}
                     onClick={() => {
+                      if (isLayoutRecovery) return
                       onSetAutoAlign(!autoAlign)
                     }}
                   >
                     <span className="dsh-lp-switch-thumb" />
                   </button>
                 </div>
+                {onPruneMissingWidgets && (
+                  <div className="dsh-lp-manager-reset-row">
+                    <div className="dsh-lp-manager-reset-copy">
+                      <div className="dsh-lp-manager-reset-title">{t('manager.pruneWidgetsTitle')}</div>
+                      <div className="dsh-lp-manager-reset-desc">
+                        {missingWidgetCount > 0
+                          ? t('manager.pruneWidgetsDescWithCount', { count: missingWidgetCount })
+                          : t('manager.pruneWidgetsDescEmpty')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+                      disabled={missingWidgetCount === 0}
+                      onClick={() => {
+                        onPruneMissingWidgets()
+                      }}
+                    >
+                      {t('manager.pruneWidgetsButton')}
+                    </button>
+                  </div>
+                )}
                 <div className="dsh-lp-manager-reset-row">
                   <div className="dsh-lp-manager-reset-copy">
                     <div className="dsh-lp-manager-reset-title">{t('manager.resetSectionTitle')}</div>
                     <div className="dsh-lp-manager-reset-desc">{t('manager.resetSectionDesc')}</div>
                   </div>
                   <button
+                    ref={resetBtnRef}
                     type="button"
                     className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
                     onClick={() => {
@@ -408,6 +477,7 @@ export function DesktopManagerModal({
                 <div className="dsh-lp-manager-reset-desc">{t('manager.resetConfirmBody')}</div>
                 <div className="dsh-lp-manager-confirm-actions">
                   <button
+                    ref={resetCancelBtnRef}
                     type="button"
                     className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
                     onClick={() => {
@@ -433,6 +503,7 @@ export function DesktopManagerModal({
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

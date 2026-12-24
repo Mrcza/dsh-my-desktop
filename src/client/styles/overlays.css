@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-my-desktop — Modals, Folder Modal, Context Menu, Drawers,
+   dsh-my-desktop — Modals, Folder Modal, Context Menu, Drawers,
    Widget Gallery, Settings Section, Wallpaper Controls, Shortcut Recorder &
    Desktop Manager Modal
    ========================================================================== */
@@ -269,9 +269,18 @@
   width: 100%;
   padding: 6px 4px 2px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   max-height: 368px;
   box-sizing: border-box;
   justify-items: center;
+}
+
+.dsh-lp-folder-grid .dsh-lp-tile {
+  touch-action: pan-y;
+}
+
+.dsh-lp-folder-grid[data-internal-dragging='true'] .dsh-lp-tile {
+  touch-action: none;
 }
 
 .dsh-lp-folder-cell {
@@ -1829,6 +1838,8 @@
   gap: 14px;
   min-height: 0;
   flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .dsh-lp-manager-panel {
@@ -1836,7 +1847,7 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .dsh-lp-manager-show-all {
@@ -2026,6 +2037,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  flex: none;
 }
 
 .dsh-lp-manager-reset-row {
@@ -2527,5 +2539,129 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ==========================================================================
+   Short-Viewport & Landscape Mobile Modal Scrolling (`844×390`, `360×640`)
+   ========================================================================== */
+
+@media (max-height: 660px) {
+  .dsh-lp-modal-backdrop {
+    padding: 12px;
+  }
+
+  .dsh-lp-modal {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .dsh-lp-manager-body {
+    padding: 12px 16px 16px;
+    gap: 10px;
+  }
+
+  .dsh-lp-manager-panel {
+    flex: 0 0 auto;
+  }
+
+  .dsh-lp-manager-list {
+    max-height: 200px;
+    min-height: 72px;
+  }
+}
+
+@media (max-height: 540px) {
+  .dsh-lp-modal-backdrop {
+    padding: 8px;
+  }
+
+  .dsh-lp-modal {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .dsh-lp-modal > .dsh-lp-modal-header {
+    padding: 12px 16px 10px;
+  }
+
+  .dsh-lp-manager-list {
+    max-height: 150px;
+    min-height: 64px;
+  }
+}
+
+/* ==========================================================================
+   Forced Colors / Windows High Contrast Mode Support (P3-9)
+   ========================================================================== */
+
+@media (forced-colors: active) {
+  .dsh-lp-modal,
+  .dsh-lp-drawer,
+  .dsh-lp-context-menu,
+  .dsh-lp-folder-modal,
+  .dsh-lp-settings-card,
+  .dsh-lp-gallery-card,
+  .dsh-lp-manager-row,
+  .dsh-lp-spotlight-sheet {
+    border: 1px solid CanvasText;
+    forced-color-adjust: auto;
+  }
+
+  .dsh-lp-menu-item:hover:not(:disabled),
+  .dsh-lp-menu-item:focus-visible:not(:disabled),
+  .dsh-lp-menu-size-chip[data-active='true'],
+  .dsh-lp-gallery-style-pill.is-selected,
+  .dsh-lp-gallery-size-chip.is-selected,
+  .dsh-lp-preset-card.is-active,
+  .dsh-lp-fit-btn.is-active,
+  .dsh-lp-icon-style-card.is-active,
+  .dsh-lp-symbol-btn[aria-pressed='true'],
+  .dsh-lp-spotlight-tab.is-active,
+  .dsh-lp-spotlight-result-row.is-active {
+    background-color: Highlight;
+    color: HighlightText;
+    border: 2px solid Highlight;
+    forced-color-adjust: none;
+  }
+
+  .dsh-lp-gallery-switch,
+  .dsh-lp-color-swatch,
+  .dsh-lp-palette-swatch {
+    border: 2px solid ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .dsh-lp-gallery-switch.is-checked {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .dsh-lp-gallery-switch-thumb {
+    background-color: ButtonText;
+  }
+
+  .dsh-lp-gallery-switch.is-checked .dsh-lp-gallery-switch-thumb {
+    background-color: HighlightText;
+  }
+
+  .dsh-lp-palette-swatch[aria-pressed='true'],
+  .dsh-lp-color-swatch.is-active {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .dsh-lp-segmented-btn:focus-visible,
+  .dsh-lp-preset-card:focus-visible,
+  .dsh-lp-fit-btn:focus-visible,
+  .dsh-lp-color-swatch:focus-visible,
+  .dsh-lp-gallery-size-chip:focus-visible,
+  .dsh-lp-gallery-style-pill:focus-visible,
+  .dsh-lp-gallery-switch:focus-visible,
+  .dsh-lp-icon-style-card:focus-visible,
+  .dsh-lp-symbol-btn:focus-visible,
+  .dsh-lp-menu-item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 

@@ -1,5 +1,5 @@
 /**
- * Transactional shortcut edits for `@local/dsh-my-desktop`.
+ * Transactional shortcut edits for `dsh-my-desktop`.
  *
  * React-free orchestration shared by the recorder UI and plugin lifecycle:
  * - persist the displaced-shortcut ledger BEFORE touching DSH bindings;
@@ -188,6 +188,11 @@ export async function runShortcutEditTransaction(
   return { ok: true, failure: null, rollbackFailures: [] }
 }
 
+/** Ledger persistence callback; returning `false` or rejecting signals Host write failure. */
+export type DisplacedShortcutsSaver = (
+  records: readonly DisplacedShortcutRecord[],
+) => void | boolean | Promise<void | boolean>
+
 /** Ledger persistence result for a committed shortcut binding. */
 export type ShortcutCommitLedgerStatus = 'saved' | 'restored' | 'restore-failed' | 'save-failed'
 
@@ -196,7 +201,7 @@ export interface CommitShortcutBindingInput {
   readonly candidate: ShortcutBinding | null
   readonly conflicts: readonly ShortcutConflictCandidate[]
   readonly displaced: readonly DisplacedShortcutRecord[]
-  readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
+  readonly onSaveDisplacedShortcuts: DisplacedShortcutsSaver
   readonly selfCommandId?: string
 }
 
@@ -207,10 +212,12 @@ export interface CommitShortcutBindingOutcome extends ShortcutTransactionOutcome
 }
 
 /**
- * Commit a recorded binding: persist the next displaced-shortcut ledger first,
- * then apply the conflict-clear + self-set edit plan as a rollback-able
- * transaction. On any edit failure the ledger is restored to its previous value
- * and the outcome reports whether that restore and the binding rollback worked.
+ * Commit a recorded binding: persist the next displaced-shortcut ledger first
+ * and wait for Host acknowledgement before touching any DSH binding, then apply
+ * the conflict-clear + self-set edit plan as a rollback-able transaction. On
+ * ledger save failure, abort immediately without calling `shortcuts.edit`.
+ * On any edit failure the ledger is restored to its previous value and the
+ * outcome reports whether that restore and the binding rollback worked.
  */
 export async function commitShortcutBindingTransaction(
   input: CommitShortcutBindingInput,
@@ -219,11 +226,16 @@ export async function commitShortcutBindingTransaction(
   const operations = planShortcutOverwrite(input.candidate, input.conflicts, selfCommandId)
   const nextDisplaced = recordDisplacedShortcuts(input.displaced, input.conflicts, selfCommandId)
 
+  let ledgerSaved = false
   try {
-    input.onSaveDisplacedShortcuts(nextDisplaced)
+    const saveResult = await input.onSaveDisplacedShortcuts(nextDisplaced)
+    ledgerSaved = saveResult !== false
   } catch {
+    ledgerSaved = false
+  }
+  if (!ledgerSaved) {
     try {
-      input.onSaveDisplacedShortcuts(input.displaced)
+      await input.onSaveDisplacedShortcuts(input.displaced)
     } catch {
       // Best-effort restore of the previous ledger; no binding edit was attempted.
     }
@@ -263,7 +275,10 @@ export async function commitShortcutBindingTransaction(
 
   let ledgerStatus: ShortcutCommitLedgerStatus = 'restored'
   try {
-    input.onSaveDisplacedShortcuts(ledgerToRestore)
+    const restoreResult = await input.onSaveDisplacedShortcuts(ledgerToRestore)
+    if (restoreResult === false) {
+      ledgerStatus = 'restore-failed'
+    }
   } catch {
     ledgerStatus = 'restore-failed'
   }
@@ -276,7 +291,7 @@ export type ShortcutRestoreLedgerStatus = 'cleared' | 'retained' | 'failed'
 export interface RestoreShortcutDefaultsInput {
   readonly shortcuts: ShortcutTransactionService
   readonly displaced: readonly DisplacedShortcutRecord[]
-  readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
+  readonly onSaveDisplacedShortcuts: DisplacedShortcutsSaver
   readonly selfCommandId?: string
 }
 
@@ -332,7 +347,10 @@ export async function restoreShortcutDefaultsTransaction(
     )
     let ledgerStatus: ShortcutRestoreLedgerStatus = 'retained'
     try {
-      input.onSaveDisplacedShortcuts(remainingDisplaced)
+      const retainResult = await input.onSaveDisplacedShortcuts(remainingDisplaced)
+      if (retainResult === false) {
+        ledgerStatus = 'failed'
+      }
     } catch {
       ledgerStatus = 'failed'
     }
@@ -348,7 +366,10 @@ export async function restoreShortcutDefaultsTransaction(
 
   let ledgerStatus: ShortcutRestoreLedgerStatus = 'cleared'
   try {
-    input.onSaveDisplacedShortcuts([])
+    const clearResult = await input.onSaveDisplacedShortcuts([])
+    if (clearResult === false) {
+      ledgerStatus = 'failed'
+    }
   } catch {
     ledgerStatus = 'failed'
   }
@@ -384,7 +405,7 @@ export interface ShortcutDisposeRestoreOutcome {
 export async function restoreDisplacedShortcutsOnDispose(
   shortcuts: ShortcutTransactionService,
   displaced: readonly DisplacedShortcutRecord[],
-  onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void,
+  onSaveDisplacedShortcuts: DisplacedShortcutsSaver,
 ): Promise<ShortcutDisposeRestoreOutcome> {
   const restoredCommandIds: string[] = []
   const skippedCommandIds: string[] = []
@@ -431,8 +452,8 @@ export async function restoreDisplacedShortcutsOnDispose(
   let ledgerUpdated = false
   if (remaining.length !== displaced.length) {
     try {
-      onSaveDisplacedShortcuts(remaining)
-      ledgerUpdated = true
+      const saved = await onSaveDisplacedShortcuts(remaining)
+      ledgerUpdated = saved !== false
     } catch {
       ledgerUpdated = false
     }

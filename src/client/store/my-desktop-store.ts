@@ -1,5 +1,5 @@
 /**
- * Dual-write reactive store for `@local/dsh-my-desktop`.
+ * Dual-write reactive store for `dsh-my-desktop`.
  *
  * Persistence architecture:
  * - Warm start: synchronous read from `localStorage['dsh.my-desktop.cache.v1']`
@@ -21,11 +21,14 @@ import {
   type DisplacedShortcutRecord,
   type IconOverride,
   type IconOverridesMap,
+  type LayoutRecoveryState,
   type MaxGridColumns,
   type MyDesktopConfigSnapshot,
   type MyDesktopHostConfig,
   type MyDesktopPreferencesV1,
+  type ProfileImportOptions,
   type ProfileImportResult,
+  type SaveConflictState,
   type VisibilityConfig,
   type WidgetConfigMap,
   type WidgetDesktopItem,
@@ -38,12 +41,14 @@ import {
   findAppInFolders,
   findItemLocation,
   getCanonicalGridRows,
-  parseHostConfig,
+  parseHostConfigResult,
   parseProfileImport,
   parseWarmCacheJson,
   placeItemInFirstFreeSlot,
   placeItemWithReflow,
   pruneEmptyTrailingPages,
+  pruneMissingWidgets as pruneMissingWidgetsInLayout,
+  reconcileDeletedWallpaperReferences,
   reconcileLayout,
   removeItemFromLayout,
   resetLayoutToDefault,
@@ -55,6 +60,7 @@ import {
   serializeProfileExport,
   serializeSnapshotToHostConfig,
   serializeWarmCache,
+  type WallpaperDeletionFallback,
 } from '../../shared/index.ts'
 import type {
   DshClientContext,
@@ -87,13 +93,17 @@ export interface MyDesktopStoreState {
   readonly hydrated: boolean
   readonly configWritable: boolean
   readonly saveError: boolean
+  readonly saveConflict: SaveConflictState | null
+  readonly layoutRecovery: LayoutRecoveryState | null
   readonly wallpaperMissing: boolean
   readonly toast: MyDesktopToastMessage | null
 }
 
 export interface ReconcileOptions {
-  /** Only prune missing items & persist once Host Config and bundle discovery have settled. */
+  /** Only prune missing items & persist once Host Config, `listBundles`, and client modules have settled. */
   readonly allowPruneAndPersist?: boolean
+  /** Allow persisting newly appended apps when bundle discovery is in a stable non-pruning terminal state. */
+  readonly allowPersistAdditions?: boolean
   readonly registeredWidgetIds?: ReadonlySet<string>
 }
 
@@ -101,6 +111,10 @@ export interface MyDesktopStore {
   getSnapshot(): MyDesktopStoreState
   subscribe(listener: () => void): () => void
   dispose(): void
+  reloadFromHost(): void
+  overwriteHostWithLocal(): void
+  retrySave(): Promise<boolean>
+  confirmResetLayoutRecovery(apps: readonly DiscoveredApp[]): void
 
   setActivePageIndex(index: number): void
   setWallpaperMissing(missing: boolean): void
@@ -116,7 +130,7 @@ export interface MyDesktopStore {
     nextPageIndex?: number,
   ): void
   reconcileWithApps(apps: readonly DiscoveredApp[], options?: ReconcileOptions): void
-  resetLayout(apps: readonly DiscoveredApp[]): void
+  resetLayout(apps: readonly DiscoveredApp[]): boolean
 
   hideApp(
     itemId: string,
@@ -133,6 +147,7 @@ export interface MyDesktopStore {
     patch: Readonly<Record<string, string | number | boolean | null | undefined>>,
   ): void
   removeWidget(itemId: string, undoLabel: string, removedText: string): void
+  pruneMissingWidgets(registeredWidgetIds: ReadonlySet<string> | readonly string[]): number
 
   updateBackground(patch: Partial<BackgroundConfig>): void
   updatePreferences(
@@ -142,9 +157,13 @@ export interface MyDesktopStore {
   ): void
   setWallpaperPairEnabled(enabled: boolean): void
   updatePairedBackground(scheme: 'light' | 'dark', patch: Partial<BackgroundConfig>): void
-  setDisplacedShortcuts(records: readonly DisplacedShortcutRecord[]): void
+  reconcileDeletedWallpaper(
+    deletedWallpaperId: string,
+    fallback: WallpaperDeletionFallback | null,
+  ): void
+  setDisplacedShortcuts(records: readonly DisplacedShortcutRecord[]): Promise<boolean>
   exportProfileJson(): string
-  importProfile(rawJson: string): ProfileImportResult
+  importProfile(rawJson: string, options?: ProfileImportOptions): ProfileImportResult
 }
 
 interface StorageLike {
@@ -454,6 +473,8 @@ export function createMyDesktopStore(
     hydrated: false,
     configWritable: false,
     saveError: false,
+    saveConflict: null,
+    layoutRecovery: null,
     wallpaperMissing: false,
     toast: null,
   }
@@ -462,8 +483,14 @@ export function createMyDesktopStore(
   const dirtyFields = new Set<keyof MyDesktopHostConfig>()
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let toastTimer: ReturnType<typeof setTimeout> | null = null
+  let baseRevision: number | undefined = undefined
+  let editGeneration = 0
+  let lastRetryGeneration = 0
   let pendingWrites = 0
+  let inFlightFlushPromise: Promise<boolean> | null = null
   let flushImmediateQueued = false
+  let finalFlushPending = false
+  let finalFlushAttemptedGeneration = -1
   let toastSeq = 0
   let disposed = false
 
@@ -478,74 +505,174 @@ export function createMyDesktopStore(
     emit()
   }
 
-  const flushDirtyFields = async (): Promise<void> => {
-    if (disposed || !form || dirtyFields.size === 0) return
-    // Serialize concurrent flushes so out-of-order Host writes cannot clobber newer edits.
+  const flushDirtyFields = async (opts?: { readonly finalFlush?: boolean }): Promise<boolean> => {
+    const isFinalFlush = opts?.finalFlush === true
+    if (!form || dirtyFields.size === 0) return true
+    if (disposed && !isFinalFlush) return false
+    if (state.saveConflict !== null) return false
+    // Single-flight queue: coalesce concurrent flushes so out-of-order writes cannot clobber newer edits.
     if (pendingWrites > 0) {
-      flushImmediateQueued = true
-      return
+      if (isFinalFlush) {
+        finalFlushPending = true
+      } else {
+        flushImmediateQueued = true
+      }
+      return inFlightFlushPromise ?? Promise.resolve(false)
     }
 
     const fieldsToWrite = [...dirtyFields]
     dirtyFields.clear()
 
+    const writeGeneration = editGeneration
+    const expectedRevision = baseRevision
+    if (isFinalFlush) {
+      finalFlushAttemptedGeneration = writeGeneration
+    }
+
     const serialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
     const preWriteHostSnap = form.getSnapshot()
     pendingWrites += 1
     let accepted = true
-    try {
-      if (typeof form.mutate === 'function') {
-        const ops: DshSettingsPathOp[] = fieldsToWrite.map((field) => ({
-          op: 'set',
-          path: [field],
-          value: serialized[field],
-        }))
-        const ok = await form.mutate(ops)
-        accepted = ok !== false
-      } else {
-        for (const field of fieldsToWrite) {
-          const ok = await form.set(field, serialized[field])
-          if (ok === false) accepted = false
+    let detectedConflict = false
+    const runWrite = (async (): Promise<boolean> => {
+      try {
+        if (typeof form.mutate === 'function') {
+          const ops: DshSettingsPathOp[] = fieldsToWrite.map((field) => ({
+            op: 'set',
+            path: [field],
+            value: serialized[field],
+          }))
+          const ok =
+            expectedRevision !== undefined
+              ? await form.mutate(ops, expectedRevision)
+              : await form.mutate(ops)
+          accepted = ok !== false
+        } else if (
+          expectedRevision !== undefined &&
+          preWriteHostSnap.revision !== undefined &&
+          preWriteHostSnap.revision !== expectedRevision
+        ) {
+          accepted = false
+          detectedConflict = true
+        } else {
+          for (const field of fieldsToWrite) {
+            const ok = await form.set(field, serialized[field])
+            if (ok === false) accepted = false
+          }
         }
-      }
-    } catch (_err: unknown) {
-      // Transport/host failure keeps optimistic local state and surfaces non-blocking indicator.
-      accepted = false
-    } finally {
-      pendingWrites = Math.max(0, pendingWrites - 1)
-      const runImmediate = flushImmediateQueued
-      flushImmediateQueued = false
-      if (!disposed) {
-        if (!accepted) {
+      } catch (_err: unknown) {
+        // Transport/host failure keeps optimistic local state and surfaces non-blocking indicator.
+        accepted = false
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1)
+        inFlightFlushPromise = null
+        const runImmediate = flushImmediateQueued
+        flushImmediateQueued = false
+        const postWriteHostSnap = form.getSnapshot()
+
+        if (accepted) {
+          if (postWriteHostSnap.revision !== undefined) {
+            baseRevision = postWriteHostSnap.revision
+          }
+          if (!disposed) {
+            if (state.saveError || state.saveConflict !== null) {
+              setState({ saveError: false, saveConflict: null })
+            }
+            if (dirtyFields.size > 0) {
+              if (runImmediate) {
+                void flushDirtyFields()
+              } else {
+                scheduleFlush()
+              }
+            } else if (pendingWrites === 0 && postWriteHostSnap !== preWriteHostSnap) {
+              // Only adopt if the Host actually published a newer snapshot during the write;
+              // reading back an unchanged pre-write snapshot would roll back the just-saved edit.
+              adoptFromHost()
+            }
+          } else if (
+            finalFlushPending &&
+            dirtyFields.size > 0 &&
+            finalFlushAttemptedGeneration !== editGeneration
+          ) {
+            finalFlushPending = false
+            void flushDirtyFields({ finalFlush: true })
+          }
+        } else {
           // Keep the optimistic local state and requeue the failed fields so
-          // stale Host echoes cannot roll the user's change back. The next
-          // local edit retries them together (no tight automatic retry loop).
+          // stale Host echoes cannot roll the user's change back.
           for (const field of fieldsToWrite) {
             dirtyFields.add(field)
           }
-        }
-        if (state.saveError !== !accepted) {
-          setState({ saveError: !accepted })
-        }
-        if (accepted) {
-          if (dirtyFields.size > 0) {
-            if (runImmediate) {
-              void flushDirtyFields()
-            } else {
-              scheduleFlush()
+          const hostRev = postWriteHostSnap.revision
+          const isRevisionConflict =
+            detectedConflict ||
+            (expectedRevision !== undefined && hostRev !== undefined && hostRev !== expectedRevision)
+
+          if (isRevisionConflict) {
+            if (!disposed) {
+              setState({
+                saveError: false,
+                saveConflict: {
+                  baseRevision: expectedRevision,
+                  hostRevision: hostRev,
+                  fields: [...dirtyFields],
+                },
+              })
             }
-          } else if (pendingWrites === 0 && form.getSnapshot() !== preWriteHostSnap) {
-            // Only adopt if the Host actually published a newer snapshot during the write;
-            // reading back an unchanged pre-write snapshot would roll back the just-saved edit.
-            adoptFromHost()
+          } else {
+            const hasNewerEdits = editGeneration > writeGeneration
+            if (!disposed) {
+              if (!state.saveError || state.saveConflict !== null) {
+                setState({ saveError: true, saveConflict: null })
+              }
+              // If a newer edit arrived while this write failed, automatically attempt one
+              // merged retry; otherwise stop here to avoid an infinite tight retry loop.
+              if (hasNewerEdits && lastRetryGeneration < editGeneration) {
+                lastRetryGeneration = editGeneration
+                if (runImmediate) {
+                  void flushDirtyFields()
+                } else {
+                  scheduleFlush()
+                }
+              }
+            } else if (
+              finalFlushPending &&
+              dirtyFields.size > 0 &&
+              finalFlushAttemptedGeneration !== editGeneration
+            ) {
+              finalFlushPending = false
+              void flushDirtyFields({ finalFlush: true })
+            }
           }
         }
       }
+      return accepted
+    })()
+    inFlightFlushPromise = runWrite
+    return runWrite
+  }
+
+  const flushDirtyFieldsAndWait = async (): Promise<boolean> => {
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
     }
+    if (!form) return false
+    while (inFlightFlushPromise !== null) {
+      await inFlightFlushPromise
+    }
+    if (disposed || state.saveConflict !== null) return false
+    if (dirtyFields.size === 0) return true
+    const ok = await flushDirtyFields()
+    while (inFlightFlushPromise !== null) {
+      const followUpOk = await inFlightFlushPromise
+      if (!followUpOk) return false
+    }
+    return ok && !dirtyFields.has('displacedShortcutsJson')
   }
 
   const scheduleFlush = (): void => {
-    if (disposed || !form) return
+    if (disposed || !form || state.saveConflict !== null) return
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer)
     }
@@ -555,39 +682,59 @@ export function createMyDesktopStore(
     }, debounceMs)
   }
 
-  const flushNow = (): void => {
+  const flushNow = (finalFlush = false): void => {
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer)
       debounceTimer = null
     }
-    if (dirtyFields.size > 0) {
-      void flushDirtyFields()
+    if (dirtyFields.size > 0 && state.saveConflict === null) {
+      void flushDirtyFields({ finalFlush })
     }
   }
 
   const commitLocalChange = (
     patch: Partial<MyDesktopStoreState>,
     changedFields: readonly (keyof MyDesktopHostConfig)[],
+    options?: { readonly clearLayoutRecovery?: boolean },
   ): void => {
+    const isLayoutRecoveryActive =
+      state.layoutRecovery !== null && options?.clearLayoutRecovery !== true
+    const allowedFields = isLayoutRecoveryActive
+      ? changedFields.filter((field) => field !== 'layoutJson')
+      : changedFields
+    const effectivePatch: Partial<MyDesktopStoreState> = isLayoutRecoveryActive
+      ? (() => {
+          const { layout: _blockedLayout, ...rest } = patch
+          return rest
+        })()
+      : patch
+
+    if (isLayoutRecoveryActive && changedFields.includes('layoutJson') && allowedFields.length === 0) {
+      return
+    }
+
     const prevSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
-    const nextLayout = patch.layout ?? state.layout
+    const nextLayout = effectivePatch.layout ?? state.layout
     const nextPageIndex =
-      patch.activePageIndex !== undefined
-        ? clampPageIndex(patch.activePageIndex, nextLayout)
+      effectivePatch.activePageIndex !== undefined
+        ? clampPageIndex(effectivePatch.activePageIndex, nextLayout)
         : clampPageIndex(state.activePageIndex, nextLayout)
 
     const nextState: MyDesktopStoreState = {
       ...state,
-      ...patch,
+      ...effectivePatch,
       activePageIndex: nextPageIndex,
     }
     const nextSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(nextState))
-    const effectiveChangedFields = changedFields.filter(
-      (field) => prevSerialized[field] !== nextSerialized[field],
+    const effectiveChangedFields = allowedFields.filter(
+      (field) =>
+        prevSerialized[field] !== nextSerialized[field] ||
+        (field === 'layoutJson' && options?.clearLayoutRecovery === true),
     )
     const uiStateChanged =
       nextState.activePageIndex !== state.activePageIndex ||
-      nextState.wallpaperMissing !== state.wallpaperMissing
+      nextState.wallpaperMissing !== state.wallpaperMissing ||
+      nextState.layoutRecovery !== state.layoutRecovery
 
     if (effectiveChangedFields.length === 0 && !uiStateChanged) {
       return
@@ -595,25 +742,37 @@ export function createMyDesktopStore(
 
     state = nextState
     if (effectiveChangedFields.length > 0) {
-      writeWarmSnapshot(storage, extractConfigSnapshot(state))
+      editGeneration += 1
+      if (state.layoutRecovery === null) {
+        writeWarmSnapshot(storage, extractConfigSnapshot(state))
+      }
       for (const field of effectiveChangedFields) {
         dirtyFields.add(field)
       }
+      if (state.saveConflict !== null) {
+        state = {
+          ...state,
+          saveConflict: {
+            ...state.saveConflict,
+            fields: [...dirtyFields],
+          },
+        }
+      }
     }
     emit()
-    if (effectiveChangedFields.length > 0) {
+    if (effectiveChangedFields.length > 0 && state.saveConflict === null) {
       scheduleFlush()
     }
   }
 
-  const adoptFromHost = (): void => {
+  const adoptFromHost = (forceAdopt = false): void => {
     if (disposed || !form) return
     const snap = form.getSnapshot()
     const nextHydrated = snap.status !== 'loading'
     const nextWritable = snap.writable
 
-    // Never clobber in-flight local edits or active debounced writes with stale Host echoes.
-    if (pendingWrites > 0 || dirtyFields.size > 0) {
+    // Never clobber in-flight local edits, active debounced writes, or unresolved conflicts.
+    if (!forceAdopt && (pendingWrites > 0 || dirtyFields.size > 0 || state.saveConflict !== null)) {
       if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
         setState({ hydrated: nextHydrated, configWritable: nextWritable })
       }
@@ -627,11 +786,45 @@ export function createMyDesktopStore(
       return
     }
 
-    const parsedHost = parseHostConfig(snap.value)
+    baseRevision = snap.revision
+    const parsedResult = parseHostConfigResult(snap.value)
+    const parsedHost = parsedResult.snapshot
+    const nextLayoutRecovery = parsedResult.layoutRecovery
+
+    if (nextLayoutRecovery !== null) {
+      const recoveryChanged =
+        state.layoutRecovery?.status !== nextLayoutRecovery.status ||
+        state.layoutRecovery?.rawLayoutJson !== nextLayoutRecovery.rawLayoutJson ||
+        state.layoutRecovery?.detectedVersion !== nextLayoutRecovery.detectedVersion
+      const currentSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
+      const incomingSerialized = serializeSnapshotToHostConfig(parsedHost)
+      if (
+        !forceAdopt &&
+        !recoveryChanged &&
+        hostConfigsEqual(currentSerialized, incomingSerialized) &&
+        state.hydrated === nextHydrated &&
+        state.configWritable === nextWritable
+      ) {
+        return
+      }
+      state = {
+        ...state,
+        ...parsedHost,
+        activePageIndex: 0,
+        hydrated: nextHydrated,
+        configWritable: nextWritable,
+        saveConflict: null,
+        saveError: false,
+        layoutRecovery: nextLayoutRecovery,
+      }
+      emit()
+      return
+    }
+
     const currentSerialized = serializeSnapshotToHostConfig(extractConfigSnapshot(state))
     const incomingSerialized = serializeSnapshotToHostConfig(parsedHost)
 
-    if (hostConfigsEqual(currentSerialized, incomingSerialized)) {
+    if (!forceAdopt && state.layoutRecovery === null && hostConfigsEqual(currentSerialized, incomingSerialized)) {
       if (state.hydrated !== nextHydrated || state.configWritable !== nextWritable) {
         setState({ hydrated: nextHydrated, configWritable: nextWritable })
       }
@@ -654,6 +847,9 @@ export function createMyDesktopStore(
       activePageIndex: clampPageIndex(state.activePageIndex, parsedHost.layout),
       hydrated: nextHydrated,
       configWritable: nextWritable,
+      saveConflict: null,
+      saveError: false,
+      layoutRecovery: null,
       wallpaperMissing: wallpaperChanged ? false : state.wallpaperMissing,
     }
     writeWarmSnapshot(storage, extractConfigSnapshot(state))
@@ -733,9 +929,9 @@ export function createMyDesktopStore(
 
     dispose() {
       // Best-effort flush before marking disposed so a plugin unload / hot
-      // reload does not drop the last debounced edit. flushDirtyFields issues
-      // the Host write synchronously before its first await.
-      flushNow()
+      // reload does not drop the last debounced edit or an edit queued while
+      // another write is still in flight.
+      flushNow(true)
       disposed = true
       removeLifecycleListeners()
       unsubscribeForm()
@@ -748,6 +944,66 @@ export function createMyDesktopStore(
         toastTimer = null
       }
       listeners.clear()
+    },
+
+    reloadFromHost() {
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer)
+        debounceTimer = null
+      }
+      dirtyFields.clear()
+      flushImmediateQueued = false
+      finalFlushPending = false
+      if (!form) {
+        if (state.saveConflict !== null || state.saveError) {
+          setState({ saveConflict: null, saveError: false })
+        }
+        return
+      }
+      adoptFromHost(true)
+    },
+
+    overwriteHostWithLocal() {
+      if (!form) {
+        if (state.saveConflict !== null) {
+          setState({ saveConflict: null })
+        }
+        return
+      }
+      const latestSnap = form.getSnapshot()
+      if (latestSnap.revision !== undefined) {
+        baseRevision = latestSnap.revision
+      }
+      if (state.saveConflict) {
+        for (const field of state.saveConflict.fields) {
+          dirtyFields.add(field)
+        }
+      }
+      setState({ saveConflict: null, saveError: false })
+      flushNow()
+    },
+
+    async retrySave() {
+      if (disposed || !form || state.saveConflict !== null) return false
+      if (state.saveError) {
+        setState({ saveError: false })
+      }
+      const ok = await flushDirtyFieldsAndWait()
+      return ok && dirtyFields.size === 0
+    },
+
+    confirmResetLayoutRecovery(apps) {
+      const fresh = resetLayoutToDefault(
+        apps,
+        state.visibility,
+        state.maxColumns,
+        getCanonicalGridRows(state.maxColumns),
+      )
+      commitLocalChange(
+        { layout: fresh, activePageIndex: 0, layoutRecovery: null },
+        ['layoutJson'],
+        { clearLayoutRecovery: true },
+      )
     },
 
     setActivePageIndex(index) {
@@ -773,6 +1029,7 @@ export function createMyDesktopStore(
     },
 
     setMaxColumns(value) {
+      if (state.layoutRecovery !== null) return
       const next = sanitizeMaxColumns(value)
       if (state.maxColumns === next) return
       if (state.autoAlign) {
@@ -784,6 +1041,7 @@ export function createMyDesktopStore(
     },
 
     setAutoAlign(value) {
+      if (state.layoutRecovery !== null) return
       const next = Boolean(value)
       if (state.autoAlign === next) return
       if (next) {
@@ -799,6 +1057,7 @@ export function createMyDesktopStore(
     },
 
     setLayout(nextLayout, nextPageIndex) {
+      if (state.layoutRecovery !== null) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const effectiveLayout = state.autoAlign
         ? compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
@@ -819,11 +1078,13 @@ export function createMyDesktopStore(
     },
 
     updateLayout(updater, nextPageIndex) {
+      if (state.layoutRecovery !== null) return
       const nextLayout = updater(state.layout)
       store.setLayout(nextLayout, nextPageIndex)
     },
 
     reconcileWithApps(apps, reconcileOpts) {
+      if (state.layoutRecovery !== null) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true
       if (!allowPruneAndPersist) {
@@ -866,10 +1127,18 @@ export function createMyDesktopStore(
           const effectiveLayout = state.autoAlign
             ? compactLayoutInGrid(nextLayout, state.maxColumns, canonicalRows)
             : nextLayout
-          setState({
-            layout: effectiveLayout,
-            activePageIndex: clampPageIndex(state.activePageIndex, effectiveLayout),
-          })
+          const nextPageIndex = clampPageIndex(state.activePageIndex, effectiveLayout)
+          if (reconcileOpts?.allowPersistAdditions === true) {
+            commitLocalChange(
+              { layout: effectiveLayout, activePageIndex: nextPageIndex },
+              ['layoutJson'],
+            )
+          } else {
+            setState({
+              layout: effectiveLayout,
+              activePageIndex: nextPageIndex,
+            })
+          }
         }
         return
       }
@@ -892,6 +1161,7 @@ export function createMyDesktopStore(
     },
 
     resetLayout(apps) {
+      if (state.layoutRecovery !== null) return false
       const fresh = resetLayoutToDefault(
         apps,
         state.visibility,
@@ -899,9 +1169,11 @@ export function createMyDesktopStore(
         getCanonicalGridRows(state.maxColumns),
       )
       commitLocalChange({ layout: fresh, activePageIndex: 0 }, ['layoutJson'])
+      return true
     },
 
     hideApp(itemId, undoLabel, hiddenText, hideOptions) {
+      if (state.layoutRecovery !== null) return
       const prevLayout = state.layout
       const prevVisibility = state.visibility
       const isNonDefaultVisible =
@@ -973,6 +1245,7 @@ export function createMyDesktopStore(
     },
 
     setAppsVisible(targetApps, shown) {
+      if (state.layoutRecovery !== null) return
       if (targetApps.length === 0) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const hiddenSet = new Set(state.visibility.hiddenIds)
@@ -1052,6 +1325,7 @@ export function createMyDesktopStore(
     },
 
     addWidget(widgetId, size, pageIndex, config) {
+      if (state.layoutRecovery !== null) return ''
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const itemId = `widget:${widgetId}:${generateInstanceUuid()}`
       const sanitizedConfig = sanitizeWidgetConfig(config)
@@ -1087,6 +1361,7 @@ export function createMyDesktopStore(
     },
 
     resizeWidget(itemId, newSize) {
+      if (state.layoutRecovery !== null) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const rawNextLayout = resizeWidgetInLayout(
         state.layout,
@@ -1103,6 +1378,7 @@ export function createMyDesktopStore(
     },
 
     updateWidgetConfig(itemId, patch) {
+      if (state.layoutRecovery !== null) return
       const loc = findItemLocation(state.layout, itemId)
       if (!loc || loc.item.kind !== 'widget') return
       const merged: Record<string, string | number | boolean> = { ...(loc.item.config ?? {}) }
@@ -1141,6 +1417,7 @@ export function createMyDesktopStore(
     },
 
     removeWidget(itemId, undoLabel, removedText) {
+      if (state.layoutRecovery !== null) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const prevLayout = state.layout
       const prevLocation = findItemLocation(prevLayout, itemId)
@@ -1180,6 +1457,18 @@ export function createMyDesktopStore(
           dismissToast()
         },
       })
+    },
+
+    pruneMissingWidgets(registeredWidgetIds) {
+      if (state.layoutRecovery !== null) return 0
+      const result = pruneMissingWidgetsInLayout(state.layout, registeredWidgetIds)
+      if (result.removedCount === 0) return 0
+      const canonicalRows = getCanonicalGridRows(state.maxColumns)
+      const nextLayout = state.autoAlign
+        ? compactLayoutInGrid(result.layout, state.maxColumns, canonicalRows)
+        : result.layout
+      commitLocalChange({ layout: nextLayout }, ['layoutJson'])
+      return result.removedCount
     },
 
     updateBackground(patch) {
@@ -1254,23 +1543,52 @@ export function createMyDesktopStore(
       )
     },
 
-    setDisplacedShortcuts(records) {
+    reconcileDeletedWallpaper(deletedWallpaperId, fallback) {
+      const reconciled = reconcileDeletedWallpaperReferences(
+        state.background,
+        state.preferences,
+        deletedWallpaperId,
+        fallback,
+      )
+      if (!reconciled.backgroundChanged && !reconciled.preferencesChanged) return
+      const patch: Partial<MyDesktopStoreState> = {
+        wallpaperMissing: false,
+        ...(reconciled.backgroundChanged ? { background: reconciled.background } : {}),
+        ...(reconciled.preferencesChanged
+          ? { preferences: sanitizePreferences(reconciled.preferences) }
+          : {}),
+      }
+      const changedFields: (keyof MyDesktopHostConfig)[] = []
+      if (reconciled.backgroundChanged) changedFields.push('backgroundJson')
+      if (reconciled.preferencesChanged) changedFields.push('preferencesJson')
+      commitLocalChange(patch, changedFields)
+    },
+
+    async setDisplacedShortcuts(records) {
+      if (disposed || state.saveConflict !== null) return false
       commitLocalChange({ displacedShortcuts: [...records] }, ['displacedShortcutsJson'])
+      return flushDirtyFieldsAndWait()
     },
 
     exportProfileJson() {
       return serializeProfileExport(extractConfigSnapshot(state))
     },
 
-    importProfile(rawJson) {
-      const result = parseProfileImport(rawJson)
+    importProfile(rawJson, importOptions) {
+      const result = parseProfileImport(rawJson, importOptions)
       if (!result.ok) return result
 
       const { profile } = result
+      if (state.layoutRecovery !== null && profile.layout !== undefined) {
+        return { ok: false, error: 'layout_recovery_blocked' }
+      }
+
       const nextMaxColumns = profile.maxColumns ?? state.maxColumns
       const nextAutoAlign = profile.autoAlign ?? state.autoAlign
       const nextRows = getCanonicalGridRows(nextMaxColumns)
       const rawLayout = profile.layout ?? state.layout
+      const shouldTouchLayout =
+        state.layoutRecovery === null && (profile.layout !== undefined || nextAutoAlign)
       const effectiveLayout = nextAutoAlign
         ? compactLayoutInGrid(rawLayout, nextMaxColumns, nextRows)
         : rawLayout
@@ -1284,9 +1602,7 @@ export function createMyDesktopStore(
         ...(profile.preferences !== undefined
           ? { preferences: profile.preferences, wallpaperMissing: false }
           : {}),
-        ...(profile.layout !== undefined || nextAutoAlign
-          ? { layout: effectiveLayout, activePageIndex: 0 }
-          : {}),
+        ...(shouldTouchLayout ? { layout: effectiveLayout, activePageIndex: 0 } : {}),
         ...(profile.iconOverrides !== undefined ? { iconOverrides: profile.iconOverrides } : {}),
         ...(profile.visibility !== undefined ? { visibility: profile.visibility } : {}),
       }
@@ -1296,7 +1612,7 @@ export function createMyDesktopStore(
       if (profile.autoAlign !== undefined) changedFields.push('autoAlign')
       if (profile.background !== undefined) changedFields.push('backgroundJson')
       if (profile.preferences !== undefined) changedFields.push('preferencesJson')
-      if (profile.layout !== undefined || nextAutoAlign) changedFields.push('layoutJson')
+      if (shouldTouchLayout) changedFields.push('layoutJson')
       if (profile.iconOverrides !== undefined) changedFields.push('iconOverridesJson')
       if (profile.visibility !== undefined) changedFields.push('visibilityJson')
 

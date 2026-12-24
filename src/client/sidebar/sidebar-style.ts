@@ -1,5 +1,5 @@
 /**
- * Non-destructive sidebar simplification stylesheet for `@local/dsh-my-desktop`.
+ * Non-destructive sidebar simplification stylesheet for `dsh-my-desktop`.
  *
  * Verified against `packages/client/ui-sidebar/src/client/SidebarRoot.tsx`,
  * `packages/client/ui-primitives/src/client/Menu.tsx`, and `Tooltip.tsx`:

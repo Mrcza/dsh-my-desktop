@@ -1,5 +1,5 @@
 /**
- * Automated test suite for `@local/dsh-my-desktop` Host Config schema,
+ * Automated test suite for `dsh-my-desktop` Host Config schema,
  * wallpaper HTTP service, magic-byte validation, atomic persistence,
  * path-traversal defenses, streaming 25 MiB ceiling, and Cordis route lifecycle.
  */
@@ -18,6 +18,7 @@ import {
   detectImageMime,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
+  resolveLegacyRuntimeDir,
   resolvePluginRootFromModuleUrl,
 } from '../src/host/wallpaper-service.ts'
 import {
@@ -145,8 +146,16 @@ describe('Host module path resolution', () => {
       '/opt/plugins/my-desktop',
     )
     assert.equal(
-      resolveDefaultRuntimeDir('file:///opt/plugins/my-desktop/dist/host.js'),
+      resolveLegacyRuntimeDir('file:///opt/plugins/my-desktop/dist/host.js'),
       '/opt/plugins/my-desktop/runtime',
+    )
+    assert.equal(
+      resolveDefaultRuntimeDir({ env: { DSH_HOME: '/opt/dsh-home' }, homeDir: '/Users/example' }),
+      '/opt/dsh-home/data/dsh-my-desktop',
+    )
+    assert.equal(
+      resolveDefaultRuntimeDir({ env: {}, homeDir: '/Users/example' }),
+      '/Users/example/.dsh/data/dsh-my-desktop',
     )
     assert.equal(
       resolveDefaultWallpaperPath('file:///opt/plugins/my-desktop/dist/host.js'),
@@ -184,7 +193,7 @@ describe('Magic-byte signature detection', () => {
   })
 })
 
-describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
+describe('Wallpaper HTTP service: GET / HEAD / POST (upload & action=delete) lifecycle', () => {
   it('returns 404 JSON on GET and empty 404 on HEAD when no wallpaper is saved', async () => {
     const service = createWallpaperService({ runtimeDir: await makeTempRuntimeDir() })
 
@@ -403,10 +412,13 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal(emptyRaw.status, 400)
     assert.equal((await emptyRaw.json()).error, 'empty_body')
 
-    // Unsupported HTTP method -> 405
+    // Unsupported HTTP methods (including DELETE) -> 405
     const putRes = await service.handleRequest(new Request(BASE_URL, { method: 'PUT' }))
     assert.equal(putRes.status, 405)
-    assert.equal(putRes.headers.get('allow'), 'GET, HEAD, POST, DELETE')
+    assert.equal(putRes.headers.get('allow'), 'GET, HEAD, POST')
+    const delMethodRes = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    assert.equal(delMethodRes.status, 405)
+    assert.equal(delMethodRes.headers.get('allow'), 'GET, HEAD, POST')
   })
 
   it('enforces the strict 25 MiB size ceiling with 413 for raw streaming, Content-Length, and multipart uploads', async () => {
@@ -565,7 +577,7 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal((await badMp.json()).error, 'invalid_image')
   })
 
-  it('cleans up wallpaper files and metadata cleanly on DELETE and stays idempotent', async () => {
+  it('cleans up wallpaper files and metadata cleanly on POST ?action=delete and stays idempotent', async () => {
     const runtimeDir = await makeTempRuntimeDir()
     const service = createWallpaperService({ runtimeDir })
 
@@ -575,10 +587,10 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
       )).status,
       200,
     )
-    // Add an unrelated marker file to verify DELETE only removes wallpaper.* files
+    // Add an unrelated marker file to verify POST ?action=delete only removes wallpaper.* files
     await writeFile(join(runtimeDir, 'keep-me.txt'), 'preserve')
 
-    const del1 = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    const del1 = await service.handleRequest(new Request(`${BASE_URL}?action=delete`, { method: 'POST' }))
     assert.equal(del1.status, 200)
     assert.deepEqual(await del1.json(), { ok: true })
     assert.deepEqual(await readdir(runtimeDir), ['keep-me.txt'])
@@ -586,8 +598,8 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     const afterDelGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
     assert.equal(afterDelGet.status, 404)
 
-    // Second DELETE when already empty is cleanly idempotent
-    const del2 = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    // Second POST ?action=delete when already empty is cleanly idempotent
+    const del2 = await service.handleRequest(new Request(`${BASE_URL}?action=delete`, { method: 'POST' }))
     assert.equal(del2.status, 200)
     assert.deepEqual(await del2.json(), { ok: true })
   })
@@ -669,8 +681,8 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
     assert.equal(customGet.headers.get('x-my-desktop-wallpaper-source'), 'custom')
     assert.deepEqual(new Uint8Array(await customGet.arrayBuffer()), customPng)
 
-    // 3. DELETE custom wallpaper -> falls back to bundled default without touching assets/
-    const delRes = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    // 3. POST ?action=delete custom wallpaper -> falls back to bundled default without touching assets/
+    const delRes = await service.handleRequest(new Request(`${BASE_URL}?action=delete`, { method: 'POST' }))
     assert.equal(delRes.status, 200)
 
     const restoredGet = await service.handleRequest(new Request(BASE_URL, { method: 'GET' }))
@@ -779,15 +791,15 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
       assert.equal((await badGet.json()).error, 'invalid_id')
 
       const badDel = await service.handleRequest(
-        new Request(`${BASE_URL}?id=${encodeURIComponent(badId)}`, { method: 'DELETE' }),
+        new Request(`${BASE_URL}?action=delete&id=${encodeURIComponent(badId)}`, { method: 'POST' }),
       )
       assert.equal(badDel.status, 400)
       assert.equal((await badDel.json()).error, 'invalid_id')
     }
 
-    // 8. DELETE ?id=<id> deletes only that item and frees a slot for a new upload
+    // 8. POST ?action=delete&id=<id> deletes only that item and frees a slot for a new upload
     const delItem = await service.handleRequest(
-      new Request(`${BASE_URL}?id=${target.id}`, { method: 'DELETE' }),
+      new Request(`${BASE_URL}?action=delete&id=${target.id}`, { method: 'POST' }),
     )
     assert.equal(delItem.status, 200)
     const delBody = await delItem.json()
@@ -821,7 +833,7 @@ describe('Wallpaper HTTP service: GET / HEAD / POST / DELETE lifecycle', () => {
 })
 
 describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecycle', () => {
-  it('exports Config with all 8 volatile fields and mounts/disposes /api/my-desktop/wallpaper cleanly', async () => {
+  it('exports Config with all 9 volatile fields and mounts/disposes /api/my-desktop/wallpaper cleanly', async () => {
     const stubKey = '__MY_DESKTOP_SCHEMASTERY_STUB__'
     globalThis[stubKey] = createSchemasteryStub()
     const hooks = registerHooks({
@@ -908,8 +920,8 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       assert.deepEqual(injectedDeps, ['connection'])
       assert.ok(registeredRoute !== null, 'Expected /api/my-desktop/wallpaper route to be registered')
       assert.equal(registeredRoute.path, WALLPAPER_API_PATH)
-      assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST', 'DELETE'])
-      assert.equal(registeredRoute.requestBody, 'buffered')
+      assert.deepEqual(registeredRoute.methods, ['GET', 'HEAD', 'POST'])
+      assert.equal(registeredRoute.requestBody, 'streaming')
 
       // Trigger full disposal in LIFO order (matching Cordis Fiber disposal)
       for (const dispose of cleanups.reverse()) {
@@ -985,7 +997,7 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
       assert.equal(head.status, 200)
       assert.equal(head.headers.get('content-length'), String(jpeg.byteLength))
 
-      const deleted = await fetch(url, { method: 'DELETE' })
+      const deleted = await fetch(`${url}?action=delete`, { method: 'POST' })
       assert.equal(deleted.status, 200)
       assert.deepEqual(await deleted.json(), { ok: true })
 
@@ -1041,9 +1053,9 @@ describe('Host Config schema (.volatile() & defaults) and Cordis apply() lifecyc
     assert.equal(errBody.message, 'Unexpected wallpaper service error.')
     assert.equal(errBody.message.includes(runtimeDir), false)
 
-    // 3. DELETE after dispose returns 503 (never 200).
+    // 3. POST ?action=delete after dispose returns 503 (never 200).
     service.dispose()
-    const delAfterDispose = await service.handleRequest(new Request(BASE_URL, { method: 'DELETE' }))
+    const delAfterDispose = await service.handleRequest(new Request(`${BASE_URL}?action=delete`, { method: 'POST' }))
     assert.equal(delAfterDispose.status, 503)
   })
 

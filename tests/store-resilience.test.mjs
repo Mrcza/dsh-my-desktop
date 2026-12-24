@@ -290,3 +290,201 @@ test('skips redundant persistence writes when local mutations produce identical 
   assert.equal(mutateCalls.length, 0)
   store.dispose()
 })
+
+test('resetLayout returns false during layoutRecovery and true in normal state', async () => {
+  const corruptRaw = '{corrupt-layout'
+  let snapshot = {
+    status: 'ready',
+    writable: true,
+    revision: 0,
+    value: {
+      ...serializeSnapshotToHostConfig(createDefaultSnapshot()),
+      layoutJson: corruptRaw,
+    },
+  }
+  const mutateCalls = []
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    async mutate(ops) {
+      mutateCalls.push(ops)
+      const value = { ...snapshot.value }
+      for (const op of ops) {
+        if (op.op === 'set') value[op.path[0]] = op.value
+      }
+      snapshot = { ...snapshot, revision: snapshot.revision + 1, value }
+      return true
+    },
+    async set(field, value) {
+      return form.mutate([{ op: 'set', path: [field], value }])
+    },
+  }
+  const ctx = {
+    configForms: {
+      get: (namespace) => (namespace === 'dsh-my-desktop' ? form : undefined),
+    },
+  }
+  const store = createMyDesktopStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+  const apps = [
+    {
+      itemId: 'panel:plugins',
+      category: 'A',
+      source: 'marketplace',
+      enabled: true,
+      title: 'Plugins',
+      defaultVisible: true,
+      order: 1,
+      panelId: 'plugins',
+    },
+  ]
+
+  assert.ok(store.getSnapshot().layoutRecovery)
+  assert.equal(store.resetLayout(apps), false)
+  await sleep(20)
+  assert.equal(mutateCalls.length, 0)
+  assert.equal(form.getSnapshot().value.layoutJson, corruptRaw)
+
+  store.confirmResetLayoutRecovery(apps)
+  assert.equal(store.getSnapshot().layoutRecovery, null)
+  assert.equal(store.resetLayout(apps), true)
+  await sleep(20)
+  assert.ok(mutateCalls.length >= 1)
+  store.dispose()
+})
+
+test('setDisplacedShortcuts and retrySave return false when configForms form is unavailable', async () => {
+  const ctx = {
+    configForms: {
+      get: () => undefined,
+    },
+  }
+  const store = createMyDesktopStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+  const records = [
+    {
+      commandId: 'sidebar.toggle',
+      wasModified: false,
+      previousBinding: { code: 'KeyB', modifiers: ['control'] },
+    },
+  ]
+
+  assert.equal(await store.setDisplacedShortcuts(records), false)
+  assert.equal(await store.retrySave(), false)
+  store.dispose()
+})
+
+test('retrySave recovers from transient mutate failure, clears saveError, flushes dirtyFields, and unblocks adoptFromHost', async () => {
+  let snapshot = {
+    status: 'ready',
+    writable: true,
+    revision: 0,
+    value: serializeSnapshotToHostConfig(createDefaultSnapshot()),
+  }
+  const listeners = new Set()
+  const mutateCalls = []
+  let failWrites = true
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    async mutate(ops) {
+      mutateCalls.push(ops)
+      if (failWrites) return false
+      const value = { ...snapshot.value }
+      for (const op of ops) {
+        if (op.op === 'set') value[op.path[0]] = op.value
+      }
+      snapshot = { ...snapshot, revision: snapshot.revision + 1, value }
+      for (const listener of [...listeners]) listener()
+      return true
+    },
+    async set(field, value) {
+      return form.mutate([{ op: 'set', path: [field], value }])
+    },
+  }
+  const ctx = {
+    configForms: {
+      get: (namespace) => (namespace === 'dsh-my-desktop' ? form : undefined),
+    },
+  }
+  const store = createMyDesktopStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+
+  store.setOpenOnStartup(true)
+  await sleep(25)
+  assert.equal(store.getSnapshot().saveError, true)
+  assert.equal(mutateCalls.length, 1)
+
+  // While still failing, retrySave returns false and restores saveError: true.
+  const retryFailed = await store.retrySave()
+  assert.equal(retryFailed, false)
+  assert.equal(store.getSnapshot().saveError, true)
+  assert.equal(mutateCalls.length, 2)
+
+  // Once Host recovers, retrySave succeeds, clears saveError, and flushes dirtyFields.
+  failWrites = false
+  const retryOk = await store.retrySave()
+  assert.equal(retryOk, true)
+  assert.equal(store.getSnapshot().saveError, false)
+  assert.equal(mutateCalls.length, 3)
+  assert.equal(form.getSnapshot().value.openOnStartup, true)
+
+  // Subsequent Host updates are no longer blocked by stale dirtyFields.
+  snapshot = {
+    ...snapshot,
+    revision: snapshot.revision + 1,
+    value: { ...snapshot.value, autoAlign: true },
+  }
+  for (const listener of [...listeners]) listener()
+  assert.equal(store.getSnapshot().autoAlign, true)
+
+  // retrySave must return false after dispose.
+  store.dispose()
+  assert.equal(await store.retrySave(), false)
+})
+
+test('retrySave returns false without clearing conflict state when saveConflict is active', async () => {
+  let snapshot = {
+    status: 'ready',
+    writable: true,
+    revision: 0,
+    value: serializeSnapshotToHostConfig(createDefaultSnapshot()),
+  }
+  const mutateCalls = []
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    async mutate(ops, expectedRevision) {
+      mutateCalls.push({ ops, expectedRevision })
+      if (expectedRevision !== undefined && expectedRevision !== snapshot.revision) {
+        return false
+      }
+      const value = { ...snapshot.value }
+      for (const op of ops) {
+        if (op.op === 'set') value[op.path[0]] = op.value
+      }
+      snapshot = { ...snapshot, revision: snapshot.revision + 1, value }
+      return true
+    },
+    async set(field, value) {
+      return form.mutate([{ op: 'set', path: [field], value }])
+    },
+  }
+  const ctx = {
+    configForms: {
+      get: (namespace) => (namespace === 'dsh-my-desktop' ? form : undefined),
+    },
+  }
+  const store = createMyDesktopStore(ctx, { storage: makeMemoryStorage(), debounceMs: 5 })
+
+  store.setOpenOnStartup(true)
+  snapshot = { ...snapshot, revision: 1, value: { ...snapshot.value, autoAlign: true } }
+  await sleep(25)
+
+  assert.ok(store.getSnapshot().saveConflict)
+  assert.equal(mutateCalls.length, 1)
+  assert.equal(await store.retrySave(), false)
+  assert.equal(mutateCalls.length, 1)
+  assert.ok(store.getSnapshot().saveConflict)
+  store.dispose()
+})

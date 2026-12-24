@@ -1,6 +1,6 @@
 /**
  * Pure shortcut conflict classification, displaced-binding ledger, and
- * bidirectional Restore Defaults planner for `@local/dsh-my-desktop`.
+ * bidirectional Restore Defaults planner for `dsh-my-desktop`.
  *
  * Aligned with verified DSH `packages/client/shortcuts` protocol:
  * - `ShortcutEditOp` uses `type: 'set' | 'reset' | 'reset-all'`.

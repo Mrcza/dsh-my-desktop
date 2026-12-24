@@ -1,6 +1,6 @@
 /**
  * Pure animation, FLIP reflow, folder transform-origin, widget ghost summary,
- * and Jiggle Edit Mode helpers for `@local/dsh-my-desktop`.
+ * and Jiggle Edit Mode helpers for `dsh-my-desktop`.
  *
  * Kept DOM-light and framework-agnostic so both React components and Node unit
  * tests can verify every calculation deterministically.
@@ -315,9 +315,25 @@ export function buildJiggleCssVars(
 }
 
 /**
- * Detect whether the user prefers reduced motion.
+ * Detect whether the user prefers reduced motion (explicit preference or OS setting).
  */
-export function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(userReduceMotion?: boolean): boolean {
+  if (userReduceMotion === true) {
+    return true
+  }
+  if (
+    userReduceMotion === undefined &&
+    typeof document !== 'undefined' &&
+    typeof document.querySelector === 'function'
+  ) {
+    try {
+      if (document.querySelector('.dsh-lp-root[data-reduce-motion="true"]') !== null) {
+        return true
+      }
+    } catch {
+      // Ignore selector errors and fall through to OS media query.
+    }
+  }
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false
   }

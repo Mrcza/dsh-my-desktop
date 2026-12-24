@@ -1,5 +1,5 @@
 /* ==========================================================================
-   @local/dsh-my-desktop — Open Widget Ecosystem & Built-in Boutique Widgets
+   dsh-my-desktop — Open Widget Ecosystem & Built-in Boutique Widgets
    True Apple iPadOS 18 / visionOS Liquid Frosted Glass surfaces.
    ========================================================================== */
 
@@ -190,6 +190,62 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
+}
+
+/* Compact single-row crash/missing fallback for short 1-row strips (`2x1`) */
+.dsh-lp-widget-fallback.is-compact,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 38px 8px 12px;
+  text-align: left;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-widget-fallback-icon,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback-icon {
+  display: none;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-widget-fallback-copy,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback-copy {
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-widget-fallback-title,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback-title {
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-widget-fallback-sub,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback-sub {
+  font-size: 10.5px;
+  line-height: 1.2;
+  max-width: 100%;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-widget-fallback-actions,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-widget-fallback-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-top: 0;
+}
+
+.dsh-lp-widget-fallback.is-compact .dsh-lp-pill-btn,
+.dsh-lp-widget-card[data-widget-size='2x1'] .dsh-lp-pill-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  min-height: 26px;
+  white-space: nowrap;
 }
 
 
@@ -1525,4 +1581,36 @@
   width: 28px;
   height: 28px;
   border-radius: 9px;
+}
+
+.dsh-lp-widget-data-error {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.dsh-lp-widget-data-error.is-compact {
+  flex-direction: row;
+  justify-content: space-between;
+  text-align: left;
+  padding: 2px 4px;
+}
+
+.dsh-lp-widget-data-error-text {
+  font-size: 11.5px;
+  color: var(--lp-ink-secondary);
+}
+
+.dsh-lp-pulse-launch-error {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--lp-warn);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--lp-warn-soft);
 }

@@ -207,6 +207,95 @@ export function expandSidebarIfCollapsed(
   })
 }
 
+export type WidgetDataDisplayState = 'loading' | 'error' | 'empty' | 'ready'
+
+export interface ResolveWidgetDataStateInput {
+  readonly sessionsState?: Pick<DshSessionListState, 'phase' | 'state' | 'error'>
+  readonly workspacesState?: Pick<DshWorkspaceSnapshot, 'phase' | 'state'> & {
+    readonly error?: unknown
+  }
+  readonly hasItems: boolean
+}
+
+/**
+ * Resolve the display state (`loading` / `error` / `empty` / `ready`) for
+ * session- and workspace-backed widgets so loading and error states never
+ * masquerade as an empty state.
+ */
+export function resolveWidgetDataState({
+  sessionsState,
+  workspacesState,
+  hasItems,
+}: ResolveWidgetDataStateInput): WidgetDataDisplayState {
+  if (hasItems) return 'ready'
+  const hasError =
+    sessionsState?.phase === 'error' ||
+    sessionsState?.state === 'error' ||
+    (sessionsState?.error !== undefined && sessionsState.error !== null) ||
+    workspacesState?.phase === 'error' ||
+    workspacesState?.state === 'error' ||
+    (workspacesState?.error !== undefined && workspacesState.error !== null)
+  if (hasError) return 'error'
+
+  const isLoading =
+    sessionsState?.phase === 'pending' ||
+    sessionsState?.state === 'loading' ||
+    workspacesState?.phase === 'pending' ||
+    workspacesState?.state === 'loading'
+  if (isLoading) return 'loading'
+
+  return 'empty'
+}
+
+export interface LatestLaunchHandle {
+  readonly token: number
+  readonly signal: AbortSignal
+  isCurrent(): boolean
+}
+
+export interface LatestLaunchController {
+  begin(): LatestLaunchHandle
+  cancel(): void
+  isCurrent(token: number): boolean
+}
+
+/**
+ * Monotonic token + AbortSignal controller that prevents out-of-order async
+ * workspace quick-launch completions from stealing navigation from a newer click
+ * or firing after component unmount.
+ */
+export function createLatestLaunchController(): LatestLaunchController {
+  let currentToken = 0
+  let activeAbort: AbortController | null = null
+
+  return {
+    begin(): LatestLaunchHandle {
+      currentToken += 1
+      const token = currentToken
+      if (activeAbort !== null) {
+        activeAbort.abort()
+      }
+      const nextAbort = new AbortController()
+      activeAbort = nextAbort
+      return {
+        token,
+        signal: nextAbort.signal,
+        isCurrent: () => token === currentToken && !nextAbort.signal.aborted,
+      }
+    },
+    cancel(): void {
+      currentToken += 1
+      if (activeAbort !== null) {
+        activeAbort.abort()
+        activeAbort = null
+      }
+    },
+    isCurrent(token: number): boolean {
+      return token === currentToken
+    },
+  }
+}
+
 export interface EnterWorkspaceBlankSessionOptions {
   readonly workspaceId: string
   readonly uiWorkspace?: Pick<
@@ -216,12 +305,18 @@ export interface EnterWorkspaceBlankSessionOptions {
   readonly getLayout?: () => Pick<DshLayoutService, 'selectPanel' | 'toggleSidebar'> | undefined
   readonly doc?: Pick<Document, 'querySelector'>
   readonly scheduleFrame?: (callback: () => void) => () => void
+  readonly signal?: AbortSignal
+  readonly isCurrent?: () => boolean
+  readonly onError?: (error: unknown) => void
 }
 
 /**
  * Enter a specific workspace's blank conversation from a MyDesktop widget,
  * exit MyDesktop to the main conversation view, and expand the left sidebar
  * if it is currently collapsed.
+ *
+ * Honors `signal` / `isCurrent` so superseded or unmounted launches never
+ * hijack navigation, and invokes `onError` when launch fails.
  */
 export async function enterWorkspaceBlankSession({
   workspaceId,
@@ -229,13 +324,27 @@ export async function enterWorkspaceBlankSession({
   getLayout,
   doc = typeof document === 'undefined' ? undefined : document,
   scheduleFrame = defaultScheduleFrame,
-}: EnterWorkspaceBlankSessionOptions): Promise<void> {
-  if (!uiWorkspace) return
+  signal,
+  isCurrent,
+  onError,
+}: EnterWorkspaceBlankSessionOptions): Promise<boolean> {
+  const shouldProceed = (): boolean => !signal?.aborted && (isCurrent ? isCurrent() : true)
+
+  if (!uiWorkspace) {
+    if (shouldProceed()) {
+      onError?.(new Error('Workspace service unavailable'))
+    }
+    return false
+  }
+  if (!shouldProceed()) return false
 
   const leaveDesktopAndExpandSidebar = (): void => {
+    if (!shouldProceed()) return
     getLayout?.()?.selectPanel(null)
     expandSidebarIfCollapsed(getLayout, doc, scheduleFrame)
   }
+
+  let lastError: unknown
 
   // Prefer `connectWorkspace` + `openSession` so clicking a workspace ALWAYS
   // enters that workspace's blank conversation (reusing or creating one)
@@ -243,12 +352,15 @@ export async function enterWorkspaceBlankSession({
   if (typeof uiWorkspace.connectWorkspace === 'function') {
     try {
       const blankSessionId = await uiWorkspace.connectWorkspace(workspaceId)
+      if (!shouldProceed()) return false
       if (blankSessionId) {
         uiWorkspace.openSession(blankSessionId)
       }
       leaveDesktopAndExpandSidebar()
-      return
-    } catch {
+      return true
+    } catch (error: unknown) {
+      lastError = error
+      if (!shouldProceed()) return false
       // Fall through to legacy workspace-open methods if connectWorkspace fails.
     }
   }
@@ -257,22 +369,39 @@ export async function enterWorkspaceBlankSession({
     try {
       let left = false
       await uiWorkspace.openWorkspace(workspaceId, () => {
-        if (left) return
+        if (left || !shouldProceed()) return
         left = true
         leaveDesktopAndExpandSidebar()
       })
+      if (!shouldProceed()) return false
       if (!left) {
         left = true
         leaveDesktopAndExpandSidebar()
       }
-      return
-    } catch {
-      return
+      return true
+    } catch (error: unknown) {
+      lastError = error
+      if (!shouldProceed()) return false
+      onError?.(lastError)
+      return false
     }
   }
 
-  uiWorkspace.startSession(workspaceId)
-  leaveDesktopAndExpandSidebar()
+  if (typeof uiWorkspace.startSession === 'function') {
+    try {
+      uiWorkspace.startSession(workspaceId)
+      if (!shouldProceed()) return false
+      leaveDesktopAndExpandSidebar()
+      return true
+    } catch (error: unknown) {
+      lastError = error
+    }
+  }
+
+  if (shouldProceed()) {
+    onError?.(lastError ?? new Error('Failed to open workspace'))
+  }
+  return false
 }
 
 export interface EnterSessionWithSidebarOptions {
@@ -424,4 +553,83 @@ export function selectPendingApprovalSessions({
     totalCount: rows.length,
     items: rows.slice(0, safeLimit),
   }
+}
+
+const VALID_REACT_COMPONENT_SYMBOLS: ReadonlySet<symbol> = new Set([
+  Symbol.for('react.memo'),
+  Symbol.for('react.forward_ref'),
+  Symbol.for('react.lazy'),
+  Symbol.for('react.provider'),
+  Symbol.for('react.context'),
+  Symbol.for('react.consumer'),
+])
+
+/**
+ * Returns true when `value` is a valid React component type that can be passed
+ * to `React.createElement` (function/class components as well as exotic
+ * wrappers like `React.memo`, `React.forwardRef`, and `React.lazy`).
+ */
+export function isValidReactElementType(value: unknown): boolean {
+  if (typeof value === 'function') return true
+  if (typeof value === 'object' && value !== null) {
+    const marker = (value as { readonly $$typeof?: unknown }).$$typeof
+    return typeof marker === 'symbol' && VALID_REACT_COMPONENT_SYMBOLS.has(marker)
+  }
+  return false
+}
+
+const NON_FORWARDABLE_SLOT_PROP_KEYS: ReadonlySet<string> = new Set([
+  't',
+  'renderSlot',
+  'SessionProvider',
+  'children',
+  'key',
+  'ref',
+])
+
+/**
+ * Extract host-injected slot props that are safe to forward when directly
+ * retrying an abdicated widget entry, preserving both known standard hooks and
+ * any additional host-provided props while stripping parent-only keys.
+ */
+export function extractForwardableSlotProps(
+  slotProps: Readonly<Record<string, unknown>> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (!slotProps) return out
+  for (const [key, value] of Object.entries(slotProps)) {
+    if (NON_FORWARDABLE_SLOT_PROP_KEYS.has(key)) continue
+    if (value === undefined) continue
+    out[key] = value
+  }
+  return out
+}
+
+export type AbdicatedRetryStrategy = 'render-slot' | 'direct-component' | 'degraded-reload' | 'missing'
+
+export interface ResolveAbdicatedRetryStrategyInput {
+  readonly isAbdicated: boolean
+  readonly directRetryMode: boolean
+  readonly component: unknown
+  readonly hasRenderSlot: boolean
+}
+
+/**
+ * Decide how `WidgetCard` should render a widget body so retrying an abdicated
+ * entry supports `React.memo`/`forwardRef` components and degrades explicitly
+ * with a reload affordance instead of falling back to a blank abdicated slot.
+ */
+export function resolveAbdicatedRetryStrategy({
+  isAbdicated,
+  directRetryMode,
+  component,
+  hasRenderSlot,
+}: ResolveAbdicatedRetryStrategyInput): AbdicatedRetryStrategy {
+  if (directRetryMode) {
+    if (isValidReactElementType(component)) return 'direct-component'
+    return isAbdicated ? 'degraded-reload' : hasRenderSlot ? 'render-slot' : 'missing'
+  }
+  if (hasRenderSlot) return 'render-slot'
+  if (isValidReactElementType(component)) return 'direct-component'
+  return isAbdicated ? 'degraded-reload' : 'missing'
 }

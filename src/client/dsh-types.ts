@@ -1,6 +1,6 @@
 /**
  * Verified DeepSeek Harness (`^0.3.0-rc.1`) browser client service, hook, and
- * slot prop interfaces consumed by `@local/dsh-my-desktop`.
+ * slot prop interfaces consumed by `dsh-my-desktop`.
  *
  * Every signature below is verified directly against `/packages/client/` and
  * `/packages/api/` in deepseek-harness so all client modules stay strictly typed
@@ -311,7 +311,9 @@ export interface DshSessionSummary {
 export interface DshSessionListState {
   readonly ids: readonly string[]
   readonly byId: Readonly<Record<string, DshSessionSummary | undefined>>
-  readonly phase: 'pending' | 'ready' | string
+  readonly phase: 'pending' | 'ready' | 'error' | string
+  readonly state?: 'idle' | 'loading' | 'error'
+  readonly error?: unknown
 }
 
 /** Minimal question item shape used to detect approval-intent questions (e.g. CUA app access). */
@@ -417,7 +419,7 @@ export interface DshWorkspaceSnapshot {
   readonly archivedSessionIds: readonly string[]
   readonly pinnedSessionIds: readonly string[]
   readonly state: 'idle' | 'loading' | 'error'
-  readonly phase: 'pending' | 'ready'
+  readonly phase: 'pending' | 'ready' | 'error' | string
 }
 
 /** `ctx.workspaces` service contract. */
@@ -511,6 +513,31 @@ export interface DshRemoteClientService {
   $on(event: string, listener: (...args: unknown[]) => void): () => void
 }
 
+/** Minimal entry record exposed by rc.4 `ClientModuleLoader.manifest` / `entries`. */
+export interface DshClientModuleEntry {
+  readonly id?: string
+  readonly name?: string
+  readonly packageName?: string
+  readonly moduleName?: string
+  readonly enabled?: boolean
+}
+
+/** Optional `ctx.get('modules')` client module loader service (aligned with rc.4 `ClientModuleLoader`). */
+export interface DshClientModulesService {
+  readonly loadCache?: ReadonlyMap<string, unknown>
+  readonly activeRecords?: ReadonlyMap<string, unknown> | readonly unknown[]
+  readonly manifest?:
+    | readonly DshClientModuleEntry[]
+    | ReadonlyMap<string, DshClientModuleEntry>
+    | Readonly<Record<string, unknown>>
+  readonly entries?:
+    | readonly DshClientModuleEntry[]
+    | ReadonlyMap<string, DshClientModuleEntry>
+    | Readonly<Record<string, unknown>>
+  readonly importError?: ReadonlyMap<string, unknown> | Readonly<Record<string, unknown>>
+  subscribeModules?(listener: () => void): () => void
+}
+
 /** Optional `ctx.get('pluginNavigation')` service (`packages/client/ui-plugin-manager/src/client/index.ts`). */
 export interface DshPluginNavigationService {
   openBundle(packageName: string): void
@@ -523,7 +550,7 @@ export interface DshPluginNavigationService {
 // ---------------------------------------------------------------------------
 
 /**
- * Cordis Client Context for `@local/dsh-my-desktop`.
+ * Cordis Client Context for `dsh-my-desktop`.
  * Services listed in `export const inject` (`slots`, `locale`, `configForms`, `layout`, `theme`)
  * are safe to read directly; ALL optional services MUST be read via `ctx.get(...)`
  * because Cordis's ReflectService Proxy throws on undeclared direct property reads.
@@ -547,6 +574,7 @@ export interface DshClientContext {
   get(name: 'workspaces'): DshWorkspacesClientService | undefined
   get(name: 'uiWorkspace'): DshUiWorkspaceService | undefined
   get(name: 'remote'): DshRemoteClientService | undefined
+  get(name: 'modules'): DshClientModulesService | undefined
   get(name: 'pluginNavigation'): DshPluginNavigationService | undefined
   get(name: 'myDesktopWidgets'): MyDesktopWidgetsService | undefined
   get<T = unknown>(name: string): T | undefined
@@ -581,11 +609,17 @@ export interface DshSettingsSectionSlotProps extends DshGlobalStandardProps {
   readonly close?: () => void
 }
 
+/** Public composer input action surface injected into `session-maybe` slots. */
+export interface DshInputActions {
+  readonly setDraft?: (text: string) => void
+}
+
 /** Props received by MyDesktop's `my-desktop.composer` (`scope: 'session-maybe'`) slot component. */
 export interface DshComposerSlotProps extends DshGlobalStandardProps {
   readonly sessionId?: string
   readonly useSession?: MaybeSnapshotSelectorHook<DshSessionSnapshot>
   readonly useInput?: MaybeSnapshotSelectorHook<DshInputState>
+  readonly inputActions?: DshInputActions
   readonly onWorkspaceSelected: WorkspaceSelectedHandler
   readonly onDraftChange?: (text: string) => void
   readonly onSessionSubmitted?: (sessionId: string) => void

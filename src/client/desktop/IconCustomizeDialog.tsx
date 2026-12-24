@@ -22,6 +22,7 @@ import {
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconVisual, CustomVectorGlyph } from './AppIconTile.tsx'
 
@@ -94,20 +95,10 @@ export function IconCustomizeDialog({
     }
   }, [appId])
 
-  useEffect(() => {
-    if (!app) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [app, onClose])
+  useEscapeLayer(app !== null, () => {
+    onClose()
+    return true
+  })
 
   const previewOverrides = useMemo<IconOverridesMap>(() => {
     if (!app) return {}

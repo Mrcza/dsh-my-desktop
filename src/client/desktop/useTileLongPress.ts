@@ -96,6 +96,7 @@ export function useTileLongPress({
       longPressTimerRef.current = window.setTimeout(() => {
         longPressTimerRef.current = null
         if (!pressOriginRef.current) return
+        pressOriginRef.current = null
         longPressFiredRef.current = true
         onLongPressRef.current({
           clientX: rect.left + rect.width / 2,

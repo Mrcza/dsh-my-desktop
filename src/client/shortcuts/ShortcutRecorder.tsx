@@ -25,6 +25,7 @@ import type {
   DshShortcutsService,
 } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { formatShortcutKeys } from './shortcut-controller.ts'
 import {
@@ -35,7 +36,9 @@ import {
 export interface ShortcutRecorderProps {
   readonly shortcuts: DshShortcutsService | undefined
   readonly displacedShortcuts: readonly DisplacedShortcutRecord[]
-  readonly onSaveDisplacedShortcuts: (records: readonly DisplacedShortcutRecord[]) => void
+  readonly onSaveDisplacedShortcuts: (
+    records: readonly DisplacedShortcutRecord[],
+  ) => void | boolean | Promise<void | boolean>
   /** Optional external toast dispatcher (e.g. MyDesktop desktop store toast). */
   readonly onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void
   readonly colorScheme?: 'light' | 'dark'
@@ -122,6 +125,9 @@ export function ShortcutRecorder({
 
   const mountedRef = useRef(true)
   const recordingActiveRef = useRef(false)
+  const startingRecordingRef = useRef(false)
+  const composingRef = useRef(false)
+  const recordingKeyDownRef = useRef<((event: KeyboardEvent) => void) | null>(null)
   const busyRef = useRef(false)
   const toastTimerRef = useRef<number | null>(null)
   const recorderBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -294,6 +300,7 @@ export function ShortcutRecorder({
     if (!isRecording || !shortcuts || typeof document === 'undefined') return undefined
 
     let composing = false
+    composingRef.current = false
     let dead = false
     let blocked = false
     let pending: ShortcutBinding | null = null
@@ -301,6 +308,7 @@ export function ShortcutRecorder({
 
     const resetCapture = (): void => {
       composing = false
+      composingRef.current = false
       pending = null
       held.clear()
       blocked = false
@@ -311,14 +319,29 @@ export function ShortcutRecorder({
     const onCompStart = (): void => {
       composing = true
       if (desktopChords) resetCapture()
+      composingRef.current = true
     }
     const onCompEnd = (): void => {
       composing = false
+      composingRef.current = false
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (document.activeElement !== recorderBtnRef.current) return
       if (composing || event.isComposing || event.keyCode === 229 || event.getModifierState('AltGraph')) {
         if (desktopChords) resetCapture()
+        return
+      }
+
+      // Allow bare Tab / Shift+Tab to move focus away cleanly and stop recording.
+      if (
+        event.key === 'Tab' &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey
+      ) {
+        resetCapture()
+        void stopRecording()
         return
       }
 
@@ -417,6 +440,7 @@ export function ShortcutRecorder({
     }
 
     const onKeyUp = (event: KeyboardEvent): void => {
+      if (document.activeElement !== recorderBtnRef.current) return
       held.delete(event.code)
       if (desktopChords) {
         event.preventDefault()
@@ -450,40 +474,62 @@ export function ShortcutRecorder({
 
     const onBlur = (): void => {
       resetCapture()
+      void stopRecording()
     }
 
+    const onFocusIn = (event: FocusEvent): void => {
+      if (event.target !== recorderBtnRef.current) {
+        resetCapture()
+        void stopRecording()
+      }
+    }
+
+    recordingKeyDownRef.current = onKeyDown
     document.addEventListener('compositionstart', onCompStart, true)
     document.addEventListener('compositionend', onCompEnd, true)
     document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('keyup', onKeyUp, true)
+    document.addEventListener('focusin', onFocusIn, true)
     window.addEventListener('blur', onBlur)
     return () => {
+      recordingKeyDownRef.current = null
+      composingRef.current = false
       document.removeEventListener('compositionstart', onCompStart, true)
       document.removeEventListener('compositionend', onCompEnd, true)
       document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('keyup', onKeyUp, true)
+      document.removeEventListener('focusin', onFocusIn, true)
       window.removeEventListener('blur', onBlur)
     }
   }, [isRecording, shortcuts, runtime, platform, desktopChords, stopRecording, showFeedback, t])
 
-  // Close conflict confirmation modal cleanly on Escape.
-  useEffect(() => {
-    if (pendingConflict === null || typeof document === 'undefined') return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !busyRef.current) {
-        event.preventDefault()
-        event.stopPropagation()
-        setPendingConflict(null)
-      }
+  // Register recording mode and conflict modal on the unified LIFO Escape stack
+  // so parent drawers (e.g. SettingsDrawer) never close when Escape cancels recording
+  // or dismisses the conflict modal.
+  useEscapeLayer(isRecording, (event) => {
+    if (composingRef.current) return true
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      recordingKeyDownRef.current?.(event)
+      return true
     }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
+    if (!event.repeat && !busyRef.current) {
+      void stopRecording()
     }
-  }, [pendingConflict])
+    return true
+  })
+
+  useEscapeLayer(pendingConflict !== null, () => {
+    if (!busyRef.current) {
+      setPendingConflict(null)
+    }
+    return true
+  })
 
   const handleStartRecording = async (): Promise<void> => {
-    if (!shortcuts || busyRef.current) return
+    if (!shortcuts || busyRef.current || startingRecordingRef.current || recordingActiveRef.current) {
+      return
+    }
+    startingRecordingRef.current = true
     setFeedback(null)
     setPendingConflict(null)
     try {
@@ -499,6 +545,8 @@ export function ShortcutRecorder({
       recordingActiveRef.current = false
       if (mountedRef.current) setIsRecording(false)
       showFeedback(t('shortcut.saveFailed'), 'error')
+    } finally {
+      startingRecordingRef.current = false
     }
   }
 
@@ -588,30 +636,30 @@ export function ShortcutRecorder({
       </div>
 
       <div className="dsh-lp-shortcut-actions">
-        {!isRecording ? (
-          <button
-            ref={recorderBtnRef}
-            type="button"
-            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-            disabled={!serviceReady || busy}
-            onClick={() => {
-              void handleStartRecording()
-            }}
-          >
-            {t('shortcut.change')}
-          </button>
-        ) : (
-          <button
-            ref={recorderBtnRef}
-            type="button"
-            className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle is-recording"
-            onClick={() => {
+        <button
+          ref={recorderBtnRef}
+          type="button"
+          className={
+            isRecording
+              ? 'dsh-lp-pill-btn dsh-lp-pill-btn--subtle is-recording'
+              : 'dsh-lp-pill-btn dsh-lp-pill-btn--primary'
+          }
+          disabled={!isRecording && (!serviceReady || busy)}
+          onBlur={() => {
+            if (recordingActiveRef.current) {
               void stopRecording()
-            }}
-          >
-            {t('shortcut.cancelRecording')}
-          </button>
-        )}
+            }
+          }}
+          onClick={() => {
+            if (isRecording) {
+              void stopRecording()
+            } else {
+              void handleStartRecording()
+            }
+          }}
+        >
+          {isRecording ? t('shortcut.cancelRecording') : t('shortcut.change')}
+        </button>
 
         <button
           type="button"
@@ -646,8 +694,10 @@ export function ShortcutRecorder({
           className="dsh-lp-modal-backdrop is-conflict"
           data-color-scheme={colorScheme}
           role="presentation"
-          onClick={() => {
-            if (!busy) setPendingConflict(null)
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget && !busy) {
+              setPendingConflict(null)
+            }
           }}
         >
           <div

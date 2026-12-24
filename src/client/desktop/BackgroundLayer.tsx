@@ -1,5 +1,5 @@
 /**
- * Isolated desktop background & local wallpaper layer for `@local/dsh-my-desktop`.
+ * Isolated desktop background & local wallpaper layer for `dsh-my-desktop`.
  *
  * - Renders the 3 built-in presets (`minimal`, `glow`, `dotgrid`) tailored to
  *   DSH's active light/dark theme.

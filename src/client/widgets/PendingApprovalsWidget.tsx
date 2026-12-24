@@ -19,9 +19,11 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
+import { BUILTIN_WIDGET_PLUGIN_NAME } from './widget-registry.ts'
 import {
   enterSessionWithSidebar,
   isPreviewWidgetInstance,
+  resolveWidgetDataState,
   selectPendingApprovalSessions,
   type PendingApprovalRow,
 } from './widget-helpers.ts'
@@ -35,6 +37,7 @@ export interface BuiltinPendingApprovalsWidgetProps
   readonly localeService?: DshLocaleService
   readonly getUiWorkspace?: () => DshUiWorkspaceService | undefined
   readonly getLayout?: () => DshLayoutService | undefined
+  readonly onRetry?: () => void
 }
 
 const EMPTY_SESSIONS: DshSessionListState = { ids: [], byId: {}, phase: 'pending' }
@@ -72,7 +75,7 @@ function maxItemsForSpan(cols: number, rows: number): number {
 export function createPendingApprovalsWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: PENDING_APPROVALS_WIDGET_ID,
-    pluginName: '@local/dsh-my-desktop',
+    pluginName: BUILTIN_WIDGET_PLUGIN_NAME,
     title: () => t('widget.approvals.title'),
     description: () => t('widget.approvals.description'),
     sizes: ['2x1', '2x2', '3x2', '4x2'],
@@ -96,6 +99,7 @@ export function PendingApprovalsWidget({
   localeService,
   getUiWorkspace,
   getLayout,
+  onRetry,
 }: BuiltinPendingApprovalsWidgetProps): React.ReactElement {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT)
   const isPreview = isPreviewWidgetInstance(itemId)
@@ -168,6 +172,13 @@ export function PendingApprovalsWidget({
   const displayedRows = showPreviewSamples ? previewRows : liveSelection.items
   const displayedCount = showPreviewSamples ? previewRows.length : liveSelection.totalCount
   const hasPending = displayedCount > 0
+  const dataState = isPreview
+    ? (displayedRows.length > 0 ? 'ready' : 'empty')
+    : resolveWidgetDataState({
+        sessionsState,
+        workspacesState,
+        hasItems: displayedRows.length > 0,
+      })
 
   const handleOpenSession = (sessionId: string): void => {
     if (isPreview) return
@@ -182,6 +193,7 @@ export function PendingApprovalsWidget({
     <div
       className={`dsh-lp-approvals${isCompact ? ' is-compact' : ''}${isTwoColumn ? ' is-wide' : ''}${hasPending ? ' has-pending' : ''}`}
       data-color-scheme={colorScheme}
+      data-widget-state={dataState}
     >
       <div className="dsh-lp-widget-head dsh-lp-approvals-header">
         <div className="dsh-lp-widget-head-left">
@@ -200,7 +212,27 @@ export function PendingApprovalsWidget({
         )}
       </div>
 
-      {displayedRows.length === 0 ? (
+      {dataState === 'loading' ? (
+        <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
+          <div className="dsh-lp-skeleton-bar" />
+          <div className="dsh-lp-skeleton-bar" />
+          {!isCompact && <div className="dsh-lp-skeleton-bar" />}
+        </div>
+      ) : dataState === 'error' ? (
+        <div className={`dsh-lp-widget-data-error${isCompact ? ' is-compact' : ''}`} role="alert">
+          <span className="dsh-lp-widget-data-error-text">{t('widget.loadError')}</span>
+          {onRetry !== undefined && (
+            <button
+              type="button"
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--xs"
+              data-no-drag="true"
+              onClick={onRetry}
+            >
+              {t('widget.retry')}
+            </button>
+          )}
+        </div>
+      ) : dataState === 'empty' ? (
         <div className="dsh-lp-approvals-empty">
           <span className="dsh-lp-approvals-empty-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -224,45 +256,45 @@ export function PendingApprovalsWidget({
       ) : (
         <div className={`dsh-lp-approvals-list${isTwoColumn ? ' is-two-col' : ''}`} role="list">
           {displayedRows.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              role="listitem"
-              className="dsh-lp-approval-row"
-              data-no-drag="true"
-              aria-label={t('widget.approvals.openAria', { title: row.title })}
-              onClick={() => {
-                handleOpenSession(row.id)
-              }}
-            >
-              <span className="dsh-lp-approval-indicator" aria-hidden="true" />
-              <span className="dsh-lp-approval-main">
-                <span className="dsh-lp-approval-title">{row.title}</span>
-                {!isCompact && row.workspaceLabel && (
-                  <span className="dsh-lp-approval-sub">{row.workspaceLabel}</span>
-                )}
-              </span>
-              <span className="dsh-lp-approval-badge">
-                <svg
-                  className="dsh-lp-approval-badge-icon"
-                  viewBox="0 0 14 14"
-                  width="11"
-                  height="11"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle cx="7" cy="7" r="5.6" stroke="currentColor" strokeWidth="1.35" />
-                  <path
-                    d="M7 4.2v3.1"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="7" cy="9.7" r="0.75" fill="currentColor" />
-                </svg>
-                <span>{t('widget.approvals.badge')}</span>
-              </span>
-            </button>
+            <div key={row.id} role="listitem" style={{ display: 'contents' }}>
+              <button
+                type="button"
+                className="dsh-lp-approval-row"
+                data-no-drag="true"
+                aria-label={t('widget.approvals.openAria', { title: row.title })}
+                onClick={() => {
+                  handleOpenSession(row.id)
+                }}
+              >
+                <span className="dsh-lp-approval-indicator" aria-hidden="true" />
+                <span className="dsh-lp-approval-main">
+                  <span className="dsh-lp-approval-title">{row.title}</span>
+                  {!isCompact && row.workspaceLabel && (
+                    <span className="dsh-lp-approval-sub">{row.workspaceLabel}</span>
+                  )}
+                </span>
+                <span className="dsh-lp-approval-badge">
+                  <svg
+                    className="dsh-lp-approval-badge-icon"
+                    viewBox="0 0 14 14"
+                    width="11"
+                    height="11"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle cx="7" cy="7" r="5.6" stroke="currentColor" strokeWidth="1.35" />
+                    <path
+                      d="M7 4.2v3.1"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="7" cy="9.7" r="0.75" fill="currentColor" />
+                  </svg>
+                  <span>{t('widget.approvals.badge')}</span>
+                </span>
+              </button>
+            </div>
           ))}
         </div>
       )}

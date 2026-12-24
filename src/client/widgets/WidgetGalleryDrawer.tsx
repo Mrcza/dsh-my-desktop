@@ -22,11 +22,20 @@ import {
   type WidgetConfigValue,
   type WidgetSize,
 } from '../../shared/types.ts'
-import type { DshGlobalStandardProps, TranslateFn } from '../dsh-types.ts'
+import type { DshGlobalStandardProps, RenderSlotFn, TranslateFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
+import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
-import { computeWidgetPreviewGeometry } from './widget-helpers.ts'
-import { resolveWidgetConfig, type MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
+import { sanitizePluginIconUrl } from '../discovery/useDiscoveredApps.ts'
+import { computeWidgetPreviewGeometry, isValidReactElementType } from './widget-helpers.ts'
+import {
+  BUILTIN_WIDGET_PLUGIN_NAME,
+  RESERVED_BUILTIN_WIDGET_PREFIX,
+  parseWidgetNumberDraft,
+  resolveWidgetConfig,
+  type MyDesktopWidgetRegistryHandle,
+} from './widget-registry.ts'
 
 export interface WidgetGalleryDrawerProps {
   readonly open: boolean
@@ -39,6 +48,7 @@ export interface WidgetGalleryDrawerProps {
     title: string,
     config?: WidgetConfigMap,
   ) => void
+  readonly renderSlot?: RenderSlotFn
   readonly standardProps?: DshGlobalStandardProps
   readonly slotT?: TranslateFn
   readonly colorScheme?: 'light' | 'dark'
@@ -52,14 +62,6 @@ interface WidgetGroup {
   readonly iconUrl?: string
   readonly builtin: boolean
   readonly widgets: readonly ResolvedMyDesktopWidget[]
-}
-
-type RawPreviewComponent = React.ComponentType<
-  MyDesktopWidgetOwnerProps & DshGlobalStandardProps & { readonly t?: TranslateFn }
->
-
-function isPreviewComponentFn(value: unknown): value is RawPreviewComponent {
-  return typeof value === 'function'
 }
 
 const NOOP = (): void => {}
@@ -90,8 +92,54 @@ class PreviewErrorBoundary extends React.Component<PreviewBoundaryProps, Preview
   override render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="dsh-lp-gallery-preview-fallback">
+        <div className="dsh-lp-gallery-preview-fallback" data-my-desktop-preview-error="true">
           <span>{this.props.fallbackLabel}</span>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
+interface GalleryDrawerBoundaryProps {
+  readonly resetKey: boolean
+  readonly fallbackLabel: string
+  readonly children: React.ReactNode
+}
+
+interface GalleryDrawerBoundaryState {
+  readonly hasError: boolean
+}
+
+/**
+ * Drawer-level ErrorBoundary so malformed third-party metadata or unexpected
+ * gallery render errors NEVER bubble up to abdicate MyDesktop's `main` slot.
+ */
+class GalleryDrawerErrorBoundary extends React.Component<
+  GalleryDrawerBoundaryProps,
+  GalleryDrawerBoundaryState
+> {
+  override state: GalleryDrawerBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): GalleryDrawerBoundaryState {
+    return { hasError: true }
+  }
+
+  override componentDidCatch(error: unknown): void {
+    console.error('[dsh-my-desktop] widget gallery drawer error:', error)
+  }
+
+  override componentDidUpdate(prevProps: GalleryDrawerBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false })
+    }
+  }
+
+  override render(): React.ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div className="dsh-lp-gallery-empty" role="alert" data-my-desktop-gallery-error="true">
+          {this.props.fallbackLabel}
         </div>
       )
     }
@@ -131,19 +179,96 @@ function formatSizeText(size: WidgetSize): string {
 }
 
 function isBuiltinWidget(widget: ResolvedMyDesktopWidget): boolean {
-  return widget.pluginName === '@local/dsh-my-desktop' || widget.id.startsWith('my-desktop:')
+  return (
+    widget.pluginName === BUILTIN_WIDGET_PLUGIN_NAME &&
+    widget.id.startsWith(RESERVED_BUILTIN_WIDGET_PREFIX)
+  )
 }
 
-function formatPluginGroupLabel(pluginName: string | undefined, fallback: string): string {
-  if (!pluginName) return fallback
-  const stripped = pluginName.replace(/^@[^/]+\//u, '').replace(/^dsh-/u, '')
-  return stripped || pluginName
+function formatPluginGroupLabel(pluginName: unknown, fallback: string): string {
+  if (typeof pluginName !== 'string' || pluginName.trim().length === 0) return fallback
+  const stripped = pluginName.trim().replace(/^@[^/]+\//u, '').replace(/^dsh-/u, '')
+  return stripped || pluginName.trim()
 }
 
 function serializeConfigKey(config: WidgetConfigMap | undefined): string {
   if (!config) return ''
   const entries = Object.entries(config).sort(([a], [b]) => a.localeCompare(b))
   return entries.map(([k, v]) => `${k}=${String(v)}`).join('&')
+}
+
+/**
+ * Local-draft number input for Widget Gallery settings so typing multi-digit
+ * values never clamps mid-keystroke; commits when in-range or on blur/Enter.
+ */
+function GalleryNumberSettingRow({
+  field,
+  current,
+  onCommit,
+}: {
+  readonly field: Extract<ResolvedWidgetSettingField, { readonly type: 'number' }>
+  readonly current: number
+  readonly onCommit: (next: number) => void
+}): React.ReactElement {
+  const [draft, setDraft] = useState<string>(() => String(current))
+  const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(current))
+    }
+  }, [current, focused])
+
+  const commitDraft = (raw: string): void => {
+    const parsed = parseWidgetNumberDraft(raw, { min: field.min, max: field.max })
+    if (parsed.valid && parsed.clamped !== undefined) {
+      setDraft(String(parsed.clamped))
+      if (parsed.clamped !== current) {
+        onCommit(parsed.clamped)
+      }
+      return
+    }
+    setDraft(String(current))
+  }
+
+  return (
+    <label className="dsh-lp-gallery-setting-row">
+      <span className="dsh-lp-gallery-setting-label">{field.label}</span>
+      <span className="dsh-lp-gallery-number-wrap">
+        <input
+          type="number"
+          className="dsh-lp-gallery-input is-number"
+          aria-label={field.label}
+          value={draft}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          onFocus={() => {
+            setFocused(true)
+          }}
+          onChange={(event) => {
+            const raw = event.target.value
+            setDraft(raw)
+            const parsed = parseWidgetNumberDraft(raw, { min: field.min, max: field.max })
+            if (parsed.valid && parsed.inRange && parsed.value !== undefined) {
+              onCommit(parsed.value)
+            }
+          }}
+          onBlur={() => {
+            setFocused(false)
+            commitDraft(draft)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commitDraft(draft)
+            }
+          }}
+        />
+        {field.unit && <span className="dsh-lp-gallery-input-unit">{field.unit}</span>}
+      </span>
+    </label>
+  )
 }
 
 /**
@@ -161,6 +286,10 @@ function GallerySettingFieldRow({
   switch (field.type) {
     case 'segmented': {
       const current = typeof value === 'string' ? value : field.defaultValue
+      const currentIndex = Math.max(
+        0,
+        field.options.findIndex((opt) => opt.value === current),
+      )
       return (
         <div className="dsh-lp-gallery-setting-block">
           <div className="dsh-lp-gallery-setting-label">{field.label}</div>
@@ -168,15 +297,29 @@ function GallerySettingFieldRow({
             className="dsh-lp-gallery-style-row"
             role="radiogroup"
             aria-label={field.label}
+            onKeyDown={(event) => {
+              handleRovingSelectionKeyDown(event, {
+                currentIndex,
+                count: field.options.length,
+                itemSelector: '[role="radio"]',
+                orientation: 'horizontal',
+                onSelectIndex: (nextIndex) => {
+                  const nextOpt = field.options[nextIndex]
+                  if (nextOpt) onChange(nextOpt.value)
+                },
+              })
+            }}
           >
-            {field.options.map((opt) => {
+            {field.options.map((opt, idx) => {
               const active = opt.value === current
+              const isTabStop = active || (currentIndex === 0 && idx === 0)
               return (
                 <button
                   key={opt.value}
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={isTabStop ? 0 : -1}
                   className={`dsh-lp-gallery-style-pill${active ? ' is-selected' : ''}`}
                   onClick={() => {
                     onChange(opt.value)
@@ -238,27 +381,11 @@ function GallerySettingFieldRow({
     case 'number': {
       const current = typeof value === 'number' && Number.isFinite(value) ? value : field.defaultValue
       return (
-        <label className="dsh-lp-gallery-setting-row">
-          <span className="dsh-lp-gallery-setting-label">{field.label}</span>
-          <span className="dsh-lp-gallery-number-wrap">
-            <input
-              type="number"
-              className="dsh-lp-gallery-input is-number"
-              aria-label={field.label}
-              value={current}
-              min={field.min}
-              max={field.max}
-              step={field.step}
-              onChange={(event) => {
-                const parsed = Number(event.target.value)
-                if (Number.isFinite(parsed)) {
-                  onChange(parsed)
-                }
-              }}
-            />
-            {field.unit && <span className="dsh-lp-gallery-input-unit">{field.unit}</span>}
-          </span>
-        </label>
+        <GalleryNumberSettingRow
+          field={field}
+          current={current}
+          onCommit={onChange}
+        />
       )
     }
 
@@ -308,10 +435,39 @@ function WidgetLivePreviewStage({
   readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
   const geom = computeWidgetPreviewGeometry(size, 352, 168)
+  const resetKey = `${widget.id}:${size}:${serializeConfigKey(config)}`
+  const previewOwnerProps: MyDesktopWidgetOwnerProps = {
+    itemId: `preview:${widget.id}`,
+    size,
+    cols: geom.cols,
+    rows: geom.rows,
+    colorScheme,
+    isPreview: true,
+    ...(config ? { config } : {}),
+    openApp: NOOP,
+  }
+  const fallbackView = (
+    <div className="dsh-lp-gallery-preview-fallback">
+      <span>{widget.title}</span>
+    </div>
+  )
+
+  // Render the widget component directly inside our isolated PreviewErrorBoundary
+  // instead of going through DSH's shared `renderSlot`. A throw in preview mode
+  // (`isPreview: true`, no `updateConfig`) MUST NOT abdicate the shared slot entry
+  // or write into global/desktop crash state.
   const slotEntry = registry.getSlotEntry(widget.id)
   const PreviewComp =
-    slotEntry && isPreviewComponentFn(slotEntry.component) ? slotEntry.component : null
-  const resetKey = `${widget.id}:${size}:${serializeConfigKey(config)}`
+    slotEntry && isValidReactElementType(slotEntry.component)
+      ? (slotEntry.component as React.ElementType)
+      : null
+  const previewNode: React.ReactNode = PreviewComp
+    ? React.createElement(PreviewComp, {
+        ...standardProps,
+        ...previewOwnerProps,
+        t: forwardedTranslate,
+      })
+    : fallbackView
 
   return (
     <div
@@ -349,24 +505,7 @@ function WidgetLivePreviewStage({
                 resetKey={resetKey}
                 fallbackLabel={t('widget.gallery.previewFallback')}
               >
-                {PreviewComp ? (
-                  <PreviewComp
-                    {...standardProps}
-                    itemId={`preview:${widget.id}`}
-                    size={size}
-                    cols={geom.cols}
-                    rows={geom.rows}
-                    colorScheme={colorScheme}
-                    isPreview={true}
-                    {...(config ? { config } : {})}
-                    openApp={NOOP}
-                    t={forwardedTranslate}
-                  />
-                ) : (
-                  <div className="dsh-lp-gallery-preview-fallback">
-                    <span>{widget.title}</span>
-                  </div>
-                )}
+                {previewNode}
               </PreviewErrorBoundary>
             </div>
           </div>
@@ -412,21 +551,7 @@ export function WidgetGalleryDrawer({
   const drawerRef = useRef<HTMLElement | null>(null)
   const sizeChipRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   useFocusTrap(open, drawerRef)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [open, onClose])
+  useEscapeLayer(open, onClose)
 
   const appMetaByPackage = useMemo(() => {
     const map = new Map<string, DiscoveredApp>()
@@ -575,125 +700,135 @@ export function WidgetGalleryDrawer({
         </header>
 
         <div className="dsh-lp-drawer-body">
-          {groups.length === 0 ? (
-            <div className="dsh-lp-gallery-empty">{t('widget.gallery.empty')}</div>
-          ) : (
-            groups.map((group) => (
-              <section key={group.key} className="dsh-lp-gallery-group">
-                <h3 className="dsh-lp-gallery-group-title">
-                  <span className="dsh-lp-gallery-group-name">
-                    {group.iconUrl && (
-                      <img
-                        src={group.iconUrl}
-                        alt=""
-                        className="dsh-lp-gallery-group-icon"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{group.label}</span>
-                  </span>
-                  <span className="dsh-lp-gallery-group-count">{group.widgets.length}</span>
-                </h3>
-                <div className="dsh-lp-gallery-cards">
-                  {group.widgets.map((widget) => {
-                    const chosen = selectedSizeByWidget[widget.id]
-                    const activeSize =
-                      chosen !== undefined && widget.sizes.includes(chosen)
-                        ? chosen
-                        : widget.defaultSize
-                    const resolvedConfig = resolveWidgetConfig(widget, draftConfigByWidget[widget.id])
-                    const previewConfig: WidgetConfigMap | undefined =
-                      Object.keys(resolvedConfig).length > 0 ? resolvedConfig : undefined
+          <GalleryDrawerErrorBoundary
+            resetKey={open}
+            fallbackLabel={t('widget.gallery.previewFallback')}
+          >
+            {groups.length === 0 ? (
+              <div className="dsh-lp-gallery-empty">{t('widget.gallery.empty')}</div>
+            ) : (
+              groups.map((group) => (
+                <section key={group.key} className="dsh-lp-gallery-group">
+                  <h3 className="dsh-lp-gallery-group-title">
+                    <span className="dsh-lp-gallery-group-name">
+                      {(() => {
+                        const safeIconUrl = sanitizePluginIconUrl(group.iconUrl)
+                        if (!safeIconUrl) return null
+                        return (
+                          <img
+                            src={safeIconUrl}
+                            alt=""
+                            className="dsh-lp-gallery-group-icon"
+                            referrerPolicy="no-referrer"
+                            aria-hidden="true"
+                          />
+                        )
+                      })()}
+                      <span>{group.label}</span>
+                    </span>
+                    <span className="dsh-lp-gallery-group-count">{group.widgets.length}</span>
+                  </h3>
+                  <div className="dsh-lp-gallery-cards">
+                    {group.widgets.map((widget) => {
+                      const chosen = selectedSizeByWidget[widget.id]
+                      const activeSize =
+                        chosen !== undefined && widget.sizes.includes(chosen)
+                          ? chosen
+                          : widget.defaultSize
+                      const resolvedConfig = resolveWidgetConfig(widget, draftConfigByWidget[widget.id])
+                      const previewConfig: WidgetConfigMap | undefined =
+                        Object.keys(resolvedConfig).length > 0 ? resolvedConfig : undefined
 
-                    return (
-                      <article key={widget.id} className="dsh-lp-gallery-card">
-                        <div className="dsh-lp-gallery-card-head">
-                          <div className="dsh-lp-gallery-card-meta">
-                            <div className="dsh-lp-gallery-card-title">{widget.title}</div>
-                            {widget.description && (
-                              <p className="dsh-lp-gallery-card-desc">{widget.description}</p>
-                            )}
+                      return (
+                        <article key={widget.id} className="dsh-lp-gallery-card">
+                          <div className="dsh-lp-gallery-card-head">
+                            <div className="dsh-lp-gallery-card-meta">
+                              <div className="dsh-lp-gallery-card-title">{widget.title}</div>
+                              {widget.description && (
+                                <p className="dsh-lp-gallery-card-desc">{widget.description}</p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+                              onClick={() => {
+                                onAddWidget(widget.id, activeSize, widget.title, previewConfig)
+                              }}
+                            >
+                              + {t('widget.gallery.add')}
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-                            onClick={() => {
-                              onAddWidget(widget.id, activeSize, widget.title, previewConfig)
-                            }}
+
+                          <WidgetLivePreviewStage
+                            widget={widget}
+                            size={activeSize}
+                            config={previewConfig}
+                            colorScheme={colorScheme}
+                            registry={registry}
+                            standardProps={standardProps}
+                            forwardedTranslate={forwardedTranslate}
+                            t={t}
+                          />
+
+                          {widget.settings.length > 0 && (
+                            <div className="dsh-lp-gallery-settings">
+                              {widget.settings.map((field) => (
+                                <GallerySettingFieldRow
+                                  key={field.key}
+                                  field={field}
+                                  value={resolvedConfig[field.key] ?? field.defaultValue}
+                                  onChange={(nextValue) => {
+                                    updateDraftField(widget.id, field.key, nextValue)
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          <div
+                            className="dsh-lp-gallery-sizes"
+                            role="radiogroup"
+                            aria-label={t('menu.resizeWidget')}
                           >
-                            + {t('widget.gallery.add')}
-                          </button>
-                        </div>
-
-                        <WidgetLivePreviewStage
-                          widget={widget}
-                          size={activeSize}
-                          config={previewConfig}
-                          colorScheme={colorScheme}
-                          registry={registry}
-                          standardProps={standardProps}
-                          forwardedTranslate={forwardedTranslate}
-                          t={t}
-                        />
-
-                        {widget.settings.length > 0 && (
-                          <div className="dsh-lp-gallery-settings">
-                            {widget.settings.map((field) => (
-                              <GallerySettingFieldRow
-                                key={field.key}
-                                field={field}
-                                value={resolvedConfig[field.key] ?? field.defaultValue}
-                                onChange={(nextValue) => {
-                                  updateDraftField(widget.id, field.key, nextValue)
-                                }}
-                              />
-                            ))}
+                            {widget.sizes.map((size, idx) => {
+                              const selected = size === activeSize
+                              return (
+                                <button
+                                  key={size}
+                                  ref={(el) => {
+                                    sizeChipRefs.current.set(`${widget.id}:${size}`, el)
+                                  }}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={selected}
+                                  tabIndex={selected ? 0 : -1}
+                                  className={`dsh-lp-gallery-size-chip${selected ? ' is-selected' : ''}`}
+                                  onClick={() => {
+                                    setSelectedSizeByWidget((prev) => ({
+                                      ...prev,
+                                      [widget.id]: size,
+                                    }))
+                                  }}
+                                  onKeyDown={(event) => {
+                                    handleSizeRadioKeyDown(event, widget, idx)
+                                  }}
+                                >
+                                  <SizeGridBadge size={size} />
+                                  <span className="dsh-lp-gallery-size-text">
+                                    {formatSizeText(size)}
+                                  </span>
+                                </button>
+                              )
+                            })}
                           </div>
-                        )}
-
-                        <div
-                          className="dsh-lp-gallery-sizes"
-                          role="radiogroup"
-                          aria-label={t('menu.resizeWidget')}
-                        >
-                          {widget.sizes.map((size, idx) => {
-                            const selected = size === activeSize
-                            return (
-                              <button
-                                key={size}
-                                ref={(el) => {
-                                  sizeChipRefs.current.set(`${widget.id}:${size}`, el)
-                                }}
-                                type="button"
-                                role="radio"
-                                aria-checked={selected}
-                                tabIndex={selected ? 0 : -1}
-                                className={`dsh-lp-gallery-size-chip${selected ? ' is-selected' : ''}`}
-                                onClick={() => {
-                                  setSelectedSizeByWidget((prev) => ({
-                                    ...prev,
-                                    [widget.id]: size,
-                                  }))
-                                }}
-                                onKeyDown={(event) => {
-                                  handleSizeRadioKeyDown(event, widget, idx)
-                                }}
-                              >
-                                <SizeGridBadge size={size} />
-                                <span className="dsh-lp-gallery-size-text">
-                                  {formatSizeText(size)}
-                                </span>
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              </section>
-            ))
-          )}
+                        </article>
+                      )
+                    })}
+                  </div>
+                </section>
+              ))
+            )}
+          </GalleryDrawerErrorBoundary>
         </div>
       </aside>
     </div>

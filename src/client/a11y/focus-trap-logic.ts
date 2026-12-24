@@ -24,10 +24,21 @@ export type FocusTrapTabAction<T = HTMLElement> =
 
 export interface FocusTrapElementLike {
   readonly closest?: (selector: string) => unknown
+  readonly tabIndex?: number
 }
 
 export interface FocusTrapContainerLike {
   readonly contains: (node: Node | null) => boolean
+}
+
+/**
+ * Returns true when an element is reachable via sequential Tab navigation
+ * (excludes negative `tabIndex`, e.g. roving-tabindex inactive items).
+ */
+export function isTabbableElement(el: FocusTrapElementLike | null | undefined): boolean {
+  if (!el) return false
+  if (typeof el.tabIndex === 'number' && el.tabIndex < 0) return false
+  return true
 }
 
 /**

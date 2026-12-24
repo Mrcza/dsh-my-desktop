@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef } from 'react'
 import {
   EXTERNAL_PORTAL_SELECTOR,
   isFocusInsideExternalPortal,
+  isTabbableElement,
   resolveFocusTrapTabAction,
   type FocusTrapContainerLike,
   type FocusTrapElementLike,
@@ -24,6 +25,7 @@ import {
 export {
   EXTERNAL_PORTAL_SELECTOR,
   isFocusInsideExternalPortal,
+  isTabbableElement,
   resolveFocusTrapTabAction,
   type FocusTrapContainerLike,
   type FocusTrapElementLike,
@@ -66,6 +68,7 @@ export interface FocusTrapOptions {
 function visibleFocusables(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (el) =>
+      isTabbableElement(el) &&
       el.getClientRects().length > 0 &&
       el.getAttribute('aria-hidden') !== 'true' &&
       !el.hasAttribute('inert') &&

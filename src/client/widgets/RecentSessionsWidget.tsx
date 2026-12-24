@@ -24,7 +24,12 @@ import type {
   TranslateFn,
 } from '../dsh-types.ts'
 import { useMyDesktopLocale, type MyDesktopTranslateFn } from '../i18n/index.ts'
-import { enterSessionWithSidebar, formatRelativeSessionTime } from './widget-helpers.ts'
+import { BUILTIN_WIDGET_PLUGIN_NAME } from './widget-registry.ts'
+import {
+  enterSessionWithSidebar,
+  formatRelativeSessionTime,
+  resolveWidgetDataState,
+} from './widget-helpers.ts'
 
 export const RECENT_SESSIONS_WIDGET_ID = 'my-desktop:recent-sessions' as const
 
@@ -38,6 +43,7 @@ export interface BuiltinRecentSessionsWidgetProps
   readonly getUiWorkspace?: () => DshUiWorkspaceService | undefined
   readonly getLayout?: () => DshLayoutService | undefined
   readonly onStartNewChat?: () => void
+  readonly onRetry?: () => void
 }
 
 interface RecentSessionRow {
@@ -80,7 +86,7 @@ function maxItemsForSpan(cols: number, rows: number): number {
 export function createRecentSessionsWidgetMeta(t: MyDesktopTranslateFn): MyDesktopWidgetMeta {
   return {
     id: RECENT_SESSIONS_WIDGET_ID,
-    pluginName: '@local/dsh-my-desktop',
+    pluginName: BUILTIN_WIDGET_PLUGIN_NAME,
     title: () => t('widget.recent.title'),
     description: () => t('widget.recent.description'),
     sizes: ['2x1', '2x2', '3x2', '4x2'],
@@ -109,6 +115,7 @@ export function RecentSessionsWidget({
   cols,
   rows,
   colorScheme,
+  isPreview = false,
   useSessions,
   useWorkspaces,
   usePanelInfo,
@@ -117,6 +124,7 @@ export function RecentSessionsWidget({
   getUiWorkspace,
   getLayout,
   onStartNewChat,
+  onRetry,
 }: BuiltinRecentSessionsWidgetProps): React.ReactElement {
   const { t, localeId } = useMyDesktopLocale(localeService, slotT)
   const useSessionsHook = useSessions ?? useFallbackSessions
@@ -132,7 +140,7 @@ export function RecentSessionsWidget({
   )
 
   useEffect(() => {
-    if (typeof document === 'undefined') return undefined
+    if (isPreview || typeof document === 'undefined') return undefined
     const onVisibility = (): void => {
       const visible = !document.hidden
       setDocVisible(visible)
@@ -144,9 +152,9 @@ export function RecentSessionsWidget({
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [])
+  }, [isPreview])
 
-  const timerActive = isDesktopActive && docVisible
+  const timerActive = !isPreview && isDesktopActive && docVisible
 
   useEffect(() => {
     if (!timerActive) return undefined
@@ -236,12 +244,17 @@ export function RecentSessionsWidget({
     }
   }
 
-  const loading = sessionsState.phase === 'pending' && recentRows.length === 0
+  const dataState = resolveWidgetDataState({
+    sessionsState,
+    workspacesState,
+    hasItems: recentRows.length > 0,
+  })
 
   return (
     <div
       className={`dsh-lp-recent${isCompact ? ' is-compact' : ''}${isTwoColumn ? ' is-wide' : ''}`}
       data-color-scheme={colorScheme}
+      data-widget-state={dataState}
     >
       <div className="dsh-lp-widget-head">
         <div className="dsh-lp-widget-head-left">
@@ -260,13 +273,27 @@ export function RecentSessionsWidget({
         )}
       </div>
 
-      {loading ? (
-        <div className="dsh-lp-recent-skeleton" aria-hidden="true">
+      {dataState === 'loading' ? (
+        <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
           <div className="dsh-lp-skeleton-bar" />
           <div className="dsh-lp-skeleton-bar" />
           {!isCompact && <div className="dsh-lp-skeleton-bar" />}
         </div>
-      ) : recentRows.length === 0 ? (
+      ) : dataState === 'error' ? (
+        <div className={`dsh-lp-widget-data-error${isCompact ? ' is-compact' : ''}`} role="alert">
+          <span className="dsh-lp-widget-data-error-text">{t('widget.loadError')}</span>
+          {onRetry !== undefined && (
+            <button
+              type="button"
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--xs"
+              data-no-drag="true"
+              onClick={onRetry}
+            >
+              {t('widget.retry')}
+            </button>
+          )}
+        </div>
+      ) : dataState === 'empty' ? (
         <div className="dsh-lp-recent-empty">
           <span className="dsh-lp-recent-empty-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -304,28 +331,28 @@ export function RecentSessionsWidget({
           {recentRows.map((row) => {
             const rel = formatRelativeSessionTime(row.updatedAt, nowMs, t)
             return (
-              <button
-                key={row.id}
-                type="button"
-                role="listitem"
-                className="dsh-lp-recent-row"
-                data-no-drag="true"
-                onClick={() => {
-                  handleOpenSession(row.id)
-                }}
-              >
-                <span
-                  className={`dsh-lp-recent-status${row.running ? ' is-running' : ''}`}
-                  aria-label={row.running ? t('widget.recent.running') : undefined}
-                />
-                <span className="dsh-lp-recent-main">
-                  <span className="dsh-lp-recent-title">{row.title}</span>
-                  {!isCompact && row.workspaceLabel && (
-                    <span className="dsh-lp-recent-ws">{row.workspaceLabel}</span>
-                  )}
-                </span>
-                {rel && <span className="dsh-lp-recent-time">{rel}</span>}
-              </button>
+              <div key={row.id} role="listitem" style={{ display: 'contents' }}>
+                <button
+                  type="button"
+                  className="dsh-lp-recent-row"
+                  data-no-drag="true"
+                  onClick={() => {
+                    handleOpenSession(row.id)
+                  }}
+                >
+                  <span
+                    className={`dsh-lp-recent-status${row.running ? ' is-running' : ''}`}
+                    aria-label={row.running ? t('widget.recent.running') : undefined}
+                  />
+                  <span className="dsh-lp-recent-main">
+                    <span className="dsh-lp-recent-title">{row.title}</span>
+                    {!isCompact && row.workspaceLabel && (
+                      <span className="dsh-lp-recent-ws">{row.workspaceLabel}</span>
+                    )}
+                  </span>
+                  {rel && <span className="dsh-lp-recent-time">{rel}</span>}
+                </button>
+              </div>
             )
           })}
         </div>

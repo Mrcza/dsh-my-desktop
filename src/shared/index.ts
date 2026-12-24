@@ -1,5 +1,5 @@
 /**
- * Barrel export for `@local/dsh-my-desktop` pure shared domain types and engines.
+ * Barrel export for `dsh-my-desktop` pure shared domain types and engines.
  */
 
 export * from './types.ts'

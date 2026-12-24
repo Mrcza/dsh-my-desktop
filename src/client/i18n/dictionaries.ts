@@ -1,5 +1,5 @@
 /**
- * Bilingual (`zh` / `en`) copy dictionaries for `@local/dsh-my-desktop`.
+ * Bilingual (`zh` / `en`) copy dictionaries for `dsh-my-desktop`.
  * Registered into `ctx.locale` under `MY_DESKTOP_LOCALE_NS` (`'my-desktop'`)
  * and also usable directly via {@link createFallbackTranslate} during early
  * renders or unit tests.
@@ -73,6 +73,7 @@ export const ZH_DICTIONARY = {
   // Toast & undo
   'toast.appHidden': '已隐藏「{name}」',
   'toast.widgetRemoved': '已移除小组件「{name}」',
+  'toast.missingWidgetsPruned': '已清理 {count} 个失效小组件',
   'toast.widgetAdded': '已添加小组件「{name}」',
   'toast.layoutReset': '桌面布局已重置为默认',
   'toast.layoutCompacted': '已自动对齐桌面布局',
@@ -81,6 +82,20 @@ export const ZH_DICTIONARY = {
   'toast.dismiss': '关闭',
   'toast.saveFailed': '桌面配置保存失败，已保留本地更改',
   'toast.wallpaperMissing': '本机壁纸文件不存在，已回退至内置背景',
+
+  // Conflict & recovery banners
+  'banner.saveConflict.text': '检测到另一处已更新桌面配置，当前本地更改尚未保存',
+  'banner.saveConflict.reload': '载入 Host 最新状态',
+  'banner.saveConflict.overwrite': '用本地覆盖',
+  'banner.saveError.text': '桌面配置保存失败，本地更改已保留',
+  'banner.saveError.retry': '重试保存',
+  'banner.saveError.reload': '从 Host 重载',
+  'banner.layoutRecovery.invalid': '已保存的桌面布局数据已损坏，当前以只读模式展示，不会覆盖原数据',
+  'banner.layoutRecovery.unsupported': '检测到更高版本的桌面布局（v{version}），当前以只读模式展示，不会覆盖原数据',
+  'banner.layoutRecovery.reset': '重置桌面布局',
+  'banner.layoutRecovery.confirmText': '确认放弃原布局数据并重置为默认桌面？',
+  'banner.layoutRecovery.confirmAction': '确认重置',
+  'banner.layoutRecovery.cancel': '取消',
 
   // Spotlight chat pill & embedded composer
   'spotlight.placeholder': '输入任务、搜索应用或开始新对话…',
@@ -117,7 +132,11 @@ export const ZH_DICTIONARY = {
   'widget.gallery.previewFallback': '实时预览暂不可用',
   'widget.error.title': '小组件加载异常',
   'widget.error.retry': '重试',
+  'widget.error.reload': '重新加载',
+  'widget.error.degradedHint': '该小组件依赖宿主上下文，无法在当前卡片内完全恢复，请重新加载页面。',
   'widget.error.remove': '移除',
+  'widget.loadError': '数据加载失败，请重试',
+  'widget.retry': '重试',
   'widget.missing.title': '小组件不可用',
   'widget.missing.description': '所属插件可能已停用或卸载',
   'widget.clock.title': '时钟与日期',
@@ -148,6 +167,7 @@ export const ZH_DICTIONARY = {
   'widget.pulse.quickLaunch': '快速进入工作区',
   'widget.pulse.newChat': '新建对话',
   'widget.pulse.noWorkspaces': '尚未打开任何工作区',
+  'widget.pulse.launchFailed': '进入工作区失败，请稍后重试',
   'widget.approvals.title': '等待审批',
   'widget.approvals.description': '实时汇聚需要审批的会话，点击直达对应对话处理',
   'widget.approvals.badge': '待审批',
@@ -215,6 +235,7 @@ export const ZH_DICTIONARY = {
   'settings.maxColumns.5': '舒展 (5×3)',
   'settings.maxColumns.6': '标准 (6×4)',
   'settings.maxColumns.8': '紧凑 (8×5)',
+  'settings.layoutRecoveryHint': '当前布局处于只读恢复模式，请先重置桌面布局后再调整此项。',
   'settings.backgroundTitle': '壁纸与氛围工作室',
   'settings.modePreset': '内置背景',
   'settings.modeImage': '本机壁纸',
@@ -304,7 +325,13 @@ export const ZH_DICTIONARY = {
   'settings.backupImportError.unsupportedSchema': '导入失败：不是 MyDesktop 导出的美化方案文件',
   'settings.backupImportError.unsupportedVersion': '导入失败：不支持的方案版本号',
   'settings.backupImportError.missingSections': '导入失败：文件中不包含可识别的桌面配置项',
+  'settings.backupImportError.invalidSection': '导入失败：配置项结构无效或包含不受支持的版本',
+  'settings.backupImportError.layoutRecoveryBlocked': '当前桌面布局处于只读恢复模式，请先重置布局后再导入',
   'settings.backupImportError.readFailed': '导入失败：无法读取所选文件',
+  'settings.backupImportConfirmTitle': '确认导入美化方案？',
+  'settings.backupImportConfirmBody': '导入文件「{name}」将覆盖当前桌面布局、壁纸参数、外观偏好与图标自定义设置。',
+  'settings.backupImportConfirmAction': '确认导入',
+  'settings.backupImportCancel': '取消',
 
   // Desktop manager
   'manager.title': '管理桌面',
@@ -321,6 +348,10 @@ export const ZH_DICTIONARY = {
   'manager.compactSectionTitle': '自动对齐桌面',
   'manager.compactSectionDesc': '开启后始终保持紧凑排列，保留文件夹与小组件并自动消除空洞。',
   'manager.compactButton': '自动对齐',
+  'manager.pruneWidgetsTitle': '清理失效小组件',
+  'manager.pruneWidgetsDescWithCount': '当前有 {count} 个已禁用或已卸载插件的小组件占位。清理后将从桌面移除它们。',
+  'manager.pruneWidgetsDescEmpty': '当前没有失效的小组件占位。插件重新启用后，保留的小组件会自动恢复。',
+  'manager.pruneWidgetsButton': '清理失效小组件',
   'manager.resetSectionTitle': '重置桌面布局',
   'manager.resetSectionDesc': '解散所有文件夹、清空已放置的小组件，并按默认顺序重新排列可见应用。',
   'manager.resetButton': '恢复默认布局',
@@ -403,6 +434,7 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   // Toast & undo
   'toast.appHidden': 'Hidden "{name}"',
   'toast.widgetRemoved': 'Removed widget "{name}"',
+  'toast.missingWidgetsPruned': 'Removed {count} unavailable widget(s)',
   'toast.widgetAdded': 'Added widget "{name}"',
   'toast.layoutReset': 'Desktop layout reset to defaults',
   'toast.layoutCompacted': 'Desktop layout auto-aligned',
@@ -411,6 +443,20 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'toast.dismiss': 'Dismiss',
   'toast.saveFailed': 'Could not save desktop config; local changes kept',
   'toast.wallpaperMissing': 'Wallpaper file missing; showing built-in background',
+
+  // Conflict & recovery banners
+  'banner.saveConflict.text': 'Desktop config was updated elsewhere; your local changes are not saved yet',
+  'banner.saveConflict.reload': 'Reload latest from Host',
+  'banner.saveConflict.overwrite': 'Overwrite with local',
+  'banner.saveError.text': 'Could not save desktop config; local changes are kept',
+  'banner.saveError.retry': 'Retry save',
+  'banner.saveError.reload': 'Reload from Host',
+  'banner.layoutRecovery.invalid': 'Saved desktop layout data is corrupted. Running in read-only mode without overwriting your data',
+  'banner.layoutRecovery.unsupported': 'Detected a newer desktop layout version (v{version}). Running in read-only mode without overwriting your data',
+  'banner.layoutRecovery.reset': 'Reset desktop layout',
+  'banner.layoutRecovery.confirmText': 'Discard the unreadable layout data and reset to the default desktop?',
+  'banner.layoutRecovery.confirmAction': 'Confirm reset',
+  'banner.layoutRecovery.cancel': 'Cancel',
 
   // Spotlight chat pill & embedded composer
   'spotlight.placeholder': 'Ask anything, search apps, or start a chat…',
@@ -447,7 +493,11 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'widget.gallery.previewFallback': 'Preview unavailable',
   'widget.error.title': 'Widget failed to render',
   'widget.error.retry': 'Retry',
+  'widget.error.reload': 'Reload',
+  'widget.error.degradedHint': 'This widget depends on host context and cannot fully recover in place. Try reloading the page.',
   'widget.error.remove': 'Remove',
+  'widget.loadError': 'Failed to load data. Please retry.',
+  'widget.retry': 'Retry',
   'widget.missing.title': 'Widget unavailable',
   'widget.missing.description': 'The owning plugin may be disabled or removed',
   'widget.clock.title': 'Clock & date',
@@ -478,6 +528,7 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'widget.pulse.quickLaunch': 'Quick workspaces',
   'widget.pulse.newChat': 'New chat',
   'widget.pulse.noWorkspaces': 'No workspaces yet',
+  'widget.pulse.launchFailed': 'Could not open workspace. Please try again.',
   'widget.approvals.title': 'Pending Approvals',
   'widget.approvals.description': 'Surface sessions waiting for your approval and jump straight in',
   'widget.approvals.badge': 'Approval',
@@ -545,6 +596,7 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'settings.maxColumns.5': 'Spacious (5×3)',
   'settings.maxColumns.6': 'Standard (6×4)',
   'settings.maxColumns.8': 'Compact (8×5)',
+  'settings.layoutRecoveryHint': 'Layout is in read-only recovery mode; reset the desktop layout to change this setting.',
   'settings.backgroundTitle': 'Wallpaper Studio',
   'settings.modePreset': 'Built-in preset',
   'settings.modeImage': 'Local wallpaper',
@@ -634,7 +686,13 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'settings.backupImportError.unsupportedSchema': 'Import failed: not a MyDesktop profile file',
   'settings.backupImportError.unsupportedVersion': 'Import failed: unsupported profile version',
   'settings.backupImportError.missingSections': 'Import failed: no recognized desktop configuration found',
+  'settings.backupImportError.invalidSection': 'Import failed: one or more configuration sections are malformed or unsupported',
+  'settings.backupImportError.layoutRecoveryBlocked': 'Desktop layout is in read-only recovery mode; reset the layout before importing',
   'settings.backupImportError.readFailed': 'Import failed: could not read the selected file',
+  'settings.backupImportConfirmTitle': 'Import desktop profile?',
+  'settings.backupImportConfirmBody': 'Importing "{name}" will overwrite your current desktop layout, wallpaper settings, appearance preferences, and icon customizations.',
+  'settings.backupImportConfirmAction': 'Confirm import',
+  'settings.backupImportCancel': 'Cancel',
 
   // Desktop manager
   'manager.title': 'Manage desktop',
@@ -651,6 +709,10 @@ export const EN_DICTIONARY: Record<MyDesktopLocaleKey, string> = {
   'manager.compactSectionTitle': 'Auto-align desktop',
   'manager.compactSectionDesc': 'Keep folders and widgets intact and automatically close empty gaps whenever the desktop changes.',
   'manager.compactButton': 'Auto-align',
+  'manager.pruneWidgetsTitle': 'Clean up unavailable widgets',
+  'manager.pruneWidgetsDescWithCount': '{count} widget placeholder(s) belong to disabled or uninstalled plugins. Clean them up to remove them from your desktop.',
+  'manager.pruneWidgetsDescEmpty': 'No unavailable widget placeholders found. Kept widgets automatically recover when their plugin is re-enabled.',
+  'manager.pruneWidgetsButton': 'Clean up',
   'manager.resetSectionTitle': 'Reset desktop layout',
   'manager.resetSectionDesc': 'Dissolves all folders, clears placed widgets, and restores visible apps to default order.',
   'manager.resetButton': 'Reset layout',

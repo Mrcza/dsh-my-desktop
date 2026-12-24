@@ -9,10 +9,16 @@ export interface WidgetErrorBoundaryProps {
   readonly widgetTitle: string
   readonly widgetId: string
   readonly resetKey: number
+  /** Compact single-row layout for short 1-row cards (e.g. `2x1`) so actions never clip. */
+  readonly compact?: boolean
   /** Error reported externally (for example when DSH's inner SlotErrorBoundary abdicates an entry). */
   readonly externalError?: string | null
+  /** Optional explanation shown when direct retry cannot reproduce host-private context. */
+  readonly degradedHint?: string | null
   readonly onRetry: () => void
+  readonly onReload?: () => void
   readonly onRemove: () => void
+  readonly onError?: (error: unknown) => void
   readonly t: MyDesktopTranslateFn
   readonly children: React.ReactNode
 }
@@ -24,53 +30,78 @@ interface WidgetErrorBoundaryState {
 
 /**
  * Standalone frosted fallback card shown when a widget throws or its slot entry abdicates.
- * Exported so `WidgetCard` can reuse the exact same error presentation for slot abdication.
+ * Exported so `WidgetCard` can reuse the exact same error presentation for slot abdication
+ * and explicit reload degradation.
  */
 export function WidgetCrashFallback({
   widgetTitle,
   errorMessage,
+  degradedHint,
+  compact = false,
   onRetry,
+  onReload,
   onRemove,
   t,
 }: {
   readonly widgetTitle: string
   readonly errorMessage: string | null
-  readonly onRetry: () => void
+  readonly degradedHint?: string | null
+  readonly compact?: boolean
+  readonly onRetry?: () => void
+  readonly onReload?: () => void
   readonly onRemove: () => void
   readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
+  // In compact 1-row strips (`2x1`), cap actions to at most 2 buttons (prefer Retry over Reload
+  // when both are present) so buttons stay on a single line and remain clickable without clipping.
+  const showReloadButton = Boolean(onReload) && (!compact || !onRetry)
+
   return (
     <div
-      className="dsh-lp-widget-fallback"
+      className={`dsh-lp-widget-fallback${compact ? ' is-compact' : ''}`}
       role="alert"
       data-my-desktop-widget-error="true"
+      data-compact={compact ? 'true' : undefined}
     >
-      <div className="dsh-lp-widget-fallback-icon" aria-hidden="true">
-        <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
-          <path
-            d="M10 2.75L17.6 16a1 1 0 0 1-.86 1.5H3.26A1 1 0 0 1 2.4 16L10 2.75Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path d="M10 7.5v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="10" cy="14" r="0.9" fill="currentColor" />
-        </svg>
-      </div>
+      {!compact && (
+        <div className="dsh-lp-widget-fallback-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+            <path
+              d="M10 2.75L17.6 16a1 1 0 0 1-.86 1.5H3.26A1 1 0 0 1 2.4 16L10 2.75Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path d="M10 7.5v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="10" cy="14" r="0.9" fill="currentColor" />
+          </svg>
+        </div>
+      )}
       <div className="dsh-lp-widget-fallback-copy">
         <div className="dsh-lp-widget-fallback-title">{t('widget.error.title')}</div>
         <div className="dsh-lp-widget-fallback-sub" title={errorMessage ?? widgetTitle}>
-          {widgetTitle}
+          {degradedHint ?? widgetTitle}
         </div>
       </div>
       <div className="dsh-lp-widget-fallback-actions" data-no-drag="true">
-        <button
-          type="button"
-          className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
-          onClick={onRetry}
-        >
-          {t('widget.error.retry')}
-        </button>
+        {onRetry && (
+          <button
+            type="button"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle"
+            onClick={onRetry}
+          >
+            {t('widget.error.retry')}
+          </button>
+        )}
+        {showReloadButton && onReload && (
+          <button
+            type="button"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+            onClick={onReload}
+          >
+            {t('widget.error.reload')}
+          </button>
+        )}
         <button
           type="button"
           className="dsh-lp-pill-btn dsh-lp-pill-btn--danger"
@@ -84,7 +115,7 @@ export function WidgetCrashFallback({
 }
 
 /**
- * Isolated per-widget React ErrorBoundary with deterministic Retry and Remove actions.
+ * Isolated per-widget React ErrorBoundary with deterministic Retry, Reload, and Remove actions.
  */
 export class WidgetErrorBoundary extends React.Component<
   WidgetErrorBoundaryProps,
@@ -107,6 +138,7 @@ export class WidgetErrorBoundary extends React.Component<
 
   override componentDidCatch(error: unknown): void {
     console.error(`[dsh-my-desktop] widget "${this.props.widgetId}" crashed:`, error)
+    this.props.onError?.(error)
   }
 
   override componentDidUpdate(prevProps: WidgetErrorBoundaryProps): void {
@@ -130,7 +162,10 @@ export class WidgetErrorBoundary extends React.Component<
         <WidgetCrashFallback
           widgetTitle={this.props.widgetTitle}
           errorMessage={activeError}
+          degradedHint={this.props.degradedHint}
+          compact={this.props.compact}
           onRetry={this.handleRetry}
+          onReload={this.props.onReload}
           onRemove={this.props.onRemove}
           t={this.props.t}
         />

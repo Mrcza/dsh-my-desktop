@@ -39,12 +39,24 @@ import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 export const ECOSYS_CSS: string = MY_DESKTOP_STYLE_MODULES.widgets
 
 export {
+  BUILTIN_WIDGET_PLUGIN_NAME,
+  MAX_WIDGET_DESCRIPTION_LENGTH,
+  MAX_WIDGET_IDENTIFIER_LENGTH,
+  MAX_WIDGET_ID_LENGTH,
   MAX_WIDGET_SETTINGS_FIELDS,
+  MAX_WIDGET_SETTING_LABEL_LENGTH,
+  MAX_WIDGET_SETTING_OPTIONS,
+  MAX_WIDGET_SETTING_UNIT_LENGTH,
   MAX_WIDGET_TEXT_LENGTH,
+  MAX_WIDGET_TITLE_LENGTH,
+  RESERVED_BUILTIN_WIDGET_PREFIX,
   createMyDesktopWidgetRegistry,
+  parseWidgetNumberDraft,
   resolveWidgetConfig,
   sanitizeWidgetSettings,
+  scheduleWhenServiceActive,
   type MyDesktopWidgetRegistryHandle,
+  type WidgetNumberDraftResult,
   type WidgetSlotCrashRecord,
 } from './widget-registry.ts'
 
@@ -94,23 +106,34 @@ export {
   computeAnalogHandAngles,
   computeMsUntilNextMinute,
   computeWidgetPreviewGeometry,
+  createLatestLaunchController,
   enterSessionWithSidebar,
   enterWorkspaceBlankSession,
   expandSidebarIfCollapsed,
+  extractForwardableSlotProps,
   formatRelativeSessionTime,
   isHostSidebarCollapsed,
   isPreviewWidgetInstance,
+  isValidReactElementType,
+  resolveAbdicatedRetryStrategy,
   resolveClockLayoutVariant,
   resolveClockStyle,
+  resolveWidgetDataState,
   selectPendingApprovalSessions,
   shouldClockTickEverySecond,
+  type AbdicatedRetryStrategy,
   type AnalogClockAngles,
   type ClockLayoutVariant,
   type EnterSessionWithSidebarOptions,
   type EnterWorkspaceBlankSessionOptions,
+  type LatestLaunchController,
+  type LatestLaunchHandle,
   type PendingApprovalRow,
   type PendingApprovalSelection,
+  type ResolveAbdicatedRetryStrategyInput,
+  type ResolveWidgetDataStateInput,
   type SelectPendingApprovalSessionsOptions,
+  type WidgetDataDisplayState,
   type WidgetPreviewGeometry,
 } from './widget-helpers.ts'
 
@@ -177,7 +200,7 @@ export function registerBuiltinWidgets(
     })
 
   const disposeSlotInject = ctx.slots.inject(MY_DESKTOP_WIDGET_SLOT, () => {
-    const disposeClockMeta = registry.registerMeta(createClockWidgetMeta(liveT))
+    const disposeClockMeta = registry.registerBuiltinMeta(createClockWidgetMeta(liveT))
     const disposeClockSlot = ctx.slots.register(
       {
         name: MY_DESKTOP_WIDGET_SLOT,
@@ -189,7 +212,7 @@ export function registerBuiltinWidgets(
       BoundClockWidget,
     )
 
-    const disposeRecentMeta = registry.registerMeta(createRecentSessionsWidgetMeta(liveT))
+    const disposeRecentMeta = registry.registerBuiltinMeta(createRecentSessionsWidgetMeta(liveT))
     const disposeRecentSlot = ctx.slots.register(
       {
         name: MY_DESKTOP_WIDGET_SLOT,
@@ -201,7 +224,7 @@ export function registerBuiltinWidgets(
       BoundRecentSessionsWidget,
     )
 
-    const disposePulseMeta = registry.registerMeta(createWorkspacePulseWidgetMeta(liveT))
+    const disposePulseMeta = registry.registerBuiltinMeta(createWorkspacePulseWidgetMeta(liveT))
     const disposePulseSlot = ctx.slots.register(
       {
         name: MY_DESKTOP_WIDGET_SLOT,
@@ -213,7 +236,7 @@ export function registerBuiltinWidgets(
       BoundWorkspacePulseWidget,
     )
 
-    const disposeApprovalsMeta = registry.registerMeta(createPendingApprovalsWidgetMeta(liveT))
+    const disposeApprovalsMeta = registry.registerBuiltinMeta(createPendingApprovalsWidgetMeta(liveT))
     const disposeApprovalsSlot = ctx.slots.register(
       {
         name: MY_DESKTOP_WIDGET_SLOT,

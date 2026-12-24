@@ -682,3 +682,76 @@ test('dispose restore resolves safely when saving the ledger throws', async () =
   assert.deepEqual(outcome.remainingDisplaced, [])
   assert.deepEqual(shortcuts.bindingOf('a.command'), CTRL_B)
 })
+
+test('Phase 4 (P2-3): commit awaits async ledger Host ack and aborts before shortcuts.edit when saver returns false', async () => {
+  const eventLog = []
+  const shortcuts = createFakeShortcuts({
+    bindings: { [LP]: LP_DEFAULT, 'sidebar.toggle': CTRL_B },
+    defaults: { [LP]: LP_DEFAULT, 'sidebar.toggle': CTRL_B },
+    eventLog,
+  })
+
+  // Case 1: async saver resolves true only after microtask/timer -> edit MUST wait for ack
+  let resolveAck
+  const ackPromise = new Promise((resolve) => {
+    resolveAck = resolve
+  })
+  const commitPromise = commitShortcutBindingTransaction({
+    shortcuts,
+    candidate: CTRL_B,
+    conflicts: [{ id: 'sidebar.toggle', label: 'Toggle Sidebar', binding: CTRL_B, modified: false }],
+    displaced: [],
+    async onSaveDisplacedShortcuts(records) {
+      eventLog.push({ kind: 'ledger-start', count: records.length })
+      const ok = await ackPromise
+      eventLog.push({ kind: 'ledger-ack', ok })
+      return ok
+    },
+  })
+
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(shortcuts.edits.length, 0, 'shortcuts.edit must not start before ledger ack settles')
+  resolveAck(true)
+  const okOutcome = await commitPromise
+  assert.equal(okOutcome.ok, true)
+  assert.equal(eventLog[0].kind, 'ledger-start')
+  assert.equal(eventLog[1].kind, 'ledger-ack')
+  assert.equal(eventLog[2].kind, 'edit')
+
+  // Case 2: async saver resolves false -> abort without executing any shortcuts.edit and rollback ledger
+  const shortcuts2 = createFakeShortcuts({
+    bindings: { [LP]: LP_DEFAULT, 'sidebar.toggle': CTRL_B },
+    defaults: { [LP]: LP_DEFAULT, 'sidebar.toggle': CTRL_B },
+  })
+  const ledgerCalls = []
+  const failOutcome = await commitShortcutBindingTransaction({
+    shortcuts: shortcuts2,
+    candidate: CTRL_B,
+    conflicts: [{ id: 'sidebar.toggle', label: 'Toggle Sidebar', binding: CTRL_B, modified: false }],
+    displaced: [],
+    async onSaveDisplacedShortcuts(records) {
+      ledgerCalls.push(cloneDisplaced(records))
+      return ledgerCalls.length > 1
+    },
+  })
+  assert.equal(failOutcome.ok, false)
+  assert.equal(failOutcome.failure.status, 'ledger-save-failed')
+  assert.equal(failOutcome.ledgerStatus, 'save-failed')
+  assert.equal(shortcuts2.edits.length, 0)
+  assert.equal(ledgerCalls.length, 2)
+  assert.deepEqual(ledgerCalls[1], [])
+})
+
+test('Phase 4 (P2-3): restore defaults awaits async ledger clear and reports ledgerStatus failed if saver returns false', async () => {
+  const shortcuts = createRestoreFixture()
+  const outcome = await restoreShortcutDefaultsTransaction({
+    shortcuts,
+    displaced: RESTORE_DISPLACED,
+    async onSaveDisplacedShortcuts() {
+      return false
+    },
+  })
+  assert.equal(outcome.ok, true)
+  assert.equal(outcome.ledgerStatus, 'failed')
+})
+

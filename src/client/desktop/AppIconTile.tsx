@@ -20,6 +20,7 @@ import {
   type IconGlyphId,
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
+import { sanitizePluginIconUrl } from '../discovery/useDiscoveredApps.ts'
 import { shouldActivateAppInMode } from './motion-state.ts'
 import { useTileLongPress } from './useTileLongPress.ts'
 
@@ -191,11 +192,11 @@ function AppIconVisualInner({
   const palette = resolveIconPalette(app.itemId, overrides)
   const customSymbol = resolveIconCustomSymbol(app.itemId, overrides)
   const hasExplicitPalette = Boolean(overrides?.[app.itemId]?.paletteId)
+  const safeIconUrl = sanitizePluginIconUrl(app.iconUrl)
   const canUseCustomImg =
     customSymbol === null &&
-    typeof app.iconUrl === 'string' &&
-    app.iconUrl.length > 0 &&
-    app.iconUrl !== failedUrl
+    safeIconUrl !== undefined &&
+    safeIconUrl !== failedUrl
 
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
   const glyphSize = variant === 'mini' ? 12 : compact ? 26 : 32
@@ -219,16 +220,17 @@ function AppIconVisualInner({
       )
     }
 
-    if (canUseCustomImg && app.iconUrl) {
+    if (canUseCustomImg && safeIconUrl) {
       return (
         <img
-          src={app.iconUrl}
+          src={safeIconUrl}
           alt=""
           draggable={false}
+          referrerPolicy="no-referrer"
           className="dsh-lp-squircle-custom-img"
           data-padded={hasExplicitPalette ? 'true' : undefined}
           onError={() => {
-            setFailedUrl(app.iconUrl ?? null)
+            setFailedUrl(safeIconUrl)
           }}
         />
       )

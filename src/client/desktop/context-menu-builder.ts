@@ -15,6 +15,7 @@ import {
   findItemLocation,
   getCanonicalGridRows,
   moveItemAcrossPages,
+  reorderFolderChildren,
   resolveIconDisplayTitle,
 } from '../../shared/index.ts'
 import type { DshClientContext } from '../dsh-types.ts'
@@ -163,6 +164,55 @@ export function buildKeyboardMoveActions(params: {
 }
 
 /**
+ * Builds keyboard-equivalent reorder actions ("Move Earlier" / "Move Later")
+ * for an app inside an open folder.
+ */
+export function buildFolderChildMoveActions(params: {
+  readonly folderId: string
+  readonly appId: string
+  readonly store: MyDesktopStore
+  readonly t: MyDesktopTranslateFn
+}): ContextMenuActionItem[] {
+  const { folderId, appId, store, t } = params
+  const layout = store.getSnapshot().layout
+  const loc = findItemLocation(layout, folderId)
+  if (!loc || loc.item.kind !== 'folder') return []
+  const childIndex = loc.item.children.indexOf(appId)
+  if (childIndex < 0) return []
+
+  const items: ContextMenuActionItem[] = []
+  if (childIndex > 0) {
+    items.push({
+      kind: 'action',
+      id: 'folder-move-earlier',
+      label: t('menu.moveEarlier'),
+      onSelect: () => {
+        const liveLoc = findItemLocation(store.getSnapshot().layout, folderId)
+        if (!liveLoc || liveLoc.item.kind !== 'folder') return
+        const liveIdx = liveLoc.item.children.indexOf(appId)
+        if (liveIdx <= 0) return
+        store.updateLayout((cur) => reorderFolderChildren(cur, folderId, liveIdx, liveIdx - 1))
+      },
+    })
+  }
+  if (childIndex < loc.item.children.length - 1) {
+    items.push({
+      kind: 'action',
+      id: 'folder-move-later',
+      label: t('menu.moveLater'),
+      onSelect: () => {
+        const liveLoc = findItemLocation(store.getSnapshot().layout, folderId)
+        if (!liveLoc || liveLoc.item.kind !== 'folder') return
+        const liveIdx = liveLoc.item.children.indexOf(appId)
+        if (liveIdx < 0 || liveIdx >= liveLoc.item.children.length - 1) return
+        store.updateLayout((cur) => reorderFolderChildren(cur, folderId, liveIdx, liveIdx + 1))
+      },
+    })
+  }
+  return items
+}
+
+/**
  * Finds the app tile element behind a context menu so focus can be restored
  * to it after a dialog (like IconCustomizeDialog) closes.
  */
@@ -253,6 +303,10 @@ export function buildAppContextMenuItems(params: {
         })
       }
     }
+  }
+
+  if (folderId) {
+    items.push(...buildFolderChildMoveActions({ folderId, appId: app.itemId, store, t }))
   }
 
   items.push({

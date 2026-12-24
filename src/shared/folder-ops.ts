@@ -1,5 +1,5 @@
 /**
- * Pure iPadOS-style folder state machine for `@local/dsh-my-desktop`.
+ * Pure iPadOS-style folder state machine for `dsh-my-desktop`.
  *
  * Enforces strict folder invariants:
  * - Only `app` items may merge into or reside inside folders (never folders or widgets).

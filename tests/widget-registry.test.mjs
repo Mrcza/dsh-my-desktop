@@ -96,7 +96,7 @@ test('widget-registry: explicit meta + third-party fallback discovery', () => {
 
   const disposeMeta = registry.registerMeta({
     id: 'my-desktop:clock',
-    pluginName: '@local/dsh-my-desktop',
+    pluginName: 'dsh-my-desktop',
     title: '时钟与日期',
     sizes: ['1x2', '2x1', '2x2'],
     defaultSize: '2x2',
@@ -105,7 +105,7 @@ test('widget-registry: explicit meta + third-party fallback discovery', () => {
   harness.addSlot({
     options: { name: MY_DESKTOP_WIDGET_SLOT, id: 'my-desktop:clock', label: 'Clock' },
     component: () => null,
-    module: '@local/dsh-my-desktop',
+    module: 'dsh-my-desktop',
   })
   harness.addSlot({
     options: { name: MY_DESKTOP_WIDGET_SLOT, id: 'third-party:weather', label: 'Weather' },
@@ -292,7 +292,7 @@ test('Phase 4A source & localization invariants', async () => {
   const cardSrc = await readFile(resolve(ROOT, 'src/client/widgets/WidgetCard.tsx'), 'utf8')
   assert.ok(cardSrc.includes('registry.getSlotCrash(item.widgetId, item.itemId)'))
   assert.ok(cardSrc.includes('registry.clearSlotCrash(item.widgetId, item.itemId)'))
-  assert.ok(cardSrc.includes('t={forwardedTranslate}'))
+  assert.ok(cardSrc.includes('t: forwardedTranslate'))
 
   const recentSrc = await readFile(
     resolve(ROOT, 'src/client/widgets/RecentSessionsWidget.tsx'),
@@ -494,7 +494,10 @@ test('Protocol v2: Gallery & Card have zero ClockWidget hardcoding and pass isPr
     'utf8',
   )
   assert.ok(!gallerySrc.includes('CLOCK_WIDGET_ID'), 'WidgetGalleryDrawer must not hardcode CLOCK_WIDGET_ID')
-  assert.ok(gallerySrc.includes('isPreview={true}'), 'WidgetGalleryDrawer must pass isPreview={true}')
+  assert.ok(!gallerySrc.includes('renderSlot('), 'WidgetGalleryDrawer must isolate previews from shared renderSlot')
+  assert.ok(gallerySrc.includes('PreviewErrorBoundary'), 'WidgetGalleryDrawer must wrap previews in PreviewErrorBoundary')
+  assert.ok(gallerySrc.includes('GalleryDrawerErrorBoundary'), 'WidgetGalleryDrawer must wrap drawer in GalleryDrawerErrorBoundary')
+  assert.ok(gallerySrc.includes('isPreview: true'), 'WidgetGalleryDrawer must pass isPreview: true')
   assert.ok(gallerySrc.includes('resolveWidgetConfig'), 'WidgetGalleryDrawer must resolve declarative config')
   assert.ok(gallerySrc.includes('GallerySettingFieldRow'), 'WidgetGalleryDrawer must render generic settings')
 

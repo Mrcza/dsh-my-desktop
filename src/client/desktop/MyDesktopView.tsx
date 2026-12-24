@@ -1,5 +1,5 @@
 /**
- * Main iPadOS-style multi-page desktop canvas for `@local/dsh-my-desktop`.
+ * Main iPadOS-style multi-page desktop canvas for `dsh-my-desktop`.
  *
  * Orchestrates:
  * - Responsive 5 / 4 / 3-column ResizeObserver geometry (lossless narrow projection)
@@ -19,6 +19,7 @@ import {
   type GlassStylePreset,
   type GridDimensions,
   type IconOverridesMap,
+  type LayoutRecoveryState,
   type ProjectedLayoutPage,
   type WidgetSize,
 } from '../../shared/types.ts'
@@ -102,6 +103,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly onClose: () => void
     readonly colorScheme: 'light' | 'dark'
     readonly wallpaperAccent?: string | null
+    readonly layoutRecovery?: LayoutRecoveryState | null
     readonly onOpenDesktopManager: () => void
     readonly onResetLayout: () => void
   }) => React.ReactNode
@@ -112,6 +114,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly discoveredApps: readonly DiscoveredApp[]
     readonly colorScheme: 'light' | 'dark'
     readonly glassStyle: GlassStylePreset
+    readonly layoutRecovery?: LayoutRecoveryState | null
   }) => React.ReactNode
   /** Optional controlled open flags for external toolbar triggers. */
   readonly widgetGalleryOpen?: boolean
@@ -192,6 +195,7 @@ function ToolbarSettingsIcon(): React.ReactElement {
 
 interface DesktopDockProps {
   readonly showDock: boolean
+  readonly showPageDots: boolean
   readonly showSpotlight: boolean
   readonly pageCount: number
   readonly projectedPages: readonly ProjectedLayoutPage[]
@@ -213,6 +217,7 @@ interface DesktopDockProps {
 
 const DesktopDock = memo(function DesktopDockInner({
   showDock,
+  showPageDots,
   showSpotlight,
   pageCount,
   projectedPages,
@@ -255,9 +260,9 @@ const DesktopDock = memo(function DesktopDockInner({
   return (
     <footer
       className="dsh-lp-footer"
-      data-empty={!showDock && !showSpotlight ? 'true' : undefined}
+      data-empty={!(showDock && showPageDots) && !showSpotlight ? 'true' : undefined}
     >
-      {showDock && (
+      {showDock && showPageDots && (
         <div
           className="dsh-lp-page-dots-slot"
           aria-hidden={pageCount <= 1 ? 'true' : undefined}
@@ -341,12 +346,16 @@ export function MyDesktopView({
   const {
     apps: discoveredApps,
     loadingBundles,
-    bundlesSettled,
+    bundlesStatus,
+    modulesSettled,
   } = useDiscoveredApps(ctx, pluginManagerBridge)
 
   const glassStyle = state.preferences.appearance.glassStyle
   const autoHideToolbar = state.preferences.appearance.autoHideToolbar
+  const reduceMotion = state.preferences.appearance.reduceMotion
+  const labelStyle = state.preferences.appearance.labelStyle
   const showDock = state.preferences.dock.showDock
+  const showPageDots = state.preferences.dock.showPageDots
   const showSpotlight = state.preferences.dock.showSpotlight
 
   const colorScheme = useEffectiveColorScheme(ctx, useTheme)
@@ -394,11 +403,32 @@ export function MyDesktopView({
   )
 
   const [editMode, setEditMode] = useState(false)
+  const [confirmingLayoutRecoveryReset, setConfirmingLayoutRecoveryReset] = useState(false)
+  const layoutRecoveryResetBtnRef = useRef<HTMLButtonElement | null>(null)
+  const layoutRecoveryCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const prevConfirmingLayoutRecoveryRef = useRef(false)
+
+  useEffect(() => {
+    if (state.layoutRecovery === null && confirmingLayoutRecoveryReset) {
+      setConfirmingLayoutRecoveryReset(false)
+    }
+  }, [state.layoutRecovery, confirmingLayoutRecoveryReset])
+
+  useEffect(() => {
+    const wasConfirming = prevConfirmingLayoutRecoveryRef.current
+    prevConfirmingLayoutRecoveryRef.current = confirmingLayoutRecoveryReset
+    if (confirmingLayoutRecoveryReset && !wasConfirming) {
+      layoutRecoveryCancelBtnRef.current?.focus({ preventScroll: true })
+    } else if (!confirmingLayoutRecoveryReset && wasConfirming && state.layoutRecovery !== null) {
+      layoutRecoveryResetBtnRef.current?.focus({ preventScroll: true })
+    }
+  }, [confirmingLayoutRecoveryReset, state.layoutRecovery])
   const [openFolderState, setOpenFolderState] = useState<{
     readonly folderId: string
     readonly autoFocusRename: boolean
     readonly originPoint: Point2D | null
   } | null>(null)
+  const folderReturnFocusRef = useRef<HTMLElement | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const closeContextMenu = useCallback(() => {
     setContextMenu(null)
@@ -466,12 +496,21 @@ export function MyDesktopView({
 
   // Reconcile layout whenever discovered apps, visibility, or hydration state changes.
   useEffect(() => {
+    const canPrune = state.hydrated && bundlesStatus === 'ready' && modulesSettled
+    const canPersistAdditions =
+      state.hydrated &&
+      (bundlesStatus === 'unavailable' ||
+        bundlesStatus === 'denied' ||
+        (bundlesStatus === 'ready' && modulesSettled))
     store.reconcileWithApps(discoveredApps, {
-      // Never prune saved Class B/C entries until a real `listBundles` response
-      // succeeded; absent, pending, denied, or failed discovery preserves layout.
-      allowPruneAndPersist: state.hydrated && bundlesSettled,
+      // Never prune saved entries until Host Config, `listBundles`, and client
+      // module loading have settled; absent, denied, pending, or failed
+      // discovery preserves existing layout while allowing additions to persist
+      // once discovery reaches a stable terminal state.
+      allowPruneAndPersist: canPrune,
+      allowPersistAdditions: canPersistAdditions,
     })
-  }, [store, discoveredApps, state.hydrated, bundlesSettled, state.visibility])
+  }, [store, discoveredApps, state.hydrated, bundlesStatus, modulesSettled, state.visibility])
 
   // Surface a non-blocking toast when Host Config persistence fails.
   const prevSaveErrorRef = useRef(false)
@@ -551,7 +590,7 @@ export function MyDesktopView({
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t('folder.defaultTitle'),
-    disabled: overlayActive,
+    disabled: overlayActive || state.layoutRecovery !== null,
     onPageChange: (nextDisplayIdx) => {
       setDisplayPageIndex(nextDisplayIdx)
       const sourceIdx = baseProjectedPages[nextDisplayIdx]?.sourcePageIndex
@@ -694,10 +733,38 @@ export function MyDesktopView({
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (event.key === 'ArrowLeft' && safePageIndex > 0) {
         event.preventDefault()
-        goToDisplayPage(safePageIndex - 1)
+        const nextIdx = safePageIndex - 1
+        goToDisplayPage(nextIdx)
+        requestAnimationFrame(() => {
+          const gridEl = gridRefs.current.get(nextIdx)
+          const firstFocusable = gridEl?.querySelector<HTMLElement>(
+            'button:not(:disabled), [tabindex="0"]',
+          )
+          if (firstFocusable) {
+            firstFocusable.focus({ preventScroll: true })
+            return
+          }
+          rootRef.current
+            ?.querySelector<HTMLElement>('.dsh-lp-page-dot[aria-selected="true"]')
+            ?.focus({ preventScroll: true })
+        })
       } else if (event.key === 'ArrowRight' && safePageIndex < pageCount - 1) {
         event.preventDefault()
-        goToDisplayPage(safePageIndex + 1)
+        const nextIdx = safePageIndex + 1
+        goToDisplayPage(nextIdx)
+        requestAnimationFrame(() => {
+          const gridEl = gridRefs.current.get(nextIdx)
+          const firstFocusable = gridEl?.querySelector<HTMLElement>(
+            'button:not(:disabled), [tabindex="0"]',
+          )
+          if (firstFocusable) {
+            firstFocusable.focus({ preventScroll: true })
+            return
+          }
+          rootRef.current
+            ?.querySelector<HTMLElement>('.dsh-lp-page-dot[aria-selected="true"]')
+            ?.focus({ preventScroll: true })
+        })
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -779,6 +846,11 @@ export function MyDesktopView({
   const handleOpenFolder = useCallback(
     (folder: FolderDesktopItem, originPoint?: Point2D): void => {
       if (drag.shouldSuppressClick()) return
+      folderReturnFocusRef.current =
+        findIconTileOpener(
+          folder.itemId,
+          originPoint ? { clientX: originPoint.x, clientY: originPoint.y } : { clientX: 0, clientY: 0 },
+        ) ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
       setContextMenu(null)
       setOpenFolderState({
         folderId: folder.itemId,
@@ -827,12 +899,14 @@ export function MyDesktopView({
       folder: FolderDesktopItem,
     ): void => {
       drag.cancelDrag()
+      const returnFocusTarget = findIconTileOpener(folder.itemId, point)
       const items = buildFolderContextMenuItems({
         folder,
         point,
         store,
         t,
         onOpenFolder: (autoFocusRename) => {
+          folderReturnFocusRef.current = returnFocusTarget
           setOpenFolderState({
             folderId: folder.itemId,
             autoFocusRename,
@@ -1043,6 +1117,8 @@ export function MyDesktopView({
       data-glass-style={glassStyle}
       data-icon-style={iconStyle}
       data-icon-size={iconSize}
+      data-label-style={labelStyle}
+      data-reduce-motion={reduceMotion ? 'true' : undefined}
       data-density={state.maxColumns}
       data-cols={gridDims.cols}
       data-compact={gridDims.cols <= 3 ? 'true' : undefined}
@@ -1128,6 +1204,135 @@ export function MyDesktopView({
           )}
         </div>
       </header>
+
+      {/* Save Conflict, Save Error & Layout Recovery Banners */}
+      {(state.saveConflict !== null || state.saveError || state.layoutRecovery !== null) && (
+        <div className="dsh-lp-status-banner-stack">
+          {state.saveConflict !== null && (
+            <div
+              role="alert"
+              className="dsh-lp-status-banner"
+              data-tone="warn"
+              data-banner="save-conflict"
+            >
+              <span className="dsh-lp-status-banner-text">
+                {t('banner.saveConflict.text')}
+              </span>
+              <div className="dsh-lp-status-banner-actions">
+                <button
+                  type="button"
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--subtle"
+                  onClick={() => {
+                    store.reloadFromHost()
+                  }}
+                >
+                  {t('banner.saveConflict.reload')}
+                </button>
+                <button
+                  type="button"
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--primary"
+                  onClick={() => {
+                    store.overwriteHostWithLocal()
+                  }}
+                >
+                  {t('banner.saveConflict.overwrite')}
+                </button>
+              </div>
+            </div>
+          )}
+          {state.saveError && state.saveConflict === null && (
+            <div
+              role="alert"
+              className="dsh-lp-status-banner"
+              data-tone="danger"
+              data-banner="save-error"
+            >
+              <span className="dsh-lp-status-banner-text">
+                {t('banner.saveError.text')}
+              </span>
+              <div className="dsh-lp-status-banner-actions">
+                <button
+                  type="button"
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--subtle"
+                  onClick={() => {
+                    store.reloadFromHost()
+                  }}
+                >
+                  {t('banner.saveError.reload')}
+                </button>
+                <button
+                  type="button"
+                  className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--primary"
+                  onClick={() => {
+                    void store.retrySave()
+                  }}
+                >
+                  {t('banner.saveError.retry')}
+                </button>
+              </div>
+            </div>
+          )}
+          {state.layoutRecovery !== null && (
+            <div
+              role="alert"
+              className="dsh-lp-status-banner"
+              data-tone="danger"
+              data-banner="layout-recovery"
+            >
+              <span className="dsh-lp-status-banner-text">
+                {confirmingLayoutRecoveryReset
+                  ? t('banner.layoutRecovery.confirmText')
+                  : state.layoutRecovery.status === 'unsupported'
+                    ? t('banner.layoutRecovery.unsupported', {
+                        version: String(state.layoutRecovery.detectedVersion ?? '?'),
+                      })
+                    : t('banner.layoutRecovery.invalid')}
+              </span>
+              <div className="dsh-lp-status-banner-actions">
+                {confirmingLayoutRecoveryReset ? (
+                  <>
+                    <button
+                      ref={layoutRecoveryCancelBtnRef}
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--subtle"
+                      onClick={() => {
+                        setConfirmingLayoutRecoveryReset(false)
+                      }}
+                    >
+                      {t('banner.layoutRecovery.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--danger-solid"
+                      onClick={() => {
+                        setConfirmingLayoutRecoveryReset(false)
+                        store.confirmResetLayoutRecovery(discoveredApps)
+                        store.showToast({
+                          text: t('toast.layoutReset'),
+                          tone: 'success',
+                        })
+                      }}
+                    >
+                      {t('banner.layoutRecovery.confirmAction')}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    ref={layoutRecoveryResetBtnRef}
+                    type="button"
+                    className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-pill-btn--danger"
+                    onClick={() => {
+                      setConfirmingLayoutRecoveryReset(true)
+                    }}
+                  >
+                    {t('banner.layoutRecovery.reset')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* In-desktop Toast / Undo Banner */}
       {state.toast && (
@@ -1245,6 +1450,7 @@ export function MyDesktopView({
                       page={sourcePage}
                       projectedPage={projectedPage}
                       pageIndex={displayIdx}
+                      isActive={displayIdx === safePageIndex}
                       cols={projectedPage.cols}
                       rows={projectedPage.rows}
                       colorScheme={colorScheme}
@@ -1279,6 +1485,7 @@ export function MyDesktopView({
       {/* Bottom fixed stack: Page Dots + Spotlight Chat Pill */}
       <DesktopDock
         showDock={showDock}
+        showPageDots={showPageDots}
         showSpotlight={showSpotlight}
         pageCount={pageCount}
         projectedPages={projectedPages}
@@ -1304,6 +1511,7 @@ export function MyDesktopView({
         folderPageIndex={safePageIndex}
         originPoint={openFolderState?.originPoint ?? null}
         autoFocusRename={openFolderState?.autoFocusRename ?? false}
+        returnFocusRef={folderReturnFocusRef}
         editMode={editMode}
         appsById={appsById}
         overrides={state.iconOverrides}
@@ -1397,16 +1605,27 @@ export function MyDesktopView({
         },
         colorScheme,
         wallpaperAccent: wallpaperAnalysis?.dominantAccent ?? null,
+        layoutRecovery: state.layoutRecovery,
         onOpenDesktopManager: () => {
           setSettingsOpen(false)
           setManagerOpen(true)
         },
         onResetLayout: () => {
-          store.resetLayout(discoveredApps)
-          store.showToast({
-            text: t('toast.layoutReset'),
-            tone: 'success',
-          })
+          if (state.layoutRecovery !== null) {
+            store.confirmResetLayoutRecovery(discoveredApps)
+            store.showToast({
+              text: t('toast.layoutReset'),
+              tone: 'success',
+            })
+            return
+          }
+          const didReset = store.resetLayout(discoveredApps)
+          if (didReset) {
+            store.showToast({
+              text: t('toast.layoutReset'),
+              tone: 'success',
+            })
+          }
         },
       })}
 
@@ -1418,6 +1637,7 @@ export function MyDesktopView({
         discoveredApps,
         colorScheme,
         glassStyle,
+        layoutRecovery: state.layoutRecovery,
       })}
     </div>
   )

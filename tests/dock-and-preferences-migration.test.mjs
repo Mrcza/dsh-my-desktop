@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   createDefaultPreferences,
   parsePreferencesJson,
@@ -206,4 +207,18 @@ test('buildAppContextMenuItems lists all eligible folders without 3-folder trunc
     ],
   )
   store.dispose()
+})
+
+test('MyDesktopView wires showPageDots, reduceMotion, and labelStyle preferences', () => {
+  const viewSrc = readFileSync(
+    new URL('../src/client/desktop/MyDesktopView.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(viewSrc, /const showPageDots = state\.preferences\.dock\.showPageDots/u)
+  assert.match(viewSrc, /showPageDots=\{showPageDots\}/u)
+  assert.match(viewSrc, /\{showDock && showPageDots && \(/u)
+  assert.match(viewSrc, /const reduceMotion = state\.preferences\.appearance\.reduceMotion/u)
+  assert.match(viewSrc, /const labelStyle = state\.preferences\.appearance\.labelStyle/u)
+  assert.match(viewSrc, /data-reduce-motion=\{reduceMotion \? 'true' : undefined\}/u)
+  assert.match(viewSrc, /data-label-style=\{labelStyle\}/u)
 })

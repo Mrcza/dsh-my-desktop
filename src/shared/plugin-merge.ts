@@ -1,6 +1,6 @@
 /**
  * Pure dual-source plugin discovery merger and layout reconciliation engine
- * for `@local/dsh-my-desktop`.
+ * for `dsh-my-desktop`.
  *
  * Classifies plugins into three deterministic categories:
  * - Class A: Registered in `sidebar.panellist` (excluding `my-desktop`), visible by default.
@@ -24,10 +24,12 @@ import type {
   PluginSourceKind,
   SidebarPanelSource,
   VisibilityConfig,
+  WidgetDesktopItem,
 } from './types.ts'
 import {
   createEmptyLayout,
   placeItemInFirstFreeSlot,
+  pruneEmptyTrailingPages,
 } from './grid-layout.ts'
 import { dissolveSingleChildFolders } from './folder-ops.ts'
 
@@ -37,7 +39,7 @@ export const DEFAULT_VISIBILITY_CONFIG: VisibilityConfig = {
   shownBackgroundIds: [],
 }
 
-const DEFAULT_EXCLUDED_PACKAGES: readonly string[] = ['@local/dsh-my-desktop']
+const DEFAULT_EXCLUDED_PACKAGES: readonly string[] = ['dsh-my-desktop', '@local/dsh-my-desktop']
 
 /**
  * Construct the canonical Class A desktop item ID for a sidebar panel.
@@ -137,7 +139,7 @@ export function classifyPluginSource(
  * @param panels - Live entries collected from `sidebar.panellist`.
  * @param bundles - Bundle metadata collected from `pluginManager.listBundles()`.
  * @param excludePanelIds - Panel IDs excluded from the desktop (defaults to `['my-desktop']`).
- * @param excludePackageNames - Package names excluded from the desktop (defaults to `['@local/dsh-my-desktop']`).
+ * @param excludePackageNames - Package names excluded from the desktop (defaults to `['dsh-my-desktop', '@local/dsh-my-desktop']`).
  * @returns Deterministically ordered list of discovered desktop apps.
  */
 export function mergePluginSources(
@@ -258,7 +260,7 @@ export function mergePluginSources(
         ? { settingsSectionId: matched.settingsSectionId }
         : {}),
       ...(matched?.iconUrl !== undefined ? { iconUrl: matched.iconUrl } : {}),
-      defaultVisible: source !== 'system',
+      defaultVisible: true,
       order: Number.isFinite(panel.order) ? panel.order : 0,
     })
   }
@@ -437,17 +439,25 @@ export function getVisibleApps(
  * visibility rules, and optionally registered widget IDs.
  *
  * Guarantees:
- * - Uninstalled, disabled, or hidden apps are removed from pages and folders
- *   (any folder reduced to 1 child auto-dissolves in-place into that app).
+ * - Uninstalled/missing, disabled, or explicitly hidden apps are removed from
+ *   pages and folders (any folder reduced to 1 child auto-dissolves in-place
+ *   into that app).
+ * - Enabled, installed apps already placed in `savedLayout` (top-level or inside
+ *   folders) are NEVER pruned merely because their client module has not yet
+ *   loaded (transient Class C classification), preserving exact coordinates and
+ *   folder membership until modules settle.
  * - Existing coordinates, pages, folders, and widgets remain untouched (zero drift).
+ * - Missing/unregistered widgets are NEVER auto-deleted during reconciliation so
+ *   they stay as fallback placeholders and recover automatically when their plugin
+ *   is re-enabled; use `pruneMissingWidgets` for explicit user-triggered cleanup.
  * - Newly visible apps are appended to the first free `1x1` slot on the last
  *   page, creating new pages only when the last page is full.
  *
  * @param savedLayout - Persisted canonical layout.
  * @param discoveredApps - Live merged apps from `mergePluginSources`.
  * @param visibility - User visibility preferences.
- * @param registeredWidgetIds - Optional set/list of live `my-desktop.widget` IDs; when supplied, widgets not in this set are pruned.
- * @param cols - Canonical column count (defaults to `5`).
+ * @param _registeredWidgetIds - Deprecated; retained for signature compatibility. Missing widgets are preserved as placeholders.
+ * @param cols - Canonical column count (defaults to `6`).
  * @param rows - Canonical row count (defaults to `4`).
  * @returns Reconciled `DesktopLayoutV1`.
  */
@@ -455,18 +465,22 @@ export function reconcileLayout(
   savedLayout: DesktopLayoutV1,
   discoveredApps: readonly DiscoveredApp[],
   visibility: VisibilityConfig = DEFAULT_VISIBILITY_CONFIG,
-  registeredWidgetIds?: ReadonlySet<string> | readonly string[],
+  _registeredWidgetIds?: ReadonlySet<string> | readonly string[],
   cols: number = CANONICAL_GRID_COLS,
   rows: number = CANONICAL_GRID_ROWS,
 ): DesktopLayoutV1 {
   const visibleApps = getVisibleApps(discoveredApps, visibility)
-  const visibleAppIdSet = new Set(visibleApps.map((app) => app.itemId))
-  const liveWidgetIds: ReadonlySet<string> | null =
-    registeredWidgetIds === undefined
-      ? null
-      : registeredWidgetIds instanceof Set
-        ? registeredWidgetIds
-        : new Set(registeredWidgetIds)
+  const hiddenSet = new Set(visibility.hiddenIds)
+  const discoveredById = new Map<string, DiscoveredApp>()
+  for (const app of discoveredApps) {
+    discoveredById.set(app.itemId, app)
+  }
+  const shouldRetainSavedApp = (itemId: string): boolean => {
+    if (hiddenSet.has(itemId)) return false
+    const app = discoveredById.get(itemId)
+    if (!app || !app.enabled) return false
+    return true
+  }
 
   const seenAppIds = new Set<string>()
   const seenItemIds = new Set<string>()
@@ -480,7 +494,7 @@ export function reconcileLayout(
       if (seenItemIds.has(item.itemId)) continue
 
       if (item.kind === 'app') {
-        if (!visibleAppIdSet.has(item.itemId) || seenAppIds.has(item.itemId)) {
+        if (!shouldRetainSavedApp(item.itemId) || seenAppIds.has(item.itemId)) {
           continue
         }
         seenItemIds.add(item.itemId)
@@ -492,7 +506,7 @@ export function reconcileLayout(
       if (item.kind === 'folder') {
         const survivingChildren: string[] = []
         for (const childId of item.children) {
-          if (!visibleAppIdSet.has(childId) || seenAppIds.has(childId)) continue
+          if (!shouldRetainSavedApp(childId) || seenAppIds.has(childId)) continue
           seenAppIds.add(childId)
           survivingChildren.push(childId)
         }
@@ -505,10 +519,7 @@ export function reconcileLayout(
         continue
       }
 
-      // Widget item
-      if (liveWidgetIds !== null && !liveWidgetIds.has(item.widgetId)) {
-        continue
-      }
+      // Widget item: always preserved as fallback placeholder so re-enabling a plugin restores it.
       seenItemIds.add(item.itemId)
       keptItems.push(item)
     }
@@ -534,6 +545,68 @@ export function reconcileLayout(
   }
 
   return reconciled
+}
+
+function toWidgetIdSet(ids: ReadonlySet<string> | readonly string[]): ReadonlySet<string> {
+  return ids instanceof Set ? ids : new Set(ids)
+}
+
+/**
+ * Find all placed widget items whose `widgetId` is not currently registered.
+ */
+export function findMissingWidgetItems(
+  layout: DesktopLayoutV1,
+  registeredWidgetIds: ReadonlySet<string> | readonly string[],
+): readonly WidgetDesktopItem[] {
+  const liveIds = toWidgetIdSet(registeredWidgetIds)
+  const missing: WidgetDesktopItem[] = []
+  for (const page of layout.pages) {
+    for (const item of page.items) {
+      if (item.kind === 'widget' && !liveIds.has(item.widgetId)) {
+        missing.push(item)
+      }
+    }
+  }
+  return missing
+}
+
+export interface PruneMissingWidgetsResult {
+  readonly layout: DesktopLayoutV1
+  readonly removedCount: number
+  readonly removedItems: readonly WidgetDesktopItem[]
+}
+
+/**
+ * Explicitly remove all placed widgets whose `widgetId` is not currently
+ * registered, pruning any newly emptied trailing pages.
+ */
+export function pruneMissingWidgets(
+  layout: DesktopLayoutV1,
+  registeredWidgetIds: ReadonlySet<string> | readonly string[],
+): PruneMissingWidgetsResult {
+  const liveIds = toWidgetIdSet(registeredWidgetIds)
+  const removedItems: WidgetDesktopItem[] = []
+  const nextPages: DesktopPage[] = layout.pages.map((page) => {
+    const keptItems: DesktopItem[] = []
+    for (const item of page.items) {
+      if (item.kind === 'widget' && !liveIds.has(item.widgetId)) {
+        removedItems.push(item)
+        continue
+      }
+      keptItems.push(item)
+    }
+    return { id: page.id, items: keptItems }
+  })
+
+  if (removedItems.length === 0) {
+    return { layout, removedCount: 0, removedItems: [] }
+  }
+
+  return {
+    layout: pruneEmptyTrailingPages({ version: 1, pages: nextPages }),
+    removedCount: removedItems.length,
+    removedItems,
+  }
 }
 
 /**
