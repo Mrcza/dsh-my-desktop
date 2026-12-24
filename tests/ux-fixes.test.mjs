@@ -384,3 +384,13 @@ test('iPadOS icon label typography, wallpaper shadow, and footer/Spotlight verti
   assert.match(pillBlock, /height:\s*44px;/u)
 })
 
+test('no stylesheet or injected host CSS declares a draggable app-region that blocks overlays on Windows Electron', async () => {
+  const { LEADING_HOME_BUTTON_CSS } = await import('../src/client/sidebar/leading-home-button.ts')
+  const { SIDEBAR_SIMPLIFY_CSS } = await import('../src/client/sidebar/sidebar-style.ts')
+  const rootBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-root \{([^}]*)\}/u)?.[1] ?? ''
+  assert.doesNotMatch(rootBlock, /(?:-webkit-)?app-region:\s*drag\b/u)
+  assert.doesNotMatch(allCss, /(?:-webkit-)?app-region:\s*drag\b/u)
+  assert.doesNotMatch(LEADING_HOME_BUTTON_CSS, /(?:-webkit-)?app-region:\s*drag\b/u)
+  assert.doesNotMatch(SIDEBAR_SIMPLIFY_CSS, /(?:-webkit-)?app-region:\s*drag\b/u)
+})
+

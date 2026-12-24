@@ -15,7 +15,10 @@
   color: var(--lp-ink-primary);
   user-select: none;
   -webkit-user-select: none;
-  -webkit-app-region: drag;
+  /* Never declare a draggable window region on .dsh-lp-root: on Windows Electron,
+     draggable regions ignore CSS z-index and portals, swallowing clicks on DSH
+     Settings and third-party plugin overlays. Window dragging belongs to DSH's
+     host AppFrame titlebar. */
   font-family: var(--lp-font);
   isolation: isolate;
   -webkit-font-smoothing: antialiased;

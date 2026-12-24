@@ -37,6 +37,7 @@ import {
   type WallpaperAnalysis,
 } from '../../shared/index.ts'
 import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
+import { hasOpenExternalDialog } from '../composer/composer-popover.ts'
 import { useDiscoveredApps, type PluginManagerBridge } from '../discovery/index.ts'
 import { useMyDesktopLocale } from '../i18n/index.ts'
 import { useMyDesktopStore, type MyDesktopStore } from '../store/index.ts'
@@ -712,6 +713,7 @@ export function MyDesktopView({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing) return
       if (isEditableElement(document.activeElement)) return
+      if (hasOpenExternalDialog(document)) return
       if (event.key === 'Escape' && editMode) {
         event.preventDefault()
         setEditMode(false)

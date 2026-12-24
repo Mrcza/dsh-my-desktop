@@ -73,6 +73,25 @@ function readBrowserStyle(element: HTMLElement): PopoverComputedStyle | null {
 }
 
 /**
+ * Whether any external (non-Spotlight) modal dialog (`[role="dialog"]` or
+ * `[role="alertdialog"]`) is currently visible in the document.
+ *
+ * Used by `MyDesktopView`'s global `keydown` handler so pressing `/`,
+ * `Ctrl/Cmd+K`, `Escape`, or arrow keys while DSH Settings or another plugin's
+ * dialog is open does not interfere with that dialog.
+ */
+export function hasOpenExternalDialog(
+  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
+  readStyle: PopoverStyleReader<HTMLElement> = readBrowserStyle,
+): boolean {
+  if (doc === undefined) return false
+  const dialogs = Array.from(doc.querySelectorAll<HTMLElement>(COMPOSER_DIALOG_SELECTOR)).filter(
+    (node) => node.dataset.spotlightDialog !== 'true',
+  )
+  return findVisiblePopover(dialogs, readStyle) !== null
+}
+
+/**
  * Whether a DSH composer popover/menu (or secondary dialog) is open, so Esc
  * should close that layer first rather than collapsing Spotlight.
  *

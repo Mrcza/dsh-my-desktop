@@ -6,6 +6,7 @@ import {
   COMPOSER_POPOVER_SELECTOR,
   findVisiblePopover,
   hasOpenComposerPopover,
+  hasOpenExternalDialog,
   isVisiblePopoverElement,
 } from '../src/client/composer/composer-popover.ts'
 
@@ -138,6 +139,28 @@ test('secondary dialogs count, but the Spotlight dialog itself is excluded', () 
     false,
   )
   assert.equal(hasOpenComposerPopover(null, popupDoc, readStyle), false)
+})
+
+test('hasOpenExternalDialog detects visible external dialogs and ignores Spotlight or hidden dialogs', () => {
+  const externalDialog = makeElement()
+  const alertDialog = makeElement()
+  const hiddenDialog = makeElement({ style: { display: 'none', visibility: 'visible' } })
+  const unlaidOutDialog = makeElement({ rects: [] })
+  const spotlightDialog = makeElement({ dataset: { spotlightDialog: 'true' } })
+
+  const docWith = (dialogs) => ({
+    querySelectorAll(selector) {
+      return selector === COMPOSER_DIALOG_SELECTOR ? dialogs : []
+    },
+  })
+
+  assert.equal(hasOpenExternalDialog(docWith([externalDialog]), readStyle), true)
+  assert.equal(hasOpenExternalDialog(docWith([alertDialog]), readStyle), true)
+  assert.equal(hasOpenExternalDialog(docWith([spotlightDialog, externalDialog]), readStyle), true)
+  assert.equal(hasOpenExternalDialog(docWith([spotlightDialog]), readStyle), false)
+  assert.equal(hasOpenExternalDialog(docWith([hiddenDialog, unlaidOutDialog]), readStyle), false)
+  assert.equal(hasOpenExternalDialog(docWith([]), readStyle), false)
+  assert.equal(hasOpenExternalDialog(undefined, readStyle), false)
 })
 
 test('popover selector covers DSH portaled menus, option lists and legacy hooks', () => {
