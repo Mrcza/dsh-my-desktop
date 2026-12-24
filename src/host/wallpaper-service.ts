@@ -16,10 +16,14 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import {
+  BUILTIN_LIANG_WALLPAPER_ID,
+  BUILTIN_WHALE_WALLPAPER_ID,
+  DEFAULT_WALLPAPER_ID,
   MY_DESKTOP_NAMESPACE,
   WALLPAPER_ALLOWED_MIMES,
   WALLPAPER_LIBRARY_MAX_ITEMS,
   WALLPAPER_MAX_BYTES,
+  type BuiltinWallpaperId,
   type WallpaperErrorResponse,
   type WallpaperLibraryItem,
   type WallpaperLibraryResponse,
@@ -27,6 +31,7 @@ import {
   type WallpaperMime,
   type WallpaperUploadResponse,
 } from '../shared/types.ts'
+import { isBuiltinWallpaperId } from '../shared/background.ts'
 
 /** Extra headroom allowed for multipart/form-data boundary and headers around a max-size image. */
 const MULTIPART_ENVELOPE_OVERHEAD_BYTES = 256 * 1024
@@ -89,6 +94,13 @@ const AVIF_CONTAINER_BRANDS: ReadonlySet<string> = new Set(['mif1', 'msf1', 'mia
 /** Built-in default wallpaper filename shipped under `<pluginRoot>/assets/`. */
 export const DEFAULT_WALLPAPER_FILENAME = 'liang-FiatCar.jpeg'
 
+/** All bundled curated wallpaper filenames mapped by `BuiltinWallpaperId`. */
+export const BUILTIN_WALLPAPER_FILENAMES: Readonly<Record<BuiltinWallpaperId, string>> = {
+  [DEFAULT_WALLPAPER_ID]: DEFAULT_WALLPAPER_FILENAME,
+  [BUILTIN_WHALE_WALLPAPER_ID]: 'whale-chan.jpg',
+  [BUILTIN_LIANG_WALLPAPER_ID]: 'liang-wufeng.jpg',
+}
+
 /** Default max number of upload bodies buffered concurrently in memory. */
 const DEFAULT_MAX_CONCURRENT_UPLOADS = 2
 
@@ -137,6 +149,8 @@ export interface WallpaperServiceOptions {
   readonly legacyRuntimeDir?: string | null
   /** Optional built-in default wallpaper image served when no custom wallpaper is uploaded. */
   readonly defaultWallpaperPath?: string | null
+  /** Optional map of bundled curated wallpaper paths served via `?builtin=<id>`. */
+  readonly builtinWallpaperPaths?: Readonly<Partial<Record<BuiltinWallpaperId, string>>> | null
   /** Override maximum accepted image byte size (defaults to `WALLPAPER_MAX_BYTES`, 25 MiB). */
   readonly maxBytes?: number
   /** Override maximum number of saved local wallpapers in library (defaults to `8`). */
@@ -258,6 +272,20 @@ export function resolveLegacyRuntimeDir(moduleUrl: string = import.meta.url): st
  */
 export function resolveDefaultWallpaperPath(moduleUrl: string = import.meta.url): string {
   return join(resolvePluginRootFromModuleUrl(moduleUrl), 'assets', DEFAULT_WALLPAPER_FILENAME)
+}
+
+/**
+ * Resolve all bundled curated wallpaper image paths under `<pluginRoot>/assets/`.
+ */
+export function resolveBuiltinWallpaperPaths(
+  moduleUrl: string = import.meta.url,
+): Readonly<Record<BuiltinWallpaperId, string>> {
+  const assetsDir = join(resolvePluginRootFromModuleUrl(moduleUrl), 'assets')
+  return {
+    [DEFAULT_WALLPAPER_ID]: join(assetsDir, BUILTIN_WALLPAPER_FILENAMES[DEFAULT_WALLPAPER_ID]),
+    [BUILTIN_WHALE_WALLPAPER_ID]: join(assetsDir, BUILTIN_WALLPAPER_FILENAMES[BUILTIN_WHALE_WALLPAPER_ID]),
+    [BUILTIN_LIANG_WALLPAPER_ID]: join(assetsDir, BUILTIN_WALLPAPER_FILENAMES[BUILTIN_LIANG_WALLPAPER_ID]),
+  }
 }
 
 function isAllowedMime(value: string): value is WallpaperMime {
@@ -781,7 +809,24 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     options.legacyRuntimeDir && resolve(options.legacyRuntimeDir) !== runtimeDir
       ? resolve(options.legacyRuntimeDir)
       : null
-  const defaultWallpaperPath = options.defaultWallpaperPath ? resolve(options.defaultWallpaperPath) : null
+  const defaultWallpaperPath = options.defaultWallpaperPath
+    ? resolve(options.defaultWallpaperPath)
+    : options.builtinWallpaperPaths?.[DEFAULT_WALLPAPER_ID]
+      ? resolve(options.builtinWallpaperPaths[DEFAULT_WALLPAPER_ID])
+      : null
+  const resolveBuiltinPathForId = (id: BuiltinWallpaperId): string | null => {
+    if (id === DEFAULT_WALLPAPER_ID) return defaultWallpaperPath
+    const explicit = options.builtinWallpaperPaths?.[id]
+    if (explicit) return resolve(explicit)
+    return defaultWallpaperPath
+      ? join(dirname(defaultWallpaperPath), BUILTIN_WALLPAPER_FILENAMES[id])
+      : null
+  }
+  const resolvedBuiltinPaths: Readonly<Record<BuiltinWallpaperId, string | null>> = {
+    [DEFAULT_WALLPAPER_ID]: resolveBuiltinPathForId(DEFAULT_WALLPAPER_ID),
+    [BUILTIN_WHALE_WALLPAPER_ID]: resolveBuiltinPathForId(BUILTIN_WHALE_WALLPAPER_ID),
+    [BUILTIN_LIANG_WALLPAPER_ID]: resolveBuiltinPathForId(BUILTIN_LIANG_WALLPAPER_ID),
+  }
   const maxBytes = options.maxBytes ?? WALLPAPER_MAX_BYTES
   const maxLibraryItems = Math.max(
     1,
@@ -809,7 +854,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
   const pendingReaders: QueueWaiter[] = []
   const pendingWriters: QueueWaiter[] = []
 
-  let cachedDefaultWallpaper: CachedDefaultWallpaper | null = null
+  const cachedBuiltinWallpapers = new Map<string, CachedDefaultWallpaper>()
   const imageEtagCache = new Map<
     string,
     { readonly mtimeMs: number; readonly ctimeMs: number; readonly ino: number; readonly size: number; readonly sha256: string }
@@ -1476,21 +1521,23 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
     targetPath: string,
     isHead: boolean,
     signal: AbortSignal,
+    cacheKey: string = DEFAULT_WALLPAPER_ID,
+    sourceHeader: 'default' | 'builtin' = 'default',
   ): Promise<Response> {
     throwIfAborted(signal)
     try {
       // Use stat() so symlinked plugin asset layouts work cleanly while tracking target file changes.
       const info = await fsOps.stat(targetPath)
       if (!info.isFile() || info.size <= 0) {
-        cachedDefaultWallpaper = null
+        cachedBuiltinWallpapers.delete(cacheKey)
         return errorResponse(404, 'not_found', { headOnly: isHead })
       }
       if (info.size > maxBytes) {
-        cachedDefaultWallpaper = null
+        cachedBuiltinWallpapers.delete(cacheKey)
         return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
       }
 
-      let entry = cachedDefaultWallpaper
+      let entry = cachedBuiltinWallpapers.get(cacheKey) ?? null
       if (
         entry === null
         || entry.mtimeMs !== info.mtimeMs
@@ -1498,18 +1545,20 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
         || entry.ino !== info.ino
         || entry.size !== info.size
       ) {
-        onDefaultWallpaperDiskRead?.()
+        if (cacheKey === DEFAULT_WALLPAPER_ID) {
+          onDefaultWallpaperDiskRead?.()
+        }
         const buf = await fsOps.readFile(targetPath)
         throwIfAborted(signal)
         if (buf.byteLength > maxBytes) {
-          cachedDefaultWallpaper = null
+          cachedBuiltinWallpapers.delete(cacheKey)
           return errorResponse(413, 'file_too_large', { maxBytes, headOnly: isHead })
         }
         const bytes = new Uint8Array(buf.byteLength)
         bytes.set(buf)
         const detectedMime = detectImageMime(bytes)
         if (detectedMime === null) {
-          cachedDefaultWallpaper = null
+          cachedBuiltinWallpapers.delete(cacheKey)
           return errorResponse(404, 'not_found', { headOnly: isHead })
         }
         const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
@@ -1522,7 +1571,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
           ino: info.ino,
           size: info.size,
         }
-        cachedDefaultWallpaper = entry
+        cachedBuiltinWallpapers.set(cacheKey, entry)
       }
 
       const cacheControl = 'no-cache'
@@ -1533,7 +1582,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
             ETag: entry.etag,
             'Cache-Control': cacheControl,
             'X-Content-Type-Options': 'nosniff',
-            'X-My-Desktop-Wallpaper-Source': 'default',
+            'X-My-Desktop-Wallpaper-Source': sourceHeader,
           },
         })
       }
@@ -1544,7 +1593,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
         'Cache-Control': cacheControl,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'",
-        'X-My-Desktop-Wallpaper-Source': 'default',
+        'X-My-Desktop-Wallpaper-Source': sourceHeader,
       }
       if (isHead) {
         return new Response(null, { status: 200, headers })
@@ -1555,7 +1604,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
         throw fsError
       }
       if (isErrnoCode(fsError, 'ENOENT') || isErrnoCode(fsError, 'EISDIR') || isErrnoCode(fsError, 'ENOTDIR')) {
-        cachedDefaultWallpaper = null
+        cachedBuiltinWallpapers.delete(cacheKey)
         return errorResponse(404, 'not_found', { headOnly: isHead })
       }
       throw fsError
@@ -1601,6 +1650,29 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
           return errorResponse(404, 'not_found', { headOnly: isHead })
         }
         return serveDefaultWallpaper(request, defaultWallpaperPath, isHead, signal)
+      }
+
+      // 2.5 Bundled curated wallpaper request: GET/HEAD ?builtin=<id>
+      const requestedBuiltin = url.searchParams.get('builtin')
+      if (requestedBuiltin !== null) {
+        if (!isBuiltinWallpaperId(requestedBuiltin)) {
+          return errorResponse(400, 'invalid_id', {
+            message: 'Invalid bundled wallpaper ID.',
+            headOnly: isHead,
+          })
+        }
+        const builtinPath = resolvedBuiltinPaths[requestedBuiltin]
+        if (builtinPath === null) {
+          return errorResponse(404, 'not_found', { headOnly: isHead })
+        }
+        return serveDefaultWallpaper(
+          request,
+          builtinPath,
+          isHead,
+          signal,
+          requestedBuiltin,
+          requestedBuiltin === DEFAULT_WALLPAPER_ID ? 'default' : 'builtin',
+        )
       }
 
       // 3. Specific saved library wallpaper: GET/HEAD ?id=wp-...
@@ -2197,7 +2269,7 @@ export function createWallpaperService(options: WallpaperServiceOptions = {}): W
       if (disposed) return
       disposed = true
       imageEtagCache.clear()
-      cachedDefaultWallpaper = null
+      cachedBuiltinWallpapers.clear()
       disposeController.abort(new ServiceDisposedError())
     },
   }

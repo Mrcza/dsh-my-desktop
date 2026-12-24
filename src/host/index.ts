@@ -16,10 +16,12 @@ import {
   DEFAULT_MY_DESKTOP_HOST_CONFIG,
 } from './config-schema.ts'
 import {
+  BUILTIN_WALLPAPER_FILENAMES,
   createWallpaperService,
   DEFAULT_WALLPAPER_FILENAME,
   detectImageMime,
   MIME_TO_EXTENSION,
+  resolveBuiltinWallpaperPaths,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
   resolveLegacyRuntimeDir,
@@ -34,6 +36,7 @@ import {
 export const name = MY_DESKTOP_NAMESPACE
 
 export {
+  BUILTIN_WALLPAPER_FILENAMES,
   Config,
   createMyDesktopConfigSchema,
   DEFAULT_MY_DESKTOP_HOST_CONFIG,
@@ -41,6 +44,7 @@ export {
   createWallpaperService,
   detectImageMime,
   MIME_TO_EXTENSION,
+  resolveBuiltinWallpaperPaths,
   resolveDefaultRuntimeDir,
   resolveDefaultWallpaperPath,
   resolveLegacyRuntimeDir,
@@ -66,6 +70,7 @@ export function apply(ctx: DshHostContext): void {
       runtimeDir: resolveDefaultRuntimeDir(),
       legacyRuntimeDir: resolveLegacyRuntimeDir(import.meta.url),
       defaultWallpaperPath: resolveDefaultWallpaperPath(import.meta.url),
+      builtinWallpaperPaths: resolveBuiltinWallpaperPaths(import.meta.url),
     })
 
     connCtx.effect(

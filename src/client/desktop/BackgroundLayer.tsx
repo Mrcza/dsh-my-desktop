@@ -1,15 +1,19 @@
 /**
  * Isolated desktop background & local wallpaper layer for `dsh-my-desktop`.
  *
- * - Renders the 3 built-in presets (`minimal`, `glow`, `dotgrid`) tailored to
- *   DSH's active light/dark theme.
- * - Renders local image wallpapers across all 5 Windows display modes (`fill`,
- *   `fit`, `stretch`, `tile`, `center`), edge fill color, independent scrim
- *   darkening overlay, and dynamic negative-inset blur edge-bleed compensation
- *   (`calc(-2.5 * var(--lp-blur-px))`).
- * - Crossfades cleanly when `imageVersion` changes by retaining the previous
- *   loaded wallpaper underneath until the new image fires `onload`, eliminating
- *   preset flash jumps.
+ * - Renders the 6 built-in living atmospheric presets (`minimal`, `glow`,
+ *   `dotgrid`, `aurora`, `horizon`, `studiofilm`) via `PresetBackdrop` with
+ *   dynamic generative color palettes, GPU-only ambient animations, and smooth
+ *   700ms crossfades when switching presets or palettes (including slideshows).
+ * - Renders local & curated image wallpapers across all 5 Windows display modes
+ *   (`fill`, `fit`, `stretch`, `tile`, `center`), edge fill color, independent
+ *   scrim darkening overlay, and dynamic negative-inset blur edge-bleed
+ *   compensation (`calc(-2.5 * var(--lp-blur-px))`).
+ * - Crossfades cleanly when `imageVersion` or `wallpaperId` changes by
+ *   retaining the previous loaded wallpaper underneath until the new image
+ *   fires `onload`, eliminating preset flash jumps.
+ * - Automatically pauses ambient animations when the desktop is inactive,
+ *   the document tab is hidden, or `reduceMotion` is enabled.
  * - Samples loaded wallpaper pixels on a `32×32` offscreen Canvas to determine
  *   perceived luminance (`'light-photo'` vs `'dark-photo'`) and dominant accent
  *   (`--lp-wallpaper-accent`), enabling automatic subtle edge vignette protection
@@ -17,7 +21,14 @@
  */
 import type React from 'react'
 import { memo, useEffect, useRef, useState } from 'react'
-import { WALLPAPER_API_PATH, type BackgroundConfig } from '../../shared/types.ts'
+import {
+  WALLPAPER_API_PATH,
+  type BackgroundConfig,
+  type BackgroundPreset,
+  type PresetPaletteId,
+  type StudioAtmospherePreset,
+} from '../../shared/types.ts'
+import { resolveStudioPreset } from '../../shared/preset-theme.ts'
 import {
   buildScrimLayerStyle,
   buildVignetteLayerStyle,
@@ -31,15 +42,29 @@ import {
   analyzeWallpaperPixels,
   type WallpaperAnalysis,
 } from '../../shared/wallpaper-analysis.ts'
+import { PresetBackdrop } from './PresetBackdrop.tsx'
 
 export type WallpaperLoadState = 'idle' | 'loaded' | 'missing'
 
 export interface BackgroundLayerProps {
   readonly config: BackgroundConfig
   readonly colorScheme: 'light' | 'dark'
+  readonly isDesktopActive?: boolean
+  readonly reduceMotion?: boolean
   readonly onWallpaperStateChange?: (state: WallpaperLoadState) => void
   readonly onWallpaperAnalysisChange?: (analysis: WallpaperAnalysis | null) => void
 }
+
+interface PresetLayerState {
+  readonly preset: BackgroundPreset
+  readonly palette?: PresetPaletteId
+  readonly customColor?: string
+  readonly colorScheme: 'light' | 'dark'
+  readonly key: string
+}
+
+const PRESET_CROSSFADE_SETTLE_MS = 780
+const IMAGE_CROSSFADE_SETTLE_MS = 680
 
 function sampleImageElement(img: HTMLImageElement): WallpaperAnalysis | null {
   if (typeof document === 'undefined') return null
@@ -64,6 +89,8 @@ function sampleImageElement(img: HTMLImageElement): WallpaperAnalysis | null {
 function BackgroundLayerInner({
   config,
   colorScheme,
+  isDesktopActive = true,
+  reduceMotion = false,
   onWallpaperStateChange,
   onWallpaperAnalysisChange,
 }: BackgroundLayerProps): React.ReactElement {
@@ -76,6 +103,26 @@ function BackgroundLayerInner({
       ? buildWallpaperUrl(safe.imageVersion, WALLPAPER_API_PATH, safe.wallpaperId)
       : null
 
+  const [documentHidden, setDocumentHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false,
+  )
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onVisibilityChange = (): void => {
+      setDocumentHidden(document.visibilityState === 'hidden')
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  const motionPaused = !isDesktopActive || documentHidden || reduceMotion
+  const presetAnimated = safe.presetAnimated !== false && !reduceMotion
+  const presetInteractive = safe.presetInteractive !== false && !reduceMotion
+  const presetMotionSpeed = safe.presetMotionSpeed ?? 'gentle'
+
   const [status, setStatus] = useState<WallpaperLoadState>('idle')
   const [displayedUrl, setDisplayedUrl] = useState<string | null>(null)
   const [previousUrl, setPreviousUrl] = useState<string | null>(null)
@@ -83,6 +130,105 @@ function BackgroundLayerInner({
 
   const displayedUrlRef = useRef<string | null>(null)
   displayedUrlRef.current = displayedUrl
+
+  // Preset crossfade state: key strictly by the 4 studio worlds so palette,
+  // custom hue slider, and colorScheme changes morph smoothly in-place via
+  // each engine's RGB lerp without tearing down WebGL/Canvas contexts.
+  const fallbackPreset: BackgroundPreset = safe.mode === 'image' ? 'glow' : safe.preset
+  const effectiveStudioPreset: StudioAtmospherePreset = resolveStudioPreset(fallbackPreset)
+  const presetKey = effectiveStudioPreset
+  const currentPresetRef = useRef<PresetLayerState>({
+    preset: effectiveStudioPreset,
+    palette: safe.presetPalette,
+    customColor: safe.presetCustomColor,
+    colorScheme,
+    key: presetKey,
+  })
+  // Keep departing snapshot fresh when staying in the same world so a later
+  // world switch crossfades from the colors actually on screen.
+  if (currentPresetRef.current.key === presetKey) {
+    currentPresetRef.current = {
+      preset: effectiveStudioPreset,
+      palette: safe.presetPalette,
+      customColor: safe.presetCustomColor,
+      colorScheme,
+      key: presetKey,
+    }
+  }
+  const latestPresetMetaRef = useRef({
+    preset: effectiveStudioPreset,
+    palette: safe.presetPalette,
+    customColor: safe.presetCustomColor,
+    colorScheme,
+    mode: safe.mode,
+    reduceMotion,
+  })
+  latestPresetMetaRef.current = {
+    preset: effectiveStudioPreset,
+    palette: safe.presetPalette,
+    customColor: safe.presetCustomColor,
+    colorScheme,
+    mode: safe.mode,
+    reduceMotion,
+  }
+  const presetFadeRafRef = useRef<number | null>(null)
+  const presetFadeTimerRef = useRef<number | null>(null)
+  const [previousPreset, setPreviousPreset] = useState<PresetLayerState | null>(null)
+  const [presetFadeIn, setPresetFadeIn] = useState<boolean>(true)
+
+  const clearPresetFadeTimers = (): void => {
+    if (presetFadeRafRef.current !== null) {
+      window.cancelAnimationFrame(presetFadeRafRef.current)
+      presetFadeRafRef.current = null
+    }
+    if (presetFadeTimerRef.current !== null) {
+      window.clearTimeout(presetFadeTimerRef.current)
+      presetFadeTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => {
+    clearPresetFadeTimers()
+  }, [])
+
+  useEffect(() => {
+    const prev = currentPresetRef.current
+    if (prev.key === presetKey) return
+    const meta = latestPresetMetaRef.current
+    const nextState: PresetLayerState = {
+      preset: meta.preset,
+      palette: meta.palette,
+      customColor: meta.customColor,
+      colorScheme: meta.colorScheme,
+      key: presetKey,
+    }
+    currentPresetRef.current = nextState
+
+    clearPresetFadeTimers()
+    if (meta.mode === 'preset' && !meta.reduceMotion) {
+      setPreviousPreset(prev)
+      setPresetFadeIn(false)
+      presetFadeRafRef.current = window.requestAnimationFrame(() => {
+        presetFadeRafRef.current = null
+        setPresetFadeIn(true)
+      })
+      presetFadeTimerRef.current = window.setTimeout(() => {
+        presetFadeTimerRef.current = null
+        setPreviousPreset(null)
+      }, PRESET_CROSSFADE_SETTLE_MS)
+      return
+    }
+    setPreviousPreset(null)
+    setPresetFadeIn(true)
+  }, [presetKey])
+
+  useEffect(() => {
+    if (safe.mode !== 'preset' || reduceMotion) {
+      clearPresetFadeTimers()
+      setPreviousPreset(null)
+      setPresetFadeIn(true)
+    }
+  }, [safe.mode, reduceMotion])
 
   useEffect(() => {
     if (!imageUrl) {
@@ -99,7 +245,7 @@ function BackgroundLayerInner({
     const prevLoaded = displayedUrlRef.current
     if (prevLoaded && prevLoaded !== imageUrl) {
       // Keep the previously loaded wallpaper visible while the next version loads
-      // so replacing a wallpaper crossfades smoothly without flashing back to preset.
+      // so replacing or cycling a wallpaper crossfades smoothly without flashing preset.
       setPreviousUrl(prevLoaded)
     }
 
@@ -137,7 +283,7 @@ function BackgroundLayerInner({
     if (!previousUrl || status !== 'loaded' || displayedUrl !== imageUrl) return undefined
     const timer = window.setTimeout(() => {
       setPreviousUrl(null)
-    }, 420)
+    }, IMAGE_CROSSFADE_SETTLE_MS)
     return () => {
       window.clearTimeout(timer)
     }
@@ -145,7 +291,6 @@ function BackgroundLayerInner({
 
   const hasVisibleImage =
     imageUrl !== null && status !== 'missing' && (displayedUrl !== null || previousUrl !== null)
-  const fallbackPreset = safe.mode === 'image' ? 'glow' : safe.preset
   const currentStyle =
     displayedUrl !== null && status !== 'missing'
       ? buildWallpaperLayerStyle(safe, displayedUrl)
@@ -170,14 +315,48 @@ function BackgroundLayerInner({
     <div
       className="dsh-lp-bg-layer"
       data-bg-mode={hasVisibleImage ? 'image' : 'preset'}
-      data-bg-preset={fallbackPreset}
+      data-bg-preset={effectiveStudioPreset}
       data-color-scheme={colorScheme}
       data-wallpaper-tone={analysis?.tone}
       style={blurCssVar}
       aria-hidden="true"
     >
-      {/* Always render preset underneath so initial mount and 404 fallback are instant. */}
-      <div className={`dsh-lp-preset-${fallbackPreset}`} />
+      {/* Always render living preset underneath so initial mount and 404 fallback are instant. */}
+      {previousPreset && (
+        <div
+          key={`prev-${previousPreset.key}`}
+          className="dsh-lp-preset-layer is-previous"
+        >
+          <PresetBackdrop
+            preset={previousPreset.preset}
+            palette={previousPreset.palette}
+            customColor={previousPreset.customColor}
+            colorScheme={previousPreset.colorScheme}
+            animated={presetAnimated}
+            motionSpeed={presetMotionSpeed}
+            paused={motionPaused}
+            interactive={false}
+            variant="canvas"
+          />
+        </div>
+      )}
+      <div
+        key={`cur-${presetKey}`}
+        className="dsh-lp-preset-layer is-current"
+        style={{ opacity: previousPreset ? (presetFadeIn ? 1 : 0) : 1 }}
+      >
+        <PresetBackdrop
+          preset={effectiveStudioPreset}
+          palette={safe.presetPalette}
+          customColor={safe.presetCustomColor}
+          colorScheme={colorScheme}
+          animated={presetAnimated}
+          motionSpeed={presetMotionSpeed}
+          paused={motionPaused || hasVisibleImage}
+          interactive={presetInteractive}
+          variant="canvas"
+        />
+      </div>
 
       {previousStyle && (
         <div

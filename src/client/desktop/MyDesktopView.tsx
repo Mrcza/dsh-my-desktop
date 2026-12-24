@@ -25,6 +25,7 @@ import {
 } from '../../shared/types.ts'
 import {
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
+  buildPresetThemeTokens,
   buildVisualLayout,
   findItemLocation,
   getCanonicalGridRows,
@@ -45,6 +46,7 @@ import { useMyDesktopLocale } from '../i18n/index.ts'
 import { useMyDesktopStore, type MyDesktopStore } from '../store/index.ts'
 import { useEffectiveColorScheme } from '../theme/useEffectiveColorScheme.ts'
 import { BackgroundLayer, type WallpaperLoadState } from './BackgroundLayer.tsx'
+import { useWallpaperSlideshow } from './wallpaper-slideshow.ts'
 import {
   ContextMenu,
   type ContextMenuState,
@@ -1010,10 +1012,32 @@ export function MyDesktopView({
     () => resolveEffectiveBackground(state.background, state.preferences, colorScheme),
     [state.background, state.preferences, colorScheme],
   )
+  const { activeBackground: resolvedBackground } = useWallpaperSlideshow({
+    config: effectiveBackground,
+    isDesktopActive,
+  })
   const useWallpaperLightText = shouldUseLightForegroundOverImage(
-    effectiveBackground,
+    resolvedBackground,
     wallpaperLoadState === 'loaded',
   )
+  const presetDominantAccent = useMemo(() => {
+    if (resolvedBackground.mode !== 'preset') return null
+    return buildPresetThemeTokens(
+      resolvedBackground.preset,
+      resolvedBackground.presetPalette,
+      resolvedBackground.presetCustomColor,
+      colorScheme,
+    ).dominantAccent
+  }, [
+    resolvedBackground.mode,
+    resolvedBackground.preset,
+    resolvedBackground.presetPalette,
+    resolvedBackground.presetCustomColor,
+    colorScheme,
+  ])
+  const effectiveWallpaperAccent = useWallpaperLightText
+    ? (wallpaperAnalysis?.dominantAccent ?? null)
+    : presetDominantAccent
 
   const isDesktopEmpty =
     drag.displayLayout.pages.length === 1 &&
@@ -1141,12 +1165,12 @@ export function MyDesktopView({
   const isLightPhotoLowScrim =
     useWallpaperLightText &&
     wallpaperAnalysis?.tone === 'light-photo' &&
-    effectiveBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
+    resolvedBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
   const rootAccentStyle = {
     '--lp-icon-tint-hue': String(iconTintHue),
-    ...(useWallpaperLightText && wallpaperAnalysis?.dominantAccent
-      ? { '--lp-wallpaper-accent': wallpaperAnalysis.dominantAccent }
+    ...(effectiveWallpaperAccent
+      ? { '--lp-wallpaper-accent': effectiveWallpaperAccent }
       : {}),
   } as React.CSSProperties
 
@@ -1174,8 +1198,10 @@ export function MyDesktopView({
       }}
     >
       <BackgroundLayer
-        config={effectiveBackground}
+        config={resolvedBackground}
         colorScheme={colorScheme}
+        isDesktopActive={isDesktopActive}
+        reduceMotion={reduceMotion}
         onWallpaperStateChange={handleWallpaperStateChange}
         onWallpaperAnalysisChange={setWallpaperAnalysis}
       />
@@ -1646,7 +1672,7 @@ export function MyDesktopView({
           setSettingsOpen(false)
         },
         colorScheme,
-        wallpaperAccent: wallpaperAnalysis?.dominantAccent ?? null,
+        wallpaperAccent: effectiveWallpaperAccent,
         layoutRecovery: state.layoutRecovery,
         onOpenDesktopManager: () => {
           setSettingsOpen(false)

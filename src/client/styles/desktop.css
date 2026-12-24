@@ -37,126 +37,682 @@
   pointer-events: none;
 }
 
-.dsh-lp-preset-minimal {
+.dsh-lp-preset-layer {
   position: absolute;
   inset: 0;
+  transition: opacity 700ms var(--lp-ease-out);
+}
+
+.dsh-lp-preset-layer.is-previous {
+  z-index: 0;
+}
+
+.dsh-lp-preset-layer.is-current {
+  z-index: 0;
+}
+
+/* ==========================================================================
+   Living Atmospheric Presets (`PresetBackdrop`) — GPU-only Animations
+   ========================================================================== */
+
+.dsh-lp-preset-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
   background: linear-gradient(
-    180deg,
-    var(--lp-surface-base) 0%,
-    color-mix(in srgb, var(--lp-surface-base) 96%, var(--lp-ink-primary)) 100%
+    145deg,
+    var(--lp-p-base-1, var(--lp-surface-base)) 0%,
+    var(--lp-p-base-2, var(--lp-surface-base)) 52%,
+    var(--lp-p-base-3, var(--lp-surface-base)) 100%
   );
 }
 
-.dsh-lp-preset-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(62% 54% at 18% 16%, rgba(99, 138, 255, 0.16) 0%, transparent 66%),
-    radial-gradient(54% 48% at 84% 22%, rgba(167, 139, 250, 0.14) 0%, transparent 64%),
-    radial-gradient(60% 56% at 54% 88%, rgba(56, 189, 248, 0.12) 0%, transparent 68%),
-    radial-gradient(40% 38% at 78% 76%, rgba(244, 114, 182, 0.08) 0%, transparent 62%),
-    var(--lp-surface-base);
+.dsh-lp-preset-backdrop[data-variant='preview'] {
+  pointer-events: auto;
 }
 
-body[data-ds-dark-theme] .dsh-lp-preset-glow,
-.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-glow {
-  background:
-    radial-gradient(62% 54% at 18% 16%, rgba(79, 125, 255, 0.2) 0%, transparent 66%),
-    radial-gradient(54% 48% at 84% 22%, rgba(147, 112, 248, 0.17) 0%, transparent 64%),
-    radial-gradient(60% 56% at 52% 90%, rgba(34, 184, 207, 0.14) 0%, transparent 68%),
-    radial-gradient(40% 36% at 80% 78%, rgba(236, 72, 153, 0.09) 0%, transparent 64%),
-    var(--lp-surface-base);
+.dsh-lp-preset-backdrop > * {
+  position: absolute;
+  pointer-events: none;
 }
 
-.dsh-lp-preset-dotgrid {
+.dsh-lp-atmosphere-canvas {
   position: absolute;
   inset: 0;
-  background-color: var(--lp-surface-base);
-  background-image: radial-gradient(circle, var(--lp-dotgrid-color) 1.15px, transparent 1.15px);
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Liquid Silk (glow card / WebGL fallback) — Diagonal fluid silk folds & specular sheen */
+.dsh-lp-silk-layer {
+  inset: -28%;
+  border-radius: 44% 56% 48% 52%;
+  filter: blur(clamp(18px, 4vw, 48px));
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-silk-layer {
+  inset: -34%;
+  filter: blur(11px);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-silk-layer {
+  filter: blur(22px);
+}
+
+.dsh-lp-silk-layer.is-1 {
+  background: linear-gradient(
+    132deg,
+    transparent 12%,
+    var(--lp-p-c1) 34%,
+    var(--lp-p-c2) 56%,
+    transparent 84%
+  );
+  opacity: 0.92;
+  transform: translate3d(-6%, -4%, 0) rotate(-14deg);
+  animation: dsh-lp-silk-flow-a calc(20s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-silk-layer.is-2 {
+  background: linear-gradient(
+    148deg,
+    transparent 16%,
+    var(--lp-p-c3) 40%,
+    var(--lp-p-c1) 66%,
+    transparent 90%
+  );
+  opacity: 0.84;
+  transform: translate3d(8%, 6%, 0) rotate(11deg);
+  animation: dsh-lp-silk-flow-b calc(26s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-silk-layer.is-3 {
+  inset: -22%;
+  background: linear-gradient(
+    118deg,
+    transparent 18%,
+    var(--lp-p-c4) 46%,
+    var(--lp-p-c2) 72%,
+    transparent 92%
+  );
+  opacity: 0.72;
+  mix-blend-mode: screen;
+  transform: translate3d(0%, 10%, 0) rotate(-8deg);
+  animation: dsh-lp-silk-flow-c calc(30s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-silk-layer.is-3 {
+  mix-blend-mode: normal;
+  opacity: 0.56;
+}
+
+.dsh-lp-silk-sheen {
+  inset: -20%;
+  background:
+    linear-gradient(
+      128deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.24) 45%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.14) 64%,
+      transparent 78%
+    );
+  opacity: 0.52;
+  mix-blend-mode: overlay;
+  transform: translate3d(-4%, -2%, 0) rotate(-10deg);
+  animation: dsh-lp-silk-sheen-drift calc(24s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-silk-sheen {
+  mix-blend-mode: soft-light;
+  opacity: 0.7;
+}
+
+@keyframes dsh-lp-silk-flow-a {
+  0% { transform: translate3d(-8%, -5%, 0) rotate(-16deg) scale(1); opacity: 0.84; }
+  50% { transform: translate3d(6%, 4%, 0) rotate(-8deg) scale(1.08); opacity: 0.98; }
+  100% { transform: translate3d(10%, -2%, 0) rotate(-12deg) scale(1.02); opacity: 0.86; }
+}
+
+@keyframes dsh-lp-silk-flow-b {
+  0% { transform: translate3d(9%, 6%, 0) rotate(13deg) scale(1.04); opacity: 0.78; }
+  50% { transform: translate3d(-7%, -3%, 0) rotate(5deg) scale(0.96); opacity: 0.94; }
+  100% { transform: translate3d(-3%, 8%, 0) rotate(9deg) scale(1.08); opacity: 0.8; }
+}
+
+@keyframes dsh-lp-silk-flow-c {
+  0% { transform: translate3d(-5%, 10%, 0) rotate(-10deg) scale(0.98); opacity: 0.62; }
+  50% { transform: translate3d(8%, -4%, 0) rotate(-2deg) scale(1.1); opacity: 0.84; }
+  100% { transform: translate3d(2%, 6%, 0) rotate(-6deg) scale(1.02); opacity: 0.68; }
+}
+
+@keyframes dsh-lp-silk-sheen-drift {
+  from { transform: translate3d(-8%, -4%, 0) rotate(-12deg); opacity: 0.36; }
+  to { transform: translate3d(8%, 4%, 0) rotate(-6deg); opacity: 0.66; }
+}
+
+/* Liquid Caustics (caustics card / WebGL fallback) — Refracted light web & prism glow */
+.dsh-lp-caustics-pool {
+  inset: -12%;
+  background:
+    radial-gradient(ellipse 68% 58% at 24% 28%, var(--lp-p-c1) 0%, transparent 66%),
+    radial-gradient(ellipse 64% 62% at 78% 72%, var(--lp-p-c2) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 52% at 54% 48%, var(--lp-p-c3) 0%, transparent 70%);
+  opacity: 0.82;
+  filter: blur(clamp(16px, 3.6vw, 40px));
+  will-change: transform, opacity;
+  animation: dsh-lp-caustics-pool-drift calc(22s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-caustics-pool {
+  filter: blur(9px);
+}
+
+.dsh-lp-caustics-mesh {
+  inset: -24%;
+  opacity: 0.66;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-caustics-mesh {
+  mix-blend-mode: overlay;
+  opacity: 0.54;
+}
+
+.dsh-lp-caustics-mesh.is-1 {
+  background:
+    radial-gradient(ellipse 36% 24% at 28% 36%, transparent 56%, var(--lp-p-c1) 70%, rgba(255, 255, 255, 0.55) 73%, transparent 80%),
+    radial-gradient(ellipse 40% 26% at 72% 30%, transparent 58%, var(--lp-p-c3) 71%, rgba(255, 255, 255, 0.45) 74%, transparent 82%),
+    radial-gradient(ellipse 42% 28% at 50% 72%, transparent 56%, var(--lp-p-c2) 70%, rgba(255, 255, 255, 0.5) 73%, transparent 81%);
+  filter: blur(clamp(2px, 0.4vw, 6px));
+  animation: dsh-lp-caustics-web-a calc(18s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-caustics-mesh.is-2 {
+  background:
+    radial-gradient(ellipse 38% 22% at 62% 54%, transparent 58%, var(--lp-p-c4) 71%, rgba(255, 255, 255, 0.42) 74%, transparent 82%),
+    radial-gradient(ellipse 34% 24% at 24% 68%, transparent 56%, var(--lp-p-c3) 70%, rgba(255, 255, 255, 0.48) 73%, transparent 81%),
+    radial-gradient(ellipse 32% 20% at 46% 22%, transparent 57%, var(--lp-p-c1) 71%, rgba(255, 255, 255, 0.4) 74%, transparent 82%);
+  filter: blur(clamp(2px, 0.45vw, 7px));
+  animation: dsh-lp-caustics-web-b calc(24s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-caustics-mesh {
+  filter: blur(1.2px);
+}
+
+.dsh-lp-caustics-prism {
+  inset: -18%;
+  background: conic-gradient(
+    from 130deg at 52% 48%,
+    transparent 0deg,
+    rgba(56, 189, 248, 0.22) 55deg,
+    rgba(192, 132, 252, 0.2) 118deg,
+    rgba(251, 191, 36, 0.14) 176deg,
+    rgba(45, 212, 191, 0.22) 248deg,
+    transparent 360deg
+  );
+  opacity: 0.42;
+  mix-blend-mode: screen;
+  filter: blur(clamp(12px, 2.6vw, 28px));
+  will-change: transform, opacity;
+  animation: dsh-lp-caustics-prism-shift calc(28s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-caustics-prism {
+  mix-blend-mode: soft-light;
+  opacity: 0.52;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-caustics-prism {
+  filter: blur(7px);
+}
+
+@keyframes dsh-lp-caustics-pool-drift {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); opacity: 0.74; }
+  to { transform: translate3d(4%, 3%, 0) scale(1.06); opacity: 0.92; }
+}
+
+@keyframes dsh-lp-caustics-web-a {
+  0% { transform: translate3d(-4%, -3%, 0) rotate(-3deg) scale(1); opacity: 0.58; }
+  50% { transform: translate3d(4%, 2%, 0) rotate(2deg) scale(1.08); opacity: 0.82; }
+  100% { transform: translate3d(-1%, 4%, 0) rotate(-1deg) scale(1.03); opacity: 0.64; }
+}
+
+@keyframes dsh-lp-caustics-web-b {
+  0% { transform: translate3d(5%, 2%, 0) rotate(4deg) scale(1.04); opacity: 0.54; }
+  50% { transform: translate3d(-4%, -3%, 0) rotate(-2deg) scale(0.96); opacity: 0.78; }
+  100% { transform: translate3d(2%, -5%, 0) rotate(1deg) scale(1.06); opacity: 0.6; }
+}
+
+@keyframes dsh-lp-caustics-prism-shift {
+  from { transform: rotate(-10deg) scale(0.96); opacity: 0.34; }
+  to { transform: rotate(12deg) scale(1.08); opacity: 0.56; }
+}
+
+/* Minimal — Soft breathing diagonal zenith sheen */
+.dsh-lp-minimal-sheen {
+  inset: -35%;
+  background: linear-gradient(
+    125deg,
+    transparent 30%,
+    var(--lp-p-c1, rgba(99, 138, 255, 0.14)) 49%,
+    var(--lp-p-c3, rgba(56, 189, 248, 0.10)) 56%,
+    transparent 72%
+  );
+  opacity: 0.42;
+  transform: translate3d(-12%, -4%, 0);
+  animation: dsh-lp-minimal-sheen calc(24s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes dsh-lp-minimal-sheen {
+  from {
+    transform: translate3d(-14%, -5%, 0) scale(1);
+    opacity: 0.30;
+  }
+  to {
+    transform: translate3d(14%, 5%, 0) scale(1.06);
+    opacity: 0.56;
+  }
+}
+
+/* Glow — 4 breathing, drifting luminescent gradient orbs */
+.dsh-lp-glow-orb {
+  border-radius: 50%;
+  filter: blur(clamp(28px, 6vw, 72px));
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-glow-orb {
+  filter: blur(14px);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-glow-orb {
+  filter: blur(26px);
+}
+
+.dsh-lp-glow-orb.is-1 {
+  top: -18%;
+  left: -12%;
+  width: 68%;
+  height: 76%;
+  background: radial-gradient(circle, var(--lp-p-c1) 0%, transparent 70%);
+  animation: dsh-lp-orb-drift-a calc(18s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-glow-orb.is-2 {
+  top: -10%;
+  right: -14%;
+  width: 60%;
+  height: 68%;
+  background: radial-gradient(circle, var(--lp-p-c2) 0%, transparent 70%);
+  animation: dsh-lp-orb-drift-b calc(25s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-glow-orb.is-3 {
+  bottom: -24%;
+  left: 16%;
+  width: 72%;
+  height: 74%;
+  background: radial-gradient(circle, var(--lp-p-c3) 0%, transparent 70%);
+  animation: dsh-lp-orb-drift-c calc(31s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-glow-orb.is-4 {
+  bottom: -10%;
+  right: -6%;
+  width: 48%;
+  height: 54%;
+  background: radial-gradient(circle, var(--lp-p-c4) 0%, transparent 72%);
+  animation: dsh-lp-orb-drift-b calc(27s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate-reverse;
+}
+
+@keyframes dsh-lp-orb-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.88; }
+  50% { transform: translate3d(10%, 8%, 0) scale(1.12); opacity: 1; }
+  100% { transform: translate3d(18%, 3%, 0) scale(0.96); opacity: 0.82; }
+}
+
+@keyframes dsh-lp-orb-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1.04); opacity: 0.82; }
+  50% { transform: translate3d(-11%, 9%, 0) scale(0.94); opacity: 1; }
+  100% { transform: translate3d(-6%, 15%, 0) scale(1.10); opacity: 0.86; }
+}
+
+@keyframes dsh-lp-orb-drift-c {
+  0% { transform: translate3d(0, 0, 0) scale(0.98); opacity: 0.84; }
+  50% { transform: translate3d(-9%, -8%, 0) scale(1.14); opacity: 1; }
+  100% { transform: translate3d(10%, -5%, 0) scale(1.02); opacity: 0.80; }
+}
+
+/* Dotgrid — Roaming illuminated light pools beneath a crisp radial dot matrix */
+.dsh-lp-dotgrid-beam {
+  border-radius: 50%;
+  filter: blur(clamp(30px, 6vw, 68px));
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-dotgrid-beam {
+  filter: blur(12px);
+}
+
+.dsh-lp-dotgrid-beam.is-1 {
+  top: 8%;
+  left: 10%;
+  width: 56%;
+  height: 62%;
+  background: radial-gradient(circle, var(--lp-p-c1) 0%, transparent 68%);
+  animation: dsh-lp-dotgrid-roam-a calc(22s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-dotgrid-beam.is-2 {
+  bottom: 4%;
+  right: 8%;
+  width: 52%;
+  height: 58%;
+  background: radial-gradient(circle, var(--lp-p-c2) 0%, transparent 68%);
+  animation: dsh-lp-dotgrid-roam-b calc(28s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-dotgrid-matrix {
+  inset: 0;
+  background-image: radial-gradient(circle, var(--lp-p-dot, var(--lp-dotgrid-color)) 1.25px, transparent 1.25px);
   background-size: 24px 24px;
   background-position: center center;
 }
 
-/* Aurora Mesh — Silky northern-light fluid gradient mesh */
-.dsh-lp-preset-aurora {
-  position: absolute;
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-dotgrid-matrix {
+  background-image: radial-gradient(circle, var(--lp-p-dot, var(--lp-dotgrid-color)) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-dotgrid-matrix {
+  background-image: radial-gradient(circle, var(--lp-p-dot, var(--lp-dotgrid-color)) 1.1px, transparent 1.1px);
+  background-size: 14px 14px;
+}
+
+@keyframes dsh-lp-dotgrid-roam-a {
+  0% { transform: translate3d(-12%, -6%, 0) scale(0.92); opacity: 0.56; }
+  50% { transform: translate3d(26%, 14%, 0) scale(1.12); opacity: 0.88; }
+  100% { transform: translate3d(8%, 24%, 0) scale(1); opacity: 0.64; }
+}
+
+@keyframes dsh-lp-dotgrid-roam-b {
+  0% { transform: translate3d(10%, 6%, 0) scale(1.06); opacity: 0.62; }
+  50% { transform: translate3d(-24%, -16%, 0) scale(0.9); opacity: 0.9; }
+  100% { transform: translate3d(-6%, -22%, 0) scale(1.08); opacity: 0.58; }
+}
+
+/* Aurora — Flowing northern-light silk ribbons + luminous core bloom */
+.dsh-lp-aurora-ribbon {
+  width: 118%;
+  height: 58%;
+  border-radius: 48% 52% 44% 56%;
+  filter: blur(clamp(26px, 5.5vw, 60px));
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-aurora-ribbon {
+  mix-blend-mode: normal;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-aurora-ribbon {
+  filter: blur(11px);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-aurora-ribbon {
+  filter: blur(22px);
+}
+
+.dsh-lp-aurora-ribbon.is-1 {
+  top: -12%;
+  left: -14%;
+  background: linear-gradient(108deg, transparent 10%, var(--lp-p-c1) 42%, var(--lp-p-c3) 70%, transparent 94%);
+  animation: dsh-lp-aurora-wave-a calc(16s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-aurora-ribbon.is-2 {
+  top: 22%;
+  right: -18%;
+  background: linear-gradient(126deg, transparent 12%, var(--lp-p-c2) 45%, var(--lp-p-c4) 72%, transparent 95%);
+  animation: dsh-lp-aurora-wave-b calc(23s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-aurora-ribbon.is-3 {
+  bottom: -16%;
+  left: -8%;
+  height: 52%;
+  background: linear-gradient(96deg, transparent 8%, var(--lp-p-c3) 38%, var(--lp-p-c1) 66%, transparent 92%);
+  animation: dsh-lp-aurora-wave-c calc(29s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-aurora-bloom {
+  top: 16%;
+  left: 24%;
+  width: 52%;
+  height: 52%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--lp-p-c2) 0%, transparent 72%);
+  filter: blur(clamp(32px, 6vw, 72px));
+  opacity: 0.45;
+  animation: dsh-lp-aurora-bloom calc(19s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes dsh-lp-aurora-wave-a {
+  0% { transform: translate3d(-4%, -2%, 0) rotate(-6deg) scaleX(1) scaleY(0.95); opacity: 0.72; }
+  50% { transform: translate3d(6%, 8%, 0) rotate(3deg) scaleX(1.08) scaleY(1.12); opacity: 1; }
+  100% { transform: translate3d(10%, 2%, 0) rotate(-2deg) scaleX(1.04) scaleY(0.92); opacity: 0.78; }
+}
+
+@keyframes dsh-lp-aurora-wave-b {
+  0% { transform: translate3d(4%, -4%, 0) rotate(5deg) scaleX(1.06) scaleY(0.92); opacity: 0.70; }
+  50% { transform: translate3d(-8%, 6%, 0) rotate(-4deg) scaleX(1.12) scaleY(1.14); opacity: 0.96; }
+  100% { transform: translate3d(-3%, 10%, 0) rotate(2deg) scaleX(0.96) scaleY(1); opacity: 0.76; }
+}
+
+@keyframes dsh-lp-aurora-wave-c {
+  0% { transform: translate3d(-6%, 4%, 0) rotate(-3deg) scaleX(1); opacity: 0.68; }
+  50% { transform: translate3d(7%, -6%, 0) rotate(4deg) scaleX(1.10) scaleY(1.10); opacity: 0.94; }
+  100% { transform: translate3d(2%, -2%, 0) rotate(-1deg) scaleX(1.05) scaleY(0.96); opacity: 0.72; }
+}
+
+@keyframes dsh-lp-aurora-bloom {
+  from { transform: scale(0.88); opacity: 0.34; }
+  to { transform: scale(1.22); opacity: 0.62; }
+}
+
+/* Horizon — Layered inline SVG alpine ridges, drifting valley mist, celestial halo & stars */
+.dsh-lp-horizon-celestial {
+  top: 28%;
+  left: 61.8%;
+  width: 62%;
+  height: 62%;
+  transform: translate3d(-50%, -50%, 0);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--lp-p-celestial) 0%, var(--lp-p-c1) 36%, transparent 70%);
+  will-change: transform, opacity;
+  animation: dsh-lp-horizon-celestial-pulse calc(16s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-horizon-celestial {
+  width: 74%;
+  height: 74%;
+}
+
+.dsh-lp-horizon-stars {
   inset: 0;
-  background:
-    radial-gradient(66% 58% at 14% 18%, rgba(56, 189, 248, 0.30) 0%, transparent 64%),
-    radial-gradient(58% 54% at 82% 20%, rgba(129, 140, 248, 0.28) 0%, transparent 62%),
-    radial-gradient(68% 52% at 46% 78%, rgba(45, 212, 191, 0.24) 0%, transparent 66%),
-    radial-gradient(48% 44% at 88% 82%, rgba(192, 132, 252, 0.20) 0%, transparent 60%),
-    linear-gradient(135deg, #eef6fc 0%, #f1f4fc 48%, #edf8f6 100%);
+  height: 52%;
 }
 
-body[data-ds-dark-theme] .dsh-lp-preset-aurora,
-.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-aurora {
-  background:
-    radial-gradient(66% 56% at 16% 18%, rgba(20, 184, 166, 0.34) 0%, transparent 62%),
-    radial-gradient(60% 54% at 82% 22%, rgba(99, 102, 241, 0.32) 0%, transparent 64%),
-    radial-gradient(68% 50% at 50% 82%, rgba(14, 165, 233, 0.24) 0%, transparent 66%),
-    radial-gradient(46% 42% at 86% 78%, rgba(168, 85, 247, 0.20) 0%, transparent 60%),
-    linear-gradient(145deg, #07101c 0%, #0b1526 52%, #0a1721 100%);
-}
-
-/* Horizon — Soft layered alpine ridges & atmospheric mist (pure CSS + SVG) */
-.dsh-lp-preset-horizon {
+.dsh-lp-horizon-star {
   position: absolute;
-  inset: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M0 610 C220 515 410 565 650 500 C890 435 1130 520 1440 460 L1440 900 L0 900 Z' fill='%238ba5c4' fill-opacity='0.22'/%3E%3Cpath d='M0 680 C260 610 520 655 790 585 C1040 520 1240 605 1440 555 L1440 900 L0 900 Z' fill='%23647fa3' fill-opacity='0.24'/%3E%3Cpath d='M0 760 C310 700 580 745 920 685 C1150 645 1320 700 1440 675 L1440 900 L0 900 Z' fill='%234b6587' fill-opacity='0.26'/%3E%3C/svg%3E") center bottom / cover no-repeat,
-    radial-gradient(72% 46% at 50% 42%, rgba(255, 237, 213, 0.58) 0%, transparent 72%),
-    linear-gradient(180deg, #dbeafe 0%, #e9e7fb 36%, #f8e8ee 66%, #eef2f7 100%);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.72);
+  opacity: 0.3;
+  animation: dsh-lp-star-twinkle 4.8s ease-in-out infinite alternate;
 }
 
-body[data-ds-dark-theme] .dsh-lp-preset-horizon,
-.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-horizon {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M0 610 C220 515 410 565 650 500 C890 435 1130 520 1440 460 L1440 900 L0 900 Z' fill='%231e2942' fill-opacity='0.58'/%3E%3Cpath d='M0 680 C260 610 520 655 790 585 C1040 520 1240 605 1440 555 L1440 900 L0 900 Z' fill='%23131b2e' fill-opacity='0.72'/%3E%3Cpath d='M0 760 C310 700 580 745 920 685 C1150 645 1320 700 1440 675 L1440 900 L0 900 Z' fill='%230b101d' fill-opacity='0.88'/%3E%3C/svg%3E") center bottom / cover no-repeat,
-    radial-gradient(66% 42% at 50% 46%, rgba(129, 140, 248, 0.24) 0%, transparent 72%),
-    linear-gradient(180deg, #0a1020 0%, #141d35 38%, #232846 68%, #101624 100%);
+.dsh-lp-horizon-mist-band {
+  left: -25%;
+  width: 150%;
+  border-radius: 50%;
+  filter: blur(clamp(16px, 3vw, 34px));
+  will-change: transform, opacity;
 }
 
-/* Studio Film — Warm editorial lighting with whisper-fine SVG film grain */
-.dsh-lp-preset-studiofilm {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(68% 58% at 24% 22%, rgba(245, 178, 120, 0.28) 0%, transparent 64%),
-    radial-gradient(62% 54% at 80% 76%, rgba(203, 168, 148, 0.24) 0%, transparent 66%),
-    radial-gradient(50% 44% at 76% 18%, rgba(148, 163, 184, 0.14) 0%, transparent 60%),
-    linear-gradient(160deg, #fbf6ee 0%, #f3e8da 52%, #ebe0d2 100%);
+.dsh-lp-horizon-mist-band.is-back {
+  bottom: 24%;
+  height: 18%;
+  background: linear-gradient(90deg, transparent 0%, var(--lp-p-mist) 30%, var(--lp-p-mist) 70%, transparent 100%);
+  opacity: 0.62;
+  animation: dsh-lp-horizon-mist-a calc(28s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-preset-studiofilm::after {
-  content: '';
-  position: absolute;
+.dsh-lp-horizon-mist-band.is-front {
+  bottom: 11%;
+  height: 16%;
+  background: linear-gradient(90deg, transparent 0%, var(--lp-p-mist) 26%, var(--lp-p-mist) 74%, transparent 100%);
+  opacity: 0.50;
+  animation: dsh-lp-horizon-mist-b calc(34s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-horizon-svg {
   inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dsh-lp-horizon-ridge {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.dsh-lp-horizon-ridge.is-far {
+  animation: dsh-lp-horizon-ridge-breathe calc(26s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-horizon-ridge.is-mid {
+  animation: dsh-lp-horizon-ridge-breathe calc(20s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate-reverse;
+}
+
+.dsh-lp-horizon-svg-mist.is-back {
+  animation: dsh-lp-horizon-mist-a calc(26s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-horizon-svg-mist.is-front {
+  animation: dsh-lp-horizon-mist-b calc(32s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate-reverse;
+}
+
+@keyframes dsh-lp-horizon-celestial-pulse {
+  from { transform: translate3d(-50%, -48%, 0) scale(0.95); opacity: 0.78; }
+  to { transform: translate3d(-50%, -53%, 0) scale(1.08); opacity: 1; }
+}
+
+@keyframes dsh-lp-star-twinkle {
+  0% { opacity: 0.16; transform: scale(0.8); }
+  100% { opacity: 0.92; transform: scale(1.22); }
+}
+
+@keyframes dsh-lp-horizon-mist-a {
+  from { transform: translate3d(-6%, 0, 0); opacity: 0.42; }
+  to { transform: translate3d(7%, -2%, 0); opacity: 0.78; }
+}
+
+@keyframes dsh-lp-horizon-mist-b {
+  from { transform: translate3d(6%, 1%, 0); opacity: 0.36; }
+  to { transform: translate3d(-7%, -1%, 0); opacity: 0.68; }
+}
+
+@keyframes dsh-lp-horizon-ridge-breathe {
+  from { transform: translate3d(0, 0, 0) scaleY(1); }
+  to { transform: translate3d(0, -1.2%, 0) scaleY(1.03); }
+}
+
+/* Studio Film — Drifting analog bokeh light leaks + static fine grain */
+.dsh-lp-film-flare {
+  border-radius: 50%;
+  filter: blur(clamp(30px, 6vw, 72px));
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-film-flare {
+  filter: blur(13px);
+}
+
+.dsh-lp-film-flare.is-1 {
+  top: -16%;
+  left: -10%;
+  width: 68%;
+  height: 74%;
+  background: radial-gradient(circle, var(--lp-p-c1) 0%, transparent 68%);
+  animation: dsh-lp-film-flare-a calc(24s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-film-flare.is-2 {
+  bottom: -18%;
+  right: -12%;
+  width: 64%;
+  height: 70%;
+  background: radial-gradient(circle, var(--lp-p-c2) 0%, transparent 70%);
+  animation: dsh-lp-film-flare-b calc(30s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+}
+
+.dsh-lp-film-flare.is-3 {
+  top: 8%;
+  right: 12%;
+  width: 44%;
+  height: 48%;
+  background: radial-gradient(circle, var(--lp-p-c4) 0%, transparent 72%);
+  animation: dsh-lp-film-flare-a calc(21s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate-reverse;
+}
+
+.dsh-lp-film-grain {
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0.065;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-  pointer-events: none;
 }
 
-body[data-ds-dark-theme] .dsh-lp-preset-studiofilm,
-.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-studiofilm {
-  background:
-    radial-gradient(64% 54% at 24% 22%, rgba(217, 138, 76, 0.24) 0%, transparent 64%),
-    radial-gradient(58% 52% at 80% 78%, rgba(154, 92, 102, 0.20) 0%, transparent 64%),
-    radial-gradient(48% 42% at 76% 18%, rgba(92, 108, 136, 0.16) 0%, transparent 60%),
-    linear-gradient(160deg, #151210 0%, #1d1815 52%, #171312 100%);
+.dsh-lp-preset-backdrop[data-color-scheme='dark'] .dsh-lp-film-grain {
+  opacity: 0.09;
 }
 
-body[data-ds-dark-theme] .dsh-lp-preset-studiofilm::after,
-.dsh-lp-root[data-color-scheme='dark'] .dsh-lp-preset-studiofilm::after {
-  opacity: 0.085;
+@keyframes dsh-lp-film-flare-a {
+  0% { transform: translate3d(-4%, -2%, 0) scale(0.96); opacity: 0.72; }
+  50% { transform: translate3d(8%, 5%, 0) scale(1.10); opacity: 0.96; }
+  100% { transform: translate3d(3%, 9%, 0) scale(1.02); opacity: 0.76; }
+}
+
+@keyframes dsh-lp-film-flare-b {
+  0% { transform: translate3d(4%, 3%, 0) scale(1.04); opacity: 0.70; }
+  50% { transform: translate3d(-9%, -6%, 0) scale(0.94); opacity: 0.94; }
+  100% { transform: translate3d(-2%, -10%, 0) scale(1.08); opacity: 0.74; }
+}
+
+/* Explicit pause / static / reduced-motion guards */
+.dsh-lp-preset-backdrop[data-animated='false'] *,
+.dsh-lp-preset-backdrop[data-animated='false'] *::before,
+.dsh-lp-preset-backdrop[data-animated='false'] *::after {
+  animation: none !important;
+}
+
+.dsh-lp-preset-backdrop[data-paused='true'] *,
+.dsh-lp-preset-backdrop[data-paused='true'] *::before,
+.dsh-lp-preset-backdrop[data-paused='true'] *::after {
+  animation-play-state: paused !important;
 }
 
 .dsh-lp-wallpaper-canvas {
   position: absolute;
   inset: calc(-2.5 * var(--lp-blur-px, 0px));
   transition:
-    opacity 380ms var(--lp-ease-out),
+    opacity 650ms var(--lp-ease-out),
     filter 180ms ease;
 }
 
@@ -1898,11 +2454,19 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   .dsh-lp-grid-cell[data-edit-mode='true'] .dsh-lp-tile-shell,
   .dsh-lp-grid-cell[data-edit-mode='true'] > .dsh-lp-tile,
   .dsh-lp-folder-cell[data-edit-mode='true'] .dsh-lp-tile-shell,
-  .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap {
+  .dsh-lp-grid-cell-widget[data-edit-mode='true'] .dsh-lp-widget-jiggle-wrap,
+  .dsh-lp-preset-backdrop *,
+  .dsh-lp-preset-backdrop *::before,
+  .dsh-lp-preset-backdrop *::after {
     animation: none !important;
     transform: none !important;
     rotate: none !important;
     translate: none !important;
+  }
+
+  .dsh-lp-preset-layer,
+  .dsh-lp-wallpaper-canvas {
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -1914,6 +2478,12 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   transform: none !important;
   rotate: none !important;
   translate: none !important;
+}
+
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-preset-backdrop *,
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-preset-backdrop *::before,
+.dsh-lp-root[data-reduce-motion='true'] .dsh-lp-preset-backdrop *::after {
+  animation: none !important;
 }
 
 .dsh-lp-root[data-reduce-motion='true'] *,

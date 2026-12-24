@@ -7,17 +7,29 @@
 
 import {
   BACKGROUND_PRESETS,
+  BUILTIN_WALLPAPER_IDS,
   DEFAULT_WALLPAPER_ID,
+  PRESET_MOTION_SPEEDS,
+  PRESET_PALETTE_IDS,
   WALLPAPER_API_PATH,
   WALLPAPER_FIT_MODES,
+  WALLPAPER_SLIDESHOW_ORDERS,
+  WALLPAPER_SLIDESHOW_SOURCES,
 } from './types.ts'
 import type {
   BackgroundConfig,
   BackgroundMode,
   BackgroundPreset,
+  BuiltinWallpaperId,
   MyDesktopPreferencesV1,
+  PresetMotionSpeed,
+  PresetPaletteId,
   WallpaperFitMode,
+  WallpaperSlideshowConfig,
+  WallpaperSlideshowOrder,
+  WallpaperSlideshowSource,
 } from './types.ts'
+import { normalizeHex6 } from './preset-theme.ts'
 
 /** Minimum allowed scrim opacity (`0`). */
 export const MIN_SCRIM_OPACITY = 0
@@ -43,8 +55,26 @@ export const MIN_SATURATION = 0.8
 /** Maximum allowed wallpaper saturation multiplier (`1.3`, i.e. 130%). */
 export const MAX_SATURATION = 1.3
 
-/** Safe ID format for Host wallpaper library items (`'default'` or `wp-<hex>`). */
-export const WALLPAPER_ID_PATTERN = /^(?:default|wp-[a-f0-9]{12,32})$/u
+/** Minimum allowed slideshow rotation interval in seconds (`15`). */
+export const MIN_SLIDESHOW_INTERVAL_SEC = 15
+
+/** Maximum allowed slideshow rotation interval in seconds (`86400`, 24h). */
+export const MAX_SLIDESHOW_INTERVAL_SEC = 86400
+
+/** Default slideshow rotation interval in seconds (`300`, 5 min). */
+export const DEFAULT_SLIDESHOW_INTERVAL_SEC = 300
+
+/** Safe ID format for Host wallpaper library items (`'default'`, bundled curated IDs, or `wp-<hex>`). */
+export const WALLPAPER_ID_PATTERN = /^(?:default|builtin-(?:whale-chan|liang-wufeng)|wp-[a-f0-9]{12,32})$/u
+
+const BUILTIN_WALLPAPER_ID_SET: ReadonlySet<string> = new Set(BUILTIN_WALLPAPER_IDS)
+
+/** Type guard verifying whether an ID refers to a bundled curated wallpaper. */
+export function isBuiltinWallpaperId(
+  value: string | null | undefined,
+): value is BuiltinWallpaperId {
+  return typeof value === 'string' && BUILTIN_WALLPAPER_ID_SET.has(value)
+}
 
 /** Legacy scale constant preserved for backwards compatibility. */
 export const WALLPAPER_BLUR_SCALE = 1.06
@@ -93,8 +123,12 @@ export interface VignetteLayerStyle {
   readonly opacity: number
 }
 
-const PRESET_SET: ReadonlySet<string> = new Set(BACKGROUND_PRESETS)
+const PRESET_SET: ReadonlySet<string> = new Set([...BACKGROUND_PRESETS, 'caustics'])
 const FIT_MODE_SET: ReadonlySet<string> = new Set(WALLPAPER_FIT_MODES)
+const PRESET_PALETTE_SET: ReadonlySet<string> = new Set(PRESET_PALETTE_IDS)
+const PRESET_MOTION_SPEED_SET: ReadonlySet<string> = new Set(PRESET_MOTION_SPEEDS)
+const SLIDESHOW_SOURCE_SET: ReadonlySet<string> = new Set(WALLPAPER_SLIDESHOW_SOURCES)
+const SLIDESHOW_ORDER_SET: ReadonlySet<string> = new Set(WALLPAPER_SLIDESHOW_ORDERS)
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/u
 const RGB_COLOR_RE =
@@ -137,6 +171,87 @@ export function isBackgroundPreset(value: unknown): value is BackgroundPreset {
  */
 export function isWallpaperFitMode(value: unknown): value is WallpaperFitMode {
   return typeof value === 'string' && FIT_MODE_SET.has(value)
+}
+
+/** Type guard verifying a valid `PresetPaletteId`. */
+export function isPresetPaletteId(value: unknown): value is PresetPaletteId {
+  return typeof value === 'string' && PRESET_PALETTE_SET.has(value)
+}
+
+/** Type guard verifying a valid `PresetMotionSpeed`. */
+export function isPresetMotionSpeed(value: unknown): value is PresetMotionSpeed {
+  return typeof value === 'string' && PRESET_MOTION_SPEED_SET.has(value)
+}
+
+/** Type guard verifying a valid `WallpaperSlideshowSource`. */
+export function isWallpaperSlideshowSource(value: unknown): value is WallpaperSlideshowSource {
+  return typeof value === 'string' && SLIDESHOW_SOURCE_SET.has(value)
+}
+
+/** Type guard verifying a valid `WallpaperSlideshowOrder`. */
+export function isWallpaperSlideshowOrder(value: unknown): value is WallpaperSlideshowOrder {
+  return typeof value === 'string' && SLIDESHOW_ORDER_SET.has(value)
+}
+
+/**
+ * Sanitize an untrusted `slideshow` object into a validated `WallpaperSlideshowConfig`.
+ * Returns `undefined` when absent or not a plain object so legacy `BackgroundConfig`
+ * payloads remain byte-for-byte compatible.
+ */
+export function sanitizeWallpaperSlideshow(input: unknown): WallpaperSlideshowConfig | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return undefined
+  }
+  const obj = input as Record<string, unknown>
+  const enabled = obj.enabled === true
+  const source: WallpaperSlideshowSource = isWallpaperSlideshowSource(obj.source)
+    ? obj.source
+    : 'curated'
+  const rawInterval = obj.intervalSec
+  const intervalSec =
+    typeof rawInterval === 'number' && Number.isFinite(rawInterval)
+      ? Math.floor(
+          clampNumber(
+            rawInterval,
+            MIN_SLIDESHOW_INTERVAL_SEC,
+            MAX_SLIDESHOW_INTERVAL_SEC,
+            DEFAULT_SLIDESHOW_INTERVAL_SEC,
+          ),
+        )
+      : DEFAULT_SLIDESHOW_INTERVAL_SEC
+  const order: WallpaperSlideshowOrder = isWallpaperSlideshowOrder(obj.order)
+    ? obj.order
+    : 'sequential'
+
+  const dedupedIds: string[] = []
+  if (Array.isArray(obj.selectedIds)) {
+    const seen = new Set<string>()
+    for (const rawId of obj.selectedIds) {
+      if (typeof rawId !== 'string') continue
+      const trimmed = rawId.trim()
+      if (trimmed.length === 0 || seen.has(trimmed)) continue
+      const validForSource =
+        source === 'curated'
+          ? isBuiltinWallpaperId(trimmed)
+          : source === 'preset'
+            ? isBackgroundPreset(trimmed)
+            : WALLPAPER_ID_PATTERN.test(trimmed) && !isBuiltinWallpaperId(trimmed)
+      if (!validForSource) continue
+      seen.add(trimmed)
+      dedupedIds.push(trimmed)
+    }
+  }
+
+  const cyclePalettes = source === 'preset' && obj.cyclePalettes === true
+
+  return {
+    enabled,
+    source,
+    intervalSec,
+    order,
+    ...(dedupedIds.length > 0 ? { selectedIds: dedupedIds } : {}),
+    ...(cyclePalettes ? { cyclePalettes: true } : {}),
+  }
 }
 
 /**
@@ -228,6 +343,18 @@ export function sanitizeBackgroundConfig(input: unknown): BackgroundConfig {
       ) * 1000,
     ) / 1000
 
+  const presetPalette = isPresetPaletteId(obj.presetPalette) && obj.presetPalette !== 'default'
+    ? obj.presetPalette
+    : undefined
+  const presetCustomColor = normalizeHex6(obj.presetCustomColor) ?? undefined
+  const presetAnimated = obj.presetAnimated === false ? false : undefined
+  const presetInteractive = obj.presetInteractive === false ? false : undefined
+  const presetMotionSpeed =
+    isPresetMotionSpeed(obj.presetMotionSpeed) && obj.presetMotionSpeed !== 'gentle'
+      ? obj.presetMotionSpeed
+      : undefined
+  const slideshow = sanitizeWallpaperSlideshow(obj.slideshow)
+
   return {
     mode,
     preset,
@@ -239,6 +366,12 @@ export function sanitizeBackgroundConfig(input: unknown): BackgroundConfig {
     blurPx,
     vignetteOpacity,
     saturation,
+    ...(presetPalette !== undefined ? { presetPalette } : {}),
+    ...(presetCustomColor !== undefined ? { presetCustomColor } : {}),
+    ...(presetAnimated !== undefined ? { presetAnimated } : {}),
+    ...(presetInteractive !== undefined ? { presetInteractive } : {}),
+    ...(presetMotionSpeed !== undefined ? { presetMotionSpeed } : {}),
+    ...(slideshow !== undefined ? { slideshow } : {}),
   }
 }
 
@@ -263,6 +396,10 @@ export function buildWallpaperUrl(
 
   if (safeId === DEFAULT_WALLPAPER_ID) {
     return `${apiPath}?default=1`
+  }
+
+  if (isBuiltinWallpaperId(safeId)) {
+    return `${apiPath}?builtin=${encodeURIComponent(safeId)}`
   }
 
   const params: string[] = []
@@ -437,14 +574,38 @@ function patchDeletedWallpaperSlot(
   deletedWallpaperId: string,
   fallback: WallpaperDeletionFallback | null,
 ): { readonly next: BackgroundConfig; readonly changed: boolean } {
-  if (slot.mode !== 'image' || slot.wallpaperId !== deletedWallpaperId) {
+  const activeMatched = slot.mode === 'image' && slot.wallpaperId === deletedWallpaperId
+  const slideshowMatched =
+    slot.slideshow?.source === 'local' &&
+    Array.isArray(slot.slideshow.selectedIds) &&
+    slot.slideshow.selectedIds.includes(deletedWallpaperId)
+
+  if (!activeMatched && !slideshowMatched) {
     return { next: slot, changed: false }
   }
+
+  let nextSlideshow: WallpaperSlideshowConfig | undefined = slot.slideshow
+  if (slideshowMatched && slot.slideshow) {
+    const remainingIds = (slot.slideshow.selectedIds ?? []).filter(
+      (id) => id !== deletedWallpaperId,
+    )
+    const { selectedIds: _removed, ...restSlideshow } = slot.slideshow
+    nextSlideshow =
+      remainingIds.length > 0
+        ? { ...restSlideshow, selectedIds: remainingIds }
+        : restSlideshow
+  }
+
   const patched = sanitizeBackgroundConfig({
     ...slot,
-    mode: 'image',
-    wallpaperId: fallback ? fallback.wallpaperId : DEFAULT_WALLPAPER_ID,
-    imageVersion: fallback ? fallback.imageVersion : 0,
+    ...(activeMatched
+      ? {
+          mode: 'image' as const,
+          wallpaperId: fallback ? fallback.wallpaperId : DEFAULT_WALLPAPER_ID,
+          imageVersion: fallback ? fallback.imageVersion : 0,
+        }
+      : {}),
+    ...(slideshowMatched ? { slideshow: nextSlideshow } : {}),
   })
   return { next: patched, changed: true }
 }

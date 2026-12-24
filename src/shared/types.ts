@@ -42,6 +42,22 @@ export const WALLPAPER_LIBRARY_MAX_ITEMS = 8 as const
 /** Special wallpaperId token selecting the bundled featured FiatCar photo. */
 export const DEFAULT_WALLPAPER_ID = 'default' as const
 
+/** Bundled DeepSeek Whale-chan curated wallpaper ID. */
+export const BUILTIN_WHALE_WALLPAPER_ID = 'builtin-whale-chan' as const
+
+/** Bundled Liang Wufeng cosmic wasteland curated wallpaper ID. */
+export const BUILTIN_LIANG_WALLPAPER_ID = 'builtin-liang-wufeng' as const
+
+/** Ordered list of all bundled curated wallpaper IDs. */
+export const BUILTIN_WALLPAPER_IDS = [
+  DEFAULT_WALLPAPER_ID,
+  BUILTIN_WHALE_WALLPAPER_ID,
+  BUILTIN_LIANG_WALLPAPER_ID,
+] as const
+
+/** One bundled curated wallpaper ID. */
+export type BuiltinWallpaperId = (typeof BUILTIN_WALLPAPER_IDS)[number]
+
 /** Strict MIME allowlist accepted for local wallpapers. */
 export const WALLPAPER_ALLOWED_MIMES = [
   'image/png',
@@ -272,7 +288,7 @@ export interface ProjectedLayoutPage extends ProjectedPage {
 /** Desktop background rendering mode. */
 export type BackgroundMode = 'preset' | 'image'
 
-/** Built-in background presets (pure CSS/SVG, zero external image weight). */
+/** Built-in background presets (legacy v1 persisted list kept intact for compatibility). */
 export const BACKGROUND_PRESETS = [
   'minimal',
   'glow',
@@ -282,8 +298,69 @@ export const BACKGROUND_PRESETS = [
   'studiofilm',
 ] as const
 
-/** One built-in background preset ID. */
-export type BackgroundPreset = (typeof BACKGROUND_PRESETS)[number]
+/** The 4 distinct next-gen atmospheric worlds presented in Wallpaper Studio. */
+export const STUDIO_ATMOSPHERE_PRESETS = [
+  'glow',
+  'dotgrid',
+  'horizon',
+  'caustics',
+] as const
+
+/** One next-gen studio atmosphere ID. */
+export type StudioAtmospherePreset = (typeof STUDIO_ATMOSPHERE_PRESETS)[number]
+
+/** One built-in background preset ID (including legacy IDs and `'caustics'`). */
+export type BackgroundPreset = (typeof BACKGROUND_PRESETS)[number] | 'caustics'
+
+/** Curated generative color palette IDs for atmospheric presets (plus `'custom'`). */
+export const PRESET_PALETTE_IDS = [
+  'default',
+  'ocean',
+  'nebula',
+  'sunset',
+  'emerald',
+  'sakura',
+  'cyber',
+  'obsidian',
+  'custom',
+] as const
+
+/** One generative color palette ID for built-in atmospheric presets. */
+export type PresetPaletteId = (typeof PRESET_PALETTE_IDS)[number]
+
+/** Animation cadence tiers for living atmospheric presets. */
+export const PRESET_MOTION_SPEEDS = ['calm', 'gentle', 'lively'] as const
+
+/** One living preset animation cadence tier. */
+export type PresetMotionSpeed = (typeof PRESET_MOTION_SPEEDS)[number]
+
+/** Collection sources supported by the wallpaper slideshow engine. */
+export const WALLPAPER_SLIDESHOW_SOURCES = ['curated', 'preset', 'local'] as const
+
+/** One wallpaper slideshow collection source. */
+export type WallpaperSlideshowSource = (typeof WALLPAPER_SLIDESHOW_SOURCES)[number]
+
+/** Ordering modes supported by the wallpaper slideshow engine. */
+export const WALLPAPER_SLIDESHOW_ORDERS = ['sequential', 'shuffle'] as const
+
+/** One wallpaper slideshow ordering mode. */
+export type WallpaperSlideshowOrder = (typeof WALLPAPER_SLIDESHOW_ORDERS)[number]
+
+/** Quick-select slideshow rotation intervals (seconds). */
+export const WALLPAPER_SLIDESHOW_INTERVALS = [30, 60, 300, 900, 1800, 3600] as const
+
+/** One quick-select wallpaper slideshow interval in seconds. */
+export type WallpaperSlideshowInterval = (typeof WALLPAPER_SLIDESHOW_INTERVALS)[number]
+
+/** Persisted slideshow / cycle playback configuration for wallpapers and presets. */
+export interface WallpaperSlideshowConfig {
+  readonly enabled: boolean
+  readonly source: WallpaperSlideshowSource
+  readonly intervalSec: number
+  readonly order: WallpaperSlideshowOrder
+  readonly selectedIds?: readonly string[]
+  readonly cyclePalettes?: boolean
+}
 
 /** Windows-style wallpaper display fit modes. */
 export const WALLPAPER_FIT_MODES = ['fill', 'fit', 'stretch', 'tile', 'center'] as const
@@ -310,6 +387,18 @@ export interface BackgroundConfig {
   readonly vignetteOpacity: number
   /** Wallpaper saturation multiplier clamped to `0.8 .. 1.3` (80%–130%). */
   readonly saturation: number
+  /** Optional generative color palette for atmospheric presets (omitted when `'default'`). */
+  readonly presetPalette?: PresetPaletteId
+  /** Optional normalized `#rrggbb` seed color used when `presetPalette === 'custom'`. */
+  readonly presetCustomColor?: string
+  /** Optional ambient preset animation toggle (omitted when `true` / default ON; `false` disables). */
+  readonly presetAnimated?: boolean
+  /** Optional ambient preset animation cadence (omitted when `'gentle'`). */
+  readonly presetMotionSpeed?: PresetMotionSpeed
+  /** Optional mouse micro-interaction & spatial parallax toggle (omitted when `true`; `false` disables). */
+  readonly presetInteractive?: boolean
+  /** Optional slideshow / cycle playback settings across curated, preset, or local collections. */
+  readonly slideshow?: WallpaperSlideshowConfig
 }
 
 /** Persisted host metadata for the legacy active local wallpaper file (`runtime/wallpaper.meta.json`). */

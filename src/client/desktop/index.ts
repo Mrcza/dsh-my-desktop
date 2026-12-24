@@ -68,6 +68,18 @@ export {
   type WallpaperLoadState,
 } from './BackgroundLayer.tsx'
 export {
+  PresetBackdrop,
+  type PresetBackdropProps,
+} from './PresetBackdrop.tsx'
+export {
+  wallpaperSlideshowBus,
+  useWallpaperSlideshow,
+  useWallpaperSlideshowStatus,
+  type SlideshowRuntimeSnapshot,
+  type UseWallpaperSlideshowArgs,
+  type UseWallpaperSlideshowResult,
+} from './wallpaper-slideshow.ts'
+export {
   DragGhost,
   type DragGhostProps,
 } from './DragGhost.tsx'
