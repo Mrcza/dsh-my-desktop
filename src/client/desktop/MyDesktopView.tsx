@@ -25,9 +25,11 @@ import {
 } from '../../shared/types.ts'
 import {
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
+  buildVisualLayout,
   findItemLocation,
   getCanonicalGridRows,
   getGridDimensions,
+  mergePreservedUnresolvedItems,
   projectLayoutForViewport,
   renameFolder,
   reorderFolderChildren,
@@ -124,6 +126,8 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
   readonly onOpenSettings?: (open: boolean) => void
   readonly managerOpen?: boolean
   readonly onOpenManager?: (open: boolean) => void
+  /** Reports currently renderable enabled, non-hidden app IDs once discovery settles. */
+  readonly onRenderableAppIdsChange?: (ids: ReadonlySet<string> | null) => void
 }
 
 const WHEEL_COOLDOWN_MS = 420
@@ -341,6 +345,7 @@ export function MyDesktopView({
   onOpenSettings,
   managerOpen: controlledManagerOpen,
   onOpenManager,
+  onRenderableAppIdsChange,
 }: MyDesktopViewProps): React.ReactElement {
   const state = useMyDesktopStore(store)
   const { isZh, localeId, t } = useMyDesktopLocale(ctx.locale, slotT)
@@ -348,6 +353,7 @@ export function MyDesktopView({
     apps: discoveredApps,
     loadingBundles,
     bundlesStatus,
+    bundlesSettled,
     modulesSettled,
   } = useDiscoveredApps(ctx, pluginManagerBridge)
 
@@ -504,11 +510,12 @@ export function MyDesktopView({
         bundlesStatus === 'denied' ||
         (bundlesStatus === 'ready' && modulesSettled))
     store.reconcileWithApps(discoveredApps, {
-      // Never prune saved entries until Host Config, `listBundles`, and client
-      // module loading have settled; absent, denied, pending, or failed
-      // discovery preserves existing layout while allowing additions to persist
-      // once discovery reaches a stable terminal state.
+      // Never prune unresolved `panel:*` entries until Host Config, `listBundles`,
+      // and client module loading have settled; once `listBundles` is ready we can
+      // still safely prune authoritatively missing/disabled `bundle:*` entries and
+      // explicitly hidden items so ghost tiles never leave gaps.
       allowPruneAndPersist: canPrune,
+      allowPruneBundles: state.hydrated && bundlesStatus === 'ready',
       allowPersistAdditions: canPersistAdditions,
     })
   }, [store, discoveredApps, state.hydrated, bundlesStatus, modulesSettled, state.visibility])
@@ -529,6 +536,32 @@ export function MyDesktopView({
     }
     return map
   }, [discoveredApps])
+
+  const renderableAppIds = useMemo(() => {
+    const hiddenSet = new Set(state.visibility.hiddenIds)
+    const ids = new Set<string>()
+    for (const app of discoveredApps) {
+      if (app.enabled && !hiddenSet.has(app.itemId)) {
+        ids.add(app.itemId)
+      }
+    }
+    return ids
+  }, [discoveredApps, state.visibility.hiddenIds])
+
+  useEffect(() => {
+    if (!onRenderableAppIdsChange) return
+    onRenderableAppIdsChange(bundlesSettled ? renderableAppIds : null)
+  }, [onRenderableAppIdsChange, bundlesSettled, renderableAppIds])
+
+  const visualLayout = useMemo(
+    () =>
+      buildVisualLayout(state.layout, renderableAppIds, {
+        autoAlign: state.autoAlign,
+        cols: state.maxColumns,
+        rows: canonicalRows,
+      }),
+    [state.layout, renderableAppIds, state.autoAlign, state.maxColumns, canonicalRows],
+  )
 
   const setGridElementRef = useCallback(
     (pageIndex: number, el: HTMLDivElement | null): void => {
@@ -565,8 +598,8 @@ export function MyDesktopView({
     spotlightExpanded
 
   const baseProjectedPages = useMemo(
-    () => projectLayoutForViewport(state.layout, gridDims.cols, gridDims.rows),
-    [state.layout, gridDims.cols, gridDims.rows],
+    () => projectLayoutForViewport(visualLayout, gridDims.cols, gridDims.rows),
+    [visualLayout, gridDims.cols, gridDims.rows],
   )
 
   const goToDisplayPage = useCallback(
@@ -582,7 +615,7 @@ export function MyDesktopView({
   )
 
   const drag = useDesktopDrag({
-    layout: state.layout,
+    layout: visualLayout,
     activePageIndex: displayPageIndex,
     visibleCols: gridDims.cols,
     visibleRows: gridDims.rows,
@@ -600,7 +633,14 @@ export function MyDesktopView({
       }
     },
     onCommitLayout: (nextLayout, nextCanonicalPageIndex) => {
-      store.setLayout(nextLayout, nextCanonicalPageIndex)
+      const merged = mergePreservedUnresolvedItems(
+        nextLayout,
+        state.layout,
+        renderableAppIds,
+        state.maxColumns,
+        canonicalRows,
+      )
+      store.setLayout(merged, nextCanonicalPageIndex)
     },
   })
 
@@ -1086,7 +1126,7 @@ export function MyDesktopView({
     if (active.hasTempTrailingPage) return false
     const lastDisplayIndex = baseProjectedPages.length - 1
     if (active.currentPageIndex < lastDisplayIndex) return true
-    const currentCanonicalPage = state.layout.pages[active.canonicalPageIndex]
+    const currentCanonicalPage = visualLayout.pages[active.canonicalPageIndex]
     const itemCount = currentCanonicalPage?.items.length ?? 0
     const draggedIsOnCurrentPage =
       currentCanonicalPage?.items.some((item) => item.itemId === active.item.itemId) ?? false

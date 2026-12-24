@@ -1224,6 +1224,143 @@ export function compactLayout(
 }
 
 /**
+ * Derive the renderable visual layout from the persisted canonical layout so
+ * unresolved/ghost `app` items (and folders with zero renderable children) never
+ * occupy invisible grid cells or leave blank holes when `autoAlign` is enabled.
+ *
+ * Folders that still contain at least one renderable child keep their full
+ * `children` array intact so `FolderModal` / `FolderTile` stay consistent with
+ * the persisted store layout.
+ */
+export function buildVisualLayout(
+  layout: DesktopLayoutV1,
+  renderableAppIds: ReadonlySet<string>,
+  options?: {
+    readonly autoAlign?: boolean
+    readonly cols?: number
+    readonly rows?: number
+  },
+): DesktopLayoutV1 {
+  const filteredPages: DesktopPage[] =
+    layout.pages.length > 0
+      ? layout.pages.map((page) => ({
+          id: page.id,
+          items: page.items.filter((item) => {
+            if (item.kind === 'widget') return true
+            if (item.kind === 'app') return renderableAppIds.has(item.itemId)
+            return item.children.some((childId) => renderableAppIds.has(childId))
+          }),
+        }))
+      : [createEmptyPage('page-1')]
+
+  const pruned = pruneEmptyTrailingPages({
+    version: 1,
+    pages: filteredPages,
+  })
+
+  if (options?.autoAlign === true) {
+    return compactLayout(pruned, options.cols, options.rows)
+  }
+  return pruned
+}
+
+/**
+ * Merge unresolved `app` items (top-level or inside folders) from the persisted
+ * layout back into a committed visual layout so drag-and-drop commits never
+ * silently drop still-loading items that were filtered out of the visual grid.
+ */
+export function mergePreservedUnresolvedItems(
+  committedVisualLayout: DesktopLayoutV1,
+  persistedLayout: DesktopLayoutV1,
+  renderableAppIds: ReadonlySet<string>,
+  cols: number = CANONICAL_GRID_COLS,
+  rows: number = CANONICAL_GRID_ROWS,
+): DesktopLayoutV1 {
+  const presentIds = new Set<string>()
+  const committedFolderIds = new Set<string>()
+
+  for (const page of committedVisualLayout.pages) {
+    for (const item of page.items) {
+      presentIds.add(item.itemId)
+      if (item.kind === 'folder') {
+        committedFolderIds.add(item.itemId)
+        for (const childId of item.children) {
+          presentIds.add(childId)
+        }
+      }
+    }
+  }
+
+  const folderAdditions = new Map<string, string[]>()
+  const trailingUnresolved: DesktopItem[] = []
+
+  for (const page of persistedLayout.pages) {
+    for (const item of page.items) {
+      if (item.kind === 'app') {
+        if (!renderableAppIds.has(item.itemId) && !presentIds.has(item.itemId)) {
+          presentIds.add(item.itemId)
+          trailingUnresolved.push({
+            kind: 'app',
+            itemId: item.itemId,
+            col: 0,
+            row: 0,
+          })
+        }
+        continue
+      }
+
+      if (item.kind === 'folder') {
+        for (const childId of item.children) {
+          if (renderableAppIds.has(childId) || presentIds.has(childId)) continue
+          presentIds.add(childId)
+          if (committedFolderIds.has(item.itemId)) {
+            const existing = folderAdditions.get(item.itemId)
+            if (existing) existing.push(childId)
+            else folderAdditions.set(item.itemId, [childId])
+          } else {
+            trailingUnresolved.push({
+              kind: 'app',
+              itemId: childId,
+              col: 0,
+              row: 0,
+            })
+          }
+        }
+      }
+    }
+  }
+
+  if (folderAdditions.size === 0 && trailingUnresolved.length === 0) {
+    return committedVisualLayout
+  }
+
+  let merged: DesktopLayoutV1 =
+    folderAdditions.size === 0
+      ? committedVisualLayout
+      : {
+          version: 1,
+          pages: committedVisualLayout.pages.map((page) => ({
+            id: page.id,
+            items: page.items.map((item) => {
+              if (item.kind !== 'folder') return item
+              const extras = folderAdditions.get(item.itemId)
+              if (!extras || extras.length === 0) return item
+              return {
+                ...item,
+                children: [...item.children, ...extras],
+              }
+            }),
+          })),
+        }
+
+  for (const unresolvedItem of trailingUnresolved) {
+    merged = placeItemInFirstFreeSlot(merged, unresolvedItem, undefined, cols, rows)
+  }
+
+  return merged
+}
+
+/**
  * Verify structural and geometric invariants of a desktop layout (at least one
  * page, unique page IDs, unique top-level and folder-child item IDs, in-bounds
  * coordinates, and zero overlapping cells on every page).

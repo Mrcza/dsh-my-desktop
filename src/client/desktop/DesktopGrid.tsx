@@ -432,7 +432,7 @@ function DesktopGridInner({
 
         if (item.kind === 'app') {
           const app = appsById.get(item.itemId)
-          if (!app) return null
+          if (!app || !app.enabled) return null
           const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, overrides)
           return (
             <div

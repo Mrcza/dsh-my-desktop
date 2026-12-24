@@ -461,6 +461,15 @@ export function getVisibleApps(
  * @param rows - Canonical row count (defaults to `4`).
  * @returns Reconciled `DesktopLayoutV1`.
  */
+export interface ReconcileLayoutOptions {
+  /**
+   * When `true`, retain saved `panel:*` items that are not yet present in
+   * `discoveredApps` (while client modules finish loading), but still prune
+   * missing/disabled `bundle:*` items and explicitly hidden items.
+   */
+  readonly preserveUnresolvedPanels?: boolean
+}
+
 export function reconcileLayout(
   savedLayout: DesktopLayoutV1,
   discoveredApps: readonly DiscoveredApp[],
@@ -468,6 +477,7 @@ export function reconcileLayout(
   _registeredWidgetIds?: ReadonlySet<string> | readonly string[],
   cols: number = CANONICAL_GRID_COLS,
   rows: number = CANONICAL_GRID_ROWS,
+  options?: ReconcileLayoutOptions,
 ): DesktopLayoutV1 {
   const visibleApps = getVisibleApps(discoveredApps, visibility)
   const hiddenSet = new Set(visibility.hiddenIds)
@@ -475,11 +485,14 @@ export function reconcileLayout(
   for (const app of discoveredApps) {
     discoveredById.set(app.itemId, app)
   }
+  const preserveUnresolvedPanels = options?.preserveUnresolvedPanels === true
   const shouldRetainSavedApp = (itemId: string): boolean => {
     if (hiddenSet.has(itemId)) return false
     const app = discoveredById.get(itemId)
-    if (!app || !app.enabled) return false
-    return true
+    if (!app) {
+      return preserveUnresolvedPanels && itemId.startsWith('panel:')
+    }
+    return app.enabled
   }
 
   const seenAppIds = new Set<string>()

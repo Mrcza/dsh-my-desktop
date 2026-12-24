@@ -102,6 +102,8 @@ export interface MyDesktopStoreState {
 export interface ReconcileOptions {
   /** Only prune missing items & persist once Host Config, `listBundles`, and client modules have settled. */
   readonly allowPruneAndPersist?: boolean
+  /** Allow pruning authoritatively missing/disabled `bundle:*` items and explicitly hidden items once `listBundles` is ready, while preserving unresolved `panel:*` items until client modules settle. */
+  readonly allowPruneBundles?: boolean
   /** Allow persisting newly appended apps when bundle discovery is in a stable non-pruning terminal state. */
   readonly allowPersistAdditions?: boolean
   readonly registeredWidgetIds?: ReadonlySet<string>
@@ -1087,6 +1089,25 @@ export function createMyDesktopStore(
       if (state.layoutRecovery !== null) return
       const canonicalRows = getCanonicalGridRows(state.maxColumns)
       const allowPruneAndPersist = reconcileOpts?.allowPruneAndPersist === true
+      if (!allowPruneAndPersist && reconcileOpts?.allowPruneBundles === true) {
+        const rawReconciled = reconcileLayout(
+          state.layout,
+          apps,
+          state.visibility,
+          reconcileOpts?.registeredWidgetIds,
+          state.maxColumns,
+          canonicalRows,
+          { preserveUnresolvedPanels: true },
+        )
+        const reconciled = state.autoAlign
+          ? compactLayoutInGrid(rawReconciled, state.maxColumns, canonicalRows)
+          : rawReconciled
+        if (areLayoutsEqual(reconciled, state.layout)) {
+          return
+        }
+        commitLocalChange({ layout: reconciled }, ['layoutJson'])
+        return
+      }
       if (!allowPruneAndPersist) {
         // Before Host config & remote bundles finish hydrating, append discovered
         // visible apps non-destructively without pruning saved entries or writing back.

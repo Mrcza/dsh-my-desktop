@@ -197,6 +197,7 @@ interface MainBridgeProps extends DshMainSlotProps {
   readonly pluginManagerBridge: PluginManagerBridge
   readonly shortcutsHandle: ReactiveShortcutsHandle
   readonly onRegisterSpotlightOpener: (opener: ((options?: SpotlightOpenOptions) => boolean) | null) => void
+  readonly onRenderableAppIdsChange: (ids: ReadonlySet<string> | null) => void
 }
 
 function SettingsDrawerBridge({
@@ -383,6 +384,7 @@ function MyDesktopMainBridge({
   pluginManagerBridge,
   shortcutsHandle,
   onRegisterSpotlightOpener,
+  onRenderableAppIdsChange,
   ...slotProps
 }: MainBridgeProps): React.ReactElement {
   const { t } = useMyDesktopLocale(ctx.locale, slotProps.t)
@@ -672,6 +674,7 @@ function MyDesktopMainBridge({
       renderWidgetGallery={renderWidgetGallery}
       renderSettingsDrawer={renderSettingsDrawer}
       renderDesktopManager={renderDesktopManager}
+      onRenderableAppIdsChange={onRenderableAppIdsChange}
     />
   )
 }
@@ -960,16 +963,50 @@ export function apply(ctx: DshClientContext): void {
     openSpotlightHandler = opener
   }
 
+  let liveRenderableAppIds: ReadonlySet<string> | null = null
+  const appCountListeners = new Set<() => void>()
+
+  const handleRenderableAppIdsChange = (nextIds: ReadonlySet<string> | null): void => {
+    if (liveRenderableAppIds === nextIds) return
+    if (
+      liveRenderableAppIds !== null &&
+      nextIds !== null &&
+      liveRenderableAppIds.size === nextIds.size
+    ) {
+      let identical = true
+      for (const id of nextIds) {
+        if (!liveRenderableAppIds.has(id)) {
+          identical = false
+          break
+        }
+      }
+      if (identical) return
+    }
+    liveRenderableAppIds = nextIds
+    for (const listener of [...appCountListeners]) {
+      listener()
+    }
+  }
+
   const getInstalledAppCount = (): number => {
     const snap = store.getSnapshot()
     let layoutApps = 0
     for (const page of snap.layout.pages) {
       for (const item of page.items) {
-        if (item.kind === 'app') layoutApps += 1
-        else if (item.kind === 'folder') layoutApps += item.children.length
+        if (item.kind === 'app') {
+          if (liveRenderableAppIds === null || liveRenderableAppIds.has(item.itemId)) {
+            layoutApps += 1
+          }
+        } else if (item.kind === 'folder') {
+          for (const childId of item.children) {
+            if (liveRenderableAppIds === null || liveRenderableAppIds.has(childId)) {
+              layoutApps += 1
+            }
+          }
+        }
       }
     }
-    if (layoutApps > 0 || snap.visibility.hiddenIds.length > 0) {
+    if (layoutApps > 0 || snap.visibility.hiddenIds.length > 0 || liveRenderableAppIds !== null) {
       return layoutApps
     }
     const sidebarPanels = ctx.slots
@@ -981,9 +1018,11 @@ export function apply(ctx: DshClientContext): void {
   const subscribeInstalledAppCount = (listener: () => void): (() => void) => {
     const unsubStore = store.subscribe(listener)
     const unsubSlots = ctx.slots.subscribe('sidebar.panellist', listener)
+    appCountListeners.add(listener)
     return () => {
       unsubStore()
       unsubSlots()
+      appCountListeners.delete(listener)
     }
   }
 
@@ -1072,6 +1111,7 @@ export function apply(ctx: DshClientContext): void {
                 pluginManagerBridge={pluginManagerBridge}
                 shortcutsHandle={shortcutsHandle}
                 onRegisterSpotlightOpener={onRegisterSpotlightOpener}
+                onRenderableAppIdsChange={handleRenderableAppIdsChange}
               />
             ),
           ),
