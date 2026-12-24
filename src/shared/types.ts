@@ -33,6 +33,76 @@ export const MY_DESKTOP_CACHE_KEY = 'dsh.my-desktop.cache.v1' as const
 /** Host HTTP endpoint serving local wallpaper upload/read/delete. */
 export const WALLPAPER_API_PATH = '/api/my-desktop/wallpaper' as const
 
+/** Host HTTP endpoint proxying DeepSeek balance, daily spend tracking, and key management. */
+export const DEEPSEEK_BALANCE_API_PATH = '/api/my-desktop/deepseek-balance' as const
+
+/** Credential origin reported by the DeepSeek balance Host service. */
+export type DeepSeekCredentialSource = 'dsh-account' | 'dsh-credentials' | 'env' | 'none'
+
+/** Machine-readable error code returned by `/api/my-desktop/deepseek-balance`. */
+export type DeepSeekBalanceErrorCode =
+  | 'no_key'
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'upstream_error'
+  | 'network_error'
+
+/** Per-currency balance entry returned by DeepSeek's `/user/balance` API. */
+export interface DeepSeekBalanceInfo {
+  readonly currency: string
+  readonly totalBalance: string
+  readonly grantedBalance: string
+  readonly toppedUpBalance: string
+}
+
+/** Sanitized balance & daily spend snapshot returned by the Host proxy (never includes raw API keys). */
+export interface DeepSeekBalanceSnapshot {
+  readonly ok: true
+  readonly configured: boolean
+  readonly source: DeepSeekCredentialSource
+  readonly isAvailable: boolean | null
+  readonly currency: string | null
+  readonly totalBalance: string | null
+  readonly grantedBalance: string | null
+  readonly toppedUpBalance: string | null
+  readonly balances: readonly DeepSeekBalanceInfo[]
+  readonly spentToday: string | null
+  readonly topUpToday: string | null
+  readonly baselineBalance: string | null
+  readonly todayDate: string
+  readonly updatedAt: string | null
+  readonly cached?: boolean
+  readonly error?: string
+  readonly errorCode?: DeepSeekBalanceErrorCode
+}
+
+/** DeepSeek time-of-day pricing phase. */
+export type DeepSeekPricingPhase = 'peak' | 'off-peak'
+
+/** Calendar day classification under DeepSeek's pricing schedule. */
+export type DeepSeekDayKind = 'workday' | 'weekend' | 'holiday'
+
+/** Half-open minute interval `[startMinute, endMinute)` in Beijing Time (`0 .. 1440`). */
+export interface DeepSeekPeakWindow {
+  readonly startMinute: number
+  readonly endMinute: number
+}
+
+/** Computed live DeepSeek peak/off-peak pricing status for Beijing Time (`UTC+8`). */
+export interface DeepSeekPricingStatus {
+  readonly phase: DeepSeekPricingPhase
+  readonly dayKind: DeepSeekDayKind
+  readonly multiplier: 1 | 0.5
+  readonly beijingDate: string
+  readonly beijingMinuteOfDay: number
+  readonly beijingTimeText: string
+  readonly isHolidayTableCovered: boolean
+  readonly nextPhase: DeepSeekPricingPhase
+  readonly nextTransitionAtMs: number
+  readonly msUntilNextTransition: number
+  readonly todayPeakWindows: readonly DeepSeekPeakWindow[]
+}
+
 /** Strict 25 MiB upload ceiling for local wallpapers. */
 export const WALLPAPER_MAX_BYTES = 25 * 1024 * 1024
 
@@ -974,9 +1044,66 @@ export interface HostConnectionContext {
   effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
 }
 
+/** Result returned by DSH's `ctx.credentials.resolve(ref)`. */
+export interface DshHostCredentialHit {
+  readonly value?: string
+  readonly source?: string
+}
+
+/** Optional Host `ctx.credentials` service (`@deepseek-ai/dsh-credentials`). */
+export interface DshHostCredentialsService {
+  resolve?(ref: string): Promise<DshHostCredentialHit | string | undefined> | DshHostCredentialHit | string | undefined
+  get?(ref: string): Promise<DshHostCredentialHit | string | undefined> | DshHostCredentialHit | string | undefined
+}
+
+/** Narrowed host context inside `ctx.inject(['credentials'], ...)`. */
+export interface HostCredentialsContext {
+  readonly credentials: DshHostCredentialsService
+  effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
+}
+
+/** Wallet entry returned by DSH's `deepseekAccount.getBalance()`. */
+export interface DshAccountWalletEntry {
+  readonly currency?: string
+  readonly balance?: string | number
+}
+
+/** Balance response returned by DSH's `deepseekAccount.getBalance()`. */
+export interface DshAccountBalanceResult {
+  readonly status?: string
+  readonly value?: readonly DshAccountWalletEntry[]
+  readonly bonusWallets?: readonly DshAccountWalletEntry[]
+}
+
+/** Optional Host `deepseekAccount` service (DSH Desktop signed-in account). */
+export interface DshHostDeepSeekAccountService {
+  getState?():
+    | {
+        readonly userId?: string | number
+        readonly profile?: { readonly userId?: string | number }
+      }
+    | null
+    | undefined
+  getBalance?(client: {
+    readonly version: string
+    readonly locale: string
+    readonly timezoneOffsetSeconds: number
+  }): Promise<DshAccountBalanceResult | null | undefined>
+}
+
+/** Narrowed host context inside `ctx.inject(['deepseekAccount'], ...)`. */
+export interface HostDeepSeekAccountContext {
+  readonly deepseekAccount: DshHostDeepSeekAccountService
+  effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
+}
+
 /** Minimal DSH host Cordis context contract consumed by `src/host/index.ts`. */
 export interface DshHostContext {
   inject(deps: readonly ['connection'], callback: (ctx: HostConnectionContext) => void): void
+  inject(deps: readonly ['credentials'], callback: (ctx: HostCredentialsContext) => void): void
+  inject(deps: readonly ['deepseekAccount'], callback: (ctx: HostDeepSeekAccountContext) => void): void
+  get?(name: 'credentials'): DshHostCredentialsService | undefined
+  get?(name: 'deepseekAccount'): DshHostDeepSeekAccountService | undefined
   effect(fn: () => void | (() => void | Promise<void>), label?: string): () => void | Promise<void>
   readonly logger?: {
     info(...args: unknown[]): void

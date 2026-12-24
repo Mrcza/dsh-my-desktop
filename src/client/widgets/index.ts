@@ -32,6 +32,12 @@ import {
   createWorkspacePulseWidgetMeta,
   type BuiltinWorkspacePulseWidgetProps,
 } from './WorkspacePulseWidget.tsx'
+import {
+  DEEPSEEK_BALANCE_WIDGET_ID,
+  DeepSeekBalanceWidget,
+  createDeepSeekBalanceWidgetMeta,
+  type BuiltinDeepSeekBalanceWidgetProps,
+} from './DeepSeekBalanceWidget.tsx'
 import { MY_DESKTOP_STYLE_MODULES } from '../styles/index.ts'
 import type { MyDesktopWidgetRegistryHandle } from './widget-registry.ts'
 
@@ -100,6 +106,13 @@ export {
   createPendingApprovalsWidgetMeta,
   type BuiltinPendingApprovalsWidgetProps,
 } from './PendingApprovalsWidget.tsx'
+
+export {
+  DEEPSEEK_BALANCE_WIDGET_ID,
+  DeepSeekBalanceWidget,
+  createDeepSeekBalanceWidgetMeta,
+  type BuiltinDeepSeekBalanceWidgetProps,
+} from './DeepSeekBalanceWidget.tsx'
 
 export {
   WIDGET_PREVIEW_NATURAL_DIMENSIONS,
@@ -199,6 +212,14 @@ export function registerBuiltinWidgets(
       getLayout,
     })
 
+  const BoundDeepSeekBalanceWidget = (
+    props: BuiltinDeepSeekBalanceWidgetProps,
+  ): React.ReactElement =>
+    React.createElement(DeepSeekBalanceWidget, {
+      ...props,
+      localeService: ctx.locale,
+    })
+
   const disposeSlotInject = ctx.slots.inject(MY_DESKTOP_WIDGET_SLOT, () => {
     const disposeClockMeta = registry.registerBuiltinMeta(createClockWidgetMeta(liveT))
     const disposeClockSlot = ctx.slots.register(
@@ -248,7 +269,21 @@ export function registerBuiltinWidgets(
       BoundPendingApprovalsWidget,
     )
 
+    const disposeDeepSeekMeta = registry.registerBuiltinMeta(createDeepSeekBalanceWidgetMeta(liveT))
+    const disposeDeepSeekSlot = ctx.slots.register(
+      {
+        name: MY_DESKTOP_WIDGET_SLOT,
+        id: DEEPSEEK_BALANCE_WIDGET_ID,
+        order: 50,
+        label: () => liveT('widget.deepseek.title'),
+        locale: MY_DESKTOP_LOCALE_NS,
+      },
+      BoundDeepSeekBalanceWidget,
+    )
+
     return () => {
+      disposeDeepSeekSlot()
+      disposeDeepSeekMeta()
       disposeApprovalsSlot()
       disposeApprovalsMeta()
       disposePulseSlot()

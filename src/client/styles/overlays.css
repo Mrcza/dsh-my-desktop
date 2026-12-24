@@ -3044,7 +3044,8 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
   .dsh-lp-recent-status.is-running,
   .dsh-lp-pulse-live-dot,
   .dsh-lp-widget-head-dot--approval-live,
-  .dsh-lp-approval-indicator {
+  .dsh-lp-approval-indicator,
+  .dsh-lp-deepseek-refresh-icon.is-spinning {
     animation: none !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

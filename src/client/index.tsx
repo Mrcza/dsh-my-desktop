@@ -1134,7 +1134,7 @@ export function apply(ctx: DshClientContext): void {
     'my-desktop: composer slot',
   )
 
-  // 7. Register 4 built-in boutique widgets (clock, recent-sessions, workspace-pulse, pending-approvals).
+  // 7. Register 5 built-in boutique widgets (clock, recent-sessions, workspace-pulse, pending-approvals, deepseek-balance).
   ctx.effect(
     () =>
       registerBuiltinWidgets(ctx, widgetRegistry, {
