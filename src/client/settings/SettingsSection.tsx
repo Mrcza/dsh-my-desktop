@@ -43,7 +43,9 @@ import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
 import type { WallpaperDeletionFallback } from '../../shared/background.ts'
 import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
+import { buildDrawerBackdropStyle } from '../a11y/drawer-clearance.ts'
 import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
+import { useDrawerTopClearance } from '../a11y/useDrawerTopClearance.ts'
 import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { WallpaperControls } from './WallpaperControls.tsx'
@@ -480,18 +482,10 @@ export function SettingsSection({
           {isDrawer && onClose && (
             <button
               type="button"
-              className="dsh-lp-icon-close-btn"
-              aria-label={t('settings.close')}
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle dsh-lp-drawer-done-btn"
               onClick={onClose}
             >
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
+              {t('desktop.toolbar.done')}
             </button>
           )}
         </div>
@@ -1105,12 +1099,15 @@ export function SettingsDrawer({
   const glassStyle: GlassStylePreset = rest.preferences?.appearance.glassStyle ?? 'balanced'
   useFocusTrap(open, drawerRef)
   useEscapeLayer(open, onClose)
+  const topClearance = useDrawerTopClearance(open)
+  const backdropStyle = buildDrawerBackdropStyle(topClearance)
 
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
     <div
       className="dsh-lp-drawer-backdrop"
+      style={backdropStyle}
       role="presentation"
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}

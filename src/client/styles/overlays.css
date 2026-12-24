@@ -19,8 +19,22 @@
 }
 
 .dsh-lp-drawer-backdrop {
+  --lp-drawer-top-offset: var(--lp-drawer-top-clearance, var(--dsh-frame-top-clearance, 0px));
+  --lp-drawer-inset: 14px;
+  top: var(--lp-drawer-top-offset);
   z-index: var(--lp-z-drawer);
   justify-content: flex-end;
+  align-items: stretch;
+  padding: var(--lp-drawer-inset);
+  box-sizing: border-box;
+}
+
+/* Keep Windows titlebar & native window controls visually and spatially separate
+   from floating side drawers even if the host does not expose --dsh-frame-top-clearance
+   on html/body. */
+html[data-platform='win32'] .dsh-lp-drawer-backdrop,
+html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
+  --lp-drawer-top-offset: var(--lp-drawer-top-clearance, var(--dsh-frame-top-clearance, 40px));
 }
 
 .dsh-lp-modal-backdrop {
@@ -45,16 +59,19 @@
 }
 
 .dsh-lp-drawer {
-  width: min(440px, 94vw);
+  width: min(440px, calc(100vw - var(--lp-drawer-inset, 14px) * 2));
   height: 100%;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
+  border-radius: var(--lp-widget-radius);
   background: var(--lp-glass-bg-strong);
-  border-left: 1px solid var(--lp-glass-border-strong);
-  box-shadow: var(--lp-shadow-float);
+  border: 1px solid var(--lp-glass-border-strong);
+  box-shadow: var(--lp-shadow-float), var(--lp-glass-specular);
   backdrop-filter: var(--lp-glass-blur);
   -webkit-backdrop-filter: var(--lp-glass-blur);
   color: var(--lp-ink-primary);
+  overflow: hidden;
   animation: dsh-lp-drawer-in 260ms var(--lp-ease-spring);
 }
 
@@ -66,6 +83,13 @@
   gap: 12px;
   padding: 18px 20px 14px;
   border-bottom: 1px solid var(--lp-glass-border);
+  flex: none;
+}
+
+.dsh-lp-drawer-done-btn {
+  padding: 5px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
   flex: none;
 }
 
@@ -646,7 +670,7 @@
 }
 
 .dsh-lp-widget-gallery {
-  width: min(468px, 94vw);
+  width: min(468px, calc(100vw - var(--lp-drawer-inset, 14px) * 2));
 }
 
 .dsh-lp-gallery-cards {
@@ -1011,6 +1035,7 @@
 }
 
 .dsh-lp-settings.is-drawer .dsh-lp-settings-header {
+  align-items: center;
   padding: 18px 20px 14px;
   border-bottom: 1px solid var(--lp-glass-border);
   flex: none;
@@ -1971,7 +1996,8 @@
 }
 
 @supports (corner-shape: squircle) {
-  .dsh-lp-modal {
+  .dsh-lp-modal,
+  .dsh-lp-drawer {
     corner-shape: squircle;
     border-radius: var(--lp-widget-radius-squircle);
   }
@@ -2546,6 +2572,10 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
    ========================================================================== */
 
 @media (max-height: 660px) {
+  .dsh-lp-drawer-backdrop {
+    --lp-drawer-inset: 10px;
+  }
+
   .dsh-lp-modal-backdrop {
     padding: 12px;
   }
@@ -2587,6 +2617,12 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
   .dsh-lp-manager-list {
     max-height: 150px;
     min-height: 64px;
+  }
+}
+
+@media (max-width: 520px) {
+  .dsh-lp-drawer-backdrop {
+    --lp-drawer-inset: 10px;
   }
 }
 

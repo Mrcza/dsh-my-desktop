@@ -24,7 +24,9 @@ import {
 } from '../../shared/types.ts'
 import type { DshGlobalStandardProps, RenderSlotFn, TranslateFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
+import { buildDrawerBackdropStyle } from '../a11y/drawer-clearance.ts'
 import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
+import { useDrawerTopClearance } from '../a11y/useDrawerTopClearance.ts'
 import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { sanitizePluginIconUrl } from '../discovery/useDiscoveredApps.ts'
@@ -552,6 +554,8 @@ export function WidgetGalleryDrawer({
   const sizeChipRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   useFocusTrap(open, drawerRef)
   useEscapeLayer(open, onClose)
+  const topClearance = useDrawerTopClearance(open)
+  const backdropStyle = buildDrawerBackdropStyle(topClearance)
 
   const appMetaByPackage = useMemo(() => {
     const map = new Map<string, DiscoveredApp>()
@@ -661,6 +665,7 @@ export function WidgetGalleryDrawer({
   const drawerContent = (
     <div
       className="dsh-lp-drawer-backdrop"
+      style={backdropStyle}
       role="presentation"
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
@@ -684,18 +689,10 @@ export function WidgetGalleryDrawer({
           </div>
           <button
             type="button"
-            className="dsh-lp-icon-close-btn"
-            aria-label={t('settings.close')}
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle dsh-lp-drawer-done-btn"
             onClick={onClose}
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
+            {t('desktop.toolbar.done')}
           </button>
         </header>
 
