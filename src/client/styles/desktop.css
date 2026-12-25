@@ -17,8 +17,8 @@
   -webkit-user-select: none;
   /* Never declare a draggable window region on .dsh-lp-root: on Windows Electron,
      draggable regions ignore CSS z-index and portals, swallowing clicks on DSH
-     Settings and third-party plugin overlays. Window dragging belongs to DSH's
-     host AppFrame titlebar. */
+     Settings and third-party plugin overlays. Window dragging is strictly scoped
+     to .dsh-lp-window-drag-region inside .dsh-lp-header when active and unobstructed. */
   font-family: var(--lp-font);
   isolation: isolate;
   -webkit-font-smoothing: antialiased;
@@ -785,20 +785,36 @@
   z-index: var(--lp-z-header);
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-end;
   gap: 8px;
   /* Sit on the exact same top titlebar row (top: 10px) as DSH's [data-shell-leading] controls */
-  padding-top: 10px;
-  padding-left: calc(var(--dsh-frame-leading-clearance, 0px) + 16px);
+  padding-top: 0;
+  padding-left: var(--dsh-frame-leading-clearance, 0px);
   padding-right: 16px;
-  padding-bottom: 4px;
+  padding-bottom: 0;
   box-sizing: border-box;
   pointer-events: none;
 }
 
 .dsh-lp-on-wallpaper .dsh-lp-header {
-  padding-top: 10px;
+  padding-top: 0;
+}
+
+.dsh-lp-window-drag-region {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 8px;
+  min-height: 44px;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.dsh-lp-root[data-desktop-active='true'] .dsh-lp-window-drag-region[data-window-drag='true'] {
+  pointer-events: auto;
+  -webkit-app-region: drag;
+  app-region: drag;
 }
 
 /* Default non-wallpaper mode: frameless 28×28 native-matched icon row
@@ -807,6 +823,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-top: 10px;
+  margin-bottom: 4px;
   padding: 0;
   border-radius: var(--dsw-radius-sm, 6px);
   border: 1px solid transparent;
@@ -814,6 +832,7 @@
   box-shadow: none;
   pointer-events: auto;
   -webkit-app-region: no-drag;
+  app-region: no-drag;
   transition:
     opacity 240ms var(--lp-ease-out),
     transform 240ms var(--lp-ease-spring),

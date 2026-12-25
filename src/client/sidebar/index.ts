@@ -19,6 +19,11 @@ export {
   type SidebarAutoCollapseOptions,
 } from './sidebar-auto-collapse.ts'
 export {
+  findTopLeftNewSessionButton,
+  installSidebarExpandOnNewSessionClick,
+  type SidebarExpandOnNewSessionOptions,
+} from './sidebar-expand-on-new-session.ts'
+export {
   LEADING_HOME_BUTTON_ATTR,
   LEADING_HOME_BUTTON_CSS,
   LEADING_HOME_STYLE_MARKER,

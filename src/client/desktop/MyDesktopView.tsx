@@ -68,6 +68,8 @@ import {
   type Point2D,
 } from './motion-state.ts'
 import { useDesktopDrag } from './useDesktopDrag.ts'
+import { useExternalOverlayGuard } from './useExternalOverlayGuard.ts'
+import { shouldEnableHeaderWindowDrag } from './window-drag.ts'
 
 export type { RenderWidgetItemArgs } from './DesktopGrid.tsx'
 
@@ -1167,6 +1169,15 @@ export function MyDesktopView({
     wallpaperAnalysis?.tone === 'light-photo' &&
     resolvedBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
+  const canProbeExternalOverlay = isDesktopActive && !overlayActive && drag.activeDrag === null
+  const externalOverlayOpen = useExternalOverlayGuard(canProbeExternalOverlay, rootRef)
+  const headerWindowDragEnabled = shouldEnableHeaderWindowDrag({
+    isDesktopActive,
+    overlayActive,
+    itemDragActive: drag.activeDrag !== null,
+    externalOverlayOpen,
+  })
+
   const rootAccentStyle = {
     '--lp-icon-tint-hue': String(iconTintHue),
     ...(effectiveWallpaperAccent
@@ -1208,6 +1219,11 @@ export function MyDesktopView({
 
       {/* Top safe-area minimal glass toolbar */}
       <header className="dsh-lp-header">
+        <div
+          className="dsh-lp-window-drag-region"
+          data-window-drag={headerWindowDragEnabled ? 'true' : 'false'}
+          aria-hidden="true"
+        />
         <div
           className="dsh-lp-toolbar"
           data-edit-mode={editMode ? 'true' : undefined}

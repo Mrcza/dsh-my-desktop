@@ -41,6 +41,7 @@ import {
 import {
   MyDesktopSidebarIcon,
   installHostEnhancementsController,
+  installSidebarExpandOnNewSessionClick,
 } from './sidebar/index.ts'
 import {
   createMyDesktopStore,
@@ -1065,6 +1066,16 @@ export function apply(ctx: DshClientContext): void {
             },
           }),
     'my-desktop: host enhancements controller',
+  )
+
+  ctx.effect(
+    () =>
+      typeof document === 'undefined'
+        ? undefined
+        : installSidebarExpandOnNewSessionClick({
+            getLayout: () => ctx.get('layout') ?? ctx.layout,
+          }),
+    'my-desktop: expand sidebar on top-left new session',
   )
 
   // 4. Register top sidebar entry (`id: 'my-desktop', order: -100`).

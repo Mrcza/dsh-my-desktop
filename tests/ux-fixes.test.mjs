@@ -384,13 +384,38 @@ test('iPadOS icon label typography, wallpaper shadow, and footer/Spotlight verti
   assert.match(pillBlock, /height:\s*44px;/u)
 })
 
-test('no stylesheet or injected host CSS declares a draggable app-region that blocks overlays on Windows Electron', async () => {
+test('only the guarded header window-drag region declares a draggable app-region', async () => {
   const { LEADING_HOME_BUTTON_CSS } = await import('../src/client/sidebar/leading-home-button.ts')
   const { SIDEBAR_SIMPLIFY_CSS } = await import('../src/client/sidebar/sidebar-style.ts')
+
   const rootBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-root \{([^}]*)\}/u)?.[1] ?? ''
   assert.doesNotMatch(rootBlock, /(?:-webkit-)?app-region:\s*drag\b/u)
-  assert.doesNotMatch(allCss, /(?:-webkit-)?app-region:\s*drag\b/u)
-  assert.doesNotMatch(LEADING_HOME_BUTTON_CSS, /(?:-webkit-)?app-region:\s*drag\b/u)
-  assert.doesNotMatch(SIDEBAR_SIMPLIFY_CSS, /(?:-webkit-)?app-region:\s*drag\b/u)
+
+  const nonDesktopCss = [
+    tokensCss,
+    widgetsCss,
+    spotlightCss,
+    overlaysCss,
+    LEADING_HOME_BUTTON_CSS,
+    SIDEBAR_SIMPLIFY_CSS,
+  ].join('\n')
+  assert.doesNotMatch(nonDesktopCss, /(?:-webkit-)?app-region:\s*drag\b/u)
+
+  const dragRegionBase =
+    desktopCss.match(/(?:^|\n)\.dsh-lp-window-drag-region \{([^}]*)\}/u)?.[1] ?? ''
+  assert.match(dragRegionBase, /pointer-events:\s*none;/u)
+  assert.match(dragRegionBase, /-webkit-app-region:\s*no-drag;/u)
+
+  const toolbarBlock = desktopCss.match(/(?:^|\n)\.dsh-lp-toolbar \{([^}]*)\}/u)?.[1] ?? ''
+  assert.match(toolbarBlock, /-webkit-app-region:\s*no-drag;/u)
+
+  const scopedDragRulePattern =
+    /(?:^|\n)\.dsh-lp-root\[data-desktop-active='true'\] \.dsh-lp-window-drag-region\[data-window-drag='true'\] \{([^}]*)\}/u
+  const scopedDragBlock = desktopCss.match(scopedDragRulePattern)?.[1] ?? ''
+  assert.match(scopedDragBlock, /pointer-events:\s*auto;/u)
+  assert.match(scopedDragBlock, /-webkit-app-region:\s*drag;/u)
+
+  const desktopCssWithoutScopedDrag = desktopCss.replace(scopedDragRulePattern, '')
+  assert.doesNotMatch(desktopCssWithoutScopedDrag, /(?:-webkit-)?app-region:\s*drag\b/u)
 })
 
