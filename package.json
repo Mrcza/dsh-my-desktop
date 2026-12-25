@@ -1,6 +1,6 @@
 {
   "name": "dsh-my-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "MIT",
   "type": "module",
   "main": "./dist/host.js",
@@ -22,7 +22,7 @@
   "description": "iPadOS-style desktop launcher with folders, open widgets, local wallpaper, and Spotlight-style chat pill for DeepSeek Harness",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Mrcza/dsh-my-desktop.git"
+    "url": "git+https://github.com/Mrcza/dsh-my-desktop.git"
   },
   "exports": {
     ".": "./dist/host.js",

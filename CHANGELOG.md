@@ -4,6 +4,14 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-25
+
+### Added
+- **Sidebar Auto-Expand on New Session**: Automatically expands the collapsed left sidebar when clicking the top-left New Session button across both macOS collapsed/narrow drawer (`[data-shell-leading]`) and Windows/Linux 56px icon rail (`[data-slot="sidebar"]`) layouts.
+
+### Fixed
+- **Electron Top-Bar Window Dragging**: Added a guarded top-bar window drag strip (`.dsh-lp-window-drag-region`) with `shouldEnableHeaderWindowDrag` and `useExternalOverlayGuard` so desktop windows can be dragged from the header while automatically disabling `-webkit-app-region: drag` whenever Spotlight, folders, drawers, item drags, or external modal dialogs are active.
+
 ## [1.0.1] - 2026-12-24
 
 ### Added
