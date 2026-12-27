@@ -3,7 +3,7 @@
  *
  * Orchestrates:
  * - Responsive 5 / 4 / 3-column ResizeObserver geometry (lossless narrow projection)
- * - Horizontal spring carousel, Page Dots, keyboard Left/Right arrows, debounced trackpad swipe
+ * - Horizontal spring carousel, Page Dots, keyboard Left/Right arrows, mouse wheel & trackpad paging
  * - Pointer Events drag-and-drop with live 2D reflow, 350ms 60%-core folder merge, and 48px edge-drag page flips
  * - Frosted FolderModal with inline rename, internal reorder, and >300ms drag-outside desktop handoff
  * - ContextMenu, IconCustomizeDialog, BackgroundLayer (presets + 5 Windows wallpaper modes + 404 fallback)
@@ -64,11 +64,22 @@ import {
   BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
   BLANK_LONG_PRESS_MS,
   isBlankDesktopTarget,
+  prefersReducedMotion,
   shouldActivateAppInMode,
   type Point2D,
 } from './motion-state.ts'
 import { useDesktopDrag } from './useDesktopDrag.ts'
 import { useExternalOverlayGuard } from './useExternalOverlayGuard.ts'
+import {
+  WHEEL_EDGE_BOUNCE_HOLD_MS,
+  WHEEL_EDGE_BOUNCE_PX,
+  createWheelPagingController,
+  normalizeWheelDeltas,
+  resolveDominantWheelAxis,
+  shouldYieldWheelToTarget,
+  type WheelDirection,
+  type WheelPagingController,
+} from './wheel-paging.ts'
 import { shouldEnableHeaderWindowDrag } from './window-drag.ts'
 
 export type { RenderWidgetItemArgs } from './DesktopGrid.tsx'
@@ -133,9 +144,6 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
   /** Reports currently renderable enabled, non-hidden app IDs once discovery settles. */
   readonly onRenderableAppIdsChange?: (ids: ReadonlySet<string> | null) => void
 }
-
-const WHEEL_COOLDOWN_MS = 420
-const WHEEL_MIN_DELTA_X = 28
 
 function isEditableElement(el: Element | null): boolean {
   if (!el || !(el instanceof HTMLElement)) return false
@@ -452,7 +460,7 @@ export function MyDesktopView({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const gridRefs = useRef<Map<number, HTMLDivElement | null>>(new Map())
-  const lastWheelFlipRef = useRef(0)
+  const wheelControllerRef = useRef<WheelPagingController | null>(null)
   const blankPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blankPressOriginRef = useRef<{ readonly x: number; readonly y: number; readonly pointerId: number } | null>(null)
   const suppressBlankClickRef = useRef(false)
@@ -682,8 +690,11 @@ export function MyDesktopView({
     projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
 
   const [isCarouselSliding, setIsCarouselSliding] = useState(false)
+  const [edgeBounceOffsetPx, setEdgeBounceOffsetPx] = useState(0)
   const prevSafePageIndexRef = useRef(safePageIndex)
   const slideEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const edgeBounceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const edgeBounceClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const clearSlideEndTimer = useCallback((): void => {
     if (slideEndTimerRef.current !== null) {
@@ -692,9 +703,47 @@ export function MyDesktopView({
     }
   }, [])
 
+  const clearEdgeBounceTimers = useCallback((): void => {
+    if (edgeBounceHoldTimerRef.current !== null) {
+      clearTimeout(edgeBounceHoldTimerRef.current)
+      edgeBounceHoldTimerRef.current = null
+    }
+    if (edgeBounceClearTimerRef.current !== null) {
+      clearTimeout(edgeBounceClearTimerRef.current)
+      edgeBounceClearTimerRef.current = null
+    }
+  }, [])
+
+  const clearEdgeBounce = useCallback((): void => {
+    clearEdgeBounceTimers()
+    setEdgeBounceOffsetPx(0)
+  }, [clearEdgeBounceTimers])
+
+  const triggerEdgeBounce = useCallback(
+    (direction: WheelDirection): void => {
+      if (prefersReducedMotion(reduceMotion)) return
+      clearEdgeBounceTimers()
+      clearSlideEndTimer()
+      setIsCarouselSliding(true)
+      setEdgeBounceOffsetPx(-direction * WHEEL_EDGE_BOUNCE_PX)
+      edgeBounceHoldTimerRef.current = setTimeout(() => {
+        edgeBounceHoldTimerRef.current = null
+        setEdgeBounceOffsetPx(0)
+      }, WHEEL_EDGE_BOUNCE_HOLD_MS)
+      edgeBounceClearTimerRef.current = setTimeout(() => {
+        edgeBounceClearTimerRef.current = null
+        if (slideEndTimerRef.current === null) {
+          setIsCarouselSliding(false)
+        }
+      }, WHEEL_EDGE_BOUNCE_HOLD_MS + 420)
+    },
+    [clearEdgeBounceTimers, clearSlideEndTimer, reduceMotion],
+  )
+
   useEffect(() => {
     if (prevSafePageIndexRef.current !== safePageIndex) {
       prevSafePageIndexRef.current = safePageIndex
+      clearEdgeBounce()
       setIsCarouselSliding(true)
       clearSlideEndTimer()
       slideEndTimerRef.current = setTimeout(() => {
@@ -702,9 +751,10 @@ export function MyDesktopView({
         setIsCarouselSliding(false)
       }, 460)
     }
-  }, [safePageIndex, clearSlideEndTimer])
+  }, [safePageIndex, clearEdgeBounce, clearSlideEndTimer])
 
   useEffect(() => clearSlideEndTimer, [clearSlideEndTimer])
+  useEffect(() => clearEdgeBounceTimers, [clearEdgeBounceTimers])
 
   const handleCarouselTransitionEnd = useCallback(
     (event: React.TransitionEvent<HTMLDivElement>): void => {
@@ -830,26 +880,78 @@ export function MyDesktopView({
     goToDisplayPage,
   ])
 
-  const handleWheel = useCallback(
-    (event: React.WheelEvent<HTMLDivElement>): void => {
-      if (overlayActive || drag.activeDrag !== null || pageCount <= 1) return
-      const absX = Math.abs(event.deltaX)
-      const absY = Math.abs(event.deltaY)
-      if (absX < WHEEL_MIN_DELTA_X || absX <= absY * 1.25) return
+  const dragActive = drag.activeDrag !== null
+  const wheelContextRef = useRef({
+    isDesktopActive,
+    overlayActive,
+    dragActive,
+    pageCount,
+    safePageIndex,
+    goToDisplayPage,
+    triggerEdgeBounce,
+  })
+  wheelContextRef.current = {
+    isDesktopActive,
+    overlayActive,
+    dragActive,
+    pageCount,
+    safePageIndex,
+    goToDisplayPage,
+    triggerEdgeBounce,
+  }
 
-      const now = Date.now()
-      if (now - lastWheelFlipRef.current < WHEEL_COOLDOWN_MS) return
+  useEffect(() => {
+    if (!isDesktopActive || overlayActive || dragActive || pageCount <= 1) {
+      wheelControllerRef.current?.reset()
+    }
+  }, [isDesktopActive, overlayActive, dragActive, pageCount])
 
-      if (event.deltaX > 0 && safePageIndex < pageCount - 1) {
-        lastWheelFlipRef.current = now
-        goToDisplayPage(safePageIndex + 1)
-      } else if (event.deltaX < 0 && safePageIndex > 0) {
-        lastWheelFlipRef.current = now
-        goToDisplayPage(safePageIndex - 1)
+  useEffect(() => {
+    const rootEl = rootRef.current
+    if (!rootEl) return
+    const onWheel = (event: WheelEvent): void => {
+      const live = wheelContextRef.current
+      if (!live.isDesktopActive || live.overlayActive || live.dragActive || live.pageCount <= 1) {
+        return
       }
-    },
-    [overlayActive, drag.activeDrag, pageCount, safePageIndex, goToDisplayPage],
-  )
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey) return
+      if (hasOpenExternalDialog(document)) return
+
+      const normalized = normalizeWheelDeltas(event)
+      const axis = resolveDominantWheelAxis(normalized.dx, normalized.dy)
+      if (axis === null) return
+
+      if (shouldYieldWheelToTarget(event.target, rootEl, axis)) {
+        wheelControllerRef.current?.reset()
+        return
+      }
+
+      event.preventDefault()
+      const controller = (wheelControllerRef.current ??= createWheelPagingController())
+      const now =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now()
+      const outcome = controller.handleEvent({
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        now,
+        currentPage: live.safePageIndex,
+        pageCount: live.pageCount,
+      })
+      if (outcome.kind === 'flip') {
+        live.goToDisplayPage(outcome.nextPage)
+      } else if (outcome.kind === 'edge-bounce') {
+        live.triggerEdgeBounce(outcome.direction)
+      }
+    }
+    rootEl.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      rootEl.removeEventListener('wheel', onWheel)
+      wheelControllerRef.current?.reset()
+    }
+  }, [])
 
   const openAppTarget = useCallback(
     (app: DiscoveredApp): void => {
@@ -1483,7 +1585,7 @@ export function MyDesktopView({
           </div>
         )}
 
-        <div className="dsh-lp-carousel-viewport" onWheel={handleWheel}>
+        <div className="dsh-lp-carousel-viewport">
           {isDesktopEmpty ? (
             <div className="dsh-lp-page-slide">
               <div className="dsh-lp-empty">
@@ -1502,8 +1604,12 @@ export function MyDesktopView({
             <div
               className="dsh-lp-carousel-track"
               data-sliding={isCarouselSliding ? 'true' : undefined}
+              data-edge-bouncing={edgeBounceOffsetPx !== 0 ? 'true' : undefined}
               style={{
-                transform: `translate3d(${-safePageIndex * 100}%, 0, 0)`,
+                transform:
+                  edgeBounceOffsetPx !== 0
+                    ? `translate3d(calc(${-safePageIndex * 100}% + ${edgeBounceOffsetPx}px), 0, 0)`
+                    : `translate3d(${-safePageIndex * 100}%, 0, 0)`,
               }}
               onTransitionEnd={handleCarouselTransitionEnd}
             >
