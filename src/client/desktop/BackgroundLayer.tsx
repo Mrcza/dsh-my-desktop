@@ -30,6 +30,7 @@ import {
 } from '../../shared/types.ts'
 import { resolveStudioPreset } from '../../shared/preset-theme.ts'
 import {
+  DEFAULT_BACKGROUND_CONFIG,
   buildScrimLayerStyle,
   buildVignetteLayerStyle,
   buildWallpaperLayerStyle,
@@ -134,7 +135,8 @@ function BackgroundLayerInner({
   // Preset crossfade state: key strictly by the 4 studio worlds so palette,
   // custom hue slider, and colorScheme changes morph smoothly in-place via
   // each engine's RGB lerp without tearing down WebGL/Canvas contexts.
-  const fallbackPreset: BackgroundPreset = safe.mode === 'image' ? 'glow' : safe.preset
+  const fallbackPreset: BackgroundPreset =
+    safe.mode === 'image' ? DEFAULT_BACKGROUND_CONFIG.preset : safe.preset
   const effectiveStudioPreset: StudioAtmospherePreset = resolveStudioPreset(fallbackPreset)
   const presetKey = effectiveStudioPreset
   const currentPresetRef = useRef<PresetLayerState>({

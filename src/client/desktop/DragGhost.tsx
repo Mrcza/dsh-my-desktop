@@ -37,6 +37,10 @@ export interface DragGhostProps {
   readonly iconStyle: IconStylePreset
   readonly iconTintHue: number
   readonly iconSize: IconSizePreset
+  /** Optional Big Screen CSS custom properties forwarded from `buildDragGhostMetricsVars`. */
+  readonly metricsStyle?: React.CSSProperties
+  /** True while dragging outside the owning Split-Zone boundary. */
+  readonly isOutsideZone?: boolean
 }
 
 function renderGhostInner(params: {
@@ -48,6 +52,8 @@ function renderGhostInner(params: {
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
   readonly compact: boolean
+  readonly isBigScreen: boolean
+  readonly hideLabel: boolean
 }): React.ReactNode {
   const {
     item,
@@ -58,6 +64,8 @@ function renderGhostInner(params: {
     renderFactorySlot,
     resolveWidgetTitle,
     compact,
+    isBigScreen,
+    hideLabel,
   } = params
 
   if (item.kind === 'app') {
@@ -73,7 +81,7 @@ function renderGhostInner(params: {
           variant="full"
           compact={compact}
         />
-        <span className="dsh-lp-tile-label">{displayTitle}</span>
+        {!hideLabel && <span className="dsh-lp-tile-label">{displayTitle}</span>}
       </div>
     )
   }
@@ -96,7 +104,7 @@ function renderGhostInner(params: {
             />
           ))}
         </span>
-        <span className="dsh-lp-tile-label">{item.title}</span>
+        {!hideLabel && <span className="dsh-lp-tile-label">{item.title}</span>}
       </div>
     )
   }
@@ -106,12 +114,14 @@ function renderGhostInner(params: {
     item.size,
     resolveWidgetTitle?.(item.widgetId),
   )
+  const maxWidgetWidth = isBigScreen ? 420 : 340
+  const maxWidgetHeight = isBigScreen ? 260 : 224
   return (
     <div
       className="dsh-lp-widget-drag-ghost"
       style={{
-        width: Math.max(164, Math.min(ghostWidth, 340)),
-        height: Math.max(112, Math.min(ghostHeight, 224)),
+        width: Math.max(164, Math.min(ghostWidth, maxWidgetWidth)),
+        height: Math.max(112, Math.min(ghostHeight, maxWidgetHeight)),
       }}
     >
       <div className="dsh-lp-widget-drag-ghost-head">
@@ -142,8 +152,12 @@ export function DragGhost({
   iconStyle,
   iconTintHue,
   iconSize,
+  metricsStyle,
+  isOutsideZone,
 }: DragGhostProps): React.ReactElement | null {
   if (typeof document === 'undefined') return null
+  const isBigScreen = metricsStyle !== undefined
+  const hideLabel = iconSize === 'large'
 
   if (activeDrag) {
     const inner = renderGhostInner({
@@ -155,10 +169,13 @@ export function DragGhost({
       renderFactorySlot,
       resolveWidgetTitle,
       compact,
+      isBigScreen,
+      hideLabel,
     })
     if (!inner) return null
     const initialX = activeDrag.pointerX - activeDrag.offsetX
     const initialY = activeDrag.pointerY - activeDrag.offsetY
+    const outsideZone = isOutsideZone ?? activeDrag.isPointerOutsideZone === true
     return createPortal(
       <div
         ref={ghostRef}
@@ -167,9 +184,12 @@ export function DragGhost({
         data-glass-style={glassStyle}
         data-icon-style={iconStyle}
         data-icon-size={iconSize}
+        data-display-mode={isBigScreen ? 'big-screen' : undefined}
         data-merge-armed={activeDrag.armedMerge !== null ? 'true' : undefined}
+        data-outside-zone={outsideZone ? 'true' : undefined}
         style={
           {
+            ...metricsStyle,
             transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
             '--lp-icon-tint-hue': String(iconTintHue),
           } as React.CSSProperties
@@ -191,6 +211,8 @@ export function DragGhost({
       renderFactorySlot,
       resolveWidgetTitle,
       compact,
+      isBigScreen,
+      hideLabel,
     })
     if (!inner) return null
     return createPortal(
@@ -200,8 +222,10 @@ export function DragGhost({
         data-glass-style={glassStyle}
         data-icon-style={iconStyle}
         data-icon-size={iconSize}
+        data-display-mode={isBigScreen ? 'big-screen' : undefined}
         style={
           {
+            ...metricsStyle,
             transform: settlingGhost.settling
               ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)`
               : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,

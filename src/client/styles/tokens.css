@@ -113,6 +113,16 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [d
   --lp-widget-pad-top: 6px;
   --lp-widget-pad-bottom: 22px;
 
+  /* ---- Big Screen & Split-Zone Defaults (Classic mode untouched) ---- */
+  --lp-split-divider-gap: 52px;
+  --lp-stage-pad-x: 44px;
+  --lp-stage-pad-y: 12px;
+  --lp-glyph-scale: 1;
+  --lp-split-divider-color-top: rgba(15, 23, 42, 0.14);
+  --lp-split-divider-color-mid: rgba(15, 23, 42, 0.26);
+  --lp-split-divider-shadow: none;
+  --lp-zone-boundary-border: color-mix(in srgb, var(--lp-accent) 28%, transparent);
+
   /* ---- Desktop Specifics ---- */
   --lp-folder-glass: rgba(255, 255, 255, 0.54);
   --lp-folder-border: rgba(255, 255, 255, 0.68);
@@ -195,6 +205,9 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   --lp-dot-active: rgba(255, 255, 255, 0.94);
   --lp-dotgrid-color: rgba(255, 255, 255, 0.11);
   --lp-backdrop: rgba(0, 0, 0, 0.50);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.14);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.28);
+  --lp-split-divider-shadow: none;
 }
 
 /* ==========================================================================
@@ -229,6 +242,9 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [d
   --lp-ink-primary: #0f172a;
   --lp-ink-secondary: rgba(15, 23, 42, 0.86);
   --lp-ink-muted: rgba(15, 23, 42, 0.78);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.28);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.56);
+  --lp-split-divider-shadow: 0 0 10px rgba(0, 0, 0, 0.28);
 }
 
 .dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'],
@@ -255,6 +271,9 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   --lp-ink-primary: #f8fafc;
   --lp-ink-secondary: rgba(241, 245, 249, 0.90);
   --lp-ink-muted: rgba(241, 245, 249, 0.84);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.28);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.56);
+  --lp-split-divider-shadow: 0 0 10px rgba(0, 0, 0, 0.28);
 }
 
 /* Smart Luminance Protection: high-brightness snow/sky photos with low scrim */
@@ -305,7 +324,8 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
 }
 
 /* iPadOS 18 Large Icon Minimalist Mode (~80px gallery squircles, labels hidden) */
-.dsh-lp-root[data-icon-size='large'] {
+.dsh-lp-root[data-icon-size='large'],
+.dsh-lp-drag-ghost[data-icon-size='large'] {
   --lp-icon-size: 80px;
   --lp-cell-width: 106px;
   --lp-cell-height: 102px;
@@ -388,6 +408,8 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='crystal']:not([data-
   --lp-glass-blur: blur(42px) saturate(215%) brightness(1.07);
   --lp-folder-glass: rgba(255, 255, 255, 0.24);
   --lp-folder-border: rgba(255, 255, 255, 0.52);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.18);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.34);
 }
 
 .dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='crystal'],
@@ -399,6 +421,8 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-s
   --lp-glass-blur: blur(44px) saturate(220%) brightness(1.12);
   --lp-folder-glass: rgba(20, 24, 34, 0.28);
   --lp-folder-border: rgba(255, 255, 255, 0.24);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.18);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.34);
 }
 
 /* ---- High Contrast: Higher opacity & crisp borders for maximum legibility ---- */
@@ -443,6 +467,9 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-glass-style='high-contrast']:not(
   --lp-glass-blur: blur(20px) saturate(155%);
   --lp-folder-glass: rgba(255, 255, 255, 0.78);
   --lp-folder-border: rgba(15, 23, 42, 0.20);
+  --lp-split-divider-color-top: rgba(15, 23, 42, 0.18);
+  --lp-split-divider-color-mid: rgba(15, 23, 42, 0.32);
+  --lp-split-divider-shadow: none;
 }
 
 .dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-style='high-contrast'],
@@ -454,6 +481,9 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark'][data-glass-s
   --lp-glass-blur: blur(20px) saturate(160%);
   --lp-folder-glass: rgba(22, 26, 36, 0.80);
   --lp-folder-border: rgba(255, 255, 255, 0.30);
+  --lp-split-divider-color-top: rgba(255, 255, 255, 0.26);
+  --lp-split-divider-color-mid: rgba(255, 255, 255, 0.44);
+  --lp-split-divider-shadow: none;
 }
 
 /* Widgets & Spotlight dock inside `.dsh-lp-root` must inherit `.dsh-lp-root`'s
@@ -473,6 +503,9 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
   --lp-glass-specular: inherit;
   --lp-shadow-card: inherit;
   --lp-widget-ink-shadow: inherit;
+  --lp-widget-radius: inherit;
+  --lp-widget-radius-squircle: inherit;
+  --lp-widget-padding: inherit;
   --lp-ink-primary: inherit;
   --lp-ink-secondary: inherit;
   --lp-ink-muted: inherit;
@@ -518,6 +551,9 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
     --lp-ink-primary: #0f172a;
     --lp-ink-secondary: #334155;
     --lp-ink-muted: #475569;
+    --lp-split-divider-color-top: rgba(15, 23, 42, 0.28);
+    --lp-split-divider-color-mid: rgba(15, 23, 42, 0.28);
+    --lp-split-divider-shadow: none;
   }
 
   .dsh-lp-root[data-color-scheme='dark'],
@@ -547,6 +583,9 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
     --lp-ink-primary: #f8fafc;
     --lp-ink-secondary: #cbd5e1;
     --lp-ink-muted: #94a3b8;
+    --lp-split-divider-color-top: rgba(255, 255, 255, 0.28);
+    --lp-split-divider-color-mid: rgba(255, 255, 255, 0.28);
+    --lp-split-divider-shadow: none;
   }
 
   .dsh-lp-root *,
@@ -594,6 +633,10 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
     --lp-ink-muted: #334155;
     --lp-dot-inactive: rgba(15, 23, 42, 0.45);
     --lp-dot-active: #090d16;
+    --lp-split-divider-color-top: rgba(15, 23, 42, 0.32);
+    --lp-split-divider-color-mid: rgba(15, 23, 42, 0.42);
+    --lp-split-divider-shadow: none;
+    --lp-zone-boundary-border: rgba(15, 23, 42, 0.48);
   }
 
   .dsh-lp-root[data-color-scheme='dark'],
@@ -620,6 +663,10 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
     --lp-ink-muted: #cbd5e1;
     --lp-dot-inactive: rgba(255, 255, 255, 0.52);
     --lp-dot-active: #ffffff;
+    --lp-split-divider-color-top: rgba(255, 255, 255, 0.32);
+    --lp-split-divider-color-mid: rgba(255, 255, 255, 0.42);
+    --lp-split-divider-shadow: none;
+    --lp-zone-boundary-border: rgba(255, 255, 255, 0.52);
   }
 }
 
@@ -645,5 +692,9 @@ body[data-ds-dark-theme] .dsh-lp-root .dsh-lp-spotlight-dock {
     --lp-glass-border: CanvasText;
     --lp-glass-border-strong: CanvasText;
     --lp-glass-blur: none;
+    --lp-split-divider-color-top: CanvasText;
+    --lp-split-divider-color-mid: CanvasText;
+    --lp-split-divider-shadow: none;
+    --lp-zone-boundary-border: Highlight;
   }
 }

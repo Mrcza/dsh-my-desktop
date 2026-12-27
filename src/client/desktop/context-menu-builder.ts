@@ -4,6 +4,7 @@
  */
 import type {
   DesktopItem,
+  DesktopLayoutV1,
   DiscoveredApp,
   FolderDesktopItem,
   IconOverridesMap,
@@ -23,6 +24,82 @@ import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import type { MyDesktopStore } from '../store/index.ts'
 import type { ContextMenuActionItem } from './ContextMenu.tsx'
 
+export type ActiveCanvasKey = 'free' | 'splitWidgets' | 'splitApps'
+
+export interface ActiveCanvasContext {
+  /** Which adaptive canvas overlay is currently displayed. */
+  readonly canvas: ActiveCanvasKey
+  /** Materialized layout currently rendered in that canvas. */
+  readonly layout: DesktopLayoutV1
+  /** Base column count of this canvas (for clamping and committing). */
+  readonly cols: number
+  /** Base row count of this canvas (for clamping and committing). */
+  readonly rows: number
+  /** Optional live layout getter to avoid stale open-time references. */
+  readonly getLayout?: () => DesktopLayoutV1
+  /** Optional explicit commit callback; defaults to `store.commitAdaptiveLayout` when present. */
+  readonly onCommit?: (nextLayout: DesktopLayoutV1, nextPageIndex?: number) => void
+}
+
+interface AdaptiveCommitCapableStore {
+  commitAdaptiveLayout?: (
+    canvas: ActiveCanvasKey,
+    nextCanvasLayout: DesktopLayoutV1,
+    baseCols: number,
+    baseRows: number,
+    nextPageIndex?: number,
+  ) => void
+}
+
+function readTargetCanvasLayout(
+  store: MyDesktopStore,
+  activeCanvas?: ActiveCanvasContext,
+): DesktopLayoutV1 {
+  if (!activeCanvas) return store.getSnapshot().layout
+  return activeCanvas.getLayout ? activeCanvas.getLayout() : activeCanvas.layout
+}
+
+function readTargetCanvasGrid(
+  store: MyDesktopStore,
+  activeCanvas?: ActiveCanvasContext,
+): { readonly cols: number; readonly rows: number } {
+  if (activeCanvas) {
+    return { cols: activeCanvas.cols, rows: activeCanvas.rows }
+  }
+  const maxCols = store.getSnapshot().maxColumns
+  return { cols: maxCols, rows: getCanonicalGridRows(maxCols) }
+}
+
+function commitTargetCanvasLayout(
+  store: MyDesktopStore,
+  activeCanvas: ActiveCanvasContext | undefined,
+  updater: (current: DesktopLayoutV1) => DesktopLayoutV1,
+  nextPageIndex?: number,
+): void {
+  if (!activeCanvas) {
+    store.updateLayout(updater)
+    return
+  }
+  const current = readTargetCanvasLayout(store, activeCanvas)
+  const next = updater(current)
+  if (activeCanvas.onCommit) {
+    activeCanvas.onCommit(next, nextPageIndex)
+    return
+  }
+  const adaptiveStore = store as AdaptiveCommitCapableStore
+  if (typeof adaptiveStore.commitAdaptiveLayout === 'function') {
+    adaptiveStore.commitAdaptiveLayout(
+      activeCanvas.canvas,
+      next,
+      activeCanvas.cols,
+      activeCanvas.rows,
+      nextPageIndex,
+    )
+    return
+  }
+  store.updateLayout(() => next, nextPageIndex)
+}
+
 /**
  * Sorts a page's items in visual reading order (top-to-bottom by row, then
  * left-to-right by column) rather than raw insertion order.
@@ -36,16 +113,17 @@ export function sortItemsByVisualOrder(items: readonly DesktopItem[]): DesktopIt
  * "Move Later", "Move to Previous Page", "Move to Next Page") for any
  * top-level desktop item (app, folder, or widget).
  *
- * Each action re-reads `store.getSnapshot().layout` live at execution time so
- * stale open-time coordinates can never corrupt the layout.
+ * Each action re-reads the live layout at execution time so stale open-time
+ * coordinates can never corrupt Classic, Free, Split Widgets, or Split Apps.
  */
 export function buildKeyboardMoveActions(params: {
   readonly itemId: string
   readonly store: MyDesktopStore
   readonly t: MyDesktopTranslateFn
+  readonly activeCanvas?: ActiveCanvasContext
 }): ContextMenuActionItem[] {
-  const { itemId, store, t } = params
-  const layout = store.getSnapshot().layout
+  const { itemId, store, t, activeCanvas } = params
+  const layout = readTargetCanvasLayout(store, activeCanvas)
   const location = findItemLocation(layout, itemId)
   if (!location) return []
 
@@ -59,24 +137,16 @@ export function buildKeyboardMoveActions(params: {
       id: 'move-earlier',
       label: t('menu.moveEarlier'),
       onSelect: () => {
-        const snap = store.getSnapshot()
-        const liveLoc = findItemLocation(snap.layout, itemId)
+        const liveLayout = readTargetCanvasLayout(store, activeCanvas)
+        const liveLoc = findItemLocation(liveLayout, itemId)
         if (!liveLoc) return
-        const liveSorted = sortItemsByVisualOrder(snap.layout.pages[liveLoc.pageIndex]?.items ?? [])
+        const liveSorted = sortItemsByVisualOrder(liveLayout.pages[liveLoc.pageIndex]?.items ?? [])
         const liveIdx = liveSorted.findIndex((entry) => entry.itemId === itemId)
         const prev = liveIdx > 0 ? liveSorted[liveIdx - 1] : undefined
         if (!prev) return
-        const maxCols = snap.maxColumns
-        store.updateLayout((cur) =>
-          computeDragPreview(
-            cur,
-            liveLoc.item,
-            liveLoc.pageIndex,
-            prev.col,
-            prev.row,
-            maxCols,
-            getCanonicalGridRows(maxCols),
-          ),
+        const { cols, rows } = readTargetCanvasGrid(store, activeCanvas)
+        commitTargetCanvasLayout(store, activeCanvas, (cur) =>
+          computeDragPreview(cur, liveLoc.item, liveLoc.pageIndex, prev.col, prev.row, cols, rows),
         )
       },
     })
@@ -88,25 +158,17 @@ export function buildKeyboardMoveActions(params: {
       id: 'move-later',
       label: t('menu.moveLater'),
       onSelect: () => {
-        const snap = store.getSnapshot()
-        const liveLoc = findItemLocation(snap.layout, itemId)
+        const liveLayout = readTargetCanvasLayout(store, activeCanvas)
+        const liveLoc = findItemLocation(liveLayout, itemId)
         if (!liveLoc) return
-        const liveSorted = sortItemsByVisualOrder(snap.layout.pages[liveLoc.pageIndex]?.items ?? [])
+        const liveSorted = sortItemsByVisualOrder(liveLayout.pages[liveLoc.pageIndex]?.items ?? [])
         const liveIdx = liveSorted.findIndex((entry) => entry.itemId === itemId)
         const next =
           liveIdx >= 0 && liveIdx < liveSorted.length - 1 ? liveSorted[liveIdx + 1] : undefined
         if (!next) return
-        const maxCols = snap.maxColumns
-        store.updateLayout((cur) =>
-          computeDragPreview(
-            cur,
-            liveLoc.item,
-            liveLoc.pageIndex,
-            next.col,
-            next.row,
-            maxCols,
-            getCanonicalGridRows(maxCols),
-          ),
+        const { cols, rows } = readTargetCanvasGrid(store, activeCanvas)
+        commitTargetCanvasLayout(store, activeCanvas, (cur) =>
+          computeDragPreview(cur, liveLoc.item, liveLoc.pageIndex, next.col, next.row, cols, rows),
         )
       },
     })
@@ -118,19 +180,16 @@ export function buildKeyboardMoveActions(params: {
       id: 'move-prev-page',
       label: t('menu.movePrevPage'),
       onSelect: () => {
-        const snap = store.getSnapshot()
-        const liveLoc = findItemLocation(snap.layout, itemId)
+        const liveLayout = readTargetCanvasLayout(store, activeCanvas)
+        const liveLoc = findItemLocation(liveLayout, itemId)
         if (!liveLoc || liveLoc.pageIndex <= 0) return
-        const maxCols = snap.maxColumns
-        store.updateLayout((cur) =>
-          moveItemAcrossPages(
-            cur,
-            itemId,
-            liveLoc.pageIndex - 1,
-            undefined,
-            maxCols,
-            getCanonicalGridRows(maxCols),
-          ),
+        const targetPage = liveLoc.pageIndex - 1
+        const { cols, rows } = readTargetCanvasGrid(store, activeCanvas)
+        commitTargetCanvasLayout(
+          store,
+          activeCanvas,
+          (cur) => moveItemAcrossPages(cur, itemId, targetPage, undefined, cols, rows),
+          targetPage,
         )
       },
     })
@@ -142,19 +201,16 @@ export function buildKeyboardMoveActions(params: {
       id: 'move-next-page',
       label: t('menu.moveNextPage'),
       onSelect: () => {
-        const snap = store.getSnapshot()
-        const liveLoc = findItemLocation(snap.layout, itemId)
-        if (!liveLoc || liveLoc.pageIndex >= snap.layout.pages.length - 1) return
-        const maxCols = snap.maxColumns
-        store.updateLayout((cur) =>
-          moveItemAcrossPages(
-            cur,
-            itemId,
-            liveLoc.pageIndex + 1,
-            undefined,
-            maxCols,
-            getCanonicalGridRows(maxCols),
-          ),
+        const liveLayout = readTargetCanvasLayout(store, activeCanvas)
+        const liveLoc = findItemLocation(liveLayout, itemId)
+        if (!liveLoc || liveLoc.pageIndex >= liveLayout.pages.length - 1) return
+        const targetPage = liveLoc.pageIndex + 1
+        const { cols, rows } = readTargetCanvasGrid(store, activeCanvas)
+        commitTargetCanvasLayout(
+          store,
+          activeCanvas,
+          (cur) => moveItemAcrossPages(cur, itemId, targetPage, undefined, cols, rows),
+          targetPage,
         )
       },
     })
@@ -241,8 +297,9 @@ export function buildAppContextMenuItems(params: {
   readonly t: MyDesktopTranslateFn
   readonly onCloseFolder: () => void
   readonly onCustomize: () => void
+  readonly activeCanvas?: ActiveCanvasContext
 }): ContextMenuActionItem[] {
-  const { app, folderId, store, ctx, iconOverrides, t, onCloseFolder, onCustomize } = params
+  const { app, folderId, store, ctx, iconOverrides, t, onCloseFolder, onCustomize, activeCanvas } = params
   const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, iconOverrides)
   const items: ContextMenuActionItem[] = []
 
@@ -281,10 +338,10 @@ export function buildAppContextMenuItems(params: {
   }
 
   if (!folderId) {
-    const layout = store.getSnapshot().layout
+    const layout = readTargetCanvasLayout(store, activeCanvas)
     const location = findItemLocation(layout, app.itemId)
     if (location && location.item.kind === 'app') {
-      items.push(...buildKeyboardMoveActions({ itemId: app.itemId, store, t }))
+      items.push(...buildKeyboardMoveActions({ itemId: app.itemId, store, t, activeCanvas }))
 
       const folders = layout.pages
         .flatMap((page) => sortItemsByVisualOrder(page.items))
@@ -352,8 +409,9 @@ export function buildFolderContextMenuItems(params: {
   readonly store: MyDesktopStore
   readonly t: MyDesktopTranslateFn
   readonly onOpenFolder: (autoFocusRename: boolean) => void
+  readonly activeCanvas?: ActiveCanvasContext
 }): ContextMenuActionItem[] {
-  const { folder, store, t, onOpenFolder } = params
+  const { folder, store, t, onOpenFolder, activeCanvas } = params
   const items: ContextMenuActionItem[] = [
     {
       kind: 'action',
@@ -367,7 +425,7 @@ export function buildFolderContextMenuItems(params: {
       label: t('menu.renameFolder'),
       onSelect: () => onOpenFolder(true),
     },
-    ...buildKeyboardMoveActions({ itemId: folder.itemId, store, t }),
+    ...buildKeyboardMoveActions({ itemId: folder.itemId, store, t, activeCanvas }),
   ]
   return items
 }

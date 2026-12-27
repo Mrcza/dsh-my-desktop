@@ -42,6 +42,94 @@ const MERGE_HOVER_MS = 350
 const EDGE_FLIP_MS = 400
 const EDGE_ZONE_WIDTH_PX = 48
 const MERGE_CORE_INSET_RATIO = 0.2 // middle 60% horizontally and vertically
+export const STRICT_ZONE_OUTSIDE_TOLERANCE_PX = 24
+
+export interface ZoneDragBoundsInput {
+  readonly clientX: number
+  readonly stageLeft: number
+  readonly stageRight: number
+  readonly edgeZoneWidthPx: number
+  readonly strictZoneBounds: boolean
+  readonly canFlipLeft: boolean
+  readonly canFlipRight: boolean
+}
+
+export interface ZoneDragBoundsResult {
+  readonly isOutside: boolean
+  readonly edgeDirection: 'left' | 'right' | null
+}
+
+/**
+ * Pure bounds evaluation for edge-drag page flips and strict cross-zone
+ * drop guarding in Split-Zone mode.
+ */
+export function evaluateZoneDragBounds(input: ZoneDragBoundsInput): ZoneDragBoundsResult {
+  const {
+    clientX,
+    stageLeft,
+    stageRight,
+    edgeZoneWidthPx,
+    strictZoneBounds,
+    canFlipLeft,
+    canFlipRight,
+  } = input
+  const stageWidth = stageRight - stageLeft
+  if (stageWidth <= 0) {
+    return { isOutside: false, edgeDirection: null }
+  }
+
+  if (strictZoneBounds) {
+    const minBound = stageLeft - STRICT_ZONE_OUTSIDE_TOLERANCE_PX
+    const maxBound = stageRight + STRICT_ZONE_OUTSIDE_TOLERANCE_PX
+    if (clientX < minBound || clientX > maxBound) {
+      return { isOutside: true, edgeDirection: null }
+    }
+    if (stageWidth > edgeZoneWidthPx * 2) {
+      if (canFlipLeft && clientX >= minBound && clientX <= stageLeft + edgeZoneWidthPx) {
+        return { isOutside: false, edgeDirection: 'left' }
+      }
+      if (canFlipRight && clientX <= maxBound && clientX >= stageRight - edgeZoneWidthPx) {
+        return { isOutside: false, edgeDirection: 'right' }
+      }
+    }
+    return { isOutside: false, edgeDirection: null }
+  }
+
+  if (stageWidth > edgeZoneWidthPx * 3) {
+    if (canFlipLeft && clientX <= stageLeft + edgeZoneWidthPx) {
+      return { isOutside: false, edgeDirection: 'left' }
+    }
+    if (canFlipRight && clientX >= stageRight - edgeZoneWidthPx) {
+      return { isOutside: false, edgeDirection: 'right' }
+    }
+  }
+  return { isOutside: false, edgeDirection: null }
+}
+
+/**
+ * Determine whether aborting/cancelling a drag should restore the carousel to
+ * `originPageIndex` and return the clamped page index (or `null` if no change
+ * is needed).
+ */
+export function resolveRestoredOriginPageIndex(input: {
+  readonly restorePage: boolean
+  readonly hasTempTrailingPage: boolean
+  readonly originPageIndex: number
+  readonly currentPageIndex: number
+  readonly projectedPageCount: number
+}): number | null {
+  const {
+    restorePage,
+    hasTempTrailingPage,
+    originPageIndex,
+    currentPageIndex,
+    projectedPageCount,
+  } = input
+  if (!restorePage) return null
+  if (!hasTempTrailingPage && currentPageIndex === originPageIndex) return null
+  const maxPage = Math.max(0, projectedPageCount - 1)
+  return Math.max(0, Math.min(originPageIndex, maxPage))
+}
 
 export interface ArmedMergeTarget {
   readonly targetId: string
@@ -74,6 +162,8 @@ export interface ActiveDesktopDrag {
   readonly armedMerge: ArmedMergeTarget | null
   readonly armedEdge: 'left' | 'right' | null
   readonly hasTempTrailingPage: boolean
+  /** True when `strictZoneBounds` is enabled and pointer exits `[stageLeft - 24, stageRight + 24]`. */
+  readonly isPointerOutsideZone?: boolean
 }
 
 export interface SettlingDesktopGhost {
@@ -111,6 +201,12 @@ export interface UseDesktopDragOptions {
   readonly getActiveGridElement: (pageIndex: number) => HTMLDivElement | null
   readonly defaultFolderTitle: string
   readonly disabled?: boolean
+  /** Enable 60%-core hover folder merge creation/append (defaults to `true`). */
+  readonly allowFolderMerge?: boolean
+  /** Clamp edge flips to `[stageLeft - 24, stageRight + 24]` and cancel drops outside zone (defaults to `false`). */
+  readonly strictZoneBounds?: boolean
+  /** Width in px of left/right edge-drag flip hotzones (defaults to `48`). */
+  readonly edgeZoneWidthPx?: number
   readonly onPageChange: (pageIndex: number) => void
   readonly onCommitLayout: (nextLayout: DesktopLayoutV1, nextPageIndex?: number) => void
 }
@@ -558,14 +654,26 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       setActiveDrag(null)
       setPreviewLayout(null)
       clickSuppression.reset()
-      if (restorePage && current && current.hasTempTrailingPage) {
+      if (
+        restorePage &&
+        current &&
+        (current.hasTempTrailingPage || current.currentPageIndex !== current.originPageIndex)
+      ) {
         const projectedCount = projectLayoutForViewport(
           optionsRef.current.layout,
           optionsRef.current.visibleCols,
           optionsRef.current.visibleRows,
         ).length
-        const safeIdx = Math.min(current.originPageIndex, Math.max(0, projectedCount - 1))
-        optionsRef.current.onPageChange(safeIdx)
+        const safeIdx = resolveRestoredOriginPageIndex({
+          restorePage,
+          hasTempTrailingPage: current.hasTempTrailingPage,
+          originPageIndex: current.originPageIndex,
+          currentPageIndex: current.currentPageIndex,
+          projectedPageCount: projectedCount,
+        })
+        if (safeIdx !== null) {
+          optionsRef.current.onPageChange(safeIdx)
+        }
       }
     },
     [clearSettle, clearTimers, clickSuppression],
@@ -810,36 +918,80 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     const projectedWorking = cache.projectedWorking
     const totalDisplayPages = projectedWorking.length
 
-    // 1. Check left/right 48px edge-drag hotzones using cached stage bounds.
+    // 1. Check left/right edge-drag hotzones and optional strict zone bounds.
     const currentCanonicalPage = baseLayoutRef.current.pages[active.canonicalPageIndex]
     const hasOtherContentOnPage =
       (currentCanonicalPage?.items.some((it) => it.itemId !== active.item.itemId) ?? false) ||
       active.sourceFolderId !== null
+    const canFlipLeft = active.currentPageIndex > 0
     const canFlipRight =
       active.currentPageIndex + 1 < totalDisplayPages ||
       (!active.hasTempTrailingPage && hasOtherContentOnPage)
 
-    let inEdgeZone = false
-    if (cache.stageWidth > EDGE_ZONE_WIDTH_PX * 3) {
-      if (clientX <= cache.stageLeft + EDGE_ZONE_WIDTH_PX && active.currentPageIndex > 0) {
-        armEdgeFlip('left')
-        inEdgeZone = true
-      } else if (canFlipRight && clientX >= cache.stageRight - EDGE_ZONE_WIDTH_PX) {
-        armEdgeFlip('right')
-        inEdgeZone = true
-      } else {
-        armEdgeFlip(null)
+    const edgeZoneWidthPx = optionsRef.current.edgeZoneWidthPx ?? EDGE_ZONE_WIDTH_PX
+    const strictZoneBounds = optionsRef.current.strictZoneBounds ?? false
+    const allowFolderMerge = optionsRef.current.allowFolderMerge ?? true
+
+    const bounds = evaluateZoneDragBounds({
+      clientX,
+      stageLeft: cache.stageLeft,
+      stageRight: cache.stageRight,
+      edgeZoneWidthPx,
+      strictZoneBounds,
+      canFlipLeft,
+      canFlipRight,
+    })
+
+    if (bounds.isOutside) {
+      armEdgeFlip(null)
+      if (mergeTimerRef.current !== null) {
+        clearTimeout(mergeTimerRef.current)
+        mergeTimerRef.current = null
       }
+      mergeCandidateIdRef.current = null
+      const live = activeRef.current
+      if (live) {
+        if (previewRef.current !== null) {
+          previewRef.current = null
+          setPreviewLayout(null)
+        }
+        if (
+          !live.isPointerOutsideZone ||
+          live.mergeCandidate !== null ||
+          live.armedMerge !== null ||
+          live.armedEdge !== null
+        ) {
+          const outsideState: ActiveDesktopDrag = {
+            ...live,
+            pointerX: clientX,
+            pointerY: clientY,
+            mergeCandidate: null,
+            armedMerge: null,
+            armedEdge: null,
+            isPointerOutsideZone: true,
+          }
+          activeRef.current = outsideState
+          setActiveDrag(outsideState)
+        }
+      }
+      return
     }
+
+    const inEdgeZone = bounds.edgeDirection !== null
+    armEdgeFlip(bounds.edgeDirection)
     if (inEdgeZone) {
       const live = activeRef.current
-      if (live && (live.mergeCandidate !== null || live.armedMerge !== null)) {
+      if (
+        live &&
+        (live.isPointerOutsideZone || live.mergeCandidate !== null || live.armedMerge !== null)
+      ) {
         const cleaned: ActiveDesktopDrag = {
           ...live,
           pointerX: clientX,
           pointerY: clientY,
           mergeCandidate: null,
           armedMerge: null,
+          isPointerOutsideZone: false,
         }
         activeRef.current = cleaned
         setActiveDrag(cleaned)
@@ -848,7 +1000,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     }
 
     // 2. Check 60% center-zone folder merge eligibility via pure arithmetic on cached cores.
-    if (active.item.kind === 'app' && active.sourceFolderId === null) {
+    if (allowFolderMerge && active.item.kind === 'app' && active.sourceFolderId === null) {
       const hit = hitTestMergeCandidate(cache.squircleCores, clientX, clientY)
       if (hit) {
         if (mergeCandidateIdRef.current !== hit.itemId) {
@@ -860,6 +1012,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             pointerY: clientY,
             mergeCandidate: { targetId: hit.itemId, targetKind: hit.kind },
             armedMerge: null,
+            isPointerOutsideZone: false,
           }
           activeRef.current = pendingCandidate
           setActiveDrag(pendingCandidate)
@@ -873,6 +1026,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
             const cur = activeRef.current
             if (
               !cur ||
+              cur.isPointerOutsideZone ||
               mergeCandidateIdRef.current !== hit.itemId ||
               cur.currentPageIndex !== expectedPageIndex
             ) {
@@ -907,13 +1061,14 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
       mergeTimerRef.current = null
     }
     mergeCandidateIdRef.current = null
-    if (active.armedMerge !== null || active.mergeCandidate !== null) {
+    if (active.isPointerOutsideZone || active.armedMerge !== null || active.mergeCandidate !== null) {
       const disarmed: ActiveDesktopDrag = {
         ...active,
         pointerX: clientX,
         pointerY: clientY,
         mergeCandidate: null,
         armedMerge: null,
+        isPointerOutsideZone: false,
       }
       activeRef.current = disarmed
       setActiveDrag(disarmed)
@@ -1003,6 +1158,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
           armedMerge: null,
           armedEdge: null,
           hasTempTrailingPage: false,
+          isPointerOutsideZone: false,
         }
         pendingRef.current = null
         activeRef.current = started
@@ -1038,13 +1194,20 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     if (!active) return false
     if (event && event.pointerId !== active.pointerId) return false
 
+    if (active.isPointerOutsideZone) {
+      resetAllDragState(true)
+      return true
+    }
+
     clearTimers()
     geometryCacheRef.current = null
     const base = baseLayoutRef.current
     const working = computeWorkingLayout(base, active.hasTempTrailingPage)
     let committed: DesktopLayoutV1
 
+    const allowFolderMerge = optionsRef.current.allowFolderMerge ?? true
     const mergeTargetStillOnPage =
+      allowFolderMerge &&
       active.armedMerge !== null &&
       (baseLayoutRef.current.pages[active.canonicalPageIndex]?.items.some(
         (item) => item.itemId === active.armedMerge?.targetId,
@@ -1155,7 +1318,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
     // next macrotask unless the trailing click consumes it first.
     scheduleSuppressClickExpiry()
     return true
-  }, [clearSettle, clearTimers, computeWorkingLayout, scheduleSuppressClickExpiry])
+  }, [clearSettle, clearTimers, computeWorkingLayout, resetAllDragState, scheduleSuppressClickExpiry])
 
   // Attach global pointer/key listeners whenever a pending or active drag exists.
   const bindWindowListeners = useCallback((): (() => void) => {
@@ -1358,6 +1521,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions): UseDesktopDragRe
         armedMerge: null,
         armedEdge: null,
         hasTempTrailingPage: false,
+        isPointerOutsideZone: false,
       }
       pendingRef.current = null
       activeRef.current = started

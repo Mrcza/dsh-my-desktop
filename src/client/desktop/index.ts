@@ -11,6 +11,23 @@ export {
   type DesktopGridProps,
 } from './DesktopGrid.tsx'
 export {
+  SplitDesktopStage,
+  type SplitDesktopStageHandle,
+  type SplitDesktopStageProps,
+} from './SplitDesktopStage.tsx'
+export {
+  SWIPE_HORIZONTAL_RATIO,
+  SWIPE_MIN_DISTANCE_PX,
+  resolveTouchSwipeOutcome,
+  useCarouselMotion,
+  type ResolveTouchSwipeInput,
+  type SwipeGestureOutcome,
+  type UseCarouselMotionOptions,
+  type UseCarouselMotionResult,
+} from './useCarouselMotion.ts'
+export {
+  STRICT_ZONE_OUTSIDE_TOLERANCE_PX,
+  evaluateZoneDragBounds,
   useDesktopDrag,
   type ActiveDesktopDrag,
   type ArmedMergeTarget,
@@ -18,6 +35,8 @@ export {
   type StartExtractedAppDragArgs,
   type UseDesktopDragOptions,
   type UseDesktopDragResult,
+  type ZoneDragBoundsInput,
+  type ZoneDragBoundsResult,
 } from './useDesktopDrag.ts'
 export {
   BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
@@ -89,6 +108,8 @@ export {
   buildKeyboardMoveActions,
   findIconTileOpener,
   sortItemsByVisualOrder,
+  type ActiveCanvasContext,
+  type ActiveCanvasKey,
 } from './context-menu-builder.ts'
 export {
   useTileLongPress,
@@ -109,11 +130,20 @@ export {
   WHEEL_REVERSE_GRACE_MS,
   WHEEL_REVERSE_THRESHOLD_PX,
   WHEEL_TRIGGER_THRESHOLD_PX,
+  createSplitWheelRouter,
   createWheelPagingController,
   normalizeWheelDeltas,
   resolveDominantWheelAxis,
+  resolveWheelZoneTarget,
   shouldYieldWheelToTarget,
   type NormalizedWheelDeltas,
+  type SplitWheelHandleInput,
+  type SplitWheelHandleResult,
+  type SplitWheelRouter,
+  type SplitWheelZone,
+  type SplitWheelZoneElementLike,
+  type SplitWheelZoneElements,
+  type SplitWheelZoneRectLike,
   type WheelAxis,
   type WheelDeltaInput,
   type WheelDirection,

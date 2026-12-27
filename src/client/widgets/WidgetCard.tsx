@@ -34,7 +34,10 @@ import {
   type ContextMenuActionItem,
   type ContextMenuState,
 } from '../desktop/ContextMenu.tsx'
-import { buildKeyboardMoveActions } from '../desktop/context-menu-builder.ts'
+import {
+  buildKeyboardMoveActions,
+  type ActiveCanvasContext,
+} from '../desktop/context-menu-builder.ts'
 import { WidgetCrashFallback, WidgetErrorBoundary } from './WidgetErrorBoundary.tsx'
 import { resolveAbdicatedRetryStrategy } from './widget-helpers.ts'
 import {
@@ -70,6 +73,8 @@ export interface WidgetCardProps {
   readonly onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void
   /** True while this widget instance is currently being dragged. */
   readonly isDragging?: boolean
+  /** Optional adaptive canvas context for keyboard reorder actions in Free / Split modes. */
+  readonly activeCanvas?: ActiveCanvasContext
   readonly t: MyDesktopTranslateFn
 }
 
@@ -338,6 +343,7 @@ function WidgetCardInner({
   onReloadHost,
   onPointerDown,
   isDragging = false,
+  activeCanvas,
   t,
 }: WidgetCardProps): React.ReactElement {
   const subscribeRegistry = useCallback(
@@ -545,7 +551,9 @@ function WidgetCardInner({
       })
     }
 
-    const moveItems = store ? buildKeyboardMoveActions({ itemId: item.itemId, store, t }) : []
+    const moveItems = store
+      ? buildKeyboardMoveActions({ itemId: item.itemId, store, t, activeCanvas })
+      : []
     if (moveItems.length > 0) {
       items.push({ kind: 'separator', id: 'sep-move' })
       items.push(...moveItems)
@@ -588,6 +596,7 @@ function WidgetCardInner({
     effectiveConfig,
     handleUpdateConfig,
     store,
+    activeCanvas,
     canOpenOwningPlugin,
     openApp,
     handleRemove,

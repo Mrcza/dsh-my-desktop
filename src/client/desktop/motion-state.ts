@@ -138,15 +138,28 @@ export function shouldActivateAppInMode(editMode: boolean, suppressClick: boolea
  * an interactive tile, widget, toolbar control, or overlay.
  */
 export function isBlankDesktopTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false
+  const isElementLike =
+    typeof Element !== 'undefined'
+      ? target instanceof Element
+      : Boolean(
+          target &&
+            typeof target === 'object' &&
+            typeof (target as { closest?: unknown }).closest === 'function',
+        )
+  if (!isElementLike) return false
+  const el = target as Element
   if (
-    target.closest(
-      '.dsh-lp-tile, .dsh-lp-widget-card, .dsh-lp-jiggle-remove-btn, .dsh-lp-toolbar, .dsh-lp-footer, .dsh-lp-toast, .dsh-lp-empty, button, a, input, textarea, select, [role="menu"], [role="dialog"]',
+    el.closest(
+      '.dsh-lp-tile, .dsh-lp-widget-card, .dsh-lp-jiggle-remove-btn, .dsh-lp-zone-empty-card, .dsh-lp-split-narrow-tabs, .dsh-lp-split-narrow-tab, .dsh-lp-page-dots, .dsh-lp-page-dot, .dsh-lp-toolbar, .dsh-lp-footer, .dsh-lp-toast, .dsh-lp-empty, button, a, input, textarea, select, [role="tab"], [role="tablist"], [role="menu"], [role="dialog"]',
     ) !== null
   ) {
     return false
   }
-  return target.closest('.dsh-lp-stage, .dsh-lp-grid, .dsh-lp-page-slide') !== null
+  return (
+    el.closest(
+      '.dsh-lp-stage, .dsh-lp-grid, .dsh-lp-page-slide, .dsh-lp-split-stage, .dsh-lp-split-divider, .dsh-lp-zone, .dsh-lp-zone-viewport, .dsh-lp-zone-dots-slot',
+    ) !== null
+  )
 }
 
 export interface JiggleMotionProfile {

@@ -25,6 +25,7 @@ import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { AppIconTile } from './AppIconTile.tsx'
+import type { ActiveCanvasContext } from './context-menu-builder.ts'
 import { FolderTile } from './FolderTile.tsx'
 import {
   FLIP_EASING,
@@ -45,6 +46,7 @@ export interface RenderWidgetItemArgs {
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle: GlassStylePreset
   readonly isDragging: boolean
+  readonly activeCanvas?: ActiveCanvasContext
   readonly onResizeWidget: (itemId: string, newSize: WidgetSize) => void
   readonly onRemoveWidget: (itemId: string, displayName: string) => void
 }
@@ -58,6 +60,10 @@ export interface DesktopGridProps {
   readonly isActive?: boolean
   readonly cols: number
   readonly rows: number
+  /** Optional override for icon compact glyph sizing (defaults to `cols <= 3` in Classic mode). */
+  readonly compact?: boolean
+  /** Optional adaptive canvas context forwarded into widget context-menu move actions. */
+  readonly activeCanvas?: ActiveCanvasContext
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle?: GlassStylePreset
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
@@ -106,6 +112,7 @@ interface DesktopWidgetCellProps {
   readonly editMode: boolean
   readonly cellStyle: React.CSSProperties
   readonly cellRef: (el: HTMLDivElement | null) => void
+  readonly activeCanvas?: ActiveCanvasContext
   readonly t: MyDesktopTranslateFn
   readonly renderWidgetItem?: (args: RenderWidgetItemArgs) => React.ReactNode
   readonly resolveWidgetTitle?: (widgetId: string) => string | undefined
@@ -130,6 +137,7 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
   editMode,
   cellStyle,
   cellRef,
+  activeCanvas,
   t,
   renderWidgetItem,
   resolveWidgetTitle,
@@ -179,6 +187,7 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
             colorScheme,
             glassStyle,
             isDragging: isDraggedOrigin,
+            activeCanvas,
             onResizeWidget,
             onRemoveWidget,
           })
@@ -215,6 +224,8 @@ function DesktopGridInner({
   isActive = true,
   cols,
   rows,
+  compact: compactOverride,
+  activeCanvas,
   colorScheme,
   glassStyle = 'balanced',
   appsById,
@@ -240,7 +251,7 @@ function DesktopGridInner({
     () => projectedPage ?? projectPageForColumns(page, cols, rows),
     [projectedPage, page, cols, rows],
   )
-  const compact = cols <= 3
+  const compact = compactOverride ?? cols <= 3
 
   const gridNodeRef = useRef<HTMLDivElement | null>(null)
   const cellNodesRef = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -508,6 +519,7 @@ function DesktopGridInner({
             editMode={editMode}
             cellStyle={cellStyle}
             cellRef={getCellRefCallback(item.itemId)}
+            activeCanvas={activeCanvas}
             t={t}
             renderWidgetItem={renderWidgetItem}
             resolveWidgetTitle={resolveWidgetTitle}

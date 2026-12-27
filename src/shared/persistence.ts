@@ -8,24 +8,36 @@
  */
 
 import {
+  ADAPTIVE_CANVAS_KEYS,
+  BIG_SCREEN_ARRANGEMENTS,
   CANONICAL_GRID_COLS,
+  DEFAULT_DISPLAY_LAYOUT_PREFERENCES,
   DEFAULT_ICON_TINT_HUE,
+  DISPLAY_MODES,
   GLASS_STYLE_PRESETS,
   ICON_SIZE_PRESETS,
   ICON_STYLE_PRESETS,
   LABEL_STYLE_PRESETS,
+  MAX_ADAPTIVE_GRID_COLS,
+  MAX_ADAPTIVE_GRID_ROWS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
   MAX_WIDGET_TEXT_LENGTH,
   MY_DESKTOP_PROFILE_SCHEMA,
+  SPLIT_ZONE_ORDERS,
   SPOTLIGHT_STYLE_PRESETS,
 } from './types.ts'
 import type {
+  AdaptiveCanvasKey,
   AppDesktopItem,
   BackgroundConfig,
+  BigScreenArrangement,
+  DesktopAdaptiveLayouts,
   DesktopItem,
   DesktopLayoutV1,
   DesktopPage,
+  DisplayLayoutPreferences,
+  DisplayMode,
   DisplacedShortcutRecord,
   FolderDesktopItem,
   GlassStylePreset,
@@ -49,6 +61,10 @@ import type {
   ProfileImportOptions,
   ProfileImportResult,
   SanitizedProfileImportPayload,
+  SpatialCanvasLayout,
+  SpatialItemPlacement,
+  SpatialPage,
+  SplitZoneOrder,
   SpotlightStylePreset,
   VisibilityConfig,
   WidgetConfigMap,
@@ -80,6 +96,9 @@ const ICON_SIZE_SET: ReadonlySet<string> = new Set(ICON_SIZE_PRESETS)
 const LABEL_STYLE_SET: ReadonlySet<string> = new Set(LABEL_STYLE_PRESETS)
 const GLASS_STYLE_SET: ReadonlySet<string> = new Set(GLASS_STYLE_PRESETS)
 const SPOTLIGHT_STYLE_SET: ReadonlySet<string> = new Set(SPOTLIGHT_STYLE_PRESETS)
+const DISPLAY_MODE_SET: ReadonlySet<string> = new Set(DISPLAY_MODES)
+const BIG_SCREEN_ARRANGEMENT_SET: ReadonlySet<string> = new Set(BIG_SCREEN_ARRANGEMENTS)
+const SPLIT_ZONE_ORDER_SET: ReadonlySet<string> = new Set(SPLIT_ZONE_ORDERS)
 
 /** Default host DOM enhancement flags (all enabled by default, hot-toggleable). */
 export const DEFAULT_HOST_INTEGRATION: HostIntegrationPreferences = {
@@ -112,6 +131,7 @@ export const DEFAULT_PREFERENCES_V1: MyDesktopPreferencesV1 = {
     showPageDots: true,
   },
   hostIntegration: { ...DEFAULT_HOST_INTEGRATION },
+  display: { ...DEFAULT_DISPLAY_LAYOUT_PREFERENCES },
 }
 
 /** Create a fresh deep copy of `DEFAULT_PREFERENCES_V1`. */
@@ -126,6 +146,7 @@ export function createDefaultPreferences(): MyDesktopPreferencesV1 {
     appearance: { ...DEFAULT_PREFERENCES_V1.appearance },
     dock: { ...DEFAULT_PREFERENCES_V1.dock },
     hostIntegration: { ...DEFAULT_HOST_INTEGRATION },
+    display: { ...DEFAULT_DISPLAY_LAYOUT_PREFERENCES },
   }
 }
 
@@ -288,6 +309,119 @@ function sanitizeDesktopItem(
   return null
 }
 
+function clampAdaptiveInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  const floored = Math.floor(value)
+  if (floored < min) return min
+  if (floored > max) return max
+  return floored
+}
+
+function isKindAllowedForAdaptiveCanvas(
+  canvasKey: AdaptiveCanvasKey,
+  kind: DesktopItem['kind'],
+): boolean {
+  if (canvasKey === 'splitWidgets') return kind === 'widget'
+  if (canvasKey === 'splitApps') return kind === 'app' || kind === 'folder'
+  return true
+}
+
+/**
+ * Sanitize optional Big Screen spatial overlays (`DesktopLayoutV1.adaptive`)
+ * against the validated canonical pages.
+ *
+ * - Enforces `1..16` cols, `1..10` rows, `0..15` col, `0..9` row.
+ * - Deduplicates `itemId`s within each canvas.
+ * - Drops IDs missing from `canonicalPages` or violating canvas kind rules.
+ * - Prunes trailing empty pages and omits empty/invalid canvases gracefully
+ *   (returning `undefined` without triggering `layoutRecovery`).
+ */
+export function sanitizeAdaptiveLayouts(
+  raw: unknown,
+  canonicalPages: readonly DesktopPage[],
+): DesktopAdaptiveLayouts | undefined {
+  if (!isPlainRecord(raw)) return undefined
+
+  const itemKindById = new Map<string, DesktopItem['kind']>()
+  for (const page of canonicalPages) {
+    for (const item of page.items) {
+      itemKindById.set(item.itemId, item.kind)
+    }
+  }
+
+  const sanitized: {
+    free?: SpatialCanvasLayout
+    splitWidgets?: SpatialCanvasLayout
+    splitApps?: SpatialCanvasLayout
+  } = {}
+
+  for (const canvasKey of ADAPTIVE_CANVAS_KEYS) {
+    const rawCanvas = raw[canvasKey]
+    if (!isPlainRecord(rawCanvas) || !Array.isArray(rawCanvas.pages)) continue
+
+    const baseCols = clampAdaptiveInt(rawCanvas.baseCols, 1, MAX_ADAPTIVE_GRID_COLS, CANONICAL_GRID_COLS)
+    const baseRows = clampAdaptiveInt(rawCanvas.baseRows, 1, MAX_ADAPTIVE_GRID_ROWS, getCanonicalGridRows(baseCols))
+
+    const seenItemIds = new Set<string>()
+    const seenPageIds = new Set<string>()
+    const pages: SpatialPage[] = []
+    let totalItems = 0
+
+    for (const rawPage of rawCanvas.pages) {
+      if (!isPlainRecord(rawPage) || !Array.isArray(rawPage.items)) continue
+      const rawId = typeof rawPage.id === 'string' ? rawPage.id.trim() : ''
+      const pageId =
+        rawId.length > 0 && !seenPageIds.has(rawId)
+          ? rawId
+          : `page-${pages.length + 1}`
+      let uniquePageId = pageId
+      let suffix = 1
+      while (seenPageIds.has(uniquePageId)) {
+        uniquePageId = `${pageId}-${suffix}`
+        suffix += 1
+      }
+      seenPageIds.add(uniquePageId)
+
+      const items: SpatialItemPlacement[] = []
+      for (const rawItem of rawPage.items) {
+        if (!isPlainRecord(rawItem)) continue
+        const itemId = typeof rawItem.itemId === 'string' ? rawItem.itemId.trim() : ''
+        if (itemId.length === 0 || seenItemIds.has(itemId)) continue
+        const kind = itemKindById.get(itemId)
+        if (!kind || !isKindAllowedForAdaptiveCanvas(canvasKey, kind)) continue
+        seenItemIds.add(itemId)
+        items.push({
+          itemId,
+          col: clampAdaptiveInt(rawItem.col, 0, MAX_ADAPTIVE_GRID_COLS - 1, 0),
+          row: clampAdaptiveInt(rawItem.row, 0, MAX_ADAPTIVE_GRID_ROWS - 1, 0),
+        })
+        totalItems += 1
+      }
+      pages.push({ id: uniquePageId, items })
+    }
+
+    if (totalItems === 0 || pages.length === 0) continue
+    let end = pages.length
+    while (end > 1 && (pages[end - 1]?.items.length ?? 0) === 0) {
+      end -= 1
+    }
+    sanitized[canvasKey] = {
+      baseCols,
+      baseRows,
+      pages: pages.slice(0, Math.max(1, end)),
+    }
+  }
+
+  if (
+    sanitized.free === undefined &&
+    sanitized.splitWidgets === undefined &&
+    sanitized.splitApps === undefined
+  ) {
+    return undefined
+  }
+  return sanitized
+}
+
 function sanitizeLayoutValue(value: unknown, fallbackCols: number = CANONICAL_GRID_COLS): DesktopLayoutV1 {
   if (!isPlainRecord(value) || value.version !== 1 || !Array.isArray(value.pages)) {
     return createEmptyLayout('page-1')
@@ -350,7 +484,9 @@ function sanitizeLayoutValue(value: unknown, fallbackCols: number = CANONICAL_GR
     }
   }
 
-  return pruneEmptyTrailingPages(layout)
+  const pruned = pruneEmptyTrailingPages(layout)
+  const adaptive = sanitizeAdaptiveLayouts(value.adaptive, pruned.pages)
+  return adaptive !== undefined ? { ...pruned, adaptive } : pruned
 }
 
 function sanitizeNormalizedBinding(value: unknown): NormalizedBinding | null {
@@ -477,6 +613,7 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
   const rawAppearance = isPlainRecord(value.appearance) ? value.appearance : {}
   const rawDock = isPlainRecord(value.dock) ? value.dock : {}
   const rawHost = isPlainRecord(value.hostIntegration) ? value.hostIntegration : {}
+  const rawDisplay = isPlainRecord(value.display) ? value.display : {}
 
   const iconStyle: IconStylePreset =
     typeof rawAppearance.iconStyle === 'string' && ICON_STYLE_SET.has(rawAppearance.iconStyle)
@@ -533,6 +670,23 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
         : DEFAULT_HOST_INTEGRATION.showLeadingHomeButton,
   }
 
+  const display: DisplayLayoutPreferences = {
+    mode:
+      typeof rawDisplay.mode === 'string' && DISPLAY_MODE_SET.has(rawDisplay.mode)
+        ? (rawDisplay.mode as DisplayMode)
+        : DEFAULT_DISPLAY_LAYOUT_PREFERENCES.mode,
+    arrangement:
+      typeof rawDisplay.arrangement === 'string' &&
+      BIG_SCREEN_ARRANGEMENT_SET.has(rawDisplay.arrangement)
+        ? (rawDisplay.arrangement as BigScreenArrangement)
+        : DEFAULT_DISPLAY_LAYOUT_PREFERENCES.arrangement,
+    splitZoneOrder:
+      typeof rawDisplay.splitZoneOrder === 'string' &&
+      SPLIT_ZONE_ORDER_SET.has(rawDisplay.splitZoneOrder)
+        ? (rawDisplay.splitZoneOrder as SplitZoneOrder)
+        : DEFAULT_DISPLAY_LAYOUT_PREFERENCES.splitZoneOrder,
+  }
+
   return {
     version: 1,
     wallpaperPair: {
@@ -556,6 +710,7 @@ export function sanitizePreferences(value: unknown): MyDesktopPreferencesV1 {
       showPageDots,
     },
     hostIntegration,
+    display,
   }
 }
 
@@ -660,6 +815,51 @@ function areDesktopItemsEqual(a: DesktopItem, b: DesktopItem): boolean {
   return true
 }
 
+function areSpatialCanvasesEqual(
+  a: SpatialCanvasLayout | undefined,
+  b: SpatialCanvasLayout | undefined,
+): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  if (a.baseCols !== b.baseCols || a.baseRows !== b.baseRows || a.pages.length !== b.pages.length) {
+    return false
+  }
+  for (let p = 0; p < a.pages.length; p += 1) {
+    const pageA = a.pages[p]
+    const pageB = b.pages[p]
+    if (!pageA || !pageB) return false
+    if (pageA === pageB) continue
+    if (pageA.id !== pageB.id || pageA.items.length !== pageB.items.length) return false
+    for (let i = 0; i < pageA.items.length; i += 1) {
+      const itemA = pageA.items[i]
+      const itemB = pageB.items[i]
+      if (
+        !itemA ||
+        !itemB ||
+        itemA.itemId !== itemB.itemId ||
+        itemA.col !== itemB.col ||
+        itemA.row !== itemB.row
+      ) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+function areAdaptiveLayoutsEqual(
+  a: DesktopAdaptiveLayouts | undefined,
+  b: DesktopAdaptiveLayouts | undefined,
+): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    areSpatialCanvasesEqual(a.free, b.free) &&
+    areSpatialCanvasesEqual(a.splitWidgets, b.splitWidgets) &&
+    areSpatialCanvasesEqual(a.splitApps, b.splitApps)
+  )
+}
+
 /**
  * Fast pure structural equality comparison for two `DesktopLayoutV1` trees.
  * Avoids double-sanitization and `JSON.stringify` allocations on store hot paths.
@@ -679,7 +879,7 @@ export function areLayoutsEqual(a: DesktopLayoutV1, b: DesktopLayoutV1): boolean
       if (!itemA || !itemB || !areDesktopItemsEqual(itemA, itemB)) return false
     }
   }
-  return true
+  return areAdaptiveLayoutsEqual(a.adaptive, b.adaptive)
 }
 
 /**
@@ -1180,6 +1380,14 @@ function isValidRawPreferencesSection(value: unknown, strict: boolean): boolean 
     if (!isOptionalBoolean(h.showLeadingHomeButton)) return false
   } else if (strict) {
     return false
+  }
+  // Keep `display` optional even when strict === true so legacy v1 profile backups remain valid.
+  if (value.display !== undefined) {
+    if (!isPlainRecord(value.display)) return false
+    const disp = value.display
+    if (!isOptionalEnumString(disp.mode, DISPLAY_MODE_SET, strict)) return false
+    if (!isOptionalEnumString(disp.arrangement, BIG_SCREEN_ARRANGEMENT_SET, strict)) return false
+    if (!isOptionalEnumString(disp.splitZoneOrder, SPLIT_ZONE_ORDER_SET, strict)) return false
   }
   return true
 }

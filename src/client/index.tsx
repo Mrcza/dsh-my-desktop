@@ -13,13 +13,17 @@
  * - Optional once-per-session `openOnStartup` trigger after Host config hydration
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { findMissingWidgetItems } from '../shared/index.ts'
+import {
+  findMissingWidgetItems,
+  type BigScreenMetrics,
+} from '../shared/index.ts'
 import {
   MY_DESKTOP_COMPOSER_SLOT,
   MY_DESKTOP_LOCALE_NS,
   MY_DESKTOP_NAMESPACE,
   MY_DESKTOP_PANEL_ID,
   MY_DESKTOP_WIDGET_SLOT,
+  type AdaptiveCanvasKey,
   type DiscoveredApp,
   type GlassStylePreset,
   type IconOverridesMap,
@@ -208,6 +212,7 @@ function SettingsDrawerBridge({
   onClose,
   colorScheme,
   wallpaperAccent,
+  bigScreenMetrics,
   onOpenDesktopManager,
   onResetLayout,
   onNotify,
@@ -220,6 +225,7 @@ function SettingsDrawerBridge({
   readonly onClose: () => void
   readonly colorScheme: 'light' | 'dark'
   readonly wallpaperAccent?: string | null
+  readonly bigScreenMetrics?: BigScreenMetrics
   readonly onOpenDesktopManager: () => void
   readonly onResetLayout: () => void
   readonly onNotify: (message: string, tone?: 'info' | 'success' | 'error') => void
@@ -245,6 +251,7 @@ function SettingsDrawerBridge({
       background={state.background}
       preferences={state.preferences}
       layoutRecovery={state.layoutRecovery}
+      bigScreenMetrics={bigScreenMetrics}
       wallpaperAccent={wallpaperAccent}
       wallpaperMissing={state.wallpaperMissing}
       onUpdateBackground={(patch) => {
@@ -447,6 +454,7 @@ function MyDesktopMainBridge({
       colorScheme,
       glassStyle,
       isDragging,
+      activeCanvas,
       onResizeWidget,
       onRemoveWidget,
     }: RenderWidgetItemArgs): React.ReactNode => {
@@ -473,6 +481,7 @@ function MyDesktopMainBridge({
             onRemoveWidget(itemId, displayName)
           }}
           isDragging={isDragging}
+          activeCanvas={activeCanvas}
           t={t}
         />
       )
@@ -559,6 +568,8 @@ function MyDesktopMainBridge({
       discoveredApps,
       colorScheme,
       glassStyle,
+      adaptiveTarget,
+      onWidgetAdded,
     }: {
       readonly open: boolean
       readonly onClose: () => void
@@ -566,6 +577,12 @@ function MyDesktopMainBridge({
       readonly discoveredApps: readonly DiscoveredApp[]
       readonly colorScheme: 'light' | 'dark'
       readonly glassStyle: GlassStylePreset
+      readonly adaptiveTarget?: {
+        readonly canvas: AdaptiveCanvasKey
+        readonly cols: number
+        readonly rows: number
+      }
+      readonly onWidgetAdded?: (itemId: string) => void
     }): React.ReactNode => (
       <WidgetGalleryDrawer
         open={open}
@@ -578,7 +595,10 @@ function MyDesktopMainBridge({
         colorScheme={colorScheme}
         glassStyle={glassStyle}
         onAddWidget={(widgetId: string, size: WidgetSize, title: string, config?: WidgetConfigMap) => {
-          store.addWidget(widgetId, size, currentPageIndex, config)
+          const itemId = store.addWidget(widgetId, size, currentPageIndex, config, adaptiveTarget)
+          if (itemId) {
+            onWidgetAdded?.(itemId)
+          }
           store.showToast({
             text: t('toast.widgetAdded', { name: title }),
             tone: 'success',
@@ -597,6 +617,7 @@ function MyDesktopMainBridge({
       onClose,
       colorScheme,
       wallpaperAccent,
+      bigScreenMetrics,
       onOpenDesktopManager,
       onResetLayout,
     }: {
@@ -604,6 +625,7 @@ function MyDesktopMainBridge({
       readonly onClose: () => void
       readonly colorScheme: 'light' | 'dark'
       readonly wallpaperAccent?: string | null
+      readonly bigScreenMetrics?: BigScreenMetrics
       readonly onOpenDesktopManager: () => void
       readonly onResetLayout: () => void
     }): React.ReactNode => {
@@ -616,6 +638,7 @@ function MyDesktopMainBridge({
           onClose={onClose}
           colorScheme={colorScheme}
           wallpaperAccent={wallpaperAccent}
+          bigScreenMetrics={bigScreenMetrics}
           onOpenDesktopManager={onOpenDesktopManager}
           onResetLayout={onResetLayout}
           onNotify={handleSettingsNotify}

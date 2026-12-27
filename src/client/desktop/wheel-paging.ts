@@ -326,3 +326,208 @@ export function shouldYieldWheelToTarget<T extends WheelTargetElementLike>(
 
   return false
 }
+
+export type SplitWheelZone = 'widgets' | 'apps' | null
+
+export interface SplitWheelZoneRectLike {
+  readonly left: number
+  readonly right: number
+}
+
+export interface SplitWheelZoneElementLike {
+  getBoundingClientRect(): SplitWheelZoneRectLike
+}
+
+export interface SplitWheelZoneElements {
+  readonly widgetsEl: SplitWheelZoneElementLike | null
+  readonly appsEl: SplitWheelZoneElementLike | null
+}
+
+export interface SplitWheelHandleInput extends WheelPagingInput {
+  readonly targetZone: SplitWheelZone
+}
+
+export interface SplitWheelHandleResult {
+  readonly zone: SplitWheelZone
+  readonly outcome: WheelPagingOutcome
+}
+
+export interface SplitWheelRouter {
+  handleEvent(input: SplitWheelHandleInput): SplitWheelHandleResult
+  getPinnedZone(now: number): SplitWheelZone
+  reset(zone?: 'widgets' | 'apps'): void
+}
+
+interface ZoneTargetNodeLike {
+  readonly nodeType?: number
+  readonly parentElement?: ZoneTargetNodeLike | null
+  closest?(selector: string): { getAttribute?(name: string): string | null } | null
+  getAttribute?(name: string): string | null
+}
+
+function findZoneAttrFromTarget(target: EventTarget | null): SplitWheelZone {
+  if (!target || typeof target !== 'object') return null
+  const candidate = target as ZoneTargetNodeLike
+  const el = candidate.nodeType === 3 ? (candidate.parentElement ?? null) : candidate
+  if (!el) return null
+  if (typeof el.closest === 'function') {
+    const matched = el.closest('[data-lp-zone]')
+    const attr = matched?.getAttribute?.('data-lp-zone')
+    return attr === 'widgets' || attr === 'apps' ? attr : null
+  }
+  let current: ZoneTargetNodeLike | null = el
+  while (current !== null) {
+    if (typeof current.getAttribute === 'function') {
+      const attr = current.getAttribute('data-lp-zone')
+      if (attr === 'widgets' || attr === 'apps') return attr
+    }
+    current = current.parentElement ?? null
+  }
+  return null
+}
+
+/**
+ * Resolve which split-zone owns a wheel event.
+ *
+ * Checks `target.closest('[data-lp-zone]')` first, then falls back to `clientX`
+ * compared against the midpoint between the facing edges of `widgetsEl` and
+ * `appsEl` so outer wallpaper margins and swapped `widgets-right` ordering work
+ * automatically.
+ */
+export function resolveWheelZoneTarget(
+  target: EventTarget | null,
+  clientX: number,
+  zones: SplitWheelZoneElements,
+): SplitWheelZone {
+  const direct = findZoneAttrFromTarget(target)
+  if (direct !== null) return direct
+
+  const hasWidgets = zones.widgetsEl !== null
+  const hasApps = zones.appsEl !== null
+  if (hasWidgets && !hasApps) return 'widgets'
+  if (hasApps && !hasWidgets) return 'apps'
+  if (!hasWidgets && !hasApps) return null
+  if (!Number.isFinite(clientX)) return null
+
+  const wRect = zones.widgetsEl!.getBoundingClientRect()
+  const aRect = zones.appsEl!.getBoundingClientRect()
+  const wValid = wRect.right > wRect.left
+  const aValid = aRect.right > aRect.left
+  if (wValid && !aValid) return 'widgets'
+  if (aValid && !wValid) return 'apps'
+  if (!wValid && !aValid) return null
+
+  const wCenter = (wRect.left + wRect.right) / 2
+  const aCenter = (aRect.left + aRect.right) / 2
+  if (wCenter <= aCenter) {
+    // Widgets on the left, Apps on the right
+    const midpoint = wRect.right <= aRect.left ? (wRect.right + aRect.left) / 2 : (wCenter + aCenter) / 2
+    return clientX < midpoint ? 'widgets' : 'apps'
+  }
+  // Apps on the left, Widgets on the right (widgets-right)
+  const midpoint = aRect.right <= wRect.left ? (aRect.right + wRect.left) / 2 : (wCenter + aCenter) / 2
+  return clientX < midpoint ? 'apps' : 'widgets'
+}
+
+/**
+ * Isolated dual-zone wheel router with inertia stream pinning.
+ *
+ * Keeps two independent `WheelPagingController` instances (`widgets`, `apps`).
+ * While wheel events arrive within `WHEEL_GESTURE_IDLE_MS` (160ms), decaying
+ * trackpad inertia stays pinned to the originating zone even if the pointer
+ * crosses the split divider. After >= 160ms of idle time, scrolling over the
+ * sibling zone immediately targets only that zone.
+ */
+export function createSplitWheelRouter(): SplitWheelRouter {
+  const controllers: Record<'widgets' | 'apps', WheelPagingController> = {
+    widgets: createWheelPagingController(),
+    apps: createWheelPagingController(),
+  }
+  let pinnedZone: SplitWheelZone = null
+  let lastEventTime = -Infinity
+
+  function getPinnedZone(now: number): SplitWheelZone {
+    if (pinnedZone === null) return null
+    if (Number.isFinite(now) && now - lastEventTime >= WHEEL_GESTURE_IDLE_MS) {
+      pinnedZone = null
+      return null
+    }
+    return pinnedZone
+  }
+
+  function reset(zone?: 'widgets' | 'apps'): void {
+    if (zone === 'widgets' || zone === 'apps') {
+      controllers[zone].reset()
+      if (pinnedZone === zone) {
+        pinnedZone = null
+        lastEventTime = -Infinity
+      }
+      return
+    }
+    controllers.widgets.reset()
+    controllers.apps.reset()
+    pinnedZone = null
+    lastEventTime = -Infinity
+  }
+
+  function handleEvent(input: SplitWheelHandleInput): SplitWheelHandleResult {
+    const { deltaX, deltaY, deltaMode, now, currentPage, pageCount, targetZone } = input
+    if (!Number.isFinite(now)) {
+      return { zone: targetZone, outcome: NONE_OUTCOME }
+    }
+
+    const activePin = getPinnedZone(now)
+    const { dx, dy } = normalizeWheelDeltas({ deltaX, deltaY, deltaMode })
+    const isNoise = Math.abs(dx) < NOISE_EPSILON_PX && Math.abs(dy) < NOISE_EPSILON_PX
+    if (isNoise) {
+      return { zone: activePin ?? targetZone, outcome: NONE_OUTCOME }
+    }
+
+    if (activePin !== null) {
+      lastEventTime = now
+      // Pointer drifted across the divider (or outside both zones) during an
+      // active inertia stream: swallow on the pinned zone without touching the
+      // sibling zone's controller or passing mismatched pageCount/currentPage.
+      if (targetZone !== activePin) {
+        return { zone: activePin, outcome: NONE_OUTCOME }
+      }
+      if (pageCount <= 1) {
+        controllers[activePin].reset()
+        return { zone: activePin, outcome: NONE_OUTCOME }
+      }
+      const outcome = controllers[activePin].handleEvent({
+        deltaX,
+        deltaY,
+        deltaMode,
+        now,
+        currentPage,
+        pageCount,
+      })
+      return { zone: activePin, outcome }
+    }
+
+    if (targetZone !== 'widgets' && targetZone !== 'apps') {
+      return { zone: null, outcome: NONE_OUTCOME }
+    }
+
+    pinnedZone = targetZone
+    lastEventTime = now
+
+    if (pageCount <= 1) {
+      controllers[targetZone].reset()
+      return { zone: targetZone, outcome: NONE_OUTCOME }
+    }
+
+    const outcome = controllers[targetZone].handleEvent({
+      deltaX,
+      deltaY,
+      deltaMode,
+      now,
+      currentPage,
+      pageCount,
+    })
+    return { zone: targetZone, outcome }
+  }
+
+  return { handleEvent, getPinnedZone, reset }
+}

@@ -281,6 +281,77 @@ export interface DesktopPage {
 export interface DesktopLayoutV1 {
   readonly version: 1
   readonly pages: readonly DesktopPage[]
+  /** Omitted when undefined/empty so Classic-only JSON is byte-for-byte identical. */
+  readonly adaptive?: DesktopAdaptiveLayouts
+}
+
+// ---------------------------------------------------------------------------
+// Big Screen adaptive display modes & spatial overlays
+// ---------------------------------------------------------------------------
+
+/** Desktop display mode: fixed centered Classic grid or proportional Big Screen canvas. */
+export const DISPLAY_MODES = ['classic', 'big-screen'] as const
+export type DisplayMode = (typeof DISPLAY_MODES)[number]
+
+/** Big Screen layout arrangement: single mixed canvas or independent split zones. */
+export const BIG_SCREEN_ARRANGEMENTS = ['free', 'split'] as const
+export type BigScreenArrangement = (typeof BIG_SCREEN_ARRANGEMENTS)[number]
+
+/** Horizontal zone placement order in Split-Zone Big Screen mode. */
+export const SPLIT_ZONE_ORDERS = ['widgets-left', 'widgets-right'] as const
+export type SplitZoneOrder = (typeof SPLIT_ZONE_ORDERS)[number]
+
+/** Logical zone kind in Split-Zone Big Screen mode. */
+export const SPLIT_ZONE_KINDS = ['widgets', 'apps'] as const
+export type SplitZoneKind = (typeof SPLIT_ZONE_KINDS)[number]
+
+/** Persisted adaptive spatial overlay keys inside `DesktopLayoutV1.adaptive`. */
+export const ADAPTIVE_CANVAS_KEYS = ['free', 'splitWidgets', 'splitApps'] as const
+export type AdaptiveCanvasKey = (typeof ADAPTIVE_CANVAS_KEYS)[number]
+
+/** User-selectable display & Big Screen layout preferences. */
+export interface DisplayLayoutPreferences {
+  readonly mode: DisplayMode
+  readonly arrangement: BigScreenArrangement
+  readonly splitZoneOrder: SplitZoneOrder
+}
+
+/** Default display preferences preserving 100% Classic backward compatibility. */
+export const DEFAULT_DISPLAY_LAYOUT_PREFERENCES: DisplayLayoutPreferences = {
+  mode: 'classic',
+  arrangement: 'free',
+  splitZoneOrder: 'widgets-left',
+}
+
+/** Upper bounds for persisted adaptive grid dimensions & coordinates. */
+export const MAX_ADAPTIVE_GRID_COLS = 16 as const
+export const MAX_ADAPTIVE_GRID_ROWS = 10 as const
+
+/** Coordinate-only placement reference inside an adaptive spatial overlay. */
+export interface SpatialItemPlacement {
+  readonly itemId: string
+  readonly col: number
+  readonly row: number
+}
+
+/** One page inside an adaptive spatial overlay. */
+export interface SpatialPage {
+  readonly id: string
+  readonly items: readonly SpatialItemPlacement[]
+}
+
+/** Saved coordinate overlay for a single adaptive canvas at its base grid size. */
+export interface SpatialCanvasLayout {
+  readonly baseCols: number
+  readonly baseRows: number
+  readonly pages: readonly SpatialPage[]
+}
+
+/** Optional Big Screen coordinate overlays persisted inside `DesktopLayoutV1`. */
+export interface DesktopAdaptiveLayouts {
+  readonly free?: SpatialCanvasLayout
+  readonly splitWidgets?: SpatialCanvasLayout
+  readonly splitApps?: SpatialCanvasLayout
 }
 
 /** Classification of persisted `layoutJson` health. */
@@ -370,10 +441,10 @@ export const BACKGROUND_PRESETS = [
 
 /** The 4 distinct next-gen atmospheric worlds presented in Wallpaper Studio. */
 export const STUDIO_ATMOSPHERE_PRESETS = [
+  'caustics',
   'glow',
   'dotgrid',
   'horizon',
-  'caustics',
 ] as const
 
 /** One next-gen studio atmosphere ID. */
@@ -589,6 +660,7 @@ export interface MyDesktopPreferencesV1 {
     readonly showPageDots: boolean
   }
   readonly hostIntegration: HostIntegrationPreferences
+  readonly display: DisplayLayoutPreferences
 }
 
 /** Schema identifier for exported MyDesktop profile backups. */

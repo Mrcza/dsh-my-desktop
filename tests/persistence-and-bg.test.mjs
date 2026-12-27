@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   BACKGROUND_PRESETS,
   DEFAULT_BACKGROUND_CONFIG,
+  DEFAULT_DISPLAY_LAYOUT_PREFERENCES,
   DEFAULT_HOST_INTEGRATION,
   DEFAULT_ICON_TINT_HUE,
   DEFAULT_PREFERENCES_V1,
@@ -77,7 +78,7 @@ test('background sanitization clamps scrimOpacity/blurPx/vignette/saturation and
 
   assert.deepEqual(sanitized, {
     mode: 'image',
-    preset: 'glow',
+    preset: DEFAULT_BACKGROUND_CONFIG.preset,
     wallpaperId: null,
     imageFit: 'tile',
     imageBgColor: DEFAULT_BACKGROUND_CONFIG.imageBgColor,
@@ -337,6 +338,7 @@ test('persistence round-trips full Host Config and warm cache cleanly', () => {
         autoCollapseSidebar: true,
         showLeadingHomeButton: true,
       },
+      display: { ...DEFAULT_DISPLAY_LAYOUT_PREFERENCES },
     },
   }
 

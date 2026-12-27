@@ -121,7 +121,8 @@ function createMockCanvas({ support2d = true, supportWebgl = false } = {}) {
 }
 
 test('STUDIO_ATMOSPHERE_PRESETS and resolveStudioPreset map all 7 BackgroundPreset values onto the 4 worlds', () => {
-  assert.deepEqual([...STUDIO_ATMOSPHERE_PRESETS], ['glow', 'dotgrid', 'horizon', 'caustics'])
+  assert.deepEqual([...STUDIO_ATMOSPHERE_PRESETS], ['caustics', 'glow', 'dotgrid', 'horizon'])
+  assert.equal(DEFAULT_BACKGROUND_CONFIG.preset, 'caustics')
 
   // Legacy 6 presets stay intact in BACKGROUND_PRESETS for backward compatibility
   assert.deepEqual([...BACKGROUND_PRESETS], ['minimal', 'glow', 'dotgrid', 'aurora', 'horizon', 'studiofilm'])
@@ -145,7 +146,7 @@ test('STUDIO_ATMOSPHERE_PRESETS and resolveStudioPreset map all 7 BackgroundPres
 test('sanitizeBackgroundConfig preserves exact 10-key default shape and handles presetInteractive & caustics', () => {
   const clean = sanitizeBackgroundConfig({
     mode: 'preset',
-    preset: 'glow',
+    preset: 'caustics',
     presetPalette: 'default',
     presetAnimated: true,
     presetInteractive: true,

@@ -14,6 +14,7 @@ import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MY_DESKTOP_PANEL_ID,
+  type AdaptiveCanvasKey,
   type DiscoveredApp,
   type FolderDesktopItem,
   type GlassStylePreset,
@@ -21,15 +22,21 @@ import {
   type IconOverridesMap,
   type LayoutRecoveryState,
   type ProjectedLayoutPage,
+  type SplitZoneKind,
   type WidgetSize,
 } from '../../shared/types.ts'
 import {
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
+  buildBigScreenCssVars,
+  buildDragGhostMetricsVars,
   buildPresetThemeTokens,
   buildVisualLayout,
+  computeBigScreenMetrics,
   findItemLocation,
   getCanonicalGridRows,
   getGridDimensions,
+  materializeAdaptiveLayout,
+  materializeProjectedCanvasAsEditable,
   mergePreservedUnresolvedItems,
   projectLayoutForViewport,
   renameFolder,
@@ -37,6 +44,7 @@ import {
   resolveEffectiveBackground,
   resolveIconDisplayTitle,
   shouldUseLightForegroundOverImage,
+  type BigScreenMetrics,
   type WallpaperAnalysis,
 } from '../../shared/index.ts'
 import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
@@ -55,6 +63,7 @@ import {
   buildAppContextMenuItems,
   buildFolderContextMenuItems,
   findIconTileOpener,
+  type ActiveCanvasContext,
 } from './context-menu-builder.ts'
 import { DesktopGrid, type RenderWidgetItemArgs } from './DesktopGrid.tsx'
 import { DragGhost } from './DragGhost.tsx'
@@ -64,20 +73,21 @@ import {
   BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
   BLANK_LONG_PRESS_MS,
   isBlankDesktopTarget,
-  prefersReducedMotion,
   shouldActivateAppInMode,
   type Point2D,
 } from './motion-state.ts'
+import { SplitDesktopStage, type SplitDesktopStageHandle } from './SplitDesktopStage.tsx'
+import { useCarouselMotion } from './useCarouselMotion.ts'
 import { useDesktopDrag } from './useDesktopDrag.ts'
 import { useExternalOverlayGuard } from './useExternalOverlayGuard.ts'
 import {
-  WHEEL_EDGE_BOUNCE_HOLD_MS,
-  WHEEL_EDGE_BOUNCE_PX,
+  createSplitWheelRouter,
   createWheelPagingController,
   normalizeWheelDeltas,
   resolveDominantWheelAxis,
+  resolveWheelZoneTarget,
   shouldYieldWheelToTarget,
-  type WheelDirection,
+  type SplitWheelRouter,
   type WheelPagingController,
 } from './wheel-paging.ts'
 import { shouldEnableHeaderWindowDrag } from './window-drag.ts'
@@ -114,6 +124,12 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly discoveredApps: readonly DiscoveredApp[]
     readonly colorScheme: 'light' | 'dark'
     readonly glassStyle: GlassStylePreset
+    readonly adaptiveTarget?: {
+      readonly canvas: AdaptiveCanvasKey
+      readonly cols: number
+      readonly rows: number
+    }
+    readonly onWidgetAdded?: (itemId: string) => void
   }) => React.ReactNode
   /** Optional quick Settings drawer renderer. */
   readonly renderSettingsDrawer?: (args: {
@@ -122,6 +138,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly colorScheme: 'light' | 'dark'
     readonly wallpaperAccent?: string | null
     readonly layoutRecovery?: LayoutRecoveryState | null
+    readonly bigScreenMetrics?: BigScreenMetrics
     readonly onOpenDesktopManager: () => void
     readonly onResetLayout: () => void
   }) => React.ReactNode
@@ -213,6 +230,7 @@ function ToolbarSettingsIcon(): React.ReactElement {
 interface DesktopDockProps {
   readonly showDock: boolean
   readonly showPageDots: boolean
+  readonly hideGlobalPageDots?: boolean
   readonly showSpotlight: boolean
   readonly pageCount: number
   readonly projectedPages: readonly ProjectedLayoutPage[]
@@ -235,6 +253,7 @@ interface DesktopDockProps {
 const DesktopDock = memo(function DesktopDockInner({
   showDock,
   showPageDots,
+  hideGlobalPageDots = false,
   showSpotlight,
   pageCount,
   projectedPages,
@@ -277,41 +296,43 @@ const DesktopDock = memo(function DesktopDockInner({
   return (
     <footer
       className="dsh-lp-footer"
-      data-empty={!(showDock && showPageDots) && !showSpotlight ? 'true' : undefined}
+      data-empty={!(showDock && showPageDots && !hideGlobalPageDots) && !showSpotlight ? 'true' : undefined}
     >
       {showDock && showPageDots && (
-        <div
-          className="dsh-lp-page-dots-slot"
-          aria-hidden={pageCount <= 1 ? 'true' : undefined}
-        >
-          {pageCount > 1 && (
-            <div
-              className="dsh-lp-page-dots"
-              role="tablist"
-              aria-label={t('desktop.page.dotsAria')}
-              onKeyDown={handleDotsKeyDown}
-            >
-              {projectedPages.map((projectedPage, index) => (
-                <button
-                  key={projectedPage.key}
-                  ref={(el) => {
-                    dotRefs.current[index] = el
-                  }}
-                  type="button"
-                  role="tab"
-                  className="dsh-lp-page-dot"
-                  aria-selected={index === safePageIndex}
-                  aria-controls={`dsh-lp-page-${projectedPage.key}`}
-                  tabIndex={index === safePageIndex ? 0 : -1}
-                  aria-label={t('desktop.page.label', { n: index + 1 })}
-                  onClick={() => {
-                    goToDisplayPage(index)
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        !hideGlobalPageDots && (
+          <div
+            className="dsh-lp-page-dots-slot"
+            aria-hidden={pageCount <= 1 ? 'true' : undefined}
+          >
+            {pageCount > 1 && (
+              <div
+                className="dsh-lp-page-dots"
+                role="tablist"
+                aria-label={t('desktop.page.dotsAria')}
+                onKeyDown={handleDotsKeyDown}
+              >
+                {projectedPages.map((projectedPage, index) => (
+                  <button
+                    key={projectedPage.key}
+                    ref={(el) => {
+                      dotRefs.current[index] = el
+                    }}
+                    type="button"
+                    role="tab"
+                    className="dsh-lp-page-dot"
+                    aria-selected={index === safePageIndex}
+                    aria-controls={`dsh-lp-page-${projectedPage.key}`}
+                    tabIndex={index === safePageIndex ? 0 : -1}
+                    aria-label={t('desktop.page.label', { n: index + 1 })}
+                    onClick={() => {
+                      goToDisplayPage(index)
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )
       )}
 
       {showSpotlight && renderSpotlight && (
@@ -376,6 +397,10 @@ export function MyDesktopView({
   const showDock = state.preferences.dock.showDock
   const showPageDots = state.preferences.dock.showPageDots
   const showSpotlight = state.preferences.dock.showSpotlight
+  const displayPrefs = state.preferences.display
+  const isBigScreen = displayPrefs.mode === 'big-screen'
+  const isSplit = isBigScreen && displayPrefs.arrangement === 'split'
+  const isFree = isBigScreen && !isSplit
 
   const colorScheme = useEffectiveColorScheme(ctx, useTheme)
 
@@ -446,6 +471,7 @@ export function MyDesktopView({
     readonly folderId: string
     readonly autoFocusRename: boolean
     readonly originPoint: Point2D | null
+    readonly pageIndex: number
   } | null>(null)
   const folderReturnFocusRef = useRef<HTMLElement | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
@@ -456,11 +482,17 @@ export function MyDesktopView({
   const customizeReturnFocusRef = useRef<HTMLElement | null>(null)
   const [wallpaperLoadState, setWallpaperLoadState] = useState<WallpaperLoadState>('idle')
   const [wallpaperAnalysis, setWallpaperAnalysis] = useState<WallpaperAnalysis | null>(null)
+  const [splitDragActive, setSplitDragActive] = useState(false)
+  const [splitWidgetsPageIndex, setSplitWidgetsPageIndex] = useState(0)
+  const [splitAppsPageIndex, setSplitAppsPageIndex] = useState(0)
+  const [pendingFocusFreeItemId, setPendingFocusFreeItemId] = useState<string | null>(null)
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const splitStageRef = useRef<SplitDesktopStageHandle | null>(null)
   const gridRefs = useRef<Map<number, HTMLDivElement | null>>(new Map())
   const wheelControllerRef = useRef<WheelPagingController | null>(null)
+  const splitWheelRouterRef = useRef<SplitWheelRouter | null>(null)
   const blankPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blankPressOriginRef = useRef<{ readonly x: number; readonly y: number; readonly pointerId: number } | null>(null)
   const suppressBlankClickRef = useRef(false)
@@ -471,10 +503,23 @@ export function MyDesktopView({
     cols: state.maxColumns,
     rows: canonicalRows,
   })
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    readonly viewportWidth: number
+    readonly viewportHeight: number
+    readonly stageHeight: number
+  }>(() => {
+    const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? Math.round(window.innerWidth) : 1440
+    const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? Math.round(window.innerHeight) : 900
+    return {
+      viewportWidth: vw,
+      viewportHeight: vh,
+      stageHeight: Math.max(360, vh - 140),
+    }
+  })
   const [displayPageIndex, setDisplayPageIndex] = useState<number>(state.activePageIndex)
 
-  // Measure container width and stage height via ResizeObserver so the grid fits
-  // cleanly without vertical scrolling and overflows horizontally across virtual pages.
+  // Measure container width/height and stage height via ResizeObserver (rounded integer px)
+  // so Classic and Big Screen grids fit cleanly without vertical scrolling or thrashing.
   useEffect(() => {
     const rootEl = rootRef.current
     const stageEl = stageRef.current
@@ -483,7 +528,8 @@ export function MyDesktopView({
     let disposed = false
 
     const measure = (): void => {
-      const width = rootEl.getBoundingClientRect().width
+      const rootRect = rootEl.getBoundingClientRect()
+      const width = rootRect.width
       if (width <= 0) return
       const stageHeight = stageEl?.getBoundingClientRect().height
       const next = getGridDimensions(
@@ -493,6 +539,25 @@ export function MyDesktopView({
       )
       setGridDims((prev) =>
         prev.cols === next.cols && prev.rows === next.rows ? prev : next,
+      )
+
+      const roundedW = Math.round(width)
+      const fallbackH =
+        typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 900
+      const roundedH = Math.round(rootRect.height > 0 ? rootRect.height : fallbackH)
+      const roundedStageH = Math.round(
+        stageHeight && stageHeight > 0 ? stageHeight : Math.max(360, roundedH - 140),
+      )
+      setViewportMetrics((prev) =>
+        prev.viewportWidth === roundedW &&
+        prev.viewportHeight === roundedH &&
+        prev.stageHeight === roundedStageH
+          ? prev
+          : {
+              viewportWidth: roundedW,
+              viewportHeight: roundedH,
+              stageHeight: roundedStageH,
+            },
       )
     }
 
@@ -512,6 +577,28 @@ export function MyDesktopView({
       if (raf !== null) cancelAnimationFrame(raf)
     }
   }, [state.maxColumns])
+
+  const bigScreenMetrics = useMemo<BigScreenMetrics | undefined>(() => {
+    if (!isBigScreen) return undefined
+    return computeBigScreenMetrics({
+      viewportWidth: viewportMetrics.viewportWidth,
+      viewportHeight: viewportMetrics.viewportHeight,
+      stageHeight: viewportMetrics.stageHeight,
+      iconSize: state.preferences.appearance.iconSize,
+      arrangement: displayPrefs.arrangement,
+      showZonePageDots: showDock && showPageDots,
+    })
+  }, [
+    isBigScreen,
+    viewportMetrics.viewportWidth,
+    viewportMetrics.viewportHeight,
+    viewportMetrics.stageHeight,
+    state.preferences.appearance.iconSize,
+    displayPrefs.arrangement,
+    showDock,
+    showPageDots,
+  ])
+  const isSplitNarrow = isSplit && bigScreenMetrics?.isSplitNarrow === true
 
   // Reconcile layout whenever discovered apps, visibility, or hydration state changes.
   useEffect(() => {
@@ -609,42 +696,94 @@ export function MyDesktopView({
     managerOpen ||
     spotlightExpanded
 
+  const activeGridCols = isFree && bigScreenMetrics ? bigScreenMetrics.freeCols : gridDims.cols
+  const activeGridRows = isFree && bigScreenMetrics ? bigScreenMetrics.rows : gridDims.rows
+  const activeCanonicalCols = isFree && bigScreenMetrics ? bigScreenMetrics.freeCols : state.maxColumns
+  const activeCanonicalRows = isFree && bigScreenMetrics ? bigScreenMetrics.rows : canonicalRows
+
+  const freeMaterializedLayout = useMemo(() => {
+    if (!isFree || !bigScreenMetrics) return visualLayout
+    return materializeAdaptiveLayout(
+      visualLayout,
+      state.layout.adaptive?.free,
+      'all',
+      bigScreenMetrics.freeCols,
+      bigScreenMetrics.rows,
+      { autoAlign: state.autoAlign },
+    )
+  }, [
+    isFree,
+    bigScreenMetrics,
+    visualLayout,
+    state.layout.adaptive?.free,
+    state.autoAlign,
+  ])
+
   const baseProjectedPages = useMemo(
-    () => projectLayoutForViewport(visualLayout, gridDims.cols, gridDims.rows),
-    [visualLayout, gridDims.cols, gridDims.rows],
+    () => projectLayoutForViewport(freeMaterializedLayout, activeGridCols, activeGridRows),
+    [freeMaterializedLayout, activeGridCols, activeGridRows],
   )
+
+  const freeEditableLayout = useMemo(() => {
+    if (!isFree || !bigScreenMetrics) return visualLayout
+    return materializeProjectedCanvasAsEditable(
+      baseProjectedPages,
+      bigScreenMetrics.freeCols,
+      bigScreenMetrics.rows,
+    )
+  }, [isFree, bigScreenMetrics, baseProjectedPages, visualLayout])
+
+  const freeEditableLayoutRef = useRef(freeEditableLayout)
+  freeEditableLayoutRef.current = freeEditableLayout
 
   const goToDisplayPage = useCallback(
     (nextDisplayIdx: number): void => {
       const clamped = Math.max(0, Math.min(nextDisplayIdx, Math.max(0, baseProjectedPages.length - 1)))
       setDisplayPageIndex(clamped)
-      const sourceIdx = baseProjectedPages[clamped]?.sourcePageIndex
-      if (sourceIdx !== undefined && sourceIdx !== state.activePageIndex) {
-        store.setActivePageIndex(sourceIdx)
+      if (!isBigScreen) {
+        const sourceIdx = baseProjectedPages[clamped]?.sourcePageIndex
+        if (sourceIdx !== undefined && sourceIdx !== state.activePageIndex) {
+          store.setActivePageIndex(sourceIdx)
+        }
       }
     },
-    [baseProjectedPages, state.activePageIndex, store],
+    [baseProjectedPages, isBigScreen, state.activePageIndex, store],
   )
 
   const drag = useDesktopDrag({
-    layout: visualLayout,
+    layout: isFree ? freeEditableLayout : visualLayout,
     activePageIndex: displayPageIndex,
-    visibleCols: gridDims.cols,
-    visibleRows: gridDims.rows,
-    canonicalCols: state.maxColumns,
-    canonicalRows,
+    visibleCols: activeGridCols,
+    visibleRows: activeGridRows,
+    canonicalCols: activeCanonicalCols,
+    canonicalRows: activeCanonicalRows,
     stageRef,
     getActiveGridElement,
     defaultFolderTitle: t('folder.defaultTitle'),
-    disabled: overlayActive || state.layoutRecovery !== null,
+    disabled: isSplit || overlayActive || state.layoutRecovery !== null,
     onPageChange: (nextDisplayIdx) => {
       setDisplayPageIndex(nextDisplayIdx)
-      const sourceIdx = baseProjectedPages[nextDisplayIdx]?.sourcePageIndex
-      if (sourceIdx !== undefined) {
-        store.setActivePageIndex(sourceIdx)
+      if (!isBigScreen) {
+        const sourceIdx = baseProjectedPages[nextDisplayIdx]?.sourcePageIndex
+        if (sourceIdx !== undefined) {
+          store.setActivePageIndex(sourceIdx)
+        }
       }
     },
     onCommitLayout: (nextLayout, nextCanonicalPageIndex) => {
+      if (isFree && bigScreenMetrics) {
+        store.commitAdaptiveLayout(
+          'free',
+          nextLayout,
+          bigScreenMetrics.freeCols,
+          bigScreenMetrics.rows,
+          nextCanonicalPageIndex,
+        )
+        if (nextCanonicalPageIndex !== undefined) {
+          setDisplayPageIndex(Math.max(0, nextCanonicalPageIndex))
+        }
+        return
+      }
       const merged = mergePreservedUnresolvedItems(
         nextLayout,
         state.layout,
@@ -657,14 +796,21 @@ export function MyDesktopView({
   })
 
   const projectedPages = useMemo(
-    () => projectLayoutForViewport(drag.displayLayout, gridDims.cols, gridDims.rows),
-    [drag.displayLayout, gridDims.cols, gridDims.rows],
+    () => projectLayoutForViewport(drag.displayLayout, activeGridCols, activeGridRows),
+    [drag.displayLayout, activeGridCols, activeGridRows],
   )
 
   // Keep displayPageIndex aligned when store.activePageIndex changes externally
-  // (e.g. adding a widget, undo, or resizing the window back to wide 5x4).
+  // in Classic mode, and safely clamped in Big Screen Free mode.
   useEffect(() => {
-    if (drag.activeDrag !== null) return
+    if (isSplit || drag.activeDrag !== null) return
+    if (isFree) {
+      const maxIdx = Math.max(0, baseProjectedPages.length - 1)
+      if (displayPageIndex > maxIdx) {
+        setDisplayPageIndex(maxIdx)
+      }
+      return
+    }
     const currentSlice = baseProjectedPages[displayPageIndex]
     if (currentSlice && currentSlice.sourcePageIndex === state.activePageIndex) {
       return
@@ -679,7 +825,19 @@ export function MyDesktopView({
     if (nextIdx !== displayPageIndex) {
       setDisplayPageIndex(nextIdx)
     }
-  }, [baseProjectedPages, displayPageIndex, drag.activeDrag, state.activePageIndex])
+  }, [baseProjectedPages, displayPageIndex, drag.activeDrag, isFree, isSplit, state.activePageIndex])
+
+  // Follow newly added widgets onto their placed page in Big Screen Free mode.
+  useEffect(() => {
+    if (!isFree || !pendingFocusFreeItemId) return
+    const displayIdx = baseProjectedPages.findIndex((slice) =>
+      slice.items.some((placed) => placed.item.itemId === pendingFocusFreeItemId),
+    )
+    if (displayIdx >= 0) {
+      setDisplayPageIndex(displayIdx)
+      setPendingFocusFreeItemId(null)
+    }
+  }, [isFree, pendingFocusFreeItemId, baseProjectedPages])
 
   const pageCount = projectedPages.length
   // While dragging, follow the drag's live display page index so a temporary trailing
@@ -689,81 +847,36 @@ export function MyDesktopView({
   const activeCanonicalPageIndex =
     projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
 
-  const [isCarouselSliding, setIsCarouselSliding] = useState(false)
-  const [edgeBounceOffsetPx, setEdgeBounceOffsetPx] = useState(0)
-  const prevSafePageIndexRef = useRef(safePageIndex)
-  const slideEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const edgeBounceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const edgeBounceClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const carouselMotion = useCarouselMotion({
+    pageIndex: safePageIndex,
+    pageCount,
+    reduceMotion,
+    onPageChange: goToDisplayPage,
+    isDragActive: drag.activeDrag !== null,
+  })
+  const isCarouselSliding = carouselMotion.isSliding
+  const edgeBounceOffsetPx = carouselMotion.edgeBounceOffsetPx
+  const triggerEdgeBounce = carouselMotion.triggerEdgeBounce
+  const handleCarouselTransitionEnd = carouselMotion.handleTransitionEnd
 
-  const clearSlideEndTimer = useCallback((): void => {
-    if (slideEndTimerRef.current !== null) {
-      clearTimeout(slideEndTimerRef.current)
-      slideEndTimerRef.current = null
-    }
-  }, [])
-
-  const clearEdgeBounceTimers = useCallback((): void => {
-    if (edgeBounceHoldTimerRef.current !== null) {
-      clearTimeout(edgeBounceHoldTimerRef.current)
-      edgeBounceHoldTimerRef.current = null
-    }
-    if (edgeBounceClearTimerRef.current !== null) {
-      clearTimeout(edgeBounceClearTimerRef.current)
-      edgeBounceClearTimerRef.current = null
-    }
-  }, [])
-
-  const clearEdgeBounce = useCallback((): void => {
-    clearEdgeBounceTimers()
-    setEdgeBounceOffsetPx(0)
-  }, [clearEdgeBounceTimers])
-
-  const triggerEdgeBounce = useCallback(
-    (direction: WheelDirection): void => {
-      if (prefersReducedMotion(reduceMotion)) return
-      clearEdgeBounceTimers()
-      clearSlideEndTimer()
-      setIsCarouselSliding(true)
-      setEdgeBounceOffsetPx(-direction * WHEEL_EDGE_BOUNCE_PX)
-      edgeBounceHoldTimerRef.current = setTimeout(() => {
-        edgeBounceHoldTimerRef.current = null
-        setEdgeBounceOffsetPx(0)
-      }, WHEEL_EDGE_BOUNCE_HOLD_MS)
-      edgeBounceClearTimerRef.current = setTimeout(() => {
-        edgeBounceClearTimerRef.current = null
-        if (slideEndTimerRef.current === null) {
-          setIsCarouselSliding(false)
+  const freeActiveCanvas = useMemo<ActiveCanvasContext | undefined>(() => {
+    if (!isFree || !bigScreenMetrics) return undefined
+    const cols = bigScreenMetrics.freeCols
+    const rows = bigScreenMetrics.rows
+    return {
+      canvas: 'free',
+      layout: freeEditableLayout,
+      cols,
+      rows,
+      getLayout: () => freeEditableLayoutRef.current,
+      onCommit: (nextLayout, nextPageIndex) => {
+        store.commitAdaptiveLayout('free', nextLayout, cols, rows, nextPageIndex)
+        if (nextPageIndex !== undefined) {
+          setDisplayPageIndex(Math.max(0, nextPageIndex))
         }
-      }, WHEEL_EDGE_BOUNCE_HOLD_MS + 420)
-    },
-    [clearEdgeBounceTimers, clearSlideEndTimer, reduceMotion],
-  )
-
-  useEffect(() => {
-    if (prevSafePageIndexRef.current !== safePageIndex) {
-      prevSafePageIndexRef.current = safePageIndex
-      clearEdgeBounce()
-      setIsCarouselSliding(true)
-      clearSlideEndTimer()
-      slideEndTimerRef.current = setTimeout(() => {
-        slideEndTimerRef.current = null
-        setIsCarouselSliding(false)
-      }, 460)
+      },
     }
-  }, [safePageIndex, clearEdgeBounce, clearSlideEndTimer])
-
-  useEffect(() => clearSlideEndTimer, [clearSlideEndTimer])
-  useEffect(() => clearEdgeBounceTimers, [clearEdgeBounceTimers])
-
-  const handleCarouselTransitionEnd = useCallback(
-    (event: React.TransitionEvent<HTMLDivElement>): void => {
-      if (event.target !== event.currentTarget || event.propertyName !== 'transform') return
-      clearSlideEndTimer()
-      setIsCarouselSliding(false)
-    },
-    [clearSlideEndTimer],
-  )
+  }, [isFree, bigScreenMetrics, freeEditableLayout, store])
 
   const handleSpotlightExpandedChange = useCallback(
     (expanded: boolean): void => {
@@ -799,9 +912,11 @@ export function MyDesktopView({
     }
   }, [clearBlankLongPress])
 
+  const anyDragActive = isSplit ? splitDragActive : drag.activeDrag !== null
+
   // Keyboard pagination (Left/Right), Edit Mode exit (`Esc`), & Spotlight quick-open (`/` or `⌘K`).
   useEffect(() => {
-    if (!isDesktopActive || overlayActive || contextMenu !== null || drag.activeDrag !== null) {
+    if (!isDesktopActive || overlayActive || contextMenu !== null || anyDragActive) {
       return
     }
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -827,6 +942,29 @@ export function MyDesktopView({
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+
+      if (isSplit) {
+        const splitHandle = splitStageRef.current
+        if (!splitHandle) return
+        const focusedZoneAttr = document.activeElement
+          ?.closest('[data-lp-zone]')
+          ?.getAttribute('data-lp-zone')
+        const targetZone: SplitZoneKind = isSplitNarrow
+          ? splitHandle.getNarrowActiveZone()
+          : focusedZoneAttr === 'widgets' || focusedZoneAttr === 'apps'
+            ? focusedZoneAttr
+            : splitHandle.getPreferredKeyboardZone()
+        const zoneInfo = splitHandle.getZonePageInfo(targetZone)
+        if (event.key === 'ArrowLeft' && zoneInfo.pageIndex > 0) {
+          event.preventDefault()
+          splitHandle.goToZonePage(targetZone, zoneInfo.pageIndex - 1, { focusPage: true })
+        } else if (event.key === 'ArrowRight' && zoneInfo.pageIndex < zoneInfo.pageCount - 1) {
+          event.preventDefault()
+          splitHandle.goToZonePage(targetZone, zoneInfo.pageIndex + 1, { focusPage: true })
+        }
+        return
+      }
+
       if (event.key === 'ArrowLeft' && safePageIndex > 0) {
         event.preventDefault()
         const nextIdx = safePageIndex - 1
@@ -871,20 +1009,24 @@ export function MyDesktopView({
     isDesktopActive,
     overlayActive,
     contextMenu,
-    drag.activeDrag,
+    anyDragActive,
     editMode,
     showSpotlight,
     renderSpotlight,
+    isSplit,
+    isSplitNarrow,
     safePageIndex,
     pageCount,
     goToDisplayPage,
   ])
 
-  const dragActive = drag.activeDrag !== null
+  const dragActive = anyDragActive
   const wheelContextRef = useRef({
     isDesktopActive,
     overlayActive,
     dragActive,
+    isSplit,
+    isSplitNarrow,
     pageCount,
     safePageIndex,
     goToDisplayPage,
@@ -894,6 +1036,8 @@ export function MyDesktopView({
     isDesktopActive,
     overlayActive,
     dragActive,
+    isSplit,
+    isSplitNarrow,
     pageCount,
     safePageIndex,
     goToDisplayPage,
@@ -901,17 +1045,20 @@ export function MyDesktopView({
   }
 
   useEffect(() => {
-    if (!isDesktopActive || overlayActive || dragActive || pageCount <= 1) {
+    if (!isDesktopActive || overlayActive || dragActive || (!isSplit && pageCount <= 1)) {
       wheelControllerRef.current?.reset()
     }
-  }, [isDesktopActive, overlayActive, dragActive, pageCount])
+    if (!isDesktopActive || overlayActive || dragActive || !isSplit) {
+      splitWheelRouterRef.current?.reset()
+    }
+  }, [isDesktopActive, overlayActive, dragActive, isSplit, pageCount])
 
   useEffect(() => {
     const rootEl = rootRef.current
     if (!rootEl) return
     const onWheel = (event: WheelEvent): void => {
       const live = wheelContextRef.current
-      if (!live.isDesktopActive || live.overlayActive || live.dragActive || live.pageCount <= 1) {
+      if (!live.isDesktopActive || live.overlayActive || live.dragActive) {
         return
       }
       if (event.defaultPrevented || event.ctrlKey || event.metaKey) return
@@ -921,6 +1068,60 @@ export function MyDesktopView({
       const axis = resolveDominantWheelAxis(normalized.dx, normalized.dy)
       if (axis === null) return
 
+      const now =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now()
+
+      if (live.isSplit) {
+        const splitHandle = splitStageRef.current
+        if (!splitHandle) return
+        const zones = splitHandle.getZoneElements()
+        const rawTargetZone = live.isSplitNarrow
+          ? splitHandle.getNarrowActiveZone()
+          : resolveWheelZoneTarget(event.target, event.clientX, zones)
+        const router = (splitWheelRouterRef.current ??= createSplitWheelRouter())
+        const activePin = router.getPinnedZone(now)
+        const effectiveZone = activePin ?? rawTargetZone
+        if (effectiveZone === null) return
+
+        const isCrossZoneDrift = activePin !== null && rawTargetZone !== activePin
+        if (!isCrossZoneDrift) {
+          const activeZoneEl = effectiveZone === 'widgets' ? zones.widgetsEl : zones.appsEl
+          const yieldBoundary =
+            activeZoneEl && event.target instanceof Node && activeZoneEl.contains(event.target)
+              ? activeZoneEl
+              : rootEl
+          if (shouldYieldWheelToTarget(event.target, yieldBoundary, axis)) {
+            router.reset(effectiveZone)
+            return
+          }
+        }
+
+        const pageInfo = splitHandle.getZonePageInfo(effectiveZone)
+        event.preventDefault()
+
+        const result = router.handleEvent({
+          deltaX: event.deltaX,
+          deltaY: event.deltaY,
+          deltaMode: event.deltaMode,
+          now,
+          currentPage: pageInfo.pageIndex,
+          pageCount: pageInfo.pageCount,
+          targetZone: rawTargetZone,
+        })
+        if (result.zone !== null) {
+          if (result.outcome.kind === 'flip') {
+            splitHandle.goToZonePage(result.zone, result.outcome.nextPage)
+          } else if (result.outcome.kind === 'edge-bounce') {
+            splitHandle.triggerZoneEdgeBounce(result.zone, result.outcome.direction)
+          }
+        }
+        return
+      }
+
+      if (live.pageCount <= 1) return
+
       if (shouldYieldWheelToTarget(event.target, rootEl, axis)) {
         wheelControllerRef.current?.reset()
         return
@@ -928,10 +1129,6 @@ export function MyDesktopView({
 
       event.preventDefault()
       const controller = (wheelControllerRef.current ??= createWheelPagingController())
-      const now =
-        typeof performance !== 'undefined' && typeof performance.now === 'function'
-          ? performance.now()
-          : Date.now()
       const outcome = controller.handleEvent({
         deltaX: event.deltaX,
         deltaY: event.deltaY,
@@ -950,6 +1147,7 @@ export function MyDesktopView({
     return () => {
       rootEl.removeEventListener('wheel', onWheel)
       wheelControllerRef.current?.reset()
+      splitWheelRouterRef.current?.reset()
     }
   }, [])
 
@@ -972,10 +1170,13 @@ export function MyDesktopView({
 
   const handleActivateApp = useCallback(
     (app: DiscoveredApp): void => {
-      if (!shouldActivateAppInMode(editMode, drag.shouldSuppressClick())) return
+      const suppressClick = isSplit
+        ? (splitStageRef.current?.shouldSuppressAppClick() ?? false)
+        : drag.shouldSuppressClick()
+      if (!shouldActivateAppInMode(editMode, suppressClick)) return
       openAppTarget(app)
     },
-    [drag, editMode, openAppTarget],
+    [drag, editMode, isSplit, openAppTarget],
   )
 
   const handleQuickHideApp = useCallback(
@@ -993,7 +1194,10 @@ export function MyDesktopView({
 
   const handleOpenFolder = useCallback(
     (folder: FolderDesktopItem, originPoint?: Point2D): void => {
-      if (drag.shouldSuppressClick()) return
+      const suppressClick = isSplit
+        ? (splitStageRef.current?.shouldSuppressAppClick() ?? false)
+        : drag.shouldSuppressClick()
+      if (suppressClick) return
       folderReturnFocusRef.current =
         findIconTileOpener(
           folder.itemId,
@@ -1004,9 +1208,10 @@ export function MyDesktopView({
         folderId: folder.itemId,
         autoFocusRename: false,
         originPoint: originPoint ?? null,
+        pageIndex: isSplit ? (splitStageRef.current?.getAppsPageIndex() ?? splitAppsPageIndex) : safePageIndex,
       })
     },
-    [drag],
+    [drag, isSplit, safePageIndex, splitAppsPageIndex],
   )
 
   const openAppContextMenu = useCallback(
@@ -1015,9 +1220,16 @@ export function MyDesktopView({
       app: DiscoveredApp,
       folderId?: string,
     ): void => {
-      drag.cancelDrag()
+      if (isSplit) {
+        splitStageRef.current?.cancelDrag()
+      } else {
+        drag.cancelDrag()
+      }
       const displayTitle = resolveIconDisplayTitle(app.itemId, app.title, state.iconOverrides)
       const returnFocusTarget = findIconTileOpener(app.itemId, point)
+      const activeCanvas = isSplit
+        ? splitStageRef.current?.getAppsActiveCanvas()
+        : freeActiveCanvas
       const items = buildAppContextMenuItems({
         app,
         folderId,
@@ -1025,6 +1237,7 @@ export function MyDesktopView({
         ctx,
         iconOverrides: state.iconOverrides,
         t,
+        activeCanvas,
         onCloseFolder: () => setOpenFolderState(null),
         onCustomize: () => {
           customizeReturnFocusRef.current = returnFocusTarget
@@ -1038,7 +1251,7 @@ export function MyDesktopView({
         items,
       })
     },
-    [ctx, drag, state.iconOverrides, store, t],
+    [ctx, drag, freeActiveCanvas, isSplit, state.iconOverrides, store, t],
   )
 
   const openFolderContextMenu = useCallback(
@@ -1046,19 +1259,28 @@ export function MyDesktopView({
       point: { readonly clientX: number; readonly clientY: number },
       folder: FolderDesktopItem,
     ): void => {
-      drag.cancelDrag()
+      if (isSplit) {
+        splitStageRef.current?.cancelDrag()
+      } else {
+        drag.cancelDrag()
+      }
       const returnFocusTarget = findIconTileOpener(folder.itemId, point)
+      const activeCanvas = isSplit
+        ? splitStageRef.current?.getAppsActiveCanvas()
+        : freeActiveCanvas
       const items = buildFolderContextMenuItems({
         folder,
         point,
         store,
         t,
+        activeCanvas,
         onOpenFolder: (autoFocusRename) => {
           folderReturnFocusRef.current = returnFocusTarget
           setOpenFolderState({
             folderId: folder.itemId,
             autoFocusRename,
             originPoint: { x: point.clientX, y: point.clientY },
+            pageIndex: isSplit ? (splitStageRef.current?.getAppsPageIndex() ?? splitAppsPageIndex) : safePageIndex,
           })
         },
       })
@@ -1069,7 +1291,7 @@ export function MyDesktopView({
         items,
       })
     },
-    [drag, store, t],
+    [drag, freeActiveCanvas, isSplit, safePageIndex, splitAppsPageIndex, store, t],
   )
 
   const handleResizeWidget = useCallback(
@@ -1233,7 +1455,7 @@ export function MyDesktopView({
 
   const handleStageClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>): void => {
-      if (!editMode || overlayActive || drag.activeDrag !== null) return
+      if (!editMode || overlayActive || anyDragActive) return
       if (!isBlankDesktopTarget(event.target)) return
       if (suppressBlankClickRef.current) {
         suppressBlankClickRef.current = false
@@ -1241,7 +1463,7 @@ export function MyDesktopView({
       }
       setEditMode(false)
     },
-    [drag.activeDrag, editMode, overlayActive],
+    [anyDragActive, editMode, overlayActive],
   )
 
   const iconStyle = state.preferences.appearance.iconStyle
@@ -1254,7 +1476,8 @@ export function MyDesktopView({
     if (active.hasTempTrailingPage) return false
     const lastDisplayIndex = baseProjectedPages.length - 1
     if (active.currentPageIndex < lastDisplayIndex) return true
-    const currentCanonicalPage = visualLayout.pages[active.canonicalPageIndex]
+    const currentLayout = isFree ? freeEditableLayout : visualLayout
+    const currentCanonicalPage = currentLayout.pages[active.canonicalPageIndex]
     const itemCount = currentCanonicalPage?.items.length ?? 0
     const draggedIsOnCurrentPage =
       currentCanonicalPage?.items.some((item) => item.itemId === active.item.itemId) ?? false
@@ -1271,21 +1494,46 @@ export function MyDesktopView({
     wallpaperAnalysis?.tone === 'light-photo' &&
     resolvedBackground.scrimOpacity < LIGHT_PHOTO_LOW_SCRIM_THRESHOLD
 
-  const canProbeExternalOverlay = isDesktopActive && !overlayActive && drag.activeDrag === null
+  const canProbeExternalOverlay = isDesktopActive && !overlayActive && !anyDragActive
   const externalOverlayOpen = useExternalOverlayGuard(canProbeExternalOverlay, rootRef)
   const headerWindowDragEnabled = shouldEnableHeaderWindowDrag({
     isDesktopActive,
     overlayActive,
-    itemDragActive: drag.activeDrag !== null,
+    itemDragActive: anyDragActive,
     externalOverlayOpen,
   })
 
-  const rootAccentStyle = {
-    '--lp-icon-tint-hue': String(iconTintHue),
-    ...(effectiveWallpaperAccent
-      ? { '--lp-wallpaper-accent': effectiveWallpaperAccent }
-      : {}),
-  } as React.CSSProperties
+  const bigScreenStyleVars = useMemo<Record<string, string> | undefined>(() => {
+    if (!isBigScreen || !bigScreenMetrics) return undefined
+    const glyphBase = iconSize === 'large' ? 80 : 68
+    const glyphScale = Math.min(1.16, Math.max(0.95, bigScreenMetrics.iconSize / glyphBase))
+    return {
+      ...buildBigScreenCssVars(bigScreenMetrics),
+      '--lp-glyph-scale': glyphScale.toFixed(3),
+    }
+  }, [isBigScreen, bigScreenMetrics, iconSize])
+
+  const dragGhostMetricsStyle = useMemo<React.CSSProperties | undefined>(() => {
+    if (!isBigScreen || !bigScreenMetrics) return undefined
+    const glyphBase = iconSize === 'large' ? 80 : 68
+    const glyphScale = Math.min(1.16, Math.max(0.95, bigScreenMetrics.iconSize / glyphBase))
+    return {
+      ...buildDragGhostMetricsVars(bigScreenMetrics),
+      '--lp-glyph-scale': glyphScale.toFixed(3),
+    } as React.CSSProperties
+  }, [isBigScreen, bigScreenMetrics, iconSize])
+
+  const rootAccentStyle = useMemo(
+    () =>
+      ({
+        '--lp-icon-tint-hue': String(iconTintHue),
+        ...(effectiveWallpaperAccent
+          ? { '--lp-wallpaper-accent': effectiveWallpaperAccent }
+          : {}),
+        ...(bigScreenStyleVars ?? {}),
+      }) as React.CSSProperties,
+    [iconTintHue, effectiveWallpaperAccent, bigScreenStyleVars],
+  )
 
   return (
     <div
@@ -1297,10 +1545,15 @@ export function MyDesktopView({
       data-icon-style={iconStyle}
       data-icon-size={iconSize}
       data-label-style={labelStyle}
+      data-display-mode={displayPrefs.mode}
+      data-big-screen-arrangement={isBigScreen ? displayPrefs.arrangement : undefined}
+      data-split-order={isSplit ? displayPrefs.splitZoneOrder : undefined}
+      data-split-narrow={isSplitNarrow ? 'true' : undefined}
+      data-edit-mode={editMode ? 'true' : undefined}
       data-reduce-motion={reduceMotion ? 'true' : undefined}
       data-density={state.maxColumns}
-      data-cols={gridDims.cols}
-      data-compact={gridDims.cols <= 3 ? 'true' : undefined}
+      data-cols={isBigScreen && bigScreenMetrics ? (isSplit ? bigScreenMetrics.splitAppCols : bigScreenMetrics.freeCols) : gridDims.cols}
+      data-compact={!isBigScreen && gridDims.cols <= 3 ? 'true' : undefined}
       data-wallpaper-tone={useWallpaperLightText ? wallpaperAnalysis?.tone : undefined}
       data-wallpaper-low-scrim={isLightPhotoLowScrim ? 'true' : undefined}
       style={rootAccentStyle}
@@ -1553,129 +1806,181 @@ export function MyDesktopView({
         onPointerCancel={handleStagePointerEnd}
         onClick={handleStageClick}
       >
-        {/* 48px Left/Right edge-drag flip zones */}
-        {drag.activeDrag && safePageIndex > 0 && (
-          <div
-            className="dsh-lp-edge-zone dsh-lp-edge-zone-left"
-            data-visible="true"
-            data-armed={drag.activeDrag.armedEdge === 'left' ? 'true' : undefined}
-            aria-hidden="true"
-          >
-            <span className="dsh-lp-edge-pill">
-              <span>‹</span>
-              <span>{t('desktop.edgeHint.prev')}</span>
-            </span>
-          </div>
-        )}
-        {canShowRightEdgeZone && drag.activeDrag && (
-          <div
-            className="dsh-lp-edge-zone dsh-lp-edge-zone-right"
-            data-visible="true"
-            data-armed={drag.activeDrag.armedEdge === 'right' ? 'true' : undefined}
-            aria-hidden="true"
-          >
-            <span className="dsh-lp-edge-pill">
-              <span>{showRightNewPageHint ? '+' : '›'}</span>
-              <span>
-                {showRightNewPageHint
-                  ? t('desktop.edgeHint.newPage')
-                  : t('desktop.edgeHint.next')}
-              </span>
-            </span>
-          </div>
-        )}
-
-        <div className="dsh-lp-carousel-viewport">
-          {isDesktopEmpty ? (
-            <div className="dsh-lp-page-slide">
-              <div className="dsh-lp-empty">
-                <h2 className="dsh-lp-empty-title">{t('desktop.empty.title')}</h2>
-                <p className="dsh-lp-empty-desc">{t('desktop.empty.description')}</p>
-                <button
-                  type="button"
-                  className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
-                  onClick={toggleManager}
-                >
-                  {t('desktop.empty.manageAction')}
-                </button>
+        {isSplit && bigScreenMetrics ? (
+          <SplitDesktopStage
+            ref={splitStageRef}
+            store={store}
+            visualLayout={visualLayout}
+            persistedLayout={state.layout}
+            autoAlign={state.autoAlign}
+            metrics={bigScreenMetrics}
+            splitZoneOrder={displayPrefs.splitZoneOrder}
+            showZonePageDots={showDock && showPageDots}
+            reduceMotion={reduceMotion}
+            editMode={editMode}
+            overlayActive={overlayActive}
+            layoutRecoveryActive={state.layoutRecovery !== null}
+            loadingBundles={loadingBundles}
+            colorScheme={colorScheme}
+            glassStyle={glassStyle}
+            iconStyle={iconStyle}
+            iconTintHue={iconTintHue}
+            iconSize={iconSize}
+            dragGhostMetricsStyle={dragGhostMetricsStyle}
+            appsById={appsById}
+            overrides={state.iconOverrides}
+            t={t}
+            renderFactorySlot={renderFactorySlot}
+            renderWidgetItem={renderWidgetItem}
+            resolveWidgetTitle={resolveWidgetTitle}
+            onActivateApp={handleActivateApp}
+            onOpenFolder={handleOpenFolder}
+            onQuickHideApp={handleQuickHideApp}
+            onAppContextMenu={openAppContextMenu}
+            onFolderContextMenu={openFolderContextMenu}
+            onResizeWidget={handleResizeWidget}
+            onRemoveWidget={handleRemoveWidget}
+            onOpenWidgetGallery={toggleGallery}
+            onOpenDesktopManager={toggleManager}
+            onDragActiveChange={setSplitDragActive}
+            onWidgetsPageIndexChange={setSplitWidgetsPageIndex}
+            onAppsPageIndexChange={setSplitAppsPageIndex}
+          />
+        ) : (
+          <>
+            {/* 48px Left/Right edge-drag flip zones */}
+            {drag.activeDrag && safePageIndex > 0 && (
+              <div
+                className="dsh-lp-edge-zone dsh-lp-edge-zone-left"
+                data-visible="true"
+                data-armed={drag.activeDrag.armedEdge === 'left' ? 'true' : undefined}
+                aria-hidden="true"
+              >
+                <span className="dsh-lp-edge-pill">
+                  <span>‹</span>
+                  <span>{t('desktop.edgeHint.prev')}</span>
+                </span>
               </div>
-            </div>
-          ) : (
+            )}
+            {canShowRightEdgeZone && drag.activeDrag && (
+              <div
+                className="dsh-lp-edge-zone dsh-lp-edge-zone-right"
+                data-visible="true"
+                data-armed={drag.activeDrag.armedEdge === 'right' ? 'true' : undefined}
+                aria-hidden="true"
+              >
+                <span className="dsh-lp-edge-pill">
+                  <span>{showRightNewPageHint ? '+' : '›'}</span>
+                  <span>
+                    {showRightNewPageHint
+                      ? t('desktop.edgeHint.newPage')
+                      : t('desktop.edgeHint.next')}
+                  </span>
+                </span>
+              </div>
+            )}
+
             <div
-              className="dsh-lp-carousel-track"
-              data-sliding={isCarouselSliding ? 'true' : undefined}
-              data-edge-bouncing={edgeBounceOffsetPx !== 0 ? 'true' : undefined}
-              style={{
-                transform:
-                  edgeBounceOffsetPx !== 0
-                    ? `translate3d(calc(${-safePageIndex * 100}% + ${edgeBounceOffsetPx}px), 0, 0)`
-                    : `translate3d(${-safePageIndex * 100}%, 0, 0)`,
-              }}
-              onTransitionEnd={handleCarouselTransitionEnd}
+              className="dsh-lp-carousel-viewport"
+              onPointerDown={carouselMotion.onSwipePointerDown}
+              onPointerUp={carouselMotion.onSwipePointerUp}
+              onPointerCancel={carouselMotion.onSwipePointerCancel}
             >
-              {projectedPages.map((projectedPage, displayIdx) => {
-                const sourcePage = drag.displayLayout.pages[projectedPage.sourcePageIndex] ?? {
-                  id: projectedPage.pageId,
-                  items: [],
-                }
-                const pageActiveDrag =
-                  drag.activeDrag !== null &&
-                  (displayIdx === drag.activeDrag.originPageIndex ||
-                    displayIdx === drag.activeDrag.currentPageIndex)
-                    ? drag.activeDrag
-                    : null
-                const pageSettlingItemId =
-                  displayIdx === safePageIndex ? (drag.settlingGhost?.item.itemId ?? null) : null
-                return (
-                  <section
-                    key={projectedPage.key}
-                    id={`dsh-lp-page-${projectedPage.key}`}
-                    className="dsh-lp-page-slide"
-                    role={pageCount > 1 ? 'tabpanel' : undefined}
-                    aria-label={t('desktop.page.label', { n: displayIdx + 1 })}
-                    aria-hidden={displayIdx !== safePageIndex}
-                    inert={displayIdx !== safePageIndex}
-                  >
-                    <DesktopGrid
-                      page={sourcePage}
-                      projectedPage={projectedPage}
-                      pageIndex={displayIdx}
-                      isActive={displayIdx === safePageIndex}
-                      cols={projectedPage.cols}
-                      rows={projectedPage.rows}
-                      colorScheme={colorScheme}
-                      glassStyle={glassStyle}
-                      appsById={appsById}
-                      overrides={state.iconOverrides}
-                      activeDrag={pageActiveDrag}
-                      settlingItemId={pageSettlingItemId}
-                      editMode={editMode}
-                      t={t}
-                      renderFactorySlot={renderFactorySlot}
-                      renderWidgetItem={renderWidgetItem}
-                      resolveWidgetTitle={resolveWidgetTitle}
-                      setGridElementRef={setGridElementRef}
-                      onActivateApp={handleActivateApp}
-                      onOpenFolder={handleOpenFolder}
-                      onQuickHideApp={handleQuickHideApp}
-                      onAppContextMenu={openAppContextMenu}
-                      onFolderContextMenu={openFolderContextMenu}
-                      onItemPointerDown={drag.onItemPointerDown}
-                      onResizeWidget={handleResizeWidget}
-                      onRemoveWidget={handleRemoveWidget}
-                    />
-                  </section>
-                )
-              })}
+              {isDesktopEmpty ? (
+                <div className="dsh-lp-page-slide">
+                  <div className="dsh-lp-empty">
+                    <h2 className="dsh-lp-empty-title">{t('desktop.empty.title')}</h2>
+                    <p className="dsh-lp-empty-desc">{t('desktop.empty.description')}</p>
+                    <button
+                      type="button"
+                      className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+                      onClick={toggleManager}
+                    >
+                      {t('desktop.empty.manageAction')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="dsh-lp-carousel-track"
+                  data-sliding={isCarouselSliding ? 'true' : undefined}
+                  data-edge-bouncing={edgeBounceOffsetPx !== 0 ? 'true' : undefined}
+                  style={{
+                    transform:
+                      edgeBounceOffsetPx !== 0
+                        ? `translate3d(calc(${-safePageIndex * 100}% + ${edgeBounceOffsetPx}px), 0, 0)`
+                        : `translate3d(${-safePageIndex * 100}%, 0, 0)`,
+                  }}
+                  onTransitionEnd={handleCarouselTransitionEnd}
+                >
+                  {projectedPages.map((projectedPage, displayIdx) => {
+                    const sourcePage = drag.displayLayout.pages[projectedPage.sourcePageIndex] ?? {
+                      id: projectedPage.pageId,
+                      items: [],
+                    }
+                    const pageActiveDrag =
+                      drag.activeDrag !== null &&
+                      (displayIdx === drag.activeDrag.originPageIndex ||
+                        displayIdx === drag.activeDrag.currentPageIndex)
+                        ? drag.activeDrag
+                        : null
+                    const pageSettlingItemId =
+                      displayIdx === safePageIndex ? (drag.settlingGhost?.item.itemId ?? null) : null
+                    return (
+                      <section
+                        key={projectedPage.key}
+                        id={`dsh-lp-page-${projectedPage.key}`}
+                        className="dsh-lp-page-slide"
+                        role={pageCount > 1 ? 'tabpanel' : undefined}
+                        aria-label={t('desktop.page.label', { n: displayIdx + 1 })}
+                        aria-hidden={displayIdx !== safePageIndex}
+                        inert={displayIdx !== safePageIndex}
+                      >
+                        <DesktopGrid
+                          page={sourcePage}
+                          projectedPage={projectedPage}
+                          pageIndex={displayIdx}
+                          isActive={displayIdx === safePageIndex}
+                          cols={projectedPage.cols}
+                          rows={projectedPage.rows}
+                          compact={isFree ? false : undefined}
+                          activeCanvas={freeActiveCanvas}
+                          colorScheme={colorScheme}
+                          glassStyle={glassStyle}
+                          appsById={appsById}
+                          overrides={state.iconOverrides}
+                          activeDrag={pageActiveDrag}
+                          settlingItemId={pageSettlingItemId}
+                          editMode={editMode}
+                          t={t}
+                          renderFactorySlot={renderFactorySlot}
+                          renderWidgetItem={renderWidgetItem}
+                          resolveWidgetTitle={resolveWidgetTitle}
+                          setGridElementRef={setGridElementRef}
+                          onActivateApp={handleActivateApp}
+                          onOpenFolder={handleOpenFolder}
+                          onQuickHideApp={handleQuickHideApp}
+                          onAppContextMenu={openAppContextMenu}
+                          onFolderContextMenu={openFolderContextMenu}
+                          onItemPointerDown={drag.onItemPointerDown}
+                          onResizeWidget={handleResizeWidget}
+                          onRemoveWidget={handleRemoveWidget}
+                        />
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
 
-      {/* Bottom fixed stack: Page Dots + Spotlight Chat Pill */}
+      {/* Bottom fixed stack: Page Dots (hidden in Split mode) + Spotlight Chat Pill */}
       <DesktopDock
         showDock={showDock}
         showPageDots={showPageDots}
+        hideGlobalPageDots={isSplit}
         showSpotlight={showSpotlight}
         pageCount={pageCount}
         projectedPages={projectedPages}
@@ -1698,7 +2003,9 @@ export function MyDesktopView({
       {/* Frosted Folder Modal */}
       <FolderModal
         folder={openFolderLocated?.folder ?? null}
-        folderPageIndex={safePageIndex}
+        folderPageIndex={
+          openFolderState?.pageIndex ?? (isSplit ? splitAppsPageIndex : safePageIndex)
+        }
         originPoint={openFolderState?.originPoint ?? null}
         autoFocusRename={openFolderState?.autoFocusRename ?? false}
         returnFocusRef={folderReturnFocusRef}
@@ -1726,6 +2033,10 @@ export function MyDesktopView({
           openAppContextMenu(event, app, folderId)
         }}
         onHandoffToDesktopDrag={(args) => {
+          if (isSplit) {
+            splitStageRef.current?.startExtractedAppDrag(args)
+            return
+          }
           drag.startExtractedAppDrag(args)
         }}
       />
@@ -1759,22 +2070,25 @@ export function MyDesktopView({
         t={t}
       />
 
-      {/* Drag Ghost */}
-      <DragGhost
-        activeDrag={drag.activeDrag}
-        settlingGhost={drag.settlingGhost}
-        ghostRef={drag.ghostRef}
-        appsById={appsById}
-        iconOverrides={state.iconOverrides}
-        renderFactorySlot={renderFactorySlot}
-        resolveWidgetTitle={resolveWidgetTitle}
-        compact={gridDims.cols <= 3}
-        colorScheme={colorScheme}
-        glassStyle={glassStyle}
-        iconStyle={iconStyle}
-        iconTintHue={iconTintHue}
-        iconSize={iconSize}
-      />
+      {/* Drag Ghost (SplitDesktopStage mounts its own scoped ghost when active) */}
+      {!isSplit && (
+        <DragGhost
+          activeDrag={drag.activeDrag}
+          settlingGhost={drag.settlingGhost}
+          ghostRef={drag.ghostRef}
+          appsById={appsById}
+          iconOverrides={state.iconOverrides}
+          renderFactorySlot={renderFactorySlot}
+          resolveWidgetTitle={resolveWidgetTitle}
+          compact={isFree ? false : gridDims.cols <= 3}
+          colorScheme={colorScheme}
+          glassStyle={glassStyle}
+          iconStyle={iconStyle}
+          iconTintHue={iconTintHue}
+          iconSize={iconSize}
+          metricsStyle={dragGhostMetricsStyle}
+        />
+      )}
 
       {/* Ecosystem Overlay Slots */}
       {renderWidgetGallery?.({
@@ -1782,10 +2096,37 @@ export function MyDesktopView({
         onClose: () => {
           setGalleryOpen(false)
         },
-        currentPageIndex: activeCanonicalPageIndex,
+        currentPageIndex: isSplit
+          ? splitWidgetsPageIndex
+          : isFree
+            ? safePageIndex
+            : activeCanonicalPageIndex,
         discoveredApps,
         colorScheme,
         glassStyle,
+        adaptiveTarget:
+          isBigScreen && bigScreenMetrics
+            ? isSplit
+              ? {
+                  canvas: 'splitWidgets',
+                  cols: bigScreenMetrics.splitWidgetCols,
+                  rows: bigScreenMetrics.rows,
+                }
+              : {
+                  canvas: 'free',
+                  cols: bigScreenMetrics.freeCols,
+                  rows: bigScreenMetrics.rows,
+                }
+            : undefined,
+        onWidgetAdded: isBigScreen
+          ? (itemId) => {
+              if (isSplit) {
+                splitStageRef.current?.focusAddedWidget(itemId)
+              } else {
+                setPendingFocusFreeItemId(itemId)
+              }
+            }
+          : undefined,
       })}
 
       {renderSettingsDrawer?.({
@@ -1796,13 +2137,20 @@ export function MyDesktopView({
         colorScheme,
         wallpaperAccent: effectiveWallpaperAccent,
         layoutRecovery: state.layoutRecovery,
+        bigScreenMetrics,
         onOpenDesktopManager: () => {
           setSettingsOpen(false)
           setManagerOpen(true)
         },
         onResetLayout: () => {
+          const resetPagePositions = (): void => {
+            setDisplayPageIndex(0)
+            splitStageRef.current?.goToZonePage('widgets', 0)
+            splitStageRef.current?.goToZonePage('apps', 0)
+          }
           if (state.layoutRecovery !== null) {
             store.confirmResetLayoutRecovery(discoveredApps)
+            resetPagePositions()
             store.showToast({
               text: t('toast.layoutReset'),
               tone: 'success',
@@ -1811,6 +2159,7 @@ export function MyDesktopView({
           }
           const didReset = store.resetLayout(discoveredApps)
           if (didReset) {
+            resetPagePositions()
             store.showToast({
               text: t('toast.layoutReset'),
               tone: 'success',

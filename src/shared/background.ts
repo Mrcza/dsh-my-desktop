@@ -89,7 +89,7 @@ export const WALLPAPER_BLUR_INSET_MULTIPLIER = 2.5
 /** Default desktop background configuration. */
 export const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
   mode: 'preset',
-  preset: 'glow',
+  preset: 'caustics',
   wallpaperId: null,
   imageFit: 'fill',
   imageBgColor: '#10141c',

@@ -4,6 +4,7 @@
 
 export * from './types.ts'
 export * from './grid-layout.ts'
+export * from './adaptive-layout.ts'
 export * from './folder-ops.ts'
 export * from './plugin-merge.ts'
 export * from './shortcut-restore.ts'
