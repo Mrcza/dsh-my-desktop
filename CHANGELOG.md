@@ -4,6 +4,14 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-27
+
+### Added
+- **Mouse Wheel & Trackpad Desktop Paging**: Added full-desktop non-passive wheel and trackpad gesture pagination (`src/client/desktop/wheel-paging.ts`) supporting horizontal swipes and vertical mouse wheels across pixel, line, and page scroll modes, with dominant-axis accumulation, trackpad momentum inertia locking (preventing accidental double-flips while cleanly unlocking on pauses, reversals, or deliberate re-acceleration), and `±18px` spring edge-bounce feedback at the first/last page (automatically silenced when Reduce Motion is enabled).
+
+### Fixed
+- **Browser/Electron Gesture & Scrollable Widget Conflicts**: Added `overscroll-behavior-x: none` and conditional `event.preventDefault()` on `.dsh-lp-root` to stop accidental browser/Electron back-forward swipe navigation, while automatically yielding wheel events to scrollable widget regions (`[data-lp-widget-scroll="true"]` or overflowing containers), editable controls, pinch-zoom gestures (`ctrlKey`/`metaKey`), active drags, overlays, and external dialogs.
+
 ## [1.0.2] - 2026-12-25
 
 ### Added
