@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 
 // Stub `'react'` so store tests run directly in Node 26 native strip-types.
@@ -549,7 +550,22 @@ test('sanitizeAdaptiveLayouts enforces bounds, dedup, canonical IDs, kind invari
 test('preferences.display defaults, migration, and strict profile import compatibility', () => {
   const defaults = createDefaultPreferences()
   assert.deepEqual(defaults.display, DEFAULT_DISPLAY_LAYOUT_PREFERENCES)
-  assert.equal(defaults.display.mode, 'classic')
+  assert.deepEqual(DEFAULT_DISPLAY_LAYOUT_PREFERENCES, {
+    mode: 'big-screen',
+    arrangement: 'free',
+    splitZoneOrder: 'widgets-left',
+  })
+  assert.equal(defaults.display.mode, 'big-screen')
+
+  // Settings selector lists Big Screen Free -> Big Screen Split -> Classic Grid.
+  const settingsSrc = readFileSync(
+    new URL('../src/client/settings/SettingsSection.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(
+    settingsSrc,
+    /const LAYOUT_MODE_OPTIONS:\s*readonly LayoutModeOption\[\]\s*=\s*\['free',\s*'split',\s*'classic'\]/u,
+  )
 
   // Invalid values gracefully fall back field-by-field.
   const sanitized = sanitizePreferences({
@@ -557,7 +573,7 @@ test('preferences.display defaults, migration, and strict profile import compati
     display: { mode: 'invalid', arrangement: 'split', splitZoneOrder: 'bogus' },
   })
   assert.deepEqual(sanitized.display, {
-    mode: 'classic',
+    mode: 'big-screen',
     arrangement: 'split',
     splitZoneOrder: 'widgets-left',
   })
@@ -626,7 +642,9 @@ test('store display actions, commitAdaptiveLayout, addWidget/resizeWidget/remove
   })
   const store = createMyDesktopStore(mock.ctx, { storage, debounceMs: 5000 })
 
-  // Display preference mutators
+  // Display preference mutators (default is big-screen / free / widgets-left)
+  store.setDisplayMode('classic')
+  assert.equal(store.getSnapshot().preferences.display.mode, 'classic')
   store.setDisplayMode('big-screen')
   assert.equal(store.getSnapshot().preferences.display.mode, 'big-screen')
   store.setBigScreenArrangement('split')
@@ -707,15 +725,15 @@ test('layoutRecovery blocks all display and adaptive mutators', () => {
   const store = createMyDesktopStore(mock.ctx, { storage, debounceMs: 5000 })
   assert.ok(store.getSnapshot().layoutRecovery)
 
-  store.setDisplayMode('big-screen')
+  store.setDisplayMode('classic')
   store.setBigScreenArrangement('split')
   store.setSplitZoneOrder('widgets-right')
-  store.setDisplayLayoutPreset('big-screen', 'split')
+  store.setDisplayLayoutPreset('classic', 'split')
   store.commitAdaptiveLayout('free', { version: 1, pages: [{ id: 'page-1', items: [] }] }, 12, 6)
   const wid = store.addWidget('my-desktop:clock', '2x2', 0, undefined, { canvas: 'free', cols: 12, rows: 6 })
 
   assert.equal(wid, '')
-  assert.equal(store.getSnapshot().preferences.display.mode, 'classic')
+  assert.equal(store.getSnapshot().preferences.display.mode, 'big-screen')
   assert.equal(store.getSnapshot().preferences.display.arrangement, 'free')
   assert.equal(store.getSnapshot().preferences.display.splitZoneOrder, 'widgets-left')
 

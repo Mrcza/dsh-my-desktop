@@ -4,6 +4,18 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Big Screen Mode (`大屏模式`) Adaptive Layout Engine**: Added proportional multi-ratio desktop sizing (`src/shared/adaptive-layout.ts`) across 4:3, 16:10, 16:9 FHD/QHD/4K, and 21:9/32:9 ultrawide displays with lossless non-destructive `DesktopLayoutV1.adaptive` overlays (preserving Classic `5×3` / `6×4` / `8×5` layouts 100% intact).
+- **Big Screen Free & Split-Zone Layouts (`SplitDesktopStage.tsx`)**: Added single-canvas mixed Free mode and dual-zone Split mode with optically centered luminous center divider, independent liquid-glass page-dot pills, reversible zone order (`widgets-left` / `widgets-right`), edit-mode zone captions anchored above Row 0, sleek empty-zone CTA cards, and automatic narrow-window liquid-glass tab switcher fallback.
+- **Independent Zone Paging & Drag Containment**: Added `createSplitWheelRouter` with `160ms` trackpad inertia stream pinning and zero cross-zone spillover, touch horizontal swipe (`useCarouselMotion`), strict zone drag bounds with origin-page cancel restore (`resolveRestoredOriginPageIndex`), and `FolderModal` drag-out handoff into the Apps zone.
+- **Settings Layout Mode Selector & Responsive Widgets**: Added a 3-card iOS visual schematic layout mode selector (`大屏自由` → `大屏分区` → `经典居中`) with live dimension readouts, `@container lp-widget` responsive scaling for built-in widgets, and scaled portaled `DragGhost` parity.
+
+### Changed
+- **Liquid Caustics First & Default Atmosphere Preset**: Moved Liquid Caustics (`caustics` / 液态焦散) to first in `STUDIO_ATMOSPHERE_PRESETS` and set it as the fresh-install default background preset (`DEFAULT_BACKGROUND_CONFIG.preset = 'caustics'`).
+- **Big Screen Free First & Default Layout Mode**: Ordered Desktop Layout Mode options as Big Screen Free → Big Screen Split → Classic Grid and set Big Screen Free (`{ mode: 'big-screen', arrangement: 'free', splitZoneOrder: 'widgets-left' }`) as the fresh-install default while preserving explicitly saved Classic preferences.
+
 ## [1.0.3] - 2026-12-27
 
 ### Added

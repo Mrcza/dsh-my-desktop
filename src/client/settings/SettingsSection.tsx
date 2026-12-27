@@ -168,7 +168,7 @@ function buildExportFilename(): string {
 
 type LayoutModeOption = 'classic' | 'free' | 'split'
 
-const LAYOUT_MODE_OPTIONS: readonly LayoutModeOption[] = ['classic', 'free', 'split'] as const
+const LAYOUT_MODE_OPTIONS: readonly LayoutModeOption[] = ['free', 'split', 'classic'] as const
 
 function LayoutModeMiniPreview({
   option,

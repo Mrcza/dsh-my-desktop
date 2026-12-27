@@ -316,9 +316,9 @@ export interface DisplayLayoutPreferences {
   readonly splitZoneOrder: SplitZoneOrder
 }
 
-/** Default display preferences preserving 100% Classic backward compatibility. */
+/** Default display preferences launching in Big Screen · Free mode. */
 export const DEFAULT_DISPLAY_LAYOUT_PREFERENCES: DisplayLayoutPreferences = {
-  mode: 'classic',
+  mode: 'big-screen',
   arrangement: 'free',
   splitZoneOrder: 'widgets-left',
 }
