@@ -11,6 +11,8 @@ export interface WidgetErrorBoundaryProps {
   readonly resetKey: number
   /** Compact single-row layout for short 1-row cards (e.g. `2x1`) so actions never clip. */
   readonly compact?: boolean
+  /** Narrow single-column vertical layout for `1x2` cards (`58-80px` wide). */
+  readonly narrow?: boolean
   /** Error reported externally (for example when DSH's inner SlotErrorBoundary abdicates an entry). */
   readonly externalError?: string | null
   /** Optional explanation shown when direct retry cannot reproduce host-private context. */
@@ -38,6 +40,7 @@ export function WidgetCrashFallback({
   errorMessage,
   degradedHint,
   compact = false,
+  narrow = false,
   onRetry,
   onReload,
   onRemove,
@@ -47,25 +50,39 @@ export function WidgetCrashFallback({
   readonly errorMessage: string | null
   readonly degradedHint?: string | null
   readonly compact?: boolean
+  readonly narrow?: boolean
   readonly onRetry?: () => void
   readonly onReload?: () => void
   readonly onRemove: () => void
   readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
-  // In compact 1-row strips (`2x1`), cap actions to at most 2 buttons (prefer Retry over Reload
-  // when both are present) so buttons stay on a single line and remain clickable without clipping.
-  const showReloadButton = Boolean(onReload) && (!compact || !onRetry)
+  // In compact 1-row strips (`2x1`) or narrow 1-column cards (`1x2`), cap actions to at most
+  // 2 buttons (prefer Retry over Reload when both are present) so buttons stay legible without clipping.
+  const showReloadButton = Boolean(onReload) && ((!compact && !narrow) || !onRetry)
+  const fallbackClassName = [
+    'dsh-lp-widget-fallback',
+    compact ? 'is-compact' : '',
+    narrow ? 'is-narrow' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div
-      className={`dsh-lp-widget-fallback${compact ? ' is-compact' : ''}`}
+      className={fallbackClassName}
       role="alert"
       data-my-desktop-widget-error="true"
       data-compact={compact ? 'true' : undefined}
+      data-narrow={narrow ? 'true' : undefined}
     >
       {!compact && (
         <div className="dsh-lp-widget-fallback-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+          <svg
+            viewBox="0 0 20 20"
+            width={narrow ? '15' : '18'}
+            height={narrow ? '15' : '18'}
+            fill="none"
+          >
             <path
               d="M10 2.75L17.6 16a1 1 0 0 1-.86 1.5H3.26A1 1 0 0 1 2.4 16L10 2.75Z"
               stroke="currentColor"
@@ -77,7 +94,7 @@ export function WidgetCrashFallback({
           </svg>
         </div>
       )}
-      <div className="dsh-lp-widget-fallback-copy">
+      <div className="dsh-lp-widget-fallback-copy" title={errorMessage ?? widgetTitle}>
         <div className="dsh-lp-widget-fallback-title">{t('widget.error.title')}</div>
         <div className="dsh-lp-widget-fallback-sub" title={errorMessage ?? widgetTitle}>
           {degradedHint ?? widgetTitle}
@@ -164,6 +181,7 @@ export class WidgetErrorBoundary extends React.Component<
           errorMessage={activeError}
           degradedHint={this.props.degradedHint}
           compact={this.props.compact}
+          narrow={this.props.narrow}
           onRetry={this.handleRetry}
           onReload={this.props.onReload}
           onRemove={this.props.onRemove}

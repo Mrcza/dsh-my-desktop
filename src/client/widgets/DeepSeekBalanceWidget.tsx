@@ -22,6 +22,7 @@ import {
   formatCurrencySymbol,
   formatMicrosToDecimal,
   formatPricingCountdown,
+  formatPricingCountdownCompact,
   parseDecimalToMicros,
 } from '../../shared/deepseek-pricing.ts'
 import type { DshGlobalStandardProps, DshLocaleService, TranslateFn } from '../dsh-types.ts'
@@ -132,22 +133,32 @@ function PricingPill({
   pricing,
   t,
   compact = false,
+  countdown,
+  shortLabel = false,
 }: {
   readonly pricing: DeepSeekPricingStatus
   readonly t: MyDesktopTranslateFn
   readonly compact?: boolean
+  readonly countdown?: string
+  readonly shortLabel?: boolean
 }): React.ReactElement {
   const isPeak = pricing.phase === 'peak'
-  const label = isPeak ? t('widget.deepseek.peak') : t('widget.deepseek.offPeak')
+  const label = isPeak
+    ? t(shortLabel ? 'widget.deepseek.peakShort' : 'widget.deepseek.peak')
+    : t(shortLabel ? 'widget.deepseek.offPeakShort' : 'widget.deepseek.offPeak')
   const priceTag = isPeak ? t('widget.deepseek.peakPrice') : t('widget.deepseek.halfPrice')
 
   return (
     <span
-      className={`dsh-lp-deepseek-phase-pill ${isPeak ? 'is-peak' : 'is-off-peak'}${compact ? ' is-compact' : ''}`}
+      className={`dsh-lp-deepseek-phase-pill ${isPeak ? 'is-peak' : 'is-off-peak'}${compact ? ' is-compact' : ''}${countdown ? ' is-strip' : ''}`}
     >
       <span className="dsh-lp-deepseek-phase-dot" aria-hidden="true" />
       <span>{label}</span>
-      {!compact && <span className="dsh-lp-deepseek-phase-rate">{priceTag}</span>}
+      {countdown ? (
+        <span className="dsh-lp-deepseek-phase-countdown">{countdown}</span>
+      ) : (
+        !compact && <span className="dsh-lp-deepseek-phase-rate">{priceTag}</span>
+      )}
     </span>
   )
 }
@@ -164,9 +175,13 @@ function PricingTimeline({
   const pointerPct = Math.min(100, Math.max(0, (pricing.beijingMinuteOfDay / 1440) * 100))
   const isPeak = pricing.phase === 'peak'
   const countdown = formatPricingCountdown(pricing.msUntilNextTransition, isZh)
+  const countdownCompact = formatPricingCountdownCompact(pricing.msUntilNextTransition, isZh)
   const nextLabel = isPeak
     ? t('widget.deepseek.nextOffPeak', { time: countdown })
     : t('widget.deepseek.nextPeak', { time: countdown })
+  const nextCompactLabel = isPeak
+    ? t('widget.deepseek.nextOffPeakShort', { time: countdownCompact })
+    : t('widget.deepseek.nextPeakShort', { time: countdownCompact })
 
   return (
     <div className="dsh-lp-deepseek-timeline-wrap">
@@ -174,7 +189,10 @@ function PricingTimeline({
         <span className="dsh-lp-deepseek-timeline-label">
           {t('widget.deepseek.timelineLabel')} · {pricing.beijingTimeText} CST
         </span>
-        <span className="dsh-lp-deepseek-countdown">{nextLabel}</span>
+        <span className="dsh-lp-deepseek-countdown" title={nextLabel}>
+          <span className="dsh-lp-deepseek-countdown-full">{nextLabel}</span>
+          <span className="dsh-lp-deepseek-countdown-compact">{nextCompactLabel}</span>
+        </span>
       </div>
       <div
         className="dsh-lp-deepseek-timeline-track"
@@ -430,9 +448,13 @@ export function DeepSeekBalanceWidget({
   const isWide = cols >= 3 && rows >= 2
   const isPeak = pricing.phase === 'peak'
   const countdown = formatPricingCountdown(pricing.msUntilNextTransition, isZh)
+  const countdownCompact = formatPricingCountdownCompact(pricing.msUntilNextTransition, isZh)
   const nextShortLabel = isPeak
     ? t('widget.deepseek.nextOffPeak', { time: countdown })
     : t('widget.deepseek.nextPeak', { time: countdown })
+  const nextCompactLabel = isPeak
+    ? t('widget.deepseek.nextOffPeakShort', { time: countdownCompact })
+    : t('widget.deepseek.nextPeakShort', { time: countdownCompact })
 
   const unconfigured =
     snapshot !== null && (!snapshot.configured || snapshot.errorCode === 'no_key')
@@ -453,40 +475,53 @@ export function DeepSeekBalanceWidget({
   const topUpText = formatMoney(snapshot?.topUpToday, snapshot?.currency, maskAmounts)
 
   if (isCompactStrip) {
+    const stripStatusFull = showSetupCta
+      ? invalidKey
+        ? t('widget.deepseek.invalidKey')
+        : t('widget.deepseek.noKeyTitle')
+      : t('widget.deepseek.loadError')
+    const stripStatusShort = showSetupCta
+      ? invalidKey
+        ? t('widget.deepseek.invalidKeyShort')
+        : t('widget.deepseek.noKeyShort')
+      : t('widget.deepseek.loadErrorShort')
+    const hasStripIssue = showSetupCta || showHardError
+
     return (
       <div
         className={`dsh-lp-deepseek dsh-lp-deepseek--2x1${isLowBalance ? ' is-low-balance' : ''}`}
         data-color-scheme={colorScheme}
         data-pricing-phase={pricing.phase}
       >
-        <div className="dsh-lp-deepseek-strip-left">
-          {showSetupCta ? (
-            <span className="dsh-lp-deepseek-error-inline">
-              {invalidKey ? t('widget.deepseek.invalidKey') : t('widget.deepseek.noKeyTitle')}
-            </span>
-          ) : loading && !snapshot ? (
-            <div className="dsh-lp-skeleton-bar" style={{ width: 92, height: 18 }} />
-          ) : showHardError ? (
-            <span className="dsh-lp-deepseek-error-inline">{t('widget.deepseek.loadError')}</span>
-          ) : (
-            <>
+        <div className="dsh-lp-deepseek-strip-top dsh-lp-more-safe">
+          <div className="dsh-lp-deepseek-strip-main">
+            {hasStripIssue ? (
+              <span className="dsh-lp-deepseek-error-inline" title={stripStatusFull}>
+                {stripStatusShort}
+              </span>
+            ) : loading && !snapshot ? (
+              <div className="dsh-lp-skeleton-bar" style={{ width: 92, height: 18 }} />
+            ) : (
               <div className={`dsh-lp-deepseek-strip-balance${isLowBalance ? ' is-low' : ''}`}>
                 {balanceText}
               </div>
-              <div className="dsh-lp-deepseek-strip-meta">
-                {t('widget.deepseek.spentToday')} {spentText}
-              </div>
-            </>
-          )}
-        </div>
-        <div className="dsh-lp-deepseek-strip-right">
-          <PricingPill pricing={pricing} t={t} compact />
-          <div className="dsh-lp-deepseek-strip-timer-row">
-            <span className="dsh-lp-deepseek-countdown">{nextShortLabel}</span>
-            {!isPreview && (
+            )}
+          </div>
+          {!isPreview &&
+            (hasStripIssue ? (
               <button
                 type="button"
-                className="dsh-lp-deepseek-icon-btn"
+                className="dsh-lp-pill-btn dsh-lp-pill-btn--xs dsh-lp-deepseek-strip-retry"
+                data-no-drag="true"
+                disabled={refreshing}
+                onClick={handleManualRefresh}
+              >
+                {t('widget.deepseek.retry')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="dsh-lp-deepseek-icon-btn is-strip"
                 data-no-drag="true"
                 disabled={refreshing}
                 aria-label={t('widget.deepseek.refreshAria')}
@@ -495,8 +530,33 @@ export function DeepSeekBalanceWidget({
               >
                 <RefreshGlyph spinning={refreshing} />
               </button>
-            )}
-          </div>
+            ))}
+        </div>
+        <div className="dsh-lp-deepseek-strip-bottom">
+          {hasStripIssue || (loading && !snapshot) ? (
+            <>
+              <PricingPill pricing={pricing} t={t} compact shortLabel />
+              <span className="dsh-lp-deepseek-countdown" title={nextShortLabel}>
+                {nextCompactLabel}
+              </span>
+            </>
+          ) : (
+            <>
+              <span
+                className="dsh-lp-deepseek-strip-meta"
+                title={`${t('widget.deepseek.spentToday')} ${spentText}`}
+              >
+                {t('widget.deepseek.spentShort')} {spentText}
+              </span>
+              <PricingPill
+                pricing={pricing}
+                t={t}
+                compact
+                shortLabel
+                countdown={countdownCompact}
+              />
+            </>
+          )}
         </div>
       </div>
     )
@@ -508,7 +568,7 @@ export function DeepSeekBalanceWidget({
       data-color-scheme={colorScheme}
       data-pricing-phase={pricing.phase}
     >
-      <div className="dsh-lp-deepseek-head">
+      <div className="dsh-lp-deepseek-head dsh-lp-more-safe">
         <div className="dsh-lp-widget-head-left">
           <span
             className={`dsh-lp-widget-head-dot ${isPeak ? 'dsh-lp-deepseek-dot--peak' : 'dsh-lp-deepseek-dot--off-peak'}`}
@@ -585,9 +645,13 @@ export function DeepSeekBalanceWidget({
               {balanceText}
             </div>
             <div className="dsh-lp-deepseek-split-row">
-              <span>{t('widget.deepseek.granted')} {grantedText}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t('widget.deepseek.toppedUp')} {toppedUpText}</span>
+              <span className="dsh-lp-deepseek-split-item">
+                {t('widget.deepseek.granted')} {grantedText}
+              </span>
+              <span className="dsh-lp-deepseek-split-dot" aria-hidden="true">·</span>
+              <span className="dsh-lp-deepseek-split-item">
+                {t('widget.deepseek.toppedUp')} {toppedUpText}
+              </span>
             </div>
           </div>
 
@@ -595,14 +659,20 @@ export function DeepSeekBalanceWidget({
             <div className="dsh-lp-deepseek-kpi-label-row">
               <span className="dsh-lp-deepseek-kpi-label">{t('widget.deepseek.spentToday')}</span>
               {showTopUpBadge && (
-                <span className="dsh-lp-deepseek-topup-badge">
-                  {t('widget.deepseek.topUpBadge', { amount: topUpText })}
+                <span
+                  className="dsh-lp-deepseek-topup-badge"
+                  title={t('widget.deepseek.topUpBadge', { amount: topUpText })}
+                >
+                  <span className="dsh-lp-deepseek-topup-full">
+                    {t('widget.deepseek.topUpBadge', { amount: topUpText })}
+                  </span>
+                  <span className="dsh-lp-deepseek-topup-short">+{topUpText}</span>
                 </span>
               )}
             </div>
             <div className="dsh-lp-deepseek-hero-val is-spend">{spentText}</div>
             <div className="dsh-lp-deepseek-split-row">
-              <span>{snapshot?.todayDate}</span>
+              <span className="dsh-lp-deepseek-split-item">{snapshot?.todayDate}</span>
             </div>
           </div>
         </div>
@@ -631,7 +701,10 @@ export function DeepSeekBalanceWidget({
       ) : (
         <div className="dsh-lp-deepseek-square-footer">
           <PricingPill pricing={pricing} t={t} compact />
-          <span className="dsh-lp-deepseek-countdown">{nextShortLabel}</span>
+          <span className="dsh-lp-deepseek-countdown" title={nextShortLabel}>
+            <span className="dsh-lp-deepseek-countdown-full">{nextShortLabel}</span>
+            <span className="dsh-lp-deepseek-countdown-compact">{nextCompactLabel}</span>
+          </span>
         </div>
       )}
     </div>

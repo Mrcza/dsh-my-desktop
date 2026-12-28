@@ -322,11 +322,16 @@ export function WorkspacePulseWidget({
             </div>
             <button
               type="button"
-              className="dsh-lp-pill-btn dsh-lp-pill-btn--primary"
+              className="dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pulse-strip-cta"
               data-no-drag="true"
+              aria-label={t('widget.pulse.newChat')}
+              title={t('widget.pulse.newChat')}
               onClick={handleNewChat}
             >
-              {t('widget.pulse.newChat')}
+              <svg className="dsh-lp-pulse-cta-icon" viewBox="0 0 14 14" width="12" height="12" fill="none" aria-hidden="true">
+                <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
+              <span className="dsh-lp-pulse-cta-label">{t('widget.pulse.newChat')}</span>
             </button>
           </>
         )}
@@ -351,11 +356,16 @@ export function WorkspacePulseWidget({
         {dataState !== 'loading' && dataState !== 'error' && (
           <button
             type="button"
-            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pill-btn--xs"
+            className="dsh-lp-pill-btn dsh-lp-pill-btn--primary dsh-lp-pill-btn--xs dsh-lp-pulse-head-cta"
             data-no-drag="true"
+            aria-label={t('widget.pulse.newChat')}
+            title={t('widget.pulse.newChat')}
             onClick={handleNewChat}
           >
-            {t('widget.pulse.newChat')}
+            <svg className="dsh-lp-pulse-cta-icon" viewBox="0 0 14 14" width="11" height="11" fill="none" aria-hidden="true">
+              <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+            <span className="dsh-lp-pulse-cta-label">{t('widget.pulse.newChat')}</span>
           </button>
         )}
       </div>
@@ -410,12 +420,11 @@ export function WorkspacePulseWidget({
 
           <div className="dsh-lp-pulse-section">
             <div className="dsh-lp-pulse-section-label">{t('widget.pulse.quickLaunch')}</div>
-            {launchError && (
-              <div className="dsh-lp-pulse-launch-error" role="status">
+            {launchError ? (
+              <div className="dsh-lp-pulse-launch-error" role="status" title={launchError}>
                 {launchError}
               </div>
-            )}
-            {metrics.workspaceItems.length === 0 ? (
+            ) : metrics.workspaceItems.length === 0 ? (
               <div className="dsh-lp-pulse-empty">{t('widget.pulse.noWorkspaces')}</div>
             ) : (
               <div className="dsh-lp-pulse-pills">

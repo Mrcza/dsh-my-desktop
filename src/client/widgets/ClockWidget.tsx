@@ -154,9 +154,9 @@ function AnalogClockFace({
       <circle cx="80" cy="80" r="76" className="dsh-lp-analog-dial-bg" />
       <circle cx="80" cy="80" r="75.5" className="dsh-lp-analog-dial-ring" />
 
-      {/* 60 precision ticks */}
+      {/* Precision ticks (hour ticks only on compact dials for crisp legibility) */}
       <g className="dsh-lp-analog-ticks" aria-hidden="true">
-        {DIAL_TICKS.map((tick) => (
+        {(compact ? DIAL_TICKS.filter((tick) => tick.isHour) : DIAL_TICKS).map((tick) => (
           <line
             key={tick.index}
             x1={tick.x1}
@@ -324,20 +324,34 @@ export function ClockWidget({
   const greeting = greetingLabel(period, t)
   const dayProgress = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
 
-  const { weekdayText, dateText } = useMemo(() => {
+  const { weekdayText, weekdayShort, dateText, dateMedium, dateShort } = useMemo(() => {
     const tag = isZh ? 'zh-CN' : localeId || 'en-US'
+    const numericDate = `${now.getMonth() + 1}/${now.getDate()}`
     try {
+      const longWeekday = new Intl.DateTimeFormat(tag, { weekday: 'long' }).format(now)
+      const shortWeekday = new Intl.DateTimeFormat(tag, { weekday: 'short' }).format(now)
+      const longDate = new Intl.DateTimeFormat(tag, { month: 'long', day: 'numeric' }).format(now)
+      const medDate = new Intl.DateTimeFormat(tag, { month: 'short', day: 'numeric' }).format(now)
       return {
-        weekdayText: new Intl.DateTimeFormat(tag, { weekday: 'long' }).format(now),
-        dateText: new Intl.DateTimeFormat(tag, { month: 'long', day: 'numeric' }).format(now),
+        weekdayText: longWeekday,
+        weekdayShort: shortWeekday,
+        dateText: longDate,
+        dateMedium: medDate,
+        dateShort: numericDate,
       }
     } catch {
+      const fallbackWeekday = now.toDateString().slice(0, 3)
       return {
-        weekdayText: now.toDateString().slice(0, 3),
-        dateText: `${now.getMonth() + 1}/${now.getDate()}`,
+        weekdayText: fallbackWeekday,
+        weekdayShort: fallbackWeekday,
+        dateText: numericDate,
+        dateMedium: numericDate,
+        dateShort: numericDate,
       }
     }
   }, [now.getFullYear(), now.getMonth(), now.getDate(), isZh, localeId])
+
+  const fullDateTooltip = `${dateText} · ${weekdayText}`
 
   if (clockStyle === 'analog') {
     const timeAria = `${hours}:${minutes}:${seconds}`
@@ -349,12 +363,15 @@ export function ClockWidget({
           data-color-scheme={colorScheme}
           data-clock-style="analog"
         >
+          <div className="dsh-lp-clock-badge dsh-lp-more-fade" title={greeting}>
+            <PeriodGlyph period={period} />
+          </div>
           <div className="dsh-lp-analog-frame is-compact">
             <AnalogClockFace now={now} compact ariaLabel={timeAria} />
           </div>
-          <div className="dsh-lp-clock-stack-date">
-            <div className="dsh-lp-clock-weekday">{weekdayText}</div>
-            <div className="dsh-lp-clock-date">{dateText}</div>
+          <div className="dsh-lp-clock-stack-date" title={fullDateTooltip}>
+            <div className="dsh-lp-clock-weekday">{weekdayShort}</div>
+            <div className="dsh-lp-clock-date">{dateShort}</div>
           </div>
         </div>
       )
@@ -371,14 +388,26 @@ export function ClockWidget({
             <AnalogClockFace now={now} compact ariaLabel={timeAria} />
           </div>
           <div className="dsh-lp-clock-right">
-            <div className="dsh-lp-clock-greeting-row">
+            <div className="dsh-lp-clock-greeting-row dsh-lp-more-safe" title={greeting}>
               <PeriodGlyph period={period} />
-              <span>{greeting}</span>
+              <span className="dsh-lp-clock-greeting-text">{greeting}</span>
             </div>
-            <div className="dsh-lp-clock-date-line">
-              <span className="dsh-lp-clock-date">{dateText}</span>
-              <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
-              <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+            <div className="dsh-lp-clock-date-line" title={fullDateTooltip}>
+              <span className="dsh-lp-clock-date-full">
+                <span className="dsh-lp-clock-date">{dateText}</span>
+                <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+                <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+              </span>
+              <span className="dsh-lp-clock-date-mid">
+                <span className="dsh-lp-clock-date">{dateMedium}</span>
+                <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+                <span className="dsh-lp-clock-weekday">{weekdayShort}</span>
+              </span>
+              <span className="dsh-lp-clock-date-short">
+                <span className="dsh-lp-clock-date">{dateShort}</span>
+                <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+                <span className="dsh-lp-clock-weekday">{weekdayShort}</span>
+              </span>
             </div>
           </div>
         </div>
@@ -405,16 +434,16 @@ export function ClockWidget({
         data-color-scheme={colorScheme}
         data-clock-style="digital"
       >
-        <div className="dsh-lp-clock-badge" title={greeting}>
+        <div className="dsh-lp-clock-badge dsh-lp-more-fade" title={greeting}>
           <PeriodGlyph period={period} />
         </div>
         <div className="dsh-lp-clock-stack-time" aria-label={`${hours}:${minutes}`}>
           <span className="dsh-lp-clock-hour">{hours}</span>
           <span className="dsh-lp-clock-minute">{minutes}</span>
         </div>
-        <div className="dsh-lp-clock-stack-date">
-          <div className="dsh-lp-clock-weekday">{weekdayText}</div>
-          <div className="dsh-lp-clock-date">{dateText}</div>
+        <div className="dsh-lp-clock-stack-date" title={fullDateTooltip}>
+          <div className="dsh-lp-clock-weekday">{weekdayShort}</div>
+          <div className="dsh-lp-clock-date">{dateShort}</div>
         </div>
       </div>
     )
@@ -435,14 +464,26 @@ export function ClockWidget({
           </div>
         </div>
         <div className="dsh-lp-clock-right">
-          <div className="dsh-lp-clock-greeting-row">
+          <div className="dsh-lp-clock-greeting-row dsh-lp-more-safe" title={greeting}>
             <PeriodGlyph period={period} />
-            <span>{greeting}</span>
+            <span className="dsh-lp-clock-greeting-text">{greeting}</span>
           </div>
-          <div className="dsh-lp-clock-date-line">
-            <span className="dsh-lp-clock-date">{dateText}</span>
-            <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
-            <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+          <div className="dsh-lp-clock-date-line" title={fullDateTooltip}>
+            <span className="dsh-lp-clock-date-full">
+              <span className="dsh-lp-clock-date">{dateText}</span>
+              <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+              <span className="dsh-lp-clock-weekday">{weekdayText}</span>
+            </span>
+            <span className="dsh-lp-clock-date-mid">
+              <span className="dsh-lp-clock-date">{dateMedium}</span>
+              <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+              <span className="dsh-lp-clock-weekday">{weekdayShort}</span>
+            </span>
+            <span className="dsh-lp-clock-date-short">
+              <span className="dsh-lp-clock-date">{dateShort}</span>
+              <span className="dsh-lp-clock-dot" aria-hidden="true">·</span>
+              <span className="dsh-lp-clock-weekday">{weekdayShort}</span>
+            </span>
           </div>
         </div>
       </div>
@@ -460,7 +501,7 @@ export function ClockWidget({
           <PeriodGlyph period={period} />
           <span>{greeting}</span>
         </span>
-        <span className="dsh-lp-clock-seconds" aria-hidden="true">:{seconds}</span>
+        <span className="dsh-lp-clock-seconds dsh-lp-more-fade" aria-hidden="true">:{seconds}</span>
       </div>
       <div className="dsh-lp-clock-hero" aria-label={`${hours}:${minutes}`}>
         <span>{hours}</span>

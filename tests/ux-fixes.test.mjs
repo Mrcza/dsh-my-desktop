@@ -188,9 +188,10 @@ test('Phase 1 CSS architecture: single Z-index ladder, dead selectors removed, S
   assert.match(spotlightCss, /\.dsh-lp-spotlight-topbar\b/u)
   assert.match(spotlightCss, /\.dsh-lp-spotlight-close-btn\b/u)
 
-  // Pulse 2x1 clearance & dark host selectors remain intact.
+  // Pulse 2x1 symmetric padding (zero permanent right dead space) & dark host selectors remain intact.
   const pulse2x1 = widgetsCss.match(/\.dsh-lp-pulse--2x1\s*\{([^}]*)\}/u)?.[1] ?? ''
-  assert.match(pulse2x1, /padding:\s*12px\s+48px\s+12px\s+16px;/u)
+  assert.match(pulse2x1, /padding:\s*16px\s+12px\s+8px\s+12px;/u)
+  assert.doesNotMatch(pulse2x1, /padding:\s*12px\s+48px\b/u)
   assert.match(tokensCss, /body\[data-ds-dark-theme\]\s+\.dsh-lp-widget-card/u)
   assert.match(tokensCss, /body\[data-ds-dark-theme\]\s+\.dsh-lp-modal-backdrop/u)
 })

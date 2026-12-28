@@ -74,10 +74,9 @@ function basenameOfPath(path: string | undefined): string | undefined {
 }
 
 function maxItemsForSpan(cols: number, rows: number): number {
-  if (rows <= 1) return 2
-  if (cols >= 4) return 6
-  if (cols >= 3) return 5
-  return 4
+  if (rows <= 1) return 1
+  if (cols >= 3) return 6
+  return 3
 }
 
 /**
@@ -179,9 +178,12 @@ export function RecentSessionsWidget({
 
   const limit = maxItemsForSpan(cols, rows)
   const isCompact = rows <= 1
-  const isTwoColumn = cols >= 4 && rows >= 2
+  const isTwoColumn = cols >= 3 && rows >= 2
 
-  const recentRows = useMemo<readonly RecentSessionRow[]>(() => {
+  const { recentRows, totalActiveCount } = useMemo<{
+    readonly recentRows: readonly RecentSessionRow[]
+    readonly totalActiveCount: number
+  }>(() => {
     const archivedSet = new Set(workspacesState.archivedSessionIds)
     const workspaceBySessionId = new Map<string, string>()
     for (const ws of workspacesState.items) {
@@ -209,19 +211,22 @@ export function RecentSessionsWidget({
 
     candidates.sort((a, b) => b.updatedAt - a.updatedAt)
 
-    return candidates.slice(0, limit).map((summary) => {
-      const cwdBase = basenameOfPath(summary.cwd)
-      const fallbackWorkspaceLabel = cwdBase
-        ? resolveWorkspaceDisplayTitle(undefined, cwdBase, localeId, localizedDefaultWorkspaceName)
-        : undefined
-      return {
-        id: summary.id,
-        title: summary.title?.trim() || summary.displayTitle?.trim() || t('widget.recent.untitled'),
-        workspaceLabel: workspaceBySessionId.get(summary.id) ?? fallbackWorkspaceLabel,
-        updatedAt: summary.updatedAt,
-        running: summary.running,
-      }
-    })
+    return {
+      totalActiveCount: candidates.length,
+      recentRows: candidates.slice(0, limit).map((summary) => {
+        const cwdBase = basenameOfPath(summary.cwd)
+        const fallbackWorkspaceLabel = cwdBase
+          ? resolveWorkspaceDisplayTitle(undefined, cwdBase, localeId, localizedDefaultWorkspaceName)
+          : undefined
+        return {
+          id: summary.id,
+          title: summary.title?.trim() || summary.displayTitle?.trim() || t('widget.recent.untitled'),
+          workspaceLabel: workspaceBySessionId.get(summary.id) ?? fallbackWorkspaceLabel,
+          updatedAt: summary.updatedAt,
+          running: summary.running,
+        }
+      }),
+    }
   }, [sessionsState, workspacesState, limit, t, localeId, localizedDefaultWorkspaceName])
 
   const handleOpenSession = (sessionId: string): void => {
@@ -261,14 +266,24 @@ export function RecentSessionsWidget({
           <span className="dsh-lp-widget-head-dot dsh-lp-widget-head-dot--indigo" aria-hidden="true" />
           <span className="dsh-lp-widget-head-title">{t('widget.recent.title')}</span>
         </div>
+        {isCompact && totalActiveCount > 1 && (
+          <span className="dsh-lp-recent-count" aria-label={String(totalActiveCount)}>
+            +{totalActiveCount - 1}
+          </span>
+        )}
         {!isCompact && recentRows.length > 0 && (
           <button
             type="button"
-            className="dsh-lp-widget-mini-action"
+            className="dsh-lp-widget-mini-action dsh-lp-recent-head-cta"
             data-no-drag="true"
+            aria-label={t('widget.pulse.newChat')}
+            title={t('widget.pulse.newChat')}
             onClick={handleStartChat}
           >
-            {t('widget.pulse.newChat')}
+            <svg className="dsh-lp-mini-cta-icon" viewBox="0 0 14 14" width="11" height="11" fill="none" aria-hidden="true">
+              <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+            <span className="dsh-lp-mini-cta-label">{t('widget.pulse.newChat')}</span>
           </button>
         )}
       </div>
@@ -276,7 +291,7 @@ export function RecentSessionsWidget({
       {dataState === 'loading' ? (
         <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
           <div className="dsh-lp-skeleton-bar" />
-          <div className="dsh-lp-skeleton-bar" />
+          {!isCompact && <div className="dsh-lp-skeleton-bar" />}
           {!isCompact && <div className="dsh-lp-skeleton-bar" />}
         </div>
       ) : dataState === 'error' ? (
@@ -312,7 +327,9 @@ export function RecentSessionsWidget({
             </svg>
           </span>
           <div className="dsh-lp-recent-empty-copy">
-            <div className="dsh-lp-recent-empty-title">{t('widget.recent.empty')}</div>
+            <div className="dsh-lp-recent-empty-title" title={t('widget.recent.empty')}>
+              {t('widget.recent.empty')}
+            </div>
             {!isCompact && (
               <div className="dsh-lp-recent-empty-desc">{t('widget.recent.description')}</div>
             )}
@@ -321,9 +338,11 @@ export function RecentSessionsWidget({
             type="button"
             className="dsh-lp-recent-empty-cta"
             data-no-drag="true"
+            aria-label={isCompact ? t('widget.recent.startChat') : undefined}
+            title={isCompact ? t('widget.recent.startChat') : undefined}
             onClick={handleStartChat}
           >
-            {t('widget.recent.startChat')}
+            {isCompact ? t('widget.pulse.newChat') : t('widget.recent.startChat')}
           </button>
         </div>
       ) : (

@@ -1352,8 +1352,10 @@ body[data-ds-dark-theme] .dsh-lp-mini-squircle[data-custom-icon='true'],
   line-height: 1.25;
   letter-spacing: -0.01em;
   text-align: center;
+  text-wrap: balance;
   color: var(--lp-tile-label-color);
   text-shadow: var(--lp-tile-label-shadow);
+  overflow-wrap: break-word;
   word-break: break-word;
   pointer-events: none;
 }

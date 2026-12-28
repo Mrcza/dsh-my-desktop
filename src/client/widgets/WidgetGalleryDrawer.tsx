@@ -500,6 +500,8 @@ function WidgetLivePreviewStage({
           <div
             className="dsh-lp-widget-card dsh-lp-gallery-preview-card"
             data-widget-size={size}
+            data-widget-cols={geom.cols}
+            data-widget-rows={geom.rows}
             data-color-scheme={colorScheme}
           >
             <div className="dsh-lp-widget-inner">

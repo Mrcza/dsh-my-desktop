@@ -18,6 +18,7 @@ import {
   formatCurrencySymbol,
   formatMicrosToDecimal,
   formatPricingCountdown,
+  formatPricingCountdownCompact,
   parseDecimalToMicros,
 } from '../src/shared/deepseek-pricing.ts'
 import {
@@ -160,6 +161,18 @@ describe('deepseek-pricing: Beijing Time schedule & exact decimals', () => {
     assert.equal(formatPricingCountdown(12 * 60_000, true), '12分')
     assert.equal(formatPricingCountdown(2 * 3600_000 + 15 * 60_000, false), '2h 15m')
     assert.equal(formatPricingCountdown(26 * 3600_000, true), '1天 2小时')
+
+    assert.equal(formatPricingCountdownCompact(45_000, true), '45秒')
+    assert.equal(formatPricingCountdownCompact(45_000, false), '45s')
+    assert.equal(formatPricingCountdownCompact(12 * 60_000, true), '12分')
+    assert.equal(formatPricingCountdownCompact(2 * 3600_000, true), '2时')
+    assert.equal(formatPricingCountdownCompact(2 * 3600_000, false), '2h')
+    assert.equal(formatPricingCountdownCompact(2 * 3600_000 + 15 * 60_000, true), '2时15分')
+    assert.equal(formatPricingCountdownCompact(2 * 3600_000 + 15 * 60_000, false), '2h15m')
+    assert.equal(formatPricingCountdownCompact(24 * 3600_000, true), '1天')
+    assert.equal(formatPricingCountdownCompact(24 * 3600_000, false), '1d')
+    assert.equal(formatPricingCountdownCompact(38 * 3600_000, true), '1天14时')
+    assert.equal(formatPricingCountdownCompact(38 * 3600_000, false), '1d14h')
 
     const a = parseDecimalToMicros('100.10')
     const b = parseDecimalToMicros('99.90')

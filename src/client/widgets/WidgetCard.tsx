@@ -93,20 +93,41 @@ type RawWidgetComponent = React.ElementType<
 function MissingWidgetCard({
   widgetId,
   compact = false,
+  narrow = false,
   onRemove,
   t,
 }: {
   readonly widgetId: string
   readonly compact?: boolean
+  readonly narrow?: boolean
   readonly onRemove: () => void
   readonly t: MyDesktopTranslateFn
 }): React.ReactElement {
+  const fallbackClassName = [
+    'dsh-lp-widget-fallback',
+    'is-missing',
+    compact ? 'is-compact' : '',
+    narrow ? 'is-narrow' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <div
-      className={`dsh-lp-widget-fallback is-missing${compact ? ' is-compact' : ''}`}
+      className={fallbackClassName}
       data-compact={compact ? 'true' : undefined}
+      data-narrow={narrow ? 'true' : undefined}
     >
-      <div className="dsh-lp-widget-fallback-copy">
+      {narrow && (
+        <div className="dsh-lp-widget-fallback-icon is-missing" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none">
+            <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10 6.8v3.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="10" cy="13.2" r="0.9" fill="currentColor" />
+          </svg>
+        </div>
+      )}
+      <div className="dsh-lp-widget-fallback-copy" title={widgetId}>
         <div className="dsh-lp-widget-fallback-title">{t('widget.missing.title')}</div>
         <div className="dsh-lp-widget-fallback-sub" title={widgetId}>
           {t('widget.missing.description')}
@@ -619,6 +640,7 @@ function WidgetCardInner({
   })
 
   const isCompactFallback = rows <= 1 || item.size === '2x1'
+  const isNarrowFallback = cols <= 1 || item.size === '1x2'
 
   const renderWidgetBody = (): React.ReactNode => {
     if (renderStrategy === 'direct-component' && slotEntry) {
@@ -637,6 +659,7 @@ function WidgetCardInner({
           errorMessage={slotCrash?.message ?? t('widget.error.title')}
           degradedHint={t('widget.error.degradedHint')}
           compact={isCompactFallback}
+          narrow={isNarrowFallback}
           onReload={handleReload}
           onRemove={handleRemove}
           t={t}
@@ -666,6 +689,7 @@ function WidgetCardInner({
                 <MissingWidgetCard
                   widgetId={item.widgetId}
                   compact={isCompactFallback}
+                  narrow={isNarrowFallback}
                   onRemove={handleRemove}
                   t={t}
                 />
@@ -680,6 +704,7 @@ function WidgetCardInner({
       <MissingWidgetCard
         widgetId={item.widgetId}
         compact={isCompactFallback}
+        narrow={isNarrowFallback}
         onRemove={handleRemove}
         t={t}
       />
@@ -695,6 +720,8 @@ function WidgetCardInner({
       data-widget-id={item.widgetId}
       data-widget-item-id={item.itemId}
       data-widget-size={item.size}
+      data-widget-cols={cols}
+      data-widget-rows={rows}
       data-color-scheme={colorScheme}
       onContextMenu={handleContextMenu}
       onKeyDown={handleCardKeyDown}
@@ -724,6 +751,7 @@ function WidgetCardInner({
           widgetTitle={widgetTitle}
           resetKey={retryKey}
           compact={isCompactFallback}
+          narrow={isNarrowFallback}
           externalError={externalError}
           degradedHint={showReloadDegradation ? t('widget.error.degradedHint') : null}
           onRetry={handleRetry}

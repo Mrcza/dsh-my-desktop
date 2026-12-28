@@ -63,10 +63,9 @@ function useFallbackWorkspaces<T>(selector: (state: DshWorkspaceSnapshot) => T):
 }
 
 function maxItemsForSpan(cols: number, rows: number): number {
-  if (rows <= 1) return 2
-  if (cols >= 4) return 6
-  if (cols >= 3) return 5
-  return 4
+  if (rows <= 1) return 1
+  if (cols >= 3) return 6
+  return 3
 }
 
 /**
@@ -124,7 +123,7 @@ export function PendingApprovalsWidget({
 
   const limit = maxItemsForSpan(cols, rows)
   const isCompact = rows <= 1
-  const isTwoColumn = cols >= 4 && rows >= 2
+  const isTwoColumn = cols >= 3 && rows >= 2
 
   const liveSelection = useMemo(
     () =>
@@ -205,9 +204,18 @@ export function PendingApprovalsWidget({
         </div>
         {hasPending && (
           <span className="dsh-lp-approvals-count">
-            {isCompact
-              ? String(displayedCount)
-              : t('widget.approvals.countBadge', { count: displayedCount })}
+            {isCompact ? (
+              String(displayedCount)
+            ) : (
+              <>
+                <span className="dsh-lp-approvals-count-full">
+                  {t('widget.approvals.countBadge', { count: displayedCount })}
+                </span>
+                <span className="dsh-lp-approvals-count-short" aria-hidden="true">
+                  {displayedCount}
+                </span>
+              </>
+            )}
           </span>
         )}
       </div>
@@ -215,7 +223,7 @@ export function PendingApprovalsWidget({
       {dataState === 'loading' ? (
         <div className="dsh-lp-recent-skeleton" aria-busy="true" aria-hidden="true">
           <div className="dsh-lp-skeleton-bar" />
-          <div className="dsh-lp-skeleton-bar" />
+          {!isCompact && <div className="dsh-lp-skeleton-bar" />}
           {!isCompact && <div className="dsh-lp-skeleton-bar" />}
         </div>
       ) : dataState === 'error' ? (
@@ -247,7 +255,9 @@ export function PendingApprovalsWidget({
             </svg>
           </span>
           <div className="dsh-lp-approvals-empty-copy">
-            <div className="dsh-lp-approvals-empty-title">{t('widget.approvals.emptyTitle')}</div>
+            <div className="dsh-lp-approvals-empty-title" title={t('widget.approvals.emptyTitle')}>
+              {t('widget.approvals.emptyTitle')}
+            </div>
             {!isCompact && (
               <div className="dsh-lp-approvals-empty-desc">{t('widget.approvals.emptyDesc')}</div>
             )}
@@ -291,7 +301,7 @@ export function PendingApprovalsWidget({
                     />
                     <circle cx="7" cy="9.7" r="0.75" fill="currentColor" />
                   </svg>
-                  <span>{t('widget.approvals.badge')}</span>
+                  <span className="dsh-lp-approval-badge-label">{t('widget.approvals.badge')}</span>
                 </span>
               </button>
             </div>

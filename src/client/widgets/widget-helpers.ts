@@ -43,20 +43,69 @@ export interface AnalogClockAngles {
   readonly secondDeg: number
 }
 
+export interface DesktopWidgetGridMetrics {
+  readonly iconSize: number
+  readonly cellWidth: number
+  readonly cellHeight: number
+  readonly colGap: number
+  readonly rowGap: number
+  readonly widgetPadTop: number
+  readonly widgetPadBottom: number
+}
+
+/**
+ * Canonical 6-column standard-icon desktop grid metrics from `tokens.css`.
+ * Used as the single source of truth for gallery preview natural dimensions
+ * so previews match actual desktop widget proportions 1:1.
+ */
+export const DESKTOP_CANONICAL_GRID_METRICS: DesktopWidgetGridMetrics = {
+  iconSize: 68,
+  cellWidth: 100,
+  cellHeight: 112,
+  colGap: 44,
+  rowGap: 22,
+  widgetPadTop: 6,
+  widgetPadBottom: 22,
+}
+
+/**
+ * Compute exact rendered desktop pixel dimensions for a widget card given
+ * grid metrics and a standard `WidgetSize`, matching `.dsh-lp-grid-cell-widget`.
+ */
+export function computeDesktopWidgetBox(
+  metrics: DesktopWidgetGridMetrics,
+  size: WidgetSize,
+): { readonly width: number; readonly height: number } {
+  const span = WIDGET_SIZE_SPANS[size]
+  const cellInsetX = (metrics.cellWidth - metrics.iconSize) / 2
+  const width = Math.round(
+    span.cols * metrics.cellWidth + (span.cols - 1) * metrics.colGap - 2 * cellInsetX,
+  )
+  const height = Math.round(
+    span.rows * metrics.cellHeight +
+      (span.rows - 1) * metrics.rowGap -
+      metrics.widgetPadTop -
+      metrics.widgetPadBottom,
+  )
+  return { width, height }
+}
+
 /**
  * Canonical desktop-scale pixel footprints for each standard widget size,
- * closely matching the 5/6-column iPadOS grid proportions in `tokens.css`
- * while preserving crisp typography in compact strips (`1x2` / `2x1`).
+ * locked 1:1 with the 6-column default iPadOS grid geometry in `tokens.css`
+ * (`68x218`, `212x84`, `212x218`, `356x218`, `500x218`, `500x352`) so Widget
+ * Gallery previews evaluate identical container queries and aspect ratios as
+ * real desktop placement.
  */
 export const WIDGET_PREVIEW_NATURAL_DIMENSIONS: Readonly<
   Record<WidgetSize, { readonly width: number; readonly height: number }>
 > = {
-  '1x2': { width: 114, height: 218 },
-  '2x1': { width: 244, height: 102 },
-  '2x2': { width: 218, height: 218 },
-  '3x2': { width: 356, height: 218 },
-  '4x2': { width: 500, height: 218 },
-  '4x3': { width: 500, height: 352 },
+  '1x2': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '1x2'),
+  '2x1': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '2x1'),
+  '2x2': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '2x2'),
+  '3x2': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '3x2'),
+  '4x2': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '4x2'),
+  '4x3': computeDesktopWidgetBox(DESKTOP_CANONICAL_GRID_METRICS, '4x3'),
 }
 
 /**

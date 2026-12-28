@@ -238,6 +238,34 @@ export function formatPricingCountdown(ms: number, isZh: boolean): string {
 }
 
 /**
+ * Format an ultra-compact duration (no spaces, drops trailing zero units)
+ * for narrow `2x1` strips and compact `2x2` footers.
+ */
+export function formatPricingCountdownCompact(ms: number, isZh: boolean): string {
+  const safeMs = Math.max(0, ms)
+  if (safeMs >= DAY_MS) {
+    const totalHours = Math.floor(safeMs / HOUR_MS)
+    const days = Math.floor(totalHours / 24)
+    const hours = totalHours % 24
+    if (hours === 0) return isZh ? `${days}天` : `${days}d`
+    return isZh ? `${days}天${hours}时` : `${days}d${hours}h`
+  }
+  if (safeMs >= HOUR_MS) {
+    const totalMinutes = Math.floor(safeMs / MINUTE_MS)
+    const hours = Math.floor(totalMinutes / 60)
+    const minutes = totalMinutes % 60
+    if (minutes === 0) return isZh ? `${hours}时` : `${hours}h`
+    return isZh ? `${hours}时${minutes}分` : `${hours}h${minutes}m`
+  }
+  if (safeMs >= MINUTE_MS) {
+    const minutes = Math.ceil(safeMs / MINUTE_MS)
+    return isZh ? `${minutes}分` : `${minutes}m`
+  }
+  const seconds = Math.max(1, Math.ceil(safeMs / 1000))
+  return isZh ? `${seconds}秒` : `${seconds}s`
+}
+
+/**
  * Parse a decimal currency string into exact signed BigInt micro-units (`10^6`).
  * Accepts optional sign, integer digits, and fractional digits (extra precision
  * beyond 6 digits is rounded half-away-from-zero). Returns `null` on invalid input.

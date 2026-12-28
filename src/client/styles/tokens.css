@@ -42,6 +42,8 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper:not([data-desktop-active='false'])) [d
   --lp-widget-padding: 16px;
   --lp-widget-inner-radius: 12px;
   --lp-widget-inner-radius-squircle: 20px;
+  --lp-more-clearance: 26px;
+  --lp-more-clearance-compact: 22px;
 
   /* ---- Complete Z-Index Ladder (Single Source of Truth) ---- */
   --lp-z-bg: 0;
