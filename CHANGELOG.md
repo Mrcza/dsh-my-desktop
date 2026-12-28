@@ -4,6 +4,19 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-28
+
+### Fixed
+- **Built-in Widget Layout & Container Remediation (37-Item Audit)**: Aligned gallery preview dimensions (`WIDGET_PREVIEW_NATURAL_DIMENSIONS`) 1:1 with canonical 6-column desktop geometry (`DESKTOP_CANONICAL_GRID_METRICS` / `computeDesktopWidgetBox`), enabled `container-type: size` (`widget-card` / `lp-widget`) across all 11 desktop density/big-screen/large-icon modes, unified hover `⋯` clearance (`.dsh-lp-more-safe` / `.dsh-lp-more-fade`) with zero permanent right-side dead space, and fixed `1×2`/`2×1` crash & error fallback layouts.
+- **Clock & DeepSeek Balance Responsive Fit**: Fixed `1×2` digital/analog scaling and compact date formatting, `2×1` height-clamped analog dial (zero top/bottom clipping at 70px), symmetric 2-row `2×1` DeepSeek strip with compact countdowns (`formatPricingCountdownCompact`), flush-right headers, `3×2` header & split-KPI stacking, `172px`-safe 24-hour timeline, and `cqi`-clamped hero balances.
+- **Workspace Pulse, Recent Sessions & Pending Approvals Height Budgets**: Switched workspace pills to non-wrapping single-row (or strict 3×2 grid on `4×3`) with inline-replaced `launchError`, adjusted `2×1` / `2×2` / `3×2` / `4×2` list row caps and container-height compaction (with 2-column grids on `3×2`), compacted narrow approval badges and count pills, and balanced desktop icon label wrapping (`text-wrap: balance` on `.dsh-lp-tile-label`).
+
+### Changed
+- **Showcase Documentation Screenshots**: Refreshed all 4 `1440×900` showcase images in `docs/images/` using the 3 curated bundled wallpapers (`liang-wufeng.jpg`, `whale-chan.jpg`, `liang-FiatCar.jpeg`) and the built-in WebGL `caustics` liquid desktop style.
+
+### Added
+- **Automated Widget Layout Audit Suite**: Added `tests/widget-layout-audit.test.mjs` verifying preview parity, container-query budgets, hover clearance invariants, and live headless-browser DOM geometry across desktop modes.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
