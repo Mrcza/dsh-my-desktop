@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import {
   MY_DESKTOP_WIDGET_SLOT,
   type GlassStylePreset,
+  type IconStylePreset,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
   type ResolvedWidgetSettingField,
@@ -20,6 +21,7 @@ import {
   type WidgetDesktopItem,
   type WidgetSize,
 } from '../../shared/types.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
 import type {
   DshGlobalStandardProps,
   DshLayoutService,
@@ -55,6 +57,8 @@ export interface WidgetCardProps {
   readonly rows: number
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle?: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly registry: MyDesktopWidgetRegistryHandle
   readonly store?: MyDesktopStore
   readonly renderSlot?: RenderSlotFn
@@ -351,6 +355,8 @@ function WidgetCardInner({
   rows,
   colorScheme,
   glassStyle = 'balanced',
+  iconStyle,
+  iconGlassTone,
   registry,
   store,
   renderSlot,
@@ -723,6 +729,9 @@ function WidgetCardInner({
       data-widget-cols={cols}
       data-widget-rows={rows}
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
+      data-icon-style={iconStyle}
+      data-icon-glass-tone={iconGlassTone}
       onContextMenu={handleContextMenu}
       onKeyDown={handleCardKeyDown}
       onPointerDown={onPointerDown}

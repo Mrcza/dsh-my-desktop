@@ -248,6 +248,265 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
   border-color: color-mix(in srgb, var(--lp-accent) 62%, transparent);
 }
 
+/* ---- Unified FolderModal: Dark Brushed Metal ([data-icon-style='dark']) ---- */
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%));
+  border-color: transparent;
+  box-shadow: var(--lp-dark-surface-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgba(246, 248, 252, 0.96);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--lp-dark-surface-sheen);
+  pointer-events: none;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-grid {
+  position: relative;
+  z-index: 1;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-close {
+  background: var(--lp-dark-sub-bg, rgba(255, 255, 255, 0.055));
+  border-color: var(--lp-dark-sub-border-strong, rgba(255, 255, 255, 0.16));
+  color: rgba(246, 248, 252, 0.86);
+  opacity: 0.88;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-close:hover {
+  background: var(--lp-dark-sub-bg-hover, rgba(255, 255, 255, 0.10));
+  color: #ffffff;
+  opacity: 1;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal .dsh-lp-tile-label {
+  color: rgba(246, 248, 252, 0.94);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+}
+
+/* ---- Unified FolderModal: Pure-CSS 4-Layer Colorless Crystal Glass ([data-icon-style='tinted']) ---- */
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal {
+  isolation: isolate;
+  overflow: hidden;
+  border-color: transparent;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-grid {
+  position: relative;
+  z-index: 1;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-modal,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.22) 56%,
+      rgba(255, 255, 255, 0.32) 86%,
+      rgba(255, 255, 255, 0.40) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0) 40%,
+      rgba(255, 255, 255, 0.10) 100%
+    );
+  backdrop-filter: blur(14px) saturate(145%) brightness(1.03) contrast(1.03);
+  -webkit-backdrop-filter: blur(14px) saturate(145%) brightness(1.03) contrast(1.03);
+  color: rgba(15, 23, 42, 0.94);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.48),
+    0 0 0 0.5px rgba(255, 255, 255, 0.58),
+    0 24px 60px rgba(15, 23, 42, 0.18);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-modal,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.14) 56%,
+      rgba(255, 255, 255, 0.22) 86%,
+      rgba(255, 255, 255, 0.30) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 40%,
+      rgba(0, 0, 0, 0.06) 100%
+    );
+  backdrop-filter: blur(14px) saturate(145%) brightness(0.98) contrast(1.06);
+  -webkit-backdrop-filter: blur(14px) saturate(145%) brightness(0.98) contrast(1.06);
+  color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.68),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.28),
+    0 0 0 0.55px rgba(255, 255, 255, 0.24),
+    0 26px 64px rgba(0, 0, 0, 0.44);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.11) 56%,
+      rgba(255, 255, 255, 0.20) 86%,
+      rgba(255, 255, 255, 0.28) 100%
+    );
+  backdrop-filter: blur(7px) saturate(138%) brightness(1.04) contrast(1.02);
+  -webkit-backdrop-filter: blur(7px) saturate(138%) brightness(1.04) contrast(1.02);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.08) 56%,
+      rgba(255, 255, 255, 0.15) 86%,
+      rgba(255, 255, 255, 0.24) 100%
+    );
+  backdrop-filter: blur(7px) saturate(138%) brightness(0.99) contrast(1.04);
+  -webkit-backdrop-filter: blur(7px) saturate(138%) brightness(0.99) contrast(1.04);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 255, 255, 0.64) 58%,
+      rgba(255, 255, 255, 0.72) 100%
+    );
+  backdrop-filter: blur(22px) saturate(150%) brightness(1.02);
+  -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(1.02);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    0 0 0 1px rgba(255, 255, 255, 0.74),
+    0 24px 60px rgba(15, 23, 42, 0.18);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-modal {
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(18, 22, 30, 0.54) 0%,
+      rgba(18, 22, 30, 0.62) 58%,
+      rgba(18, 22, 30, 0.70) 100%
+    );
+  backdrop-filter: blur(22px) saturate(145%) brightness(0.94) contrast(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(145%) brightness(0.94) contrast(1.08);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.50),
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 26px 64px rgba(0, 0, 0, 0.46);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 14% at 44% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 56% 16% at 24% 4%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 68% 22% at 62% 99%, rgba(255, 255, 255, 0.24) 0%, transparent 78%);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.25px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.16) 0deg,
+    rgba(255, 255, 255, 0.50) 52deg,
+    rgba(255, 255, 255, 0.94) 86deg,
+    rgba(255, 255, 255, 0.94) 96deg,
+    rgba(255, 255, 255, 0.48) 130deg,
+    rgba(255, 255, 255, 0.14) 180deg,
+    rgba(255, 255, 255, 0.34) 234deg,
+    rgba(255, 255, 255, 0.80) 270deg,
+    rgba(255, 255, 255, 0.28) 310deg,
+    rgba(255, 255, 255, 0.16) 360deg
+  );
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-modal::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-modal::before {
+  mix-blend-mode: plus-lighter;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-close,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-close {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.68);
+  color: rgba(15, 23, 42, 0.82);
+  opacity: 0.92;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-close:hover,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-close:hover {
+  background: rgba(255, 255, 255, 0.68);
+  color: #020617;
+  opacity: 1;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-close,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-close {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: rgba(255, 255, 255, 0.90);
+  opacity: 0.92;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-close:hover,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-close:hover {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  opacity: 1;
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-modal .dsh-lp-tile-label,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-modal .dsh-lp-tile-label {
+  color: rgba(15, 23, 42, 0.92);
+  text-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-modal .dsh-lp-tile-label,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-modal .dsh-lp-tile-label {
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.62);
+}
+
 .dsh-lp-folder-close {
   position: absolute;
   top: 12px;
@@ -506,14 +765,132 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
 }
 
 .dsh-lp-customize-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 18px;
+  padding: 20px 18px;
   border-radius: 18px;
   background: var(--lp-glass-bg-subtle);
   border: 1px solid var(--lp-glass-border);
+}
+
+.dsh-lp-customize-preview > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Apple-grade multi-color silk wallpaper in IconCustomizeDialog
+   Vivid sky-blue/indigo flowing into warm sunset-amber & rose-coral ridges directly behind the
+   colorless 68px crystal icon so the glass faithfully refracts whatever sits behind it. */
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-customize-preview,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-customize-preview {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(248, 250, 252, 0) 58%,
+      rgba(248, 250, 252, 0.80) 84%,
+      rgba(248, 250, 252, 0.94) 100%
+    ),
+    radial-gradient(ellipse 68% 92% at 22% 28%, rgba(56, 189, 248, 0.82) 0%, rgba(99, 102, 241, 0.36) 52%, transparent 78%),
+    radial-gradient(ellipse 64% 90% at 78% 24%, rgba(251, 146, 60, 0.78) 0%, rgba(244, 114, 182, 0.42) 52%, transparent 80%),
+    radial-gradient(ellipse 72% 76% at 54% 72%, rgba(244, 63, 94, 0.42) 0%, transparent 72%),
+    linear-gradient(
+      132deg,
+      #dbeafe 0%,
+      #bfdbfe 24%,
+      #1d4ed8 33%,
+      #0f172a 36.5%,
+      #fef3c7 38.5%,
+      #fde68a 47%,
+      #ea580c 55%,
+      #881337 58.5%,
+      #ffe4e6 60.5%,
+      #e0e7ff 78%,
+      #f8fafc 100%
+    );
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-customize-preview::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-customize-preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 120% 72% at 52% -14%,
+      transparent 52%,
+      rgba(15, 23, 42, 0.34) 59.5%,
+      rgba(255, 255, 255, 0.92) 62.5%,
+      rgba(255, 255, 255, 0) 68%
+    );
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-customize-preview .dsh-lp-tile-label,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-customize-preview .dsh-lp-tile-label {
+  color: #0f172a;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-customize-preview,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-customize-preview {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(9, 13, 24, 0) 58%,
+      rgba(9, 13, 24, 0.78) 84%,
+      rgba(9, 13, 24, 0.94) 100%
+    ),
+    radial-gradient(ellipse 66% 90% at 22% 28%, rgba(56, 189, 248, 0.68) 0%, rgba(79, 70, 229, 0.44) 52%, transparent 78%),
+    radial-gradient(ellipse 64% 88% at 78% 24%, rgba(251, 146, 60, 0.62) 0%, rgba(225, 29, 72, 0.42) 52%, transparent 80%),
+    linear-gradient(
+      132deg,
+      #070d1f 0%,
+      #1e3a8a 24%,
+      #38bdf8 33%,
+      #f8fafc 36.5%,
+      #1e1b4b 38.5%,
+      #0f172a 48%,
+      #fb923c 55.5%,
+      #fff7ed 58.5%,
+      #4c0519 61%,
+      #0f172a 80%,
+      #060913 100%
+    );
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-customize-preview::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-customize-preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 120% 72% at 52% -14%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.34) 59.5%,
+      rgba(241, 245, 249, 0.86) 62%,
+      rgba(241, 245, 249, 0) 68%
+    );
+}
+
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-customize-preview .dsh-lp-tile-label,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-customize-preview .dsh-lp-tile-label {
+  color: #f8fafc;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
 }
 
 .dsh-lp-field {
@@ -739,6 +1116,40 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
     radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.22), transparent 58%),
     radial-gradient(circle at 84% 82%, rgba(45, 212, 191, 0.16), transparent 58%),
     rgba(6, 10, 18, 0.44);
+}
+
+/* Dark Brushed-Metal & Clear Glass gallery preview stages so previews reflect live materials */
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-gallery-preview-stage,
+.dsh-lp-gallery-preview-stage[data-icon-style='dark'] {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(124, 180, 255, 0.14), transparent 56%),
+    radial-gradient(circle at 82% 84%, rgba(99, 102, 241, 0.10), transparent 58%),
+    #0c0e14;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-gallery-preview-stage,
+.dsh-lp-gallery-preview-stage[data-icon-style='tinted'][data-icon-glass-tone='light'],
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-gallery-preview-stage,
+.dsh-lp-gallery-preview-stage[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) {
+  background:
+    radial-gradient(ellipse 68% 92% at 20% 24%, rgba(56, 189, 248, 0.56) 0%, rgba(99, 102, 241, 0.28) 54%, transparent 80%),
+    radial-gradient(ellipse 68% 90% at 84% 76%, rgba(251, 146, 60, 0.48) 0%, rgba(244, 114, 182, 0.30) 52%, transparent 80%),
+    linear-gradient(135deg, #dbeafe 0%, #ede9fe 48%, #ffe4e6 100%);
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-gallery-preview-stage,
+.dsh-lp-gallery-preview-stage[data-icon-style='tinted'][data-icon-glass-tone='dark'],
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-gallery-preview-stage,
+.dsh-lp-gallery-preview-stage[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) {
+  background:
+    radial-gradient(ellipse 66% 90% at 20% 24%, rgba(56, 189, 248, 0.44) 0%, rgba(79, 70, 229, 0.36) 54%, transparent 80%),
+    radial-gradient(ellipse 66% 88% at 82% 76%, rgba(251, 146, 60, 0.36) 0%, rgba(225, 29, 72, 0.32) 52%, transparent 80%),
+    linear-gradient(135deg, #070d1f 0%, #1e1b4b 52%, #170d1e 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .dsh-lp-gallery-preview-viewport {
@@ -1188,16 +1599,18 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
 
 .dsh-lp-preset-thumb--glow {
   background:
-    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.28), transparent 58%),
-    radial-gradient(circle at 80% 78%, rgba(20, 184, 166, 0.22), transparent 56%),
-    #f6f8fc;
+    radial-gradient(ellipse 68% 64% at 14% 12%, rgba(56, 189, 248, 0.34), transparent 60%),
+    radial-gradient(ellipse 74% 68% at 86% 88%, rgba(167, 139, 250, 0.3), transparent 62%),
+    radial-gradient(ellipse 46% 42% at 78% 16%, rgba(245, 200, 148, 0.28), transparent 58%),
+    linear-gradient(145deg, #eef3fc 0%, #f3eefb 52%, #edf7f9 100%);
 }
 
 .dsh-lp-preset-thumb--glow[data-color-scheme='dark'] {
   background:
-    radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.34), transparent 58%),
-    radial-gradient(circle at 80% 78%, rgba(45, 212, 191, 0.24), transparent 56%),
-    #11141c;
+    radial-gradient(ellipse 68% 64% at 14% 12%, rgba(56, 189, 248, 0.34), transparent 60%),
+    radial-gradient(ellipse 74% 68% at 86% 88%, rgba(167, 139, 250, 0.32), transparent 62%),
+    radial-gradient(ellipse 46% 42% at 78% 16%, rgba(245, 200, 148, 0.24), transparent 58%),
+    linear-gradient(145deg, #080d1a 0%, #10182b 52%, #0c1424 100%);
 }
 
 .dsh-lp-preset-thumb--dotgrid {
@@ -3124,13 +3537,16 @@ html:has([data-windows-titlebar]) .dsh-lp-drawer-backdrop {
 }
 
 .dsh-lp-style-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 9px 12px;
   margin-bottom: 2px;
-  border-radius: 11px;
+  border-radius: 12px;
   background: rgba(15, 23, 42, 0.06);
   border: 1px solid rgba(128, 128, 128, 0.14);
 }
@@ -3142,16 +3558,30 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
 }
 
 .dsh-lp-style-preview-tile {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   color: #ffffff;
   box-shadow:
     inset 0 0.5px 0 rgba(255, 255, 255, 0.36),
-    0 2px 5px rgba(0, 0, 0, 0.22);
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+@supports (corner-shape: squircle) {
+  .dsh-lp-style-preview-tile {
+    corner-shape: squircle;
+    border-radius: 11px;
+  }
+}
+
+.dsh-lp-style-preview-tile > svg {
+  width: 15px;
+  height: 15px;
 }
 
 .dsh-lp-style-preview.is-default .dsh-lp-style-preview-tile.is-a {
@@ -3177,16 +3607,288 @@ body[data-ds-dark-theme] .dsh-lp-style-preview,
   color: #ff8aa6;
 }
 
+/* Dual Light/Dark Apple Multi-Color Silk Miniature Wallpaper for Clear Glass Preview
+   Sky-blue/indigo flowing into warm sunset-amber & coral ridges directly behind pure colorless
+   30x30px crystal tiles: blue refracts blue, gold refracts gold, coral refracts coral. */
+.dsh-lp-style-preview.is-tinted {
+  background:
+    radial-gradient(ellipse 68% 92% at 18% 26%, rgba(56, 189, 248, 0.90) 0%, rgba(99, 102, 241, 0.42) 56%, transparent 82%),
+    radial-gradient(ellipse 68% 92% at 84% 72%, rgba(251, 146, 60, 0.88) 0%, rgba(244, 63, 94, 0.48) 54%, transparent 82%),
+    linear-gradient(
+      132deg,
+      #dbeafe 0%,
+      #60a5fa 22%,
+      #1e3a8a 31%,
+      #f8fafc 35.5%,
+      #fde68a 47%,
+      #ea580c 57%,
+      #fff7ed 61.5%,
+      #fda4af 76%,
+      #e0e7ff 100%
+    );
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
+}
+
+.dsh-lp-style-preview.is-tinted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 130% 85% at 50% -18%,
+      transparent 52%,
+      rgba(15, 23, 42, 0.28) 60%,
+      rgba(255, 255, 255, 0.90) 63%,
+      transparent 70%
+    );
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]),
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]),
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] {
+  background:
+    radial-gradient(ellipse 68% 92% at 18% 26%, rgba(56, 189, 248, 0.80) 0%, rgba(79, 70, 229, 0.48) 56%, transparent 82%),
+    radial-gradient(ellipse 68% 92% at 84% 72%, rgba(251, 146, 60, 0.78) 0%, rgba(225, 29, 72, 0.50) 54%, transparent 82%),
+    linear-gradient(
+      132deg,
+      #091229 0%,
+      #1d4ed8 22%,
+      #38bdf8 31.5%,
+      #f8fafc 35.5%,
+      #1e1b4b 47%,
+      #fb923c 57%,
+      #fff7ed 61.5%,
+      #881337 76%,
+      #0b1120 100%
+    );
+  border-color: rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone])::before,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone])::before,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark']::before {
+  background:
+    radial-gradient(
+      ellipse 130% 85% at 50% -18%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.30) 60%,
+      rgba(241, 245, 249, 0.82) 63%,
+      transparent 70%
+    );
+}
+
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light'] {
+  background:
+    radial-gradient(ellipse 68% 92% at 18% 26%, rgba(56, 189, 248, 0.90) 0%, rgba(99, 102, 241, 0.42) 56%, transparent 82%),
+    radial-gradient(ellipse 68% 92% at 84% 72%, rgba(251, 146, 60, 0.88) 0%, rgba(244, 63, 94, 0.48) 54%, transparent 82%),
+    linear-gradient(
+      132deg,
+      #dbeafe 0%,
+      #60a5fa 22%,
+      #1e3a8a 31%,
+      #f8fafc 35.5%,
+      #fde68a 47%,
+      #ea580c 57%,
+      #fff7ed 61.5%,
+      #fda4af 76%,
+      #e0e7ff 100%
+    );
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
+}
+
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light']::before {
+  background:
+    radial-gradient(
+      ellipse 130% 85% at 50% -18%,
+      transparent 52%,
+      rgba(15, 23, 42, 0.28) 60%,
+      rgba(255, 255, 255, 0.90) 63%,
+      transparent 70%
+    );
+}
+
 .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile {
-  background: linear-gradient(
-    160deg,
-    hsl(var(--lp-preview-hue, 216) 44% 30% / 0.72) 0%,
-    hsl(var(--lp-preview-hue, 216) 38% 16% / 0.86) 100%
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  --lp-preview-tint-backdrop: blur(1.25px) saturate(132%) brightness(1.03) contrast(1.04);
+  backdrop-filter: var(--lp-preview-tint-backdrop);
+  -webkit-backdrop-filter: var(--lp-preview-tint-backdrop);
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile > svg {
+  position: relative;
+  z-index: 1;
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 18% at 44% 0%, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 58% 20% at 26% 6%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 70% 34% at 62% 96%, rgba(255, 255, 255, 0.42) 0%, transparent 78%);
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.20) 0deg,
+    rgba(255, 255, 255, 0.58) 52deg,
+    rgba(255, 255, 255, 0.98) 90deg,
+    rgba(255, 255, 255, 0.54) 130deg,
+    rgba(255, 255, 255, 0.16) 180deg,
+    rgba(255, 255, 255, 0.88) 270deg,
+    rgba(255, 255, 255, 0.20) 360deg
   );
-  color: hsl(var(--lp-preview-hue, 216) 92% 84%);
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light'] .dsh-lp-style-preview-tile {
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0.09) 52%,
+      rgba(255, 255, 255, 0.30) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(255, 255, 255, 0.10) 100%
+    );
+  color: #0f172a;
   box-shadow:
-    inset 0 0.75px 0 hsl(var(--lp-preview-hue, 216) 95% 88% / 0.44),
-    0 2px 6px hsl(var(--lp-preview-hue, 216) 50% 10% / 0.36);
+    inset 0 0.75px 0.75px rgba(255, 255, 255, 0.94),
+    inset 0 -0.75px 1.5px rgba(255, 255, 255, 0.48),
+    0 0 0 0.5px rgba(255, 255, 255, 0.60),
+    0 4px 10px -2px rgba(15, 23, 42, 0.14);
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile.is-a,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light'] .dsh-lp-style-preview-tile.is-a {
+  color: #1d57d6;
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile.is-b,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light'] .dsh-lp-style-preview-tile.is-b {
+  color: #c9254c;
+}
+
+.dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile > svg,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='light'] .dsh-lp-style-preview-tile > svg {
+  filter:
+    drop-shadow(0 0.5px 0 rgba(255, 255, 255, 0.96))
+    drop-shadow(0 0 4px rgba(255, 255, 255, 0.80));
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile {
+  --lp-preview-tint-backdrop: blur(1.25px) saturate(136%) brightness(0.98) contrast(1.06);
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0.08) 52%,
+      rgba(255, 255, 255, 0.26) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 36%,
+      rgba(0, 0, 0, 0.04) 100%
+    );
+  color: #ffffff;
+  box-shadow:
+    inset 0 0.75px 0.75px rgba(255, 255, 255, 0.72),
+    inset 0 -0.75px 1.5px rgba(255, 255, 255, 0.34),
+    0 0 0 0.55px rgba(255, 255, 255, 0.24),
+    0 4px 10px -2px rgba(0, 0, 0, 0.30);
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile.is-a,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile.is-a,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile.is-a {
+  color: #78b7ff;
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile.is-b,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile.is-b,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile.is-b {
+  color: #ff8aa6;
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile > svg,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile > svg,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile > svg {
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.84))
+    drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.62));
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile::after,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile::after,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile::after {
+  background:
+    radial-gradient(ellipse 74% 16% at 44% 0%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 76%),
+    radial-gradient(ellipse 58% 18% at 26% 6%, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(ellipse 70% 34% at 62% 96%, rgba(255, 255, 255, 0.34) 0%, transparent 78%);
+}
+
+body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile::before,
+.dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile::before,
+.dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile::before {
+  mix-blend-mode: plus-lighter;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.14) 0deg,
+    rgba(255, 255, 255, 0.50) 52deg,
+    rgba(255, 255, 255, 0.96) 90deg,
+    rgba(255, 255, 255, 0.46) 130deg,
+    rgba(255, 255, 255, 0.12) 180deg,
+    rgba(255, 255, 255, 0.78) 270deg,
+    rgba(255, 255, 255, 0.14) 360deg
+  );
+}
+
+/* Live SVG Optical Refraction for Settings Preview Tiles (Chromium/Electron Only) */
+.dsh-lp-settings[data-liquid-refract='svg'] .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile,
+.dsh-lp-style-preview.is-tinted[data-liquid-refract='svg'] .dsh-lp-style-preview-tile {
+  backdrop-filter: var(--lp-tint-refract-preview, var(--lp-preview-tint-backdrop)) brightness(1.05) contrast(1.04);
+}
+
+body[data-ds-dark-theme] .dsh-lp-settings[data-liquid-refract='svg'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+.dsh-lp-settings[data-color-scheme='dark'][data-liquid-refract='svg'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+.dsh-lp-settings[data-liquid-refract='svg'] .dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile,
+.dsh-lp-style-preview.is-tinted[data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile {
+  backdrop-filter: var(--lp-tint-refract-preview, var(--lp-preview-tint-backdrop)) brightness(0.98) contrast(1.08);
 }
 
 .dsh-lp-icon-style-name {
@@ -3866,7 +4568,126 @@ body[data-ds-dark-theme] .dsh-lp-layout-preview-dot.is-active,
    Forced Colors / Windows High Contrast Mode Support (P3-9)
    ========================================================================== */
 
+@media (prefers-reduced-transparency: reduce) {
+  .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile,
+  .dsh-lp-settings[data-liquid-refract='svg'] .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile,
+  .dsh-lp-style-preview.is-tinted[data-liquid-refract='svg'] .dsh-lp-style-preview-tile {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #eef2f6 !important;
+  }
+
+  body[data-ds-dark-theme] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+  .dsh-lp-settings[data-color-scheme='dark'] .dsh-lp-style-preview.is-tinted:not([data-icon-glass-tone]) .dsh-lp-style-preview-tile,
+  .dsh-lp-style-preview.is-tinted[data-icon-glass-tone='dark'] .dsh-lp-style-preview-tile {
+    background: #1f2532 !important;
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-folder-modal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: linear-gradient(148deg, #f8fafc 0%, #e2e8f0 100%) !important;
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-folder-modal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: linear-gradient(148deg, #272d3a 0%, #161a24 100%) !important;
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::before,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::after,
+  .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal::after {
+    display: none !important;
+    content: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-folder-modal {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.80),
+      0 0 0 1.5px rgba(15, 23, 42, 0.62),
+      0 18px 40px rgba(15, 23, 42, 0.22);
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-folder-modal {
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.44),
+      0 0 0 1.5px rgba(255, 255, 255, 0.68),
+      0 20px 44px rgba(0, 0, 0, 0.46);
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='dark'][data-glass-style] .dsh-lp-folder-modal {
+    border-color: rgba(255, 255, 255, 0.42);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      0 0 0 1.5px rgba(255, 255, 255, 0.56),
+      0 20px 44px rgba(0, 0, 0, 0.54);
+  }
+}
+
 @media (forced-colors: active) {
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::before,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal::after,
+  .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-modal,
+  .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-modal {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-gallery-preview-stage,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-gallery-preview-stage,
+  .dsh-lp-gallery-preview-stage[data-icon-style='dark'],
+  .dsh-lp-gallery-preview-stage[data-icon-style='tinted'] {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+  .dsh-lp-style-preview.is-tinted::before,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-customize-preview::before,
+  .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile::before,
+  .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  .dsh-lp-style-preview.is-tinted,
+  .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-customize-preview {
+    background: Canvas !important;
+    border-color: CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-style-preview.is-tinted .dsh-lp-style-preview-tile {
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+  }
+
   .dsh-lp-modal,
   .dsh-lp-drawer,
   .dsh-lp-context-menu,

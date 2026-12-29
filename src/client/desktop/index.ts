@@ -103,6 +103,17 @@ export {
   type DragGhostProps,
 } from './DragGhost.tsx'
 export {
+  LiquidGlassPreviewFilterDefs,
+  TintedIconFilterDefs,
+  useLiquidGlassPreviewFilterIds,
+  useTintedIconFilterIds,
+  type LiquidGlassPreviewFilterDefsProps,
+  type LiquidGlassPreviewFilterIds,
+  type TintedIconFilterDefsProps,
+  type TintedIconFilterIds,
+  type TintedIconFilterVars,
+} from './TintedIconFilterDefs.tsx'
+export {
   buildAppContextMenuItems,
   buildFolderContextMenuItems,
   buildKeyboardMoveActions,

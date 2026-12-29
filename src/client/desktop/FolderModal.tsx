@@ -12,7 +12,7 @@
  * - Jiggle Edit Mode support (circular `-` hide badge, click-to-launch suppressed)
  */
 import type React from 'react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   DiscoveredApp,
@@ -21,7 +21,9 @@ import type {
   IconOverridesMap,
   IconStylePreset,
 } from '../../shared/types.ts'
-import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
+import { buildIconTintStyleVars, resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
+import type { TintedIconFilterVars } from './TintedIconFilterDefs.tsx'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
@@ -63,6 +65,9 @@ export interface FolderModalProps {
   readonly glassStyle?: GlassStylePreset
   readonly iconStyle?: IconStylePreset
   readonly iconTintHue?: number
+  readonly iconGlassTone?: IconGlassTone
+  readonly tintFilterVars?: TintedIconFilterVars
+  readonly liquidRefract?: boolean
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly onClose: () => void
@@ -116,6 +121,9 @@ export function FolderModal({
   glassStyle = 'balanced',
   iconStyle = 'default',
   iconTintHue = 216,
+  iconGlassTone,
+  tintFilterVars,
+  liquidRefract,
   t,
   renderFactorySlot,
   onClose,
@@ -694,6 +702,8 @@ export function FolderModal({
     window.addEventListener('blur', onEnd)
   }
 
+  const tintVars = useMemo(() => buildIconTintStyleVars(iconTintHue), [iconTintHue])
+
   if (!folder || typeof document === 'undefined') return null
 
   const childApps = resolveFolderChildren(folder.children, appsById)
@@ -708,8 +718,11 @@ export function FolderModal({
     else childNodesRef.current.delete(appId)
   }
 
+  const resolvedIconGlassTone: IconGlassTone = iconGlassTone ?? colorScheme
+  const liquidRefractAttr = iconStyle === 'tinted' && liquidRefract ? 'svg' : undefined
   const portalStyle = {
-    '--lp-icon-tint-hue': String(iconTintHue),
+    ...tintVars,
+    ...(tintFilterVars ?? {}),
   } as React.CSSProperties
 
   return createPortal(
@@ -718,6 +731,8 @@ export function FolderModal({
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
       data-icon-style={iconStyle}
+      data-icon-glass-tone={resolvedIconGlassTone}
+      data-liquid-refract={liquidRefractAttr}
       data-closing={closing ? 'true' : undefined}
       style={portalStyle}
       onPointerDown={(event) => {
@@ -867,9 +882,16 @@ export function FolderModal({
           ref={ghostRef}
           className="dsh-lp-drag-ghost"
           data-color-scheme={colorScheme}
-          style={{
-            transform: `translate3d(${lastPointerRef.current.x - internalDrag.offsetX}px, ${lastPointerRef.current.y - internalDrag.offsetY}px, 0) scale(1.06)`,
-          }}
+          data-glass-style={glassStyle}
+          data-icon-style={iconStyle}
+          data-icon-glass-tone={resolvedIconGlassTone}
+          data-liquid-refract={liquidRefractAttr}
+          style={
+            {
+              ...portalStyle,
+              transform: `translate3d(${lastPointerRef.current.x - internalDrag.offsetX}px, ${lastPointerRef.current.y - internalDrag.offsetY}px, 0) scale(1.06)`,
+            } as React.CSSProperties
+          }
         >
           <div className="dsh-lp-tile" style={{ width: internalDrag.ghostWidth }}>
             <AppIconVisual
@@ -887,14 +909,21 @@ export function FolderModal({
         <div
           className="dsh-lp-drag-ghost is-settling"
           data-color-scheme={colorScheme}
-          style={{
-            transform: settlingGhost.settling
-              ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)`
-              : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,
-            transition: settlingGhost.settling
-              ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
-              : 'none',
-          }}
+          data-glass-style={glassStyle}
+          data-icon-style={iconStyle}
+          data-icon-glass-tone={resolvedIconGlassTone}
+          data-liquid-refract={liquidRefractAttr}
+          style={
+            {
+              ...portalStyle,
+              transform: settlingGhost.settling
+                ? `translate3d(${settlingGhost.toX}px, ${settlingGhost.toY}px, 0) scale(1)`
+                : `translate3d(${settlingGhost.fromX}px, ${settlingGhost.fromY}px, 0) scale(1.06)`,
+              transition: settlingGhost.settling
+                ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
+                : 'none',
+            } as React.CSSProperties
+          }
         >
           <div className="dsh-lp-tile" style={{ width: settlingGhost.ghostWidth }}>
             <AppIconVisual

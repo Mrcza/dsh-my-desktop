@@ -11,7 +11,7 @@
  * uses a minute-aligned `setTimeout` (instead of 1s polling) in `1x2` / `2x1`
  * digital layouts that do not display seconds.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useState } from 'react'
 import {
   MY_DESKTOP_PANEL_ID,
   type MyDesktopWidgetMeta,
@@ -142,6 +142,8 @@ function AnalogClockFace({
 }): React.ReactElement {
   const { hourDeg, minuteDeg, secondDeg } = computeAnalogHandAngles(now)
   const numerals = compact ? DIAL_NUMERALS_CARDINAL : DIAL_NUMERALS_FULL
+  const rawId = useId()
+  const darkDialGradId = `dsh-lp-analog-dark-${rawId.replace(/[^a-zA-Z0-9_-]/g, '') || 'default'}`
 
   return (
     <svg
@@ -149,7 +151,14 @@ function AnalogClockFace({
       viewBox="0 0 160 160"
       role="img"
       aria-label={ariaLabel}
+      style={{ '--lp-analog-dial-fill-dark': `url(#${darkDialGradId})` } as React.CSSProperties}
     >
+      <defs>
+        <linearGradient id={darkDialGradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1d212a" />
+          <stop offset="100%" stopColor="#14171e" />
+        </linearGradient>
+      </defs>
       {/* Dial surface */}
       <circle cx="80" cy="80" r="76" className="dsh-lp-analog-dial-bg" />
       <circle cx="80" cy="80" r="75.5" className="dsh-lp-analog-dial-ring" />

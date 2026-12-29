@@ -345,7 +345,7 @@ function BackgroundLayerInner({
       <div
         key={`cur-${presetKey}`}
         className="dsh-lp-preset-layer is-current"
-        style={{ opacity: previousPreset ? (presetFadeIn ? 1 : 0) : 1 }}
+        style={previousPreset ? { opacity: presetFadeIn ? 1 : 0 } : undefined}
       >
         <PresetBackdrop
           preset={effectiveStudioPreset}

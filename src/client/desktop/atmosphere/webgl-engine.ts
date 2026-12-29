@@ -1,8 +1,8 @@
 /**
  * Native WebGL2/WebGL1 atmosphere engine for `dsh-my-desktop`.
  *
- * Renders the two procedural GPU shader worlds (`glow` liquid silk and
- * `caustics` liquid caustics) with zero third-party dependencies, smooth RGB
+ * Renders the two procedural GPU shader worlds (`glow` Prism Sanctuary and
+ * `caustics` Liquid Caustics) with zero third-party dependencies, smooth RGB
  * palette interpolation, DPR-capped resolution scaling, strict idle rAF
  * shutdown, and full WebGL context loss recovery.
  */
@@ -14,7 +14,7 @@ import {
 } from '../../../shared/preset-theme.ts'
 import {
   LIQUID_CAUSTICS_FRAGMENT_SRC,
-  LIQUID_SILK_FRAGMENT_SRC,
+  PRISM_SANCTUARY_FRAGMENT_SRC,
   VERTEX_SHADER_SRC,
 } from './shaders.ts'
 
@@ -293,7 +293,7 @@ export function createWebGLAtmosphere(
   let vertexBuffer: WebGLBuffer | null = null
 
   const initResources = (): boolean => {
-    const glowProgram = buildProgram(gl, LIQUID_SILK_FRAGMENT_SRC)
+    const glowProgram = buildProgram(gl, PRISM_SANCTUARY_FRAGMENT_SRC)
     if (!glowProgram) return false
     const causticsProgram = buildProgram(gl, LIQUID_CAUSTICS_FRAGMENT_SRC)
     if (!causticsProgram) {

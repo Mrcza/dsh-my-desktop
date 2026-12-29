@@ -18,6 +18,7 @@
   -webkit-backdrop-filter: var(--lp-glass-blur);
   color: var(--lp-ink-primary);
   text-shadow: var(--lp-widget-ink-shadow);
+  isolation: isolate;
   overflow: hidden;
   container-type: size;
   container-name: widget-card;
@@ -52,6 +53,8 @@
 }
 
 .dsh-lp-widget-inner {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -3394,5 +3397,1307 @@
   .dsh-lp-recent:not(.is-compact) .dsh-lp-recent-row,
   .dsh-lp-approvals:not(.is-compact) .dsh-lp-approval-row {
     padding: 8px 11px;
+  }
+}
+
+/* ==========================================================================
+   Unified Appearance Modes — Dark Brushed Metal & Pure Colorless Clear Glass
+   Scoped strictly to `[data-icon-style='dark']` and `[data-icon-style='tinted']`
+   so `'default'` (Colorful / Classic) remains 100% untouched.
+   Pure-CSS 4-layer crystal optics only (no SVG displacement filter on cards).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Dark Mode (`data-icon-style='dark'`)
+      Deep Charcoal Brushed Metal + Soft Neon Accents (independent of colorScheme)
+   -------------------------------------------------------------------------- */
+
+html body .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='dark'] {
+  --lp-ink-primary: rgba(246, 248, 252, 0.96);
+  --lp-ink-secondary: rgba(203, 211, 226, 0.72);
+  --lp-ink-muted: rgba(162, 173, 194, 0.62);
+  --lp-ink-tertiary: rgba(162, 173, 194, 0.52);
+  --lp-widget-ink-shadow: none;
+
+  --lp-glass-bg: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%));
+  --lp-glass-bg-subtle: var(--lp-dark-sub-bg, rgba(255, 255, 255, 0.055));
+  --lp-glass-bg-hover: var(--lp-dark-sub-bg-hover, rgba(255, 255, 255, 0.10));
+  --lp-glass-bg-strong: rgba(34, 38, 48, 0.88);
+  --lp-glass-border: var(--lp-dark-sub-border, rgba(255, 255, 255, 0.09));
+  --lp-glass-border-strong: var(--lp-dark-sub-border-strong, rgba(255, 255, 255, 0.16));
+  --lp-glass-blur: none;
+
+  --lp-accent: #7cb4ff;
+  --lp-accent-soft: rgba(124, 180, 255, 0.18);
+  --lp-live: #34d399;
+  --lp-warn: #fbbf24;
+  --lp-warn-soft: rgba(251, 191, 36, 0.16);
+  --lp-danger: #f87171;
+  --lp-danger-soft: rgba(248, 113, 113, 0.16);
+  --lp-success: #34d399;
+  --lp-success-soft: rgba(52, 211, 153, 0.16);
+
+  background: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%));
+  border-color: transparent;
+  box-shadow: var(
+    --lp-dark-surface-shadow,
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.55),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.10),
+    0 6px 18px rgba(0, 0, 0, 0.36),
+    0 14px 32px -8px rgba(0, 0, 0, 0.44)
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--lp-ink-primary);
+  text-shadow: none;
+}
+
+html body .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card:hover,
+html body .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card:hover,
+html body .dsh-lp-widget-card[data-icon-style='dark']:hover {
+  border-color: transparent;
+  box-shadow: var(
+    --lp-dark-surface-shadow-hover,
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.58),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    0 18px 38px -8px rgba(0, 0, 0, 0.50)
+  );
+}
+
+/* Brushed-metal top sheen */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card::after,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card::after,
+.dsh-lp-widget-card[data-icon-style='dark']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(
+    --lp-dark-surface-sheen,
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.015) 36%,
+      rgba(0, 0, 0, 0.12) 100%
+    )
+  );
+}
+
+/* Dark Mode ⋯ overflow pill */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-more-btn {
+  color: rgba(203, 211, 226, 0.78);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn:hover,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn:hover,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-more-btn:hover {
+  color: rgba(246, 248, 252, 0.98);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-more-btn::before {
+  background: rgba(36, 40, 50, 0.92);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.36);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn:hover::before,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn:hover::before,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-more-btn:hover::before {
+  background: rgba(52, 58, 72, 0.96);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* Dark Mode — Clock (digital + analog) */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock::before,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock::before,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock::before {
+  opacity: 0.14;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock-minute,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock-minute {
+  color: #7cb4ff;
+  text-shadow: 0 0 12px rgba(124, 180, 255, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock-progress-fill,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock-progress-fill,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock-progress-fill {
+  background: #7cb4ff;
+  opacity: 0.84;
+  box-shadow: 0 0 8px rgba(124, 180, 255, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-svg {
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.46));
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-dial-bg {
+  fill: var(--lp-analog-dial-fill-dark, #181b22);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-dial-ring {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-tick {
+  stroke: rgba(203, 211, 226, 0.30);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-tick.is-hour {
+  stroke: rgba(246, 248, 252, 0.88);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-numeral {
+  fill: #f4f6fb;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-hand.is-hour {
+  stroke: #f8fafc;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-hand.is-minute {
+  stroke: #e2e8f0;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-second,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-second,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-hand.is-second {
+  stroke: #ff7a3d;
+  filter: drop-shadow(0 0 3px rgba(255, 122, 61, 0.48));
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-second-tail,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-outer,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-second-tail,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-outer,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-second-tail,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-pinion-outer {
+  fill: #ff7a3d;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-pinion-inner {
+  fill: #14171e;
+}
+
+/* Dark Mode — Pending Approvals (strip warm amber wash, keep neon amber accents) */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals.has-pending,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals.has-pending,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approvals.has-pending {
+  background: none;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--approval-live,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-indicator,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--approval-live,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-indicator,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-head-dot--approval-live,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approval-indicator {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.24), 0 0 8px rgba(251, 191, 36, 0.44);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approvals .dsh-lp-approval-badge {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.30);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-row,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-row,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approval-row {
+  border-color: var(--lp-dark-sub-border, rgba(255, 255, 255, 0.09));
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-row:hover,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-approval-row:hover,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-approval-row:hover {
+  border-color: rgba(251, 191, 36, 0.38);
+}
+
+/* Dark Mode — Workspace Pulse (neon-blue pill CTA + subtle bordered KPI tiles & pills) */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pill-btn--primary {
+  background: rgba(91, 140, 255, 0.22);
+  color: #93bdff;
+  border: 1px solid rgba(124, 180, 255, 0.40);
+  box-shadow: 0 0 12px rgba(91, 140, 255, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pill-btn--primary:hover:not(:disabled) {
+  background: rgba(91, 140, 255, 0.30);
+  border-color: rgba(147, 197, 253, 0.54);
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-kpi,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-kpi,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pulse-kpi,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pulse-ws-pill {
+  box-shadow: inset 0 0 0 1px var(--lp-dark-sub-border, rgba(255, 255, 255, 0.09));
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill:hover,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill:hover,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pulse-ws-pill:hover {
+  box-shadow: inset 0 0 0 1px var(--lp-dark-sub-border-strong, rgba(255, 255, 255, 0.16));
+}
+
+/* Dark Mode — DeepSeek Balance & Recent Sessions (recessed boxes, neon halos, dark cursor ring) */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-timeline-cursor,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-timeline-cursor,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek-timeline-cursor {
+  border-color: #1c1f27;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--live,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-recent-status.is-running,
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-live-dot,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--live,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-recent-status.is-running,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-pulse-live-dot,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-head-dot--live,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-recent-status.is-running,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-pulse-live-dot {
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22), 0 0 8px rgba(52, 211, 153, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--indigo,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--indigo,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-head-dot--indigo {
+  background: #818cf8;
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.46);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--teal,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-widget-head-dot--teal,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-widget-head-dot--teal {
+  background: #2dd4bf;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.44);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-dot--peak,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-dot--peak,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek-dot--peak {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.20), 0 0 8px rgba(251, 191, 36, 0.40);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-dot--off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-deepseek-dot--off-peak,
+.dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-deepseek-dot--off-peak {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.20), 0 0 8px rgba(52, 211, 153, 0.40);
+}
+
+/* --------------------------------------------------------------------------
+   2. Clear Glass Mode (`data-icon-style='tinted'`)
+      Pure-CSS 4-Layer Colorless Liquid Crystal driven by `data-icon-glass-tone`
+      & `data-glass-style` (`crystal` / `balanced` / `high-contrast`).
+      Applies identically over both wallpaper and preset backgrounds.
+   -------------------------------------------------------------------------- */
+
+/* Shared Layer 0 geometry */
+html body .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'] {
+  border-color: transparent;
+  --lp-widget-bevel-alpha: 0.90;
+  --lp-widget-caustic-alpha: 0.72;
+  --lp-widget-sheen-alpha: 0.30;
+  --lp-widget-meniscus-alpha: 0.28;
+  --lp-widget-bounce-alpha: 0.26;
+}
+
+/* Layer 0 & Layer 1 — Light Glass Tone (+ fallback when data-icon-glass-tone absent) */
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'],
+html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) {
+  --lp-ink-primary: rgba(15, 23, 42, 0.94);
+  --lp-ink-secondary: rgba(30, 41, 59, 0.74);
+  --lp-ink-muted: rgba(51, 65, 85, 0.68);
+  --lp-ink-tertiary: rgba(51, 65, 85, 0.58);
+  --lp-widget-ink-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.55);
+
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.24);
+  --lp-glass-bg-hover: rgba(255, 255, 255, 0.36);
+  --lp-glass-bg-strong: rgba(255, 255, 255, 0.52);
+  --lp-glass-border: rgba(255, 255, 255, 0.44);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.66);
+
+  --lp-accent: #1d4ed8;
+  --lp-accent-soft: rgba(37, 99, 235, 0.16);
+  --lp-live: #047857;
+  --lp-warn: #b45309;
+  --lp-warn-soft: rgba(245, 158, 11, 0.18);
+  --lp-danger: #b91c1c;
+  --lp-danger-soft: rgba(220, 38, 38, 0.14);
+  --lp-success: #047857;
+  --lp-success-soft: rgba(16, 185, 129, 0.16);
+
+  --lp-widget-crystal-blur: blur(12px) saturate(140%) brightness(1.03) contrast(1.03);
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.14) 52%,
+      rgba(255, 255, 255, 0.22) 82%,
+      rgba(255, 255, 255, 0.32) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+  backdrop-filter: var(--lp-widget-crystal-blur);
+  -webkit-backdrop-filter: var(--lp-widget-crystal-blur);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.50),
+    inset 0 0 10px rgba(255, 255, 255, 0.14),
+    0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 14px 32px -8px rgba(15, 23, 42, 0.14);
+  color: var(--lp-ink-primary);
+  text-shadow: var(--lp-widget-ink-shadow);
+}
+
+/* Layer 0 & Layer 1 — Dark Glass Tone (+ fallback when data-icon-glass-tone absent) */
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'],
+html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) {
+  --lp-ink-primary: rgba(255, 255, 255, 0.96);
+  --lp-ink-secondary: rgba(235, 242, 255, 0.78);
+  --lp-ink-muted: rgba(215, 226, 244, 0.70);
+  --lp-ink-tertiary: rgba(215, 226, 244, 0.60);
+  --lp-widget-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.58), 0 2px 6px rgba(0, 0, 0, 0.30);
+
+  --lp-glass-bg-subtle: rgba(255, 255, 255, 0.10);
+  --lp-glass-bg-hover: rgba(255, 255, 255, 0.17);
+  --lp-glass-bg-strong: rgba(28, 34, 48, 0.54);
+  --lp-glass-border: rgba(255, 255, 255, 0.24);
+  --lp-glass-border-strong: rgba(255, 255, 255, 0.38);
+
+  --lp-accent: #93c5fd;
+  --lp-accent-soft: rgba(96, 165, 250, 0.22);
+  --lp-live: #6ee7b7;
+  --lp-warn: #fcd34d;
+  --lp-warn-soft: rgba(245, 158, 11, 0.22);
+  --lp-danger: #fca5a5;
+  --lp-danger-soft: rgba(248, 113, 113, 0.20);
+  --lp-success: #6ee7b7;
+  --lp-success-soft: rgba(52, 211, 153, 0.20);
+
+  --lp-widget-bevel-alpha: 0.88;
+  --lp-widget-caustic-alpha: 0.68;
+  --lp-widget-sheen-alpha: 0.26;
+  --lp-widget-meniscus-alpha: 0.24;
+  --lp-widget-bounce-alpha: 0.24;
+
+  --lp-widget-crystal-blur: blur(12px) saturate(142%) brightness(0.98) contrast(1.05);
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(255, 255, 255, 0.11) 52%,
+      rgba(255, 255, 255, 0.18) 82%,
+      rgba(255, 255, 255, 0.26) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.04) 100%
+    );
+  backdrop-filter: var(--lp-widget-crystal-blur);
+  -webkit-backdrop-filter: var(--lp-widget-crystal-blur);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.66),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.30),
+    inset 0 0 10px rgba(0, 0, 0, 0.08),
+    0 0 0 0.55px rgba(255, 255, 255, 0.24),
+    0 6px 16px rgba(0, 0, 0, 0.28),
+    0 16px 34px -8px rgba(0, 0, 0, 0.38);
+  color: var(--lp-ink-primary);
+  text-shadow: var(--lp-widget-ink-shadow);
+}
+
+/* 3-Tier Glass Material Presets (`crystal` / `high-contrast`) */
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'],
+html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] {
+  --lp-widget-crystal-blur: blur(6px) saturate(135%) brightness(1.04) contrast(1.02);
+  --lp-widget-bevel-alpha: 0.96;
+  --lp-widget-caustic-alpha: 0.80;
+  --lp-widget-sheen-alpha: 0.34;
+  --lp-widget-meniscus-alpha: 0.32;
+  --lp-widget-bounce-alpha: 0.30;
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0.09) 54%,
+      rgba(255, 255, 255, 0.17) 84%,
+      rgba(255, 255, 255, 0.26) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.11) 0%,
+      rgba(255, 255, 255, 0) 36%,
+      rgba(255, 255, 255, 0.06) 100%
+    );
+}
+
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'],
+html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] {
+  --lp-widget-crystal-blur: blur(6px) saturate(135%) brightness(0.99) contrast(1.04);
+  --lp-widget-bevel-alpha: 0.94;
+  --lp-widget-caustic-alpha: 0.76;
+  --lp-widget-sheen-alpha: 0.30;
+  --lp-widget-meniscus-alpha: 0.28;
+  --lp-widget-bounce-alpha: 0.28;
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.07) 54%,
+      rgba(255, 255, 255, 0.14) 84%,
+      rgba(255, 255, 255, 0.22) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0) 36%,
+      rgba(0, 0, 0, 0.03) 100%
+    );
+}
+
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'],
+html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] {
+  --lp-widget-crystal-blur: blur(20px) saturate(150%) brightness(1.02);
+  --lp-widget-bevel-alpha: 0.72;
+  --lp-widget-caustic-alpha: 0.50;
+  --lp-widget-sheen-alpha: 0.20;
+  --lp-widget-meniscus-alpha: 0.18;
+  --lp-widget-bounce-alpha: 0.16;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.48) 0%,
+      rgba(255, 255, 255, 0.54) 56%,
+      rgba(255, 255, 255, 0.62) 100%
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.05),
+    0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 4px 14px rgba(15, 23, 42, 0.11),
+    0 14px 28px -8px rgba(15, 23, 42, 0.16);
+}
+
+html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'],
+html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-widget-card,
+html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] {
+  --lp-widget-crystal-blur: blur(20px) saturate(145%) brightness(0.94) contrast(1.08);
+  --lp-widget-bevel-alpha: 0.68;
+  --lp-widget-caustic-alpha: 0.46;
+  --lp-widget-sheen-alpha: 0.18;
+  --lp-widget-meniscus-alpha: 0.16;
+  --lp-widget-bounce-alpha: 0.16;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(18, 22, 30, 0.50) 0%,
+      rgba(18, 22, 30, 0.58) 58%,
+      rgba(18, 22, 30, 0.66) 100%
+    );
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.46),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 6px 16px rgba(0, 0, 0, 0.30),
+    0 14px 30px -8px rgba(0, 0, 0, 0.40);
+}
+
+/* Layer 2 (`::after`): Subtle curved pure-white top meniscus + sheen + bottom caustic */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+.dsh-lp-widget-card[data-icon-style='tinted']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  transition: opacity 200ms var(--lp-ease-out);
+  background:
+    radial-gradient(
+      ellipse 78% 12% at 44% 0%,
+      rgba(255, 255, 255, var(--lp-widget-meniscus-alpha, 0.28)) 0%,
+      rgba(255, 255, 255, 0.08) 54%,
+      rgba(255, 255, 255, 0) 80%
+    ),
+    radial-gradient(
+      ellipse 52% 16% at 22% 4%,
+      rgba(255, 255, 255, var(--lp-widget-sheen-alpha, 0.30)) 0%,
+      rgba(255, 255, 255, 0.06) 48%,
+      rgba(255, 255, 255, 0) 76%
+    ),
+    radial-gradient(
+      ellipse 68% 18% at 64% 100%,
+      rgba(255, 255, 255, var(--lp-widget-bounce-alpha, 0.26)) 0%,
+      rgba(255, 255, 255, 0.06) 52%,
+      transparent 78%
+    );
+}
+
+/* Layer 3 (`::before`): 1.25px hollow conic-gradient Fresnel bevel ring */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+.dsh-lp-widget-card[data-icon-style='tinted']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.25px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
+  transition: opacity 200ms var(--lp-ease-out);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light']::before,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card::before,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])::before {
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.18) 0deg,
+    rgba(255, 255, 255, 0.54) 52deg,
+    rgba(255, 255, 255, var(--lp-widget-bevel-alpha, 0.90)) 86deg,
+    rgba(255, 255, 255, var(--lp-widget-bevel-alpha, 0.90)) 96deg,
+    rgba(255, 255, 255, 0.48) 130deg,
+    rgba(255, 255, 255, 0.16) 180deg,
+    rgba(255, 255, 255, 0.34) 234deg,
+    rgba(255, 255, 255, var(--lp-widget-caustic-alpha, 0.72)) 270deg,
+    rgba(255, 255, 255, 0.30) 310deg,
+    rgba(255, 255, 255, 0.18) 360deg
+  );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark']::before,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])::before {
+  mix-blend-mode: plus-lighter;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.14) 0deg,
+    rgba(255, 255, 255, 0.46) 52deg,
+    rgba(255, 255, 255, var(--lp-widget-bevel-alpha, 0.88)) 86deg,
+    rgba(255, 255, 255, var(--lp-widget-bevel-alpha, 0.88)) 96deg,
+    rgba(255, 255, 255, 0.42) 130deg,
+    rgba(255, 255, 255, 0.12) 180deg,
+    rgba(255, 255, 255, 0.30) 234deg,
+    rgba(255, 255, 255, var(--lp-widget-caustic-alpha, 0.68)) 270deg,
+    rgba(255, 255, 255, 0.24) 310deg,
+    rgba(255, 255, 255, 0.14) 360deg
+  );
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card:hover::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card:hover::before,
+.dsh-lp-widget-card[data-icon-style='tinted']:hover::before {
+  opacity: 1;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card:hover,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card:hover,
+.dsh-lp-widget-card[data-icon-style='tinted']:hover {
+  border-color: transparent;
+}
+
+/* Clear Glass ⋯ overflow pill */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-more-btn::before,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-more-btn::before {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.90),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-more-btn::before,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-more-btn::before {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.50),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Clear Glass — Clock (colorless digital + translucent crystal analog dial) */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-clock::before,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-clock::before,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-clock::before {
+  opacity: 0;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-svg {
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.10));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-dial-bg {
+  fill: rgba(255, 255, 255, 0.22);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-dial-ring {
+  stroke: rgba(255, 255, 255, 0.64);
+  stroke-width: 1.25;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-tick {
+  stroke: rgba(15, 23, 42, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-tick.is-hour {
+  stroke: rgba(15, 23, 42, 0.88);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-numeral {
+  fill: rgba(15, 23, 42, 0.92);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-hand.is-hour {
+  stroke: #0f172a;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-hand.is-minute {
+  stroke: #1e293b;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-pinion-inner {
+  fill: rgba(255, 255, 255, 0.90);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-svg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-svg {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-dial-bg {
+  fill: rgba(255, 255, 255, 0.10);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-ring,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-dial-ring {
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-width: 1.25;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-tick {
+  stroke: rgba(255, 255, 255, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-tick.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-tick.is-hour {
+  stroke: rgba(255, 255, 255, 0.90);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-numeral,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-numeral {
+  fill: rgba(255, 255, 255, 0.95);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-hour,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-hand.is-hour {
+  stroke: #ffffff;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-hand.is-minute,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-hand.is-minute {
+  stroke: rgba(241, 245, 249, 0.92);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-pinion-inner,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-pinion-inner {
+  fill: rgba(15, 23, 42, 0.72);
+}
+
+/* Clear Glass — Pending Approvals (strip amber card wash, crystal-amber badges) */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-approvals.has-pending,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-approvals.has-pending,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-approvals.has-pending {
+  background: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-approvals .dsh-lp-approval-badge {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.20);
+  border-color: rgba(217, 119, 6, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-approvals .dsh-lp-approval-badge,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-approvals .dsh-lp-approvals-count,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-approvals .dsh-lp-approval-badge {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-approval-row,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-approval-row,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-approval-row {
+  border-color: var(--lp-glass-border);
+}
+
+/* Clear Glass — Workspace Pulse (translucent luminous sapphire pill + crystal hairline) */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-pill-btn--primary,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-pill-btn--primary {
+  background: rgba(37, 99, 235, 0.18);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.34);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-pill-btn--primary:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.26);
+  border-color: rgba(37, 99, 235, 0.46);
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-pill-btn--primary,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-pill-btn--primary,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-pill-btn--primary {
+  background: rgba(96, 165, 250, 0.24);
+  color: #eaf2ff;
+  border: 1px solid rgba(147, 197, 253, 0.44);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-pill-btn--primary:hover:not(:disabled),
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-pill-btn--primary:hover:not(:disabled) {
+  background: rgba(96, 165, 250, 0.34);
+  border-color: rgba(147, 197, 253, 0.58);
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-pulse-kpi,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-pulse-kpi,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-pulse-ws-pill,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-pulse-kpi,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-pulse-ws-pill {
+  box-shadow: inset 0 0 0 1px var(--lp-glass-border);
+}
+
+/* Clear Glass — DeepSeek Balance & Recent Sessions semantic contrast */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.20);
+  border-color: rgba(217, 119, 6, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-peak {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak {
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.20);
+  border-color: rgba(5, 150, 105, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-deepseek .dsh-lp-deepseek-phase-pill.is-off-peak {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(110, 231, 183, 0.38);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: rgba(255, 255, 255, 0.56);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track,
+.dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-deepseek .dsh-lp-deepseek-timeline-track {
+  background: rgba(52, 211, 153, 0.28);
+  border-color: rgba(255, 255, 255, 0.30);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-recent-empty-cta,
+.dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-recent-empty-cta,
+.dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-recent-empty-cta {
+  border-color: var(--lp-glass-border-strong);
+}
+
+/* --------------------------------------------------------------------------
+   3. Accessibility Fallbacks (Reduced Transparency / More Contrast / Forced)
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  html body .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='dark'],
+  html body .dsh-lp-widget-card[data-icon-style='dark'][data-glass-style] {
+    background: #1c1f27 !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'],
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style],
+  html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']),
+  html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] {
+    background: #f4f6fa !important;
+    border-color: rgba(15, 23, 42, 0.22) !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'],
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style],
+  html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]),
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] {
+    background: #1c202a !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+  .dsh-lp-widget-card[data-icon-style='tinted']::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+  .dsh-lp-widget-card[data-icon-style='tinted']::after,
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card::after,
+  .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card::after,
+  .dsh-lp-widget-card[data-icon-style='dark']::after {
+    display: none;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+  .dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-widget-more-btn::before {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-clock .dsh-lp-analog-dial-bg {
+    fill: #ffffff;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-clock .dsh-lp-analog-dial-bg {
+    fill: #181a21;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html body .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='dark'],
+  html body .dsh-lp-widget-card[data-icon-style='dark'][data-glass-style] {
+    border-color: rgba(255, 255, 255, 0.56);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 6px 18px rgba(0, 0, 0, 0.48);
+  }
+
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'],
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style],
+  html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']),
+  html body .dsh-lp-widget-card[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style] {
+    --lp-widget-bevel-alpha: 0.45;
+    --lp-widget-caustic-alpha: 0.28;
+    --lp-widget-sheen-alpha: 0.14;
+    --lp-widget-meniscus-alpha: 0.12;
+    --lp-widget-bounce-alpha: 0.08;
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.58);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.88),
+      0 4px 12px rgba(15, 23, 42, 0.20);
+  }
+
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'],
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style],
+  html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+  html body .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]),
+  html body .dsh-lp-widget-card[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style] {
+    --lp-widget-bevel-alpha: 0.45;
+    --lp-widget-caustic-alpha: 0.28;
+    --lp-widget-sheen-alpha: 0.12;
+    --lp-widget-meniscus-alpha: 0.10;
+    --lp-widget-bounce-alpha: 0.08;
+    background: rgba(18, 22, 32, 0.88);
+    border-color: rgba(255, 255, 255, 0.62);
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.44),
+      0 6px 16px rgba(0, 0, 0, 0.48);
+  }
+}
+
+@media (forced-colors: active) {
+  html body .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='dark'],
+  html body .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card,
+  html body .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card,
+  html body .dsh-lp-widget-card[data-icon-style='tinted'] {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: CanvasText !important;
+    text-shadow: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card::after,
+  .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card::after,
+  .dsh-lp-widget-card[data-icon-style='dark']::after,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::before,
+  .dsh-lp-widget-card[data-icon-style='tinted']::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card::after,
+  .dsh-lp-widget-card[data-icon-style='tinted']::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-widget-more-btn::before,
+  .dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-widget-more-btn::before {
+    background: Canvas !important;
+    border-color: CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='dark'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='dark'] .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-drawer-backdrop[data-icon-style='tinted'] .dsh-lp-widget-card .dsh-lp-clock .dsh-lp-analog-dial-bg,
+  .dsh-lp-widget-card[data-icon-style='tinted'] .dsh-lp-clock .dsh-lp-analog-dial-bg {
+    fill: Canvas !important;
   }
 }

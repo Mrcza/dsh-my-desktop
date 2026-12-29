@@ -675,8 +675,37 @@ function buildSignatureDefaultTokens(
             mist: 'rgba(255, 255, 255, 0.62)',
             ridges: ['rgba(139, 165, 196, 0.42)', 'rgba(96, 123, 160, 0.54)', 'rgba(64, 86, 122, 0.68)'],
           }
-    case 'dotgrid':
     case 'glow':
+      return colorScheme === 'dark'
+        ? {
+            base1: '#050814',
+            base2: '#0c1229',
+            base3: '#090b1c',
+            c1: 'rgba(125, 226, 242, 0.46)',
+            c2: 'rgba(185, 156, 255, 0.42)',
+            c3: 'rgba(244, 213, 166, 0.36)',
+            c4: 'rgba(99, 140, 255, 0.34)',
+            dot: 'rgba(203, 213, 225, 0.22)',
+            accent: '#8da4ff',
+            celestial: 'rgba(219, 234, 254, 0.56)',
+            mist: 'rgba(148, 163, 240, 0.18)',
+            ridges: base.ridges,
+          }
+        : {
+            base1: '#eef3fc',
+            base2: '#f3eefb',
+            base3: '#edf7f9',
+            c1: 'rgba(56, 189, 248, 0.36)',
+            c2: 'rgba(167, 139, 250, 0.32)',
+            c3: 'rgba(245, 200, 148, 0.34)',
+            c4: 'rgba(125, 211, 252, 0.30)',
+            dot: 'rgba(51, 65, 85, 0.20)',
+            accent: '#6366f1',
+            celestial: 'rgba(244, 240, 255, 0.92)',
+            mist: 'rgba(255, 255, 255, 0.60)',
+            ridges: base.ridges,
+          }
+    case 'dotgrid':
     default:
       return base
   }

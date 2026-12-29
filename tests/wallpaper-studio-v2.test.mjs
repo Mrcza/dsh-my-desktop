@@ -5,7 +5,7 @@
  * 3. `buildPresetThemeTokens` across all 7 presets × 9 palettes × light/dark: CSS vars, normalized `PresetRgbTokens` (`0..1`), 5-layer `mountainLayers`, and `rimLightColor`
  * 4. `pickRandomAtmosphere`, `resolveSlideshowPlaylist` (4 studio worlds default), & `advanceSlideshowStep` sequential/no-repeat shuffle
  * 5. `reconcileDeletedWallpaperReferences` pruning deleted local IDs from `slideshow.selectedIds`
- * 6. Shader invariants (GLSL ES 1.00 compatibility, Simplex 2-stage domain warp, 4-iteration optical caustics + chromatic dispersion, micro-dithering)
+ * 6. Shader invariants (GLSL ES 1.00 compatibility, Prism Sanctuary sculpted glass domes + anti-trypophobia guards, 4-iteration optical caustics + chromatic dispersion, micro-dithering)
  * 7. Runtime lifecycle checks for `createWebGLAtmosphere`, `createDotgridCanvas`, `createHorizonCanvas` (null fallback, idle rAF shutdown, impulse/pointer wake, pause, dispose)
  * 8. Source contracts for `webgl-engine.ts`, `dotgrid-canvas.ts`, `horizon-canvas.ts`, `PresetBackdrop.tsx`, `BackgroundLayer.tsx`, `WallpaperControls.tsx`, `desktop.css`, and `overlays.css`
  */
@@ -44,6 +44,7 @@ import {
 import {
   LIQUID_CAUSTICS_FRAGMENT_SRC,
   LIQUID_SILK_FRAGMENT_SRC,
+  PRISM_SANCTUARY_FRAGMENT_SRC,
   VERTEX_SHADER_SRC,
 } from '../src/client/desktop/atmosphere/shaders.ts'
 import { createWebGLAtmosphere } from '../src/client/desktop/atmosphere/webgl-engine.ts'
@@ -480,10 +481,13 @@ test('reconcileDeletedWallpaperReferences strips deleted local ID from slideshow
   assert.equal(reconciled.preferences.wallpaperPair.light.slideshow?.selectedIds, undefined)
 })
 
-test('GLSL ES 1.00 shader sources: Liquid Silk (glow) & Liquid Caustics (caustics) invariants', () => {
+test('GLSL ES 1.00 shader sources: Prism Sanctuary (glow) & Liquid Caustics (caustics) invariants', () => {
+  // Backward-compatible alias points directly to Prism Sanctuary
+  assert.equal(LIQUID_SILK_FRAGMENT_SRC, PRISM_SANCTUARY_FRAGMENT_SRC)
+
   for (const [name, src] of [
     ['VERTEX_SHADER_SRC', VERTEX_SHADER_SRC],
-    ['LIQUID_SILK_FRAGMENT_SRC', LIQUID_SILK_FRAGMENT_SRC],
+    ['PRISM_SANCTUARY_FRAGMENT_SRC', PRISM_SANCTUARY_FRAGMENT_SRC],
     ['LIQUID_CAUSTICS_FRAGMENT_SRC', LIQUID_CAUSTICS_FRAGMENT_SRC],
   ]) {
     assert.ok(src.trim().length > 40, `${name} must not be empty`)
@@ -502,7 +506,7 @@ test('GLSL ES 1.00 shader sources: Liquid Silk (glow) & Liquid Caustics (caustic
   assert.match(VERTEX_SHADER_SRC, /varying\s+vec2\s+vUv/u)
   assert.match(VERTEX_SHADER_SRC, /gl_Position\s*=/u)
 
-  for (const frag of [LIQUID_SILK_FRAGMENT_SRC, LIQUID_CAUSTICS_FRAGMENT_SRC]) {
+  for (const frag of [PRISM_SANCTUARY_FRAGMENT_SRC, LIQUID_CAUSTICS_FRAGMENT_SRC]) {
     assert.match(frag, /#ifdef\s+GL_FRAGMENT_PRECISION_HIGH/u)
     assert.match(frag, /precision\s+highp\s+float;/u)
     assert.match(frag, /precision\s+mediump\s+float;/u)
@@ -514,16 +518,36 @@ test('GLSL ES 1.00 shader sources: Liquid Silk (glow) & Liquid Caustics (caustic
     assert.match(frag, /gl_FragColor\s*=/u)
   }
 
-  // Liquid Silk (`glow`): 2D Simplex Noise + two-stage domain warping + crease highlights
-  assert.match(LIQUID_SILK_FRAGMENT_SRC, /float\s+snoise\s*\(\s*vec2/u)
-  assert.match(LIQUID_SILK_FRAGMENT_SRC, /vec2\s+q\s*=\s*vec2\(/u)
-  assert.match(LIQUID_SILK_FRAGMENT_SRC, /vec2\s+r\s*=\s*vec2\(/u)
-  assert.match(LIQUID_SILK_FRAGMENT_SRC, /specular/u)
+  // Prism Sanctuary (`glow`): analytic glass arcs, feathered prism bevels & soft Gaussian breath
+  assert.match(PRISM_SANCTUARY_FRAGMENT_SRC, /void\s+evalGlassArc\s*\(/u)
+  assert.match(PRISM_SANCTUARY_FRAGMENT_SRC, /void\s+shadeGlassArc\s*\(/u)
+  assert.match(PRISM_SANCTUARY_FRAGMENT_SRC, /void\s+applyBreathPulse\s*\(/u)
+
+  // Anti-trypophobia regression guards: no noise, no domain warping, no high-freq ripple rings
+  assert.equal(PRISM_SANCTUARY_FRAGMENT_SRC.includes('snoise('), false, 'glow must not use snoise(')
+  assert.equal(PRISM_SANCTUARY_FRAGMENT_SRC.includes('fbm2('), false, 'glow must not use fbm2(')
+  assert.equal(PRISM_SANCTUARY_FRAGMENT_SRC.includes('vec2 q ='), false, 'glow must not use domain-warp vec2 q =')
+  assert.equal(PRISM_SANCTUARY_FRAGMENT_SRC.includes('26.0'), false, 'glow must not use high-freq ripple carrier 26.0')
+  assert.equal(PRISM_SANCTUARY_FRAGMENT_SRC.includes('22.0'), false, 'glow must not use high-freq ripple carrier 22.0')
 
   // Liquid Caustics (`caustics`): 4-iteration optical wave interference + RGB chromatic dispersion
   assert.match(LIQUID_CAUSTICS_FRAGMENT_SRC, /for\s*\(\s*int\s+\w+\s*=\s*0;\s*\w+\s*<\s*4;\s*\w+\+\+\s*\)/u)
   assert.match(LIQUID_CAUSTICS_FRAGMENT_SRC, /causticsPattern\s*\(\s*p\s*\+\s*disp/u)
   assert.match(LIQUID_CAUSTICS_FRAGMENT_SRC, /causticsPattern\s*\(\s*p\s*-\s*disp/u)
+})
+
+test('Prism Sanctuary (glow) signature default tokens: Rec. 709 luminance bounds for light and dark modes', () => {
+  const rec709 = (rgb) => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+  const lightTokens = buildPresetThemeTokens('glow', 'default', undefined, 'light')
+  const lightLumas = [lightTokens.rgb.base1, lightTokens.rgb.base2, lightTokens.rgb.base3].map(rec709)
+  const lightAvg = (lightLumas[0] + lightLumas[1] + lightLumas[2]) / 3
+  assert.ok(lightAvg >= 0.85, `glow light-mode avg Rec. 709 luminance must be >= 0.85, got ${lightAvg.toFixed(4)}`)
+
+  const darkTokens = buildPresetThemeTokens('glow', 'default', undefined, 'dark')
+  const darkLumas = [darkTokens.rgb.base1, darkTokens.rgb.base2, darkTokens.rgb.base3].map(rec709)
+  const darkAvg = (darkLumas[0] + darkLumas[1] + darkLumas[2]) / 3
+  assert.ok(darkAvg < 0.15, `glow dark-mode avg Rec. 709 luminance must be < 0.15, got ${darkAvg.toFixed(4)}`)
 })
 
 test('Runtime engine lifecycle: WebGL null fallback and Canvas 2D idle rAF shutdown, wake, pause, and dispose', () => {
@@ -691,8 +715,11 @@ test('Source contracts: WebGL/Canvas2D engines, PresetBackdrop, BackgroundLayer,
   // Canvas must carry a React key separating WebGL vs 2D context locks
   assert.match(presetBackdropSrc, /<canvas[\s\S]*?key=\{/u)
   // Fallback / card classes for all 4 studio worlds
-  assert.match(presetBackdropSrc, /dsh-lp-silk-layer is-1/u)
-  assert.match(presetBackdropSrc, /dsh-lp-silk-sheen/u)
+  assert.match(presetBackdropSrc, /dsh-lp-prism-ambient/u)
+  assert.match(presetBackdropSrc, /dsh-lp-prism-arc is-1/u)
+  assert.match(presetBackdropSrc, /dsh-lp-prism-arc is-2/u)
+  assert.match(presetBackdropSrc, /dsh-lp-prism-arc is-3/u)
+  assert.match(presetBackdropSrc, /dsh-lp-prism-glint/u)
   assert.match(presetBackdropSrc, /dsh-lp-dotgrid-matrix/u)
   assert.match(presetBackdropSrc, /dsh-lp-horizon-svg/u)
   assert.match(presetBackdropSrc, /tokens\.mountainLayers\[4\]/u)
@@ -739,16 +766,23 @@ test('Source contracts: WebGL/Canvas2D engines, PresetBackdrop, BackgroundLayer,
   assert.match(controlsSrc, /useEscapeLayer\(studioView !== 'hub'/u)
   assert.match(controlsSrc, /wallpaperSlideshowBus\.notifyLibraryChanged/u)
 
-  // 8. desktop.css & overlays.css contracts
+  // 8. desktop.css, overlays.css & i18n contracts
   const desktopCss = readSrc('src/client/styles/desktop.css')
   assert.match(desktopCss, /\.dsh-lp-atmosphere-canvas\s*\{/u)
-  assert.match(desktopCss, /\.dsh-lp-silk-layer\.is-1/u)
+  assert.match(desktopCss, /\.dsh-lp-prism-ambient/u)
+  assert.match(desktopCss, /\.dsh-lp-prism-arc\.is-1/u)
+  assert.match(desktopCss, /\.dsh-lp-prism-glint/u)
   assert.match(desktopCss, /\.dsh-lp-caustics-pool/u)
   assert.match(desktopCss, /\.dsh-lp-caustics-mesh\.is-1/u)
   assert.match(desktopCss, /\.dsh-lp-caustics-prism/u)
-  assert.match(desktopCss, /@keyframes dsh-lp-silk-flow-a/u)
+  assert.match(desktopCss, /@keyframes dsh-lp-prism-breathe-a/u)
+  assert.match(desktopCss, /@keyframes dsh-lp-prism-glint/u)
   assert.match(desktopCss, /@keyframes dsh-lp-caustics-web-a/u)
   assert.match(desktopCss, /@keyframes dsh-lp-horizon-mist-a/u)
+
+  const dictionariesSrc = readSrc('src/client/i18n/dictionaries.ts')
+  assert.match(dictionariesSrc, /'settings\.preset\.glow':\s*'琉璃穹光'/u)
+  assert.match(dictionariesSrc, /'settings\.preset\.glow':\s*'Prism Sanctuary'/u)
   assert.match(desktopCss, /data-animated='false'/u)
   assert.match(desktopCss, /data-paused='true'/u)
   assert.match(desktopCss, /animation-play-state:\s*paused/u)

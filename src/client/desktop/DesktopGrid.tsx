@@ -16,10 +16,12 @@ import type {
   FolderDesktopItem,
   GlassStylePreset,
   IconOverridesMap,
+  IconStylePreset,
   ProjectedLayoutPage,
   WidgetDesktopItem,
   WidgetSize,
 } from '../../shared/types.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
 import { projectPageForColumns } from '../../shared/grid-layout.ts'
 import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
@@ -45,6 +47,8 @@ export interface RenderWidgetItemArgs {
   readonly rowSpan: number
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly isDragging: boolean
   readonly activeCanvas?: ActiveCanvasContext
   readonly onResizeWidget: (itemId: string, newSize: WidgetSize) => void
@@ -66,6 +70,8 @@ export interface DesktopGridProps {
   readonly activeCanvas?: ActiveCanvasContext
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle?: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
   readonly overrides: IconOverridesMap
   readonly activeDrag: ActiveDesktopDrag | null
@@ -107,6 +113,8 @@ interface DesktopWidgetCellProps {
   readonly rowSpan: number
   readonly colorScheme: 'light' | 'dark'
   readonly glassStyle: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly isDraggedOrigin: boolean
   readonly isSettling: boolean
   readonly editMode: boolean
@@ -132,6 +140,8 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
   rowSpan,
   colorScheme,
   glassStyle,
+  iconStyle,
+  iconGlassTone,
   isDraggedOrigin,
   isSettling,
   editMode,
@@ -186,6 +196,8 @@ const DesktopWidgetCell = memo(function DesktopWidgetCellInner({
             rowSpan,
             colorScheme,
             glassStyle,
+            iconStyle,
+            iconGlassTone,
             isDragging: isDraggedOrigin,
             activeCanvas,
             onResizeWidget,
@@ -228,6 +240,8 @@ function DesktopGridInner({
   activeCanvas,
   colorScheme,
   glassStyle = 'balanced',
+  iconStyle,
+  iconGlassTone,
   appsById,
   overrides,
   activeDrag,
@@ -514,6 +528,8 @@ function DesktopGridInner({
             rowSpan={rowSpan}
             colorScheme={colorScheme}
             glassStyle={glassStyle}
+            iconStyle={iconStyle}
+            iconGlassTone={iconGlassTone}
             isDraggedOrigin={isDraggedOrigin}
             isSettling={isSettling}
             editMode={editMode}

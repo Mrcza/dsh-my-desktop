@@ -14,17 +14,20 @@ import type {
   IconOverridesMap,
   IconStylePreset,
 } from '../../shared/types.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
 import {
   ICON_EMOJI_PRESETS,
   ICON_GLYPH_PREFIX,
   ICON_GLYPH_PRESETS,
   ICON_PALETTE,
+  buildIconTintStyleVars,
 } from '../../shared/icon-palette.ts'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { useEscapeLayer } from '../a11y/useEscapeLayer.ts'
 import { useFocusTrap } from '../a11y/useFocusTrap.ts'
 import { AppIconVisual, CustomVectorGlyph } from './AppIconTile.tsx'
+import type { TintedIconFilterVars } from './TintedIconFilterDefs.tsx'
 
 export interface IconCustomizeDialogProps {
   readonly app: DiscoveredApp | null
@@ -33,6 +36,9 @@ export interface IconCustomizeDialogProps {
   readonly glassStyle?: GlassStylePreset
   readonly iconStyle?: IconStylePreset
   readonly iconTintHue?: number
+  readonly iconGlassTone?: IconGlassTone
+  readonly tintFilterVars?: TintedIconFilterVars
+  readonly liquidRefract?: boolean
   readonly isZh: boolean
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
@@ -52,6 +58,9 @@ export function IconCustomizeDialog({
   glassStyle = 'balanced',
   iconStyle = 'default',
   iconTintHue = 216,
+  iconGlassTone,
+  tintFilterVars,
+  liquidRefract,
   isZh,
   t,
   renderFactorySlot,
@@ -117,8 +126,11 @@ export function IconCustomizeDialog({
   if (!app || typeof document === 'undefined') return null
 
   const previewLabel = nameDraft.trim() || app.title
+  const resolvedIconGlassTone: IconGlassTone = iconGlassTone ?? colorScheme
+  const liquidRefractAttr = iconStyle === 'tinted' && liquidRefract ? 'svg' : undefined
   const backdropStyle = {
-    '--lp-icon-tint-hue': String(iconTintHue),
+    ...buildIconTintStyleVars(iconTintHue),
+    ...(tintFilterVars ?? {}),
   } as React.CSSProperties
 
   const handleSubmit = (event: React.FormEvent): void => {
@@ -148,6 +160,8 @@ export function IconCustomizeDialog({
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
       data-icon-style={iconStyle}
+      data-icon-glass-tone={resolvedIconGlassTone}
+      data-liquid-refract={liquidRefractAttr}
       style={backdropStyle}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose()

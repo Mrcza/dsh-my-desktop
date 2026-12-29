@@ -124,6 +124,56 @@ export const ICON_GLYPH_PRESETS = [
 
 export type IconGlyphId = (typeof ICON_GLYPH_PRESETS)[number]['id']
 
+/** Surface target category for luminance-preserving OKLCH tint duotone filters. */
+export type TintDuotoneKind = 'glyph' | 'img' | 'emoji'
+
+/** CSS custom property pair published for the active icon tint hue. */
+export interface IconTintStyleVars {
+  readonly '--lp-icon-tint-hue': string
+  readonly '--lp-icon-tint-oklch-hue': string
+}
+
+const REC709_R = 0.2126
+const REC709_G = 0.7152
+const REC709_B = 0.0722
+
+type DuotoneEndpoints = readonly [readonly [number, number], readonly [number, number]]
+
+const TINT_DUOTONE_ENDPOINTS: Readonly<
+  Record<TintDuotoneKind, Readonly<Record<'light' | 'dark', DuotoneEndpoints>>>
+> = {
+  glyph: {
+    light: [
+      [0.28, 0.155],
+      [0.97, 0.02],
+    ],
+    dark: [
+      [0.32, 0.14],
+      [0.98, 0.035],
+    ],
+  },
+  img: {
+    light: [
+      [0.46, 0.145],
+      [0.98, 0.02],
+    ],
+    dark: [
+      [0.16, 0.12],
+      [0.92, 0.045],
+    ],
+  },
+  emoji: {
+    light: [
+      [0.3, 0.11],
+      [0.95, 0.03],
+    ],
+    dark: [
+      [0.28, 0.12],
+      [0.96, 0.035],
+    ],
+  },
+}
+
 const ICON_GLYPH_ID_SET: ReadonlySet<string> = new Set(ICON_GLYPH_PRESETS.map((g) => g.id))
 
 /** Curated high-craft Emoji quick picks for single-icon customization. */
@@ -310,4 +360,228 @@ export function resolveIconDisplayTitle(
 ): string {
   const customTitle = overrides?.[itemId]?.customTitle?.trim()
   return customTitle && customTitle.length > 0 ? customTitle : defaultTitle
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0
+  if (value >= 1) return 1
+  return value
+}
+
+function hslToSrgb(hDeg: number, s: number, l: number): readonly [number, number, number] {
+  const h = ((hDeg % 360) + 360) % 360
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = l - c / 2
+
+  let r1 = 0
+  let g1 = 0
+  let b1 = 0
+  if (h < 60) {
+    r1 = c
+    g1 = x
+  } else if (h < 120) {
+    r1 = x
+    g1 = c
+  } else if (h < 180) {
+    g1 = c
+    b1 = x
+  } else if (h < 240) {
+    g1 = x
+    b1 = c
+  } else if (h < 300) {
+    r1 = x
+    b1 = c
+  } else {
+    r1 = c
+    b1 = x
+  }
+
+  return [clamp01(r1 + m), clamp01(g1 + m), clamp01(b1 + m)]
+}
+
+function srgbToLinear(channel: number): number {
+  const c = clamp01(channel)
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
+function linearToSrgb(channel: number): number {
+  if (!Number.isFinite(channel) || channel <= 0) return 0
+  if (channel >= 1) return 1
+  return clamp01(
+    channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055,
+  )
+}
+
+function formatMatrixValue(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  const rounded = Math.round(value * 1_000_000) / 1_000_000
+  return rounded === 0 ? '0' : rounded.toFixed(6)
+}
+
+/**
+ * Convert a legacy HSL tint hue (`appearance.iconTintHue`, 0-360) into its
+ * perceptually corresponding OKLCH hue angle in `[0, 360)` rounded to 1 decimal
+ * place, using `hsl(h, 82%, 56%)` as the canonical reference chroma/lightness.
+ *
+ * @param hslHue - Untrusted HSL hue angle in degrees.
+ * @returns OKLCH hue angle in `[0, 360)` (`360` wraps to `0`).
+ */
+export function hslHueToOklchHue(hslHue: number): number {
+  const safeHsl = sanitizeIconTintHue(hslHue)
+  const [rSrgb, gSrgb, bSrgb] = hslToSrgb(safeHsl, 0.82, 0.56)
+  const r = srgbToLinear(rSrgb)
+  const g = srgbToLinear(gSrgb)
+  const b = srgbToLinear(bSrgb)
+
+  const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+  const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+  const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+
+  const l_ = Math.cbrt(l)
+  const m_ = Math.cbrt(m)
+  const s_ = Math.cbrt(s)
+
+  const a = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_
+  const bLab = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_
+
+  const rawDeg = (Math.atan2(bLab, a) * 180) / Math.PI
+  const normalized = ((rawDeg % 360) + 360) % 360
+  const rounded = Math.round(normalized * 10) / 10
+  return rounded >= 360 || rounded === 0 ? 0 : rounded
+}
+
+/**
+ * Convert an OKLCH color `(l, c, hDeg)` to gamma-encoded sRGB `[r, g, b]`
+ * strictly clamped to `[0, 1]`.
+ *
+ * @param l - OKLab perceptual lightness (`0 .. 1`).
+ * @param c - OKLCH chroma (`>= 0`).
+ * @param hDeg - OKLCH hue angle in degrees.
+ * @returns Clamped sRGB tuple in `[0, 1]`.
+ */
+export function oklchToSrgb(
+  l: number,
+  c: number,
+  hDeg: number,
+): readonly [number, number, number] {
+  const safeL = Number.isFinite(l) ? l : 0
+  const safeC = Number.isFinite(c) ? Math.max(0, c) : 0
+  const safeH = Number.isFinite(hDeg) ? hDeg : 0
+  const hRad = (safeH * Math.PI) / 180
+
+  const a = safeC * Math.cos(hRad)
+  const b = safeC * Math.sin(hRad)
+
+  const l_ = safeL + 0.3963377774 * a + 0.2158037573 * b
+  const m_ = safeL - 0.1055613458 * a - 0.0638541728 * b
+  const s_ = safeL - 0.0894841775 * a - 1.291485548 * b
+
+  const l3 = l_ * l_ * l_
+  const m3 = m_ * m_ * m_
+  const s3 = s_ * s_ * s_
+
+  const rLin = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+  const gLin = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+  const bLin = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3
+
+  return [linearToSrgb(rLin), linearToSrgb(gLin), linearToSrgb(bLin)]
+}
+
+/**
+ * Build a 20-number whitespace-separated SVG `<feColorMatrix>` (4x5) string
+ * mapping Rec. 709 luminance onto an OKLCH duotone ramp between tuned dark and
+ * highlight endpoints.
+ *
+ * The 4th (alpha) row is always `0 0 0 0 1` so downstream
+ * `<feComposite operator="in" in2="SourceAlpha" />` restores original source
+ * alpha without squaring semi-transparent SVG strokes or fills.
+ *
+ * @param oklchHue - Target OKLCH hue angle in degrees.
+ * @param tone - Resolved desktop surface glass tone (`'light' | 'dark'`).
+ * @param kind - Icon artwork category (`'glyph' | 'img' | 'emoji'`).
+ * @returns 20-number matrix string for `feColorMatrix.values`.
+ */
+export function buildTintDuotoneMatrix(
+  oklchHue: number,
+  tone: 'light' | 'dark',
+  kind: TintDuotoneKind,
+): string {
+  const safeHue = Number.isFinite(oklchHue) ? ((oklchHue % 360) + 360) % 360 : 0
+  const [[l0, ch0], [l1, ch1]] = TINT_DUOTONE_ENDPOINTS[kind][tone]
+  const [r0, g0, b0] = oklchToSrgb(l0, ch0, safeHue)
+  const [r1, g1, b1] = oklchToSrgb(l1, ch1, safeHue)
+
+  const dr = r1 - r0
+  const dg = g1 - g0
+  const db = b1 - b0
+
+  const rowR = [REC709_R * dr, REC709_G * dr, REC709_B * dr, 0, r0]
+    .map(formatMatrixValue)
+    .join(' ')
+  const rowG = [REC709_R * dg, REC709_G * dg, REC709_B * dg, 0, g0]
+    .map(formatMatrixValue)
+    .join(' ')
+  const rowB = [REC709_R * db, REC709_G * db, REC709_B * db, 0, b0]
+    .map(formatMatrixValue)
+    .join(' ')
+
+  return `${rowR} ${rowG} ${rowB} 0 0 0 0 1`
+}
+
+const CLEAR_GLASS_ENDPOINTS: Readonly<
+  Record<TintDuotoneKind, Readonly<Record<'light' | 'dark', readonly [number, number]>>>
+> = {
+  glyph: {
+    light: [0.06, 0.98],
+    dark: [0.58, 1.0],
+  },
+  img: {
+    light: [0.08, 0.98],
+    dark: [0.16, 1.0],
+  },
+  emoji: {
+    light: [0.14, 0.98],
+    dark: [0.22, 1.0],
+  },
+}
+
+/**
+ * Build a strictly achromatic (`R === G === B`) 20-number SVG `<feColorMatrix>`
+ * (4x5) string mapping Rec. 709 luminance onto a high-contrast neutral crystal
+ * ramp with zero hue tint.
+ *
+ * The 4th (alpha) row is always `0 0 0 0 1` so downstream
+ * `<feComposite operator="in" in2="SourceAlpha" />` restores exact original
+ * source alpha without squaring semi-transparent SVG strokes or fills.
+ *
+ * @param tone - Resolved desktop surface glass tone (`'light' | 'dark'`).
+ * @param kind - Icon artwork category (`'glyph' | 'img' | 'emoji'`).
+ * @returns 20-number matrix string for `feColorMatrix.values`.
+ */
+export function buildClearGlassMatrix(
+  tone: 'light' | 'dark',
+  kind: TintDuotoneKind,
+): string {
+  const [c0, c1] = CLEAR_GLASS_ENDPOINTS[kind][tone]
+  const delta = c1 - c0
+  const row = [REC709_R * delta, REC709_G * delta, REC709_B * delta, 0, c0]
+    .map(formatMatrixValue)
+    .join(' ')
+  return `${row} ${row} ${row} 0 0 0 0 1`
+}
+
+/**
+ * Build the CSS custom properties publishing both the legacy HSL hue and its
+ * perceptually derived OKLCH hue for icon tint styling.
+ *
+ * @param hslHue - Legacy HSL hue angle (`0 .. 360`).
+ * @returns Style variable map ready for inline binding.
+ */
+export function buildIconTintStyleVars(hslHue: number): IconTintStyleVars {
+  const safeHsl = sanitizeIconTintHue(hslHue)
+  return {
+    '--lp-icon-tint-hue': String(safeHsl),
+    '--lp-icon-tint-oklch-hue': String(hslHueToOklchHue(safeHsl)),
+  }
 }

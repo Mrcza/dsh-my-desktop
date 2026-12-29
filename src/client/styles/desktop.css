@@ -87,112 +87,282 @@
   pointer-events: none;
 }
 
-/* Liquid Silk (glow card / WebGL fallback) — Diagonal fluid silk folds & specular sheen */
-.dsh-lp-silk-layer {
-  inset: -28%;
-  border-radius: 44% 56% 48% 52%;
+/* Prism Sanctuary (glow card / WebGL fallback) — 3 sculpted translucent glass arcs & soft prism bevel */
+.dsh-lp-prism-ambient {
+  inset: -18%;
+  background:
+    radial-gradient(ellipse 68% 60% at 18% 22%, var(--lp-p-c1) 0%, transparent 66%),
+    radial-gradient(ellipse 66% 58% at 84% 78%, var(--lp-p-c2) 0%, transparent 68%),
+    radial-gradient(ellipse 52% 48% at 78% 18%, var(--lp-p-c4) 0%, transparent 66%);
+  opacity: 0.72;
   filter: blur(clamp(18px, 4vw, 48px));
   will-change: transform, opacity;
+  animation: dsh-lp-prism-ambient-drift calc(20s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-silk-layer {
-  inset: -34%;
-  filter: blur(11px);
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-ambient {
+  opacity: 0.62;
 }
 
-.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-silk-layer {
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-prism-ambient {
+  filter: blur(10px);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-prism-ambient {
   filter: blur(22px);
 }
 
-.dsh-lp-silk-layer.is-1 {
-  background: linear-gradient(
-    132deg,
-    transparent 12%,
-    var(--lp-p-c1) 34%,
-    var(--lp-p-c2) 56%,
-    transparent 84%
+.dsh-lp-prism-arc {
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-sizing: border-box;
+  will-change: transform, opacity;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-arc {
+  border-color: rgba(255, 255, 255, 0.88);
+}
+
+/* Arc 1 — Far upper-left glass vault */
+.dsh-lp-prism-arc.is-1 {
+  width: 114%;
+  height: 148%;
+  left: -50%;
+  top: -88%;
+  background: radial-gradient(
+    ellipse 78% 72% at 62% 76%,
+    color-mix(in srgb, var(--lp-p-c1) 46%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c4) 26%, transparent) 44%,
+    transparent 76%
   );
-  opacity: 0.92;
-  transform: translate3d(-6%, -4%, 0) rotate(-14deg);
-  animation: dsh-lp-silk-flow-a calc(20s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+  box-shadow:
+    inset -12px -18px 46px color-mix(in srgb, var(--lp-p-c1) 48%, transparent),
+    inset -2px -3px 12px rgba(255, 255, 255, 0.34),
+    10px 14px 44px color-mix(in srgb, var(--lp-p-c4) 34%, transparent);
+  opacity: 0.86;
+  animation: dsh-lp-prism-breathe-a calc(18s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-silk-layer.is-2 {
-  background: linear-gradient(
-    148deg,
-    transparent 16%,
-    var(--lp-p-c3) 40%,
-    var(--lp-p-c1) 66%,
-    transparent 90%
+/* Arc 2 — Hero lower-right dome carrying primary spectral prism bevel */
+.dsh-lp-prism-arc.is-2 {
+  width: 116%;
+  height: 148%;
+  right: -44%;
+  bottom: -78%;
+  background: radial-gradient(
+    ellipse 80% 74% at 32% 28%,
+    color-mix(in srgb, var(--lp-p-c2) 52%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c3) 34%, transparent) 38%,
+    color-mix(in srgb, var(--lp-p-c1) 18%, transparent) 64%,
+    transparent 82%
   );
-  opacity: 0.84;
-  transform: translate3d(8%, 6%, 0) rotate(11deg);
-  animation: dsh-lp-silk-flow-b calc(26s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow:
+    inset 18px 20px 58px color-mix(in srgb, var(--lp-p-c2) 58%, transparent),
+    inset 6px 8px 22px color-mix(in srgb, var(--lp-p-c3) 48%, transparent),
+    inset 1.5px 2px 6px rgba(255, 255, 255, 0.52),
+    -14px -12px 48px color-mix(in srgb, var(--lp-p-c1) 42%, transparent),
+    -26px -18px 72px color-mix(in srgb, var(--lp-p-c2) 26%, transparent);
+  opacity: 0.94;
+  animation: dsh-lp-prism-breathe-b calc(20s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-silk-layer.is-3 {
-  inset: -22%;
-  background: linear-gradient(
-    118deg,
-    transparent 18%,
-    var(--lp-p-c4) 46%,
-    var(--lp-p-c2) 72%,
-    transparent 92%
+/* Arc 3 — Near upper-right crystal veil */
+.dsh-lp-prism-arc.is-3 {
+  width: 96%;
+  height: 124%;
+  right: -38%;
+  top: -72%;
+  background: radial-gradient(
+    ellipse 76% 70% at 38% 72%,
+    color-mix(in srgb, var(--lp-p-accent) 26%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c3) 34%, transparent) 46%,
+    transparent 78%
   );
-  opacity: 0.72;
-  mix-blend-mode: screen;
-  transform: translate3d(0%, 10%, 0) rotate(-8deg);
-  animation: dsh-lp-silk-flow-c calc(30s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+  box-shadow:
+    inset 14px -16px 42px color-mix(in srgb, var(--lp-p-c3) 44%, transparent),
+    inset 2px -2px 10px rgba(255, 255, 255, 0.36),
+    -8px 14px 36px color-mix(in srgb, var(--lp-p-accent) 24%, transparent);
+  opacity: 0.78;
+  animation: dsh-lp-prism-breathe-c calc(22s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-silk-layer.is-3 {
-  mix-blend-mode: normal;
-  opacity: 0.56;
+/* Light-mode optical glass depth (no washed-out screen blending on bright porcelain) */
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-arc.is-1 {
+  background: radial-gradient(
+    ellipse 78% 72% at 62% 76%,
+    color-mix(in srgb, var(--lp-p-c1) 54%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c4) 30%, transparent) 46%,
+    transparent 78%
+  );
+  box-shadow:
+    inset -10px -14px 38px color-mix(in srgb, var(--lp-p-c1) 52%, transparent),
+    inset -2px -2px 8px rgba(255, 255, 255, 0.9),
+    8px 12px 30px rgba(51, 65, 85, 0.07),
+    12px 16px 42px color-mix(in srgb, var(--lp-p-c4) 40%, transparent);
+  opacity: 0.9;
 }
 
-.dsh-lp-silk-sheen {
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-arc.is-2 {
+  background: radial-gradient(
+    ellipse 80% 74% at 32% 28%,
+    color-mix(in srgb, var(--lp-p-c2) 58%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c3) 44%, transparent) 40%,
+    color-mix(in srgb, var(--lp-p-c1) 24%, transparent) 66%,
+    transparent 82%
+  );
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 14px 16px 48px color-mix(in srgb, var(--lp-p-c2) 56%, transparent),
+    inset 5px 6px 18px color-mix(in srgb, var(--lp-p-c3) 56%, transparent),
+    inset 2px 2px 5px rgba(255, 255, 255, 0.96),
+    -10px -10px 28px rgba(51, 65, 85, 0.08),
+    -18px -16px 48px color-mix(in srgb, var(--lp-p-c1) 46%, transparent);
+  opacity: 0.96;
+}
+
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-arc.is-3 {
+  background: radial-gradient(
+    ellipse 76% 70% at 38% 72%,
+    color-mix(in srgb, var(--lp-p-accent) 22%, transparent) 0%,
+    color-mix(in srgb, var(--lp-p-c3) 42%, transparent) 48%,
+    transparent 78%
+  );
+  box-shadow:
+    inset 10px -12px 34px color-mix(in srgb, var(--lp-p-c3) 52%, transparent),
+    inset 2px -2px 7px rgba(255, 255, 255, 0.92),
+    -6px 10px 24px rgba(51, 65, 85, 0.06),
+    -10px 14px 32px color-mix(in srgb, var(--lp-p-accent) 22%, transparent);
+  opacity: 0.86;
+}
+
+/* Tighter bevel scaling for small Settings thumbnail cards */
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-prism-arc.is-1 {
+  box-shadow:
+    inset -4px -6px 14px color-mix(in srgb, var(--lp-p-c1) 62%, transparent),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.56),
+    3px 4px 12px color-mix(in srgb, var(--lp-p-c4) 44%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-prism-arc.is-2 {
+  border-width: 1.2px;
+  box-shadow:
+    inset 6px 7px 16px color-mix(in srgb, var(--lp-p-c2) 66%, transparent),
+    inset 2px 3px 8px color-mix(in srgb, var(--lp-p-c3) 58%, transparent),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.72),
+    -4px -4px 14px color-mix(in srgb, var(--lp-p-c1) 52%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'] .dsh-lp-prism-arc.is-3 {
+  box-shadow:
+    inset 5px -5px 12px color-mix(in srgb, var(--lp-p-c3) 56%, transparent),
+    inset 1px -1px 3px rgba(255, 255, 255, 0.56),
+    -3px 4px 10px color-mix(in srgb, var(--lp-p-accent) 30%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'][data-color-scheme='light'] .dsh-lp-prism-arc.is-1 {
+  box-shadow:
+    inset -4px -6px 14px color-mix(in srgb, var(--lp-p-c1) 64%, transparent),
+    inset -1px -1px 3px rgba(255, 255, 255, 0.94),
+    2px 3px 9px rgba(51, 65, 85, 0.1),
+    4px 5px 14px color-mix(in srgb, var(--lp-p-c4) 48%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'][data-color-scheme='light'] .dsh-lp-prism-arc.is-2 {
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 6px 7px 16px color-mix(in srgb, var(--lp-p-c2) 64%, transparent),
+    inset 2px 3px 8px color-mix(in srgb, var(--lp-p-c3) 64%, transparent),
+    inset 1px 1px 2px #ffffff,
+    -3px -3px 10px rgba(51, 65, 85, 0.11),
+    -6px -5px 16px color-mix(in srgb, var(--lp-p-c1) 52%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='card'][data-color-scheme='light'] .dsh-lp-prism-arc.is-3 {
+  box-shadow:
+    inset 5px -5px 12px color-mix(in srgb, var(--lp-p-c3) 60%, transparent),
+    inset 1px -1px 3px rgba(255, 255, 255, 0.94),
+    -2px 3px 8px rgba(51, 65, 85, 0.08),
+    -3px 4px 10px color-mix(in srgb, var(--lp-p-accent) 26%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-prism-arc.is-1 {
+  box-shadow:
+    inset -8px -12px 28px color-mix(in srgb, var(--lp-p-c1) 54%, transparent),
+    inset -1.5px -2px 8px rgba(255, 255, 255, 0.44),
+    6px 8px 26px color-mix(in srgb, var(--lp-p-c4) 38%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-prism-arc.is-2 {
+  box-shadow:
+    inset 12px 14px 36px color-mix(in srgb, var(--lp-p-c2) 60%, transparent),
+    inset 4px 5px 14px color-mix(in srgb, var(--lp-p-c3) 50%, transparent),
+    inset 1.5px 1.5px 4px rgba(255, 255, 255, 0.62),
+    -8px -8px 28px color-mix(in srgb, var(--lp-p-c1) 46%, transparent);
+}
+
+.dsh-lp-preset-backdrop[data-variant='preview'] .dsh-lp-prism-arc.is-3 {
+  box-shadow:
+    inset 9px -10px 26px color-mix(in srgb, var(--lp-p-c3) 48%, transparent),
+    inset 1.5px -1.5px 6px rgba(255, 255, 255, 0.46),
+    -5px 8px 22px color-mix(in srgb, var(--lp-p-accent) 26%, transparent);
+}
+
+/* Soft diagonal grazing crystal sheen */
+.dsh-lp-prism-glint {
   inset: -20%;
-  background:
-    linear-gradient(
-      128deg,
-      transparent 28%,
-      rgba(255, 255, 255, 0.24) 45%,
-      transparent 52%,
-      rgba(255, 255, 255, 0.14) 64%,
-      transparent 78%
-    );
-  opacity: 0.52;
+  background: linear-gradient(
+    128deg,
+    transparent 26%,
+    rgba(255, 255, 255, 0.16) 44%,
+    color-mix(in srgb, var(--lp-p-c3) 20%, rgba(255, 255, 255, 0.08)) 52%,
+    transparent 68%
+  );
+  opacity: 0.46;
   mix-blend-mode: overlay;
-  transform: translate3d(-4%, -2%, 0) rotate(-10deg);
-  animation: dsh-lp-silk-sheen-drift calc(24s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
+  transform: translate3d(-4%, -2%, 0);
+  animation: dsh-lp-prism-glint calc(22s * var(--lp-motion-scale, 1)) ease-in-out infinite alternate;
 }
 
-.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-silk-sheen {
+.dsh-lp-preset-backdrop[data-color-scheme='light'] .dsh-lp-prism-glint {
+  background: linear-gradient(
+    128deg,
+    transparent 26%,
+    rgba(255, 255, 255, 0.52) 45%,
+    color-mix(in srgb, var(--lp-p-c3) 18%, rgba(255, 255, 255, 0.24)) 54%,
+    transparent 70%
+  );
   mix-blend-mode: soft-light;
-  opacity: 0.7;
+  opacity: 0.68;
 }
 
-@keyframes dsh-lp-silk-flow-a {
-  0% { transform: translate3d(-8%, -5%, 0) rotate(-16deg) scale(1); opacity: 0.84; }
-  50% { transform: translate3d(6%, 4%, 0) rotate(-8deg) scale(1.08); opacity: 0.98; }
-  100% { transform: translate3d(10%, -2%, 0) rotate(-12deg) scale(1.02); opacity: 0.86; }
+@keyframes dsh-lp-prism-ambient-drift {
+  0% { transform: translate3d(-5%, -4%, 0) scale(1.02); opacity: 0.66; }
+  50% { transform: translate3d(5.5%, 4.5%, 0) scale(1.08); opacity: 0.82; }
+  100% { transform: translate3d(-2%, 5%, 0) scale(1.04); opacity: 0.7; }
 }
 
-@keyframes dsh-lp-silk-flow-b {
-  0% { transform: translate3d(9%, 6%, 0) rotate(13deg) scale(1.04); opacity: 0.78; }
-  50% { transform: translate3d(-7%, -3%, 0) rotate(5deg) scale(0.96); opacity: 0.94; }
-  100% { transform: translate3d(-3%, 8%, 0) rotate(9deg) scale(1.08); opacity: 0.8; }
+@keyframes dsh-lp-prism-breathe-a {
+  0% { transform: translate3d(-4%, -3%, 0) scale(0.99); opacity: 0.82; }
+  50% { transform: translate3d(4.5%, 3.5%, 0) scale(1.04); opacity: 0.96; }
+  100% { transform: translate3d(1.8%, -2.8%, 0) scale(1.015); opacity: 0.85; }
 }
 
-@keyframes dsh-lp-silk-flow-c {
-  0% { transform: translate3d(-5%, 10%, 0) rotate(-10deg) scale(0.98); opacity: 0.62; }
-  50% { transform: translate3d(8%, -4%, 0) rotate(-2deg) scale(1.1); opacity: 0.84; }
-  100% { transform: translate3d(2%, 6%, 0) rotate(-6deg) scale(1.02); opacity: 0.68; }
+@keyframes dsh-lp-prism-breathe-b {
+  0% { transform: translate3d(4%, 3%, 0) scale(1.01); opacity: 0.9; }
+  50% { transform: translate3d(-5%, -3.5%, 0) scale(0.98); opacity: 1; }
+  100% { transform: translate3d(-1.6%, 2.8%, 0) scale(1.032); opacity: 0.92; }
 }
 
-@keyframes dsh-lp-silk-sheen-drift {
-  from { transform: translate3d(-8%, -4%, 0) rotate(-12deg); opacity: 0.36; }
-  to { transform: translate3d(8%, 4%, 0) rotate(-6deg); opacity: 0.66; }
+@keyframes dsh-lp-prism-breathe-c {
+  0% { transform: translate3d(3.8%, -3.6%, 0) scale(0.985); opacity: 0.72; }
+  50% { transform: translate3d(-4.5%, 3.2%, 0) scale(1.038); opacity: 0.88; }
+  100% { transform: translate3d(1.5%, 2.2%, 0) scale(1.01); opacity: 0.76; }
+}
+
+@keyframes dsh-lp-prism-glint {
+  from { transform: translate3d(-6%, -3%, 0); opacity: 0.34; }
+  to { transform: translate3d(6%, 3%, 0); opacity: 0.6; }
 }
 
 /* Liquid Caustics (caustics card / WebGL fallback) — Refracted light web & prism glow */
@@ -2627,24 +2797,22 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 .dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle,
 .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle,
 .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle {
-  background: linear-gradient(175deg, #2e323d 0%, #1d2028 52%, #14171e 100%) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.55),
-    inset 0 0 0 0.75px rgba(255, 255, 255, 0.10),
-    0 4px 12px rgba(0, 0, 0, 0.36),
-    0 10px 24px -6px rgba(0, 0, 0, 0.44);
+  background: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%)) !important;
+  box-shadow: var(--lp-dark-surface-shadow);
+}
+
+@media (hover: hover) {
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-tile:hover .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-tile:hover .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-tile:hover .dsh-lp-squircle {
+    box-shadow: var(--lp-dark-surface-shadow-hover);
+  }
 }
 
 .dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle::after,
 .dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-squircle::after,
 .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-squircle::after {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.02) 38%,
-    rgba(0, 0, 0, 0.14) 100%
-  );
+  background: var(--lp-dark-surface-sheen);
 }
 
 .dsh-lp-root[data-icon-style='dark'] .dsh-lp-squircle-glyph,
@@ -2664,15 +2832,17 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 }
 
 .dsh-lp-root[data-icon-style='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-folder-squircle,
 .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-folder-squircle {
-  background: linear-gradient(175deg, rgba(36, 40, 50, 0.78) 0%, rgba(20, 23, 30, 0.84) 100%);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 6px 18px rgba(0, 0, 0, 0.40);
+  background: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%));
+  border-color: transparent;
+  box-shadow: var(--lp-dark-surface-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .dsh-lp-root[data-icon-style='dark'] .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-mini-squircle,
 .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-mini-squircle {
   background: linear-gradient(175deg, #2d313c 0%, #161920 100%) !important;
   color: var(--lp-swatch-dark-accent, #7cb4ff);
@@ -2681,88 +2851,1385 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
     0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
-.dsh-lp-root[data-icon-style='dark'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='dark'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
   color: var(--lp-swatch-dark-accent, #7cb4ff);
   filter: none;
 }
 
-/* ---- iPadOS 18 Tinted Liquid Glass Style (Monochrome Translucent Glass + Hue Slider) ---- */
+/* Unified Dark Brushed-Metal Widget Surface, Widget Drag Ghost & Edit Remove Badge */
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--lp-dark-surface-bg, linear-gradient(175deg, #2b2f3a 0%, #1c1f27 52%, #13161d 100%));
+  border-color: transparent;
+  box-shadow: var(--lp-dark-surface-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgba(246, 248, 252, 0.96);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-surface::after,
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--lp-dark-surface-sheen);
+  pointer-events: none;
+}
+
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost > * {
+  position: relative;
+  z-index: 1;
+}
+
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost-dot {
+  background: #7cb4ff;
+  box-shadow: 0 0 0 3px rgba(124, 180, 255, 0.22);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost-title {
+  color: rgba(246, 248, 252, 0.96);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost-badge {
+  background: var(--lp-dark-sub-bg, rgba(255, 255, 255, 0.055));
+  border-color: var(--lp-dark-sub-border, rgba(255, 255, 255, 0.09));
+  color: rgba(203, 211, 226, 0.86);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost-bar {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-jiggle-remove-btn.is-widget {
+  background: linear-gradient(175deg, #323744 0%, #1c2028 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.24),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='dark'] .dsh-lp-jiggle-remove-btn.is-widget:hover {
+  background: linear-gradient(175deg, #3f4656 0%, #252a34 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+/* ---- Apple iOS 26 Pure Colorless Crystal Liquid Glass Icons Style ----
+   Strict 4-layer isolation stacking inside each squircle:
+     z-index: 0 — Pure colorless Beer-Lambert crystal glass body + live Snell refraction
+                  (pure-CSS low-blur fallback everywhere; SVG Snell's Law refraction + RGB
+                  dispersion gated strictly under `[data-liquid-refract='svg']`)
+     z-index: 1 — 5 razor-sharp, high-opacity foreground icon types (original colors + palette accents)
+     z-index: 2 — ::after curved white top meniscus + focused internal bottom caustic
+     z-index: 3 — ::before 1.25px hollow conic-gradient pure crystal Fresnel bevel ring
+   Zero forced hue dye: whatever wallpaper sits behind the icon refracts cleanly in its
+   own true natural colors. Never use CSS relative color syntax inside oklch(). */
+
+/* Shared structural isolation & pseudo-element geometry */
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle,
 .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle,
 .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle {
-  background: linear-gradient(
-    160deg,
-    hsl(var(--lp-icon-tint-hue, 216) 42% 28% / 0.62) 0%,
-    hsl(var(--lp-icon-tint-hue, 216) 36% 15% / 0.78) 100%
-  ) !important;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  box-shadow:
-    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.44),
-    inset 0 -0.5px 0 hsl(var(--lp-icon-tint-hue, 216) 50% 8% / 0.45),
-    inset 0 0 0 0.75px hsl(var(--lp-icon-tint-hue, 216) 90% 80% / 0.30),
-    0 4px 14px hsl(var(--lp-icon-tint-hue, 216) 45% 8% / 0.34),
-    0 10px 24px -6px hsl(var(--lp-icon-tint-hue, 216) 50% 10% / 0.38);
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::after,
-.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::after,
-.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::after {
-  background: linear-gradient(
-    180deg,
-    hsl(var(--lp-icon-tint-hue, 216) 95% 92% / 0.24) 0%,
-    hsl(var(--lp-icon-tint-hue, 216) 85% 78% / 0.04) 44%,
-    transparent 100%
-  );
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
-.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
-.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
-.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
-.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-monogram {
-  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
-  filter: drop-shadow(0 1px 6px hsl(var(--lp-icon-tint-hue, 216) 90% 62% / 0.38));
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
-.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
-.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-emoji {
-  filter: grayscale(0.85) sepia(0.32) saturate(1.9) hue-rotate(calc(var(--lp-icon-tint-hue, 216) * 1deg - 38deg)) brightness(1.08);
-}
-
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
-.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
-.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-img {
-  filter: grayscale(1) sepia(0.36) saturate(2.1) hue-rotate(calc(var(--lp-icon-tint-hue, 216) * 1deg - 38deg)) brightness(1.06) contrast(1.04);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --lp-tint-bevel-alpha: 0.96;
+  --lp-tint-caustic-alpha: 0.80;
+  --lp-tint-sheen-alpha: 0.50;
+  --lp-tint-meniscus-alpha: 0.42;
+  --lp-tint-bounce-alpha: 0.36;
 }
 
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle,
 .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle {
-  background: linear-gradient(
-    160deg,
-    hsl(var(--lp-icon-tint-hue, 216) 36% 24% / 0.56) 0%,
-    hsl(var(--lp-icon-tint-hue, 216) 32% 14% / 0.70) 100%
-  );
-  border-color: hsl(var(--lp-icon-tint-hue, 216) 86% 80% / 0.30);
-  box-shadow:
-    inset 0 1px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 88% / 0.36),
-    0 6px 18px hsl(var(--lp-icon-tint-hue, 216) 45% 8% / 0.34);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  padding: 8px;
+  --lp-tint-bevel-alpha: 0.92;
+  --lp-tint-caustic-alpha: 0.74;
+  --lp-tint-sheen-alpha: 0.44;
+  --lp-tint-meniscus-alpha: 0.34;
+  --lp-tint-bounce-alpha: 0.30;
+}
+
+.dsh-lp-root[data-icon-size='large'][data-icon-style='tinted'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-size='large'][data-icon-style='tinted'] .dsh-lp-folder-squircle {
+  padding: 9px;
 }
 
 .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-mini-squircle,
 .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-mini-squircle {
-  background: hsl(var(--lp-icon-tint-hue, 216) 40% 22% / 0.72) !important;
-  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
-  box-shadow:
-    inset 0 0.5px 0 hsl(var(--lp-icon-tint-hue, 216) 95% 86% / 0.36),
-    0 1px 3px rgba(0, 0, 0, 0.28);
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
 }
 
-.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle .dsh-lp-squircle-glyph {
-  color: hsl(var(--lp-icon-tint-hue, 216) 92% 84%);
+/* Layer 0 (Light Tone + Light Fallback): Pure colorless Beer-Lambert crystal optical window
+   Ultra-sheer center (alpha 0.025) deepening gently along the thicker beveled edge (0.34)
+   with zero hue cast so background colors shine through faithfully. */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(2.5px) saturate(128%) brightness(1.03) contrast(1.03);
+  --lp-tint-bevel-alpha: 0.98;
+  --lp-tint-caustic-alpha: 0.86;
+  --lp-tint-sheen-alpha: 0.56;
+  --lp-tint-meniscus-alpha: 0.48;
+  --lp-tint-bounce-alpha: 0.40;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.025) 0%,
+      rgba(255, 255, 255, 0.07) 52%,
+      rgba(255, 255, 255, 0.20) 82%,
+      rgba(255, 255, 255, 0.34) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(255, 255, 255, 0.10) 100%
+    ) !important;
+  backdrop-filter: var(--lp-tint-backdrop);
+  -webkit-backdrop-filter: var(--lp-tint-backdrop);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.94),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.56),
+    inset 0 0 8px rgba(255, 255, 255, 0.14),
+    0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    0 10px 24px -6px rgba(15, 23, 42, 0.13);
+}
+
+/* Layer 0 (Dark Tone + Dark Fallback): Pure colorless crystal over dark surfaces */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(2.5px) saturate(132%) brightness(0.98) contrast(1.06);
+  --lp-tint-bevel-alpha: 0.96;
+  --lp-tint-caustic-alpha: 0.78;
+  --lp-tint-sheen-alpha: 0.42;
+  --lp-tint-meniscus-alpha: 0.34;
+  --lp-tint-bounce-alpha: 0.34;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(255, 255, 255, 0.06) 52%,
+      rgba(255, 255, 255, 0.16) 82%,
+      rgba(255, 255, 255, 0.26) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.04) 100%
+    ) !important;
+  backdrop-filter: var(--lp-tint-backdrop);
+  -webkit-backdrop-filter: var(--lp-tint-backdrop);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.68),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.34),
+    inset 0 0 9px rgba(0, 0, 0, 0.08),
+    0 0 0 0.55px rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    0 12px 28px -6px rgba(0, 0, 0, 0.36);
+}
+
+/* Layer 1: All 5 foreground icon types explicitly positioned at z-index: 1, crisp & solid */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-monogram {
+  position: relative;
+  z-index: 1;
+}
+
+/* Slightly bolder stroke weight on custom vector glyphs so lines read effortlessly on clear glass */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg[stroke]:not([stroke='none']),
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg [stroke]:not([stroke='none']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg[stroke]:not([stroke='none']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg [stroke]:not([stroke='none']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg[stroke]:not([stroke='none']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph svg [stroke]:not([stroke='none']) {
+  stroke-width: 2.05;
+}
+
+/* Type 1: Custom vector line glyph — palette accent (deeper on light glass, luminous on dark) */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-glyph {
+  color: color-mix(in srgb, var(--lp-swatch-accent, #3b82f6) 86%, #0f172a);
+  opacity: 1;
+  filter:
+    drop-shadow(0 0.75px 0 rgba(255, 255, 255, 0.92))
+    drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.22));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-glyph {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  opacity: 1;
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78))
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52));
+}
+
+/* Type 2: Third-party sidebar.panel.icon — preserve original brand colors;
+   currentColor SVGs inherit the item's vibrant palette accent without grayscale filtering. */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph) {
+  color: color-mix(in srgb, var(--lp-swatch-accent, #3b82f6) 86%, #0f172a);
+  opacity: 1;
+  filter:
+    drop-shadow(0 0.75px 0 rgba(255, 255, 255, 0.90))
+    drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.28));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph) {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  opacity: 1;
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78))
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52));
+}
+
+/* Type 3: iconUrl image — full-bleed original color artwork matching default & dark sizing */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img:not([data-padded='true']) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.96;
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter:
+    drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.22));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img:not([data-padded='true']) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.96;
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter:
+    drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.56));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-custom-img[data-padded='true'] {
+  opacity: 0.98;
+  filter:
+    drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.22));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-custom-img[data-padded='true'] {
+  opacity: 0.98;
+  filter:
+    drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.56));
+}
+
+/* Type 4: Emoji — full native color + subtle depth separation */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-emoji,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-emoji {
+  opacity: 1;
+  filter:
+    drop-shadow(0 1px 2px rgba(15, 23, 42, 0.22));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-emoji,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-emoji {
+  opacity: 1;
+  filter:
+    drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.56));
+}
+
+/* Type 5: Monogram — palette accent (deeper on light glass, luminous on dark), zero fade */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle-monogram {
+  color: color-mix(in srgb, var(--lp-swatch-accent, #3b82f6) 86%, #0f172a);
+  opacity: 1;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  filter:
+    drop-shadow(0 0.75px 0 rgba(255, 255, 255, 0.92))
+    drop-shadow(0 1px 2.5px rgba(15, 23, 42, 0.22));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle-monogram {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  opacity: 1;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78))
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52));
+}
+
+/* Layer 2: ::after tight curved pure-white top glass-meniscus specular + bottom internal caustic
+   Leaves the central 22%-74% optical window completely unobstructed so the background shines clear. */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::after,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  transition: opacity 200ms var(--lp-ease-out);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::after,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::after,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::after,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::after {
+  background:
+    radial-gradient(
+      ellipse 76% 15% at 44% 0%,
+      rgba(255, 255, 255, var(--lp-tint-meniscus-alpha, 0.48)) 0%,
+      rgba(255, 255, 255, 0.14) 52%,
+      rgba(255, 255, 255, 0) 80%
+    ),
+    radial-gradient(
+      ellipse 56% 18% at 26% 5%,
+      rgba(255, 255, 255, var(--lp-tint-sheen-alpha, 0.56)) 0%,
+      rgba(255, 255, 255, 0.12) 48%,
+      rgba(255, 255, 255, 0) 76%
+    ),
+    radial-gradient(
+      ellipse 68% 28% at 62% 98%,
+      rgba(255, 255, 255, var(--lp-tint-bounce-alpha, 0.40)) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      transparent 78%
+    );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::after,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::after,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::after,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::after,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::after {
+  background:
+    radial-gradient(
+      ellipse 74% 14% at 44% 0%,
+      rgba(255, 255, 255, var(--lp-tint-meniscus-alpha, 0.34)) 0%,
+      rgba(255, 255, 255, 0.10) 50%,
+      rgba(255, 255, 255, 0) 78%
+    ),
+    radial-gradient(
+      ellipse 56% 17% at 26% 5%,
+      rgba(255, 255, 255, var(--lp-tint-sheen-alpha, 0.42)) 0%,
+      rgba(255, 255, 255, 0.08) 46%,
+      rgba(255, 255, 255, 0) 74%
+    ),
+    radial-gradient(
+      ellipse 68% 28% at 62% 98%,
+      rgba(255, 255, 255, var(--lp-tint-bounce-alpha, 0.34)) 0%,
+      rgba(255, 255, 255, 0.10) 50%,
+      transparent 78%
+    );
+}
+
+/* Layer 3: ::before 1.25px hollow conic-gradient pure crystal Fresnel specular rim
+   `from 225deg` puts the seam at quiet bottom-left (225deg), blazing primary specular peak at
+   top-left (315deg), and crisp optical caustic exit highlight at bottom-right (135deg). */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::before,
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.25px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 200ms var(--lp-ease-out);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle::before,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle::before,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle::before,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle::before {
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.18) 0deg,
+    rgba(255, 255, 255, 0.56) 52deg,
+    rgba(255, 255, 255, var(--lp-tint-bevel-alpha, 0.98)) 86deg,
+    rgba(255, 255, 255, var(--lp-tint-bevel-alpha, 0.98)) 96deg,
+    rgba(255, 255, 255, 0.52) 130deg,
+    rgba(255, 255, 255, 0.16) 180deg,
+    rgba(255, 255, 255, 0.36) 234deg,
+    rgba(255, 255, 255, var(--lp-tint-caustic-alpha, 0.86)) 270deg,
+    rgba(255, 255, 255, 0.32) 310deg,
+    rgba(255, 255, 255, 0.18) 360deg
+  );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle::before,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle::before,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle::before,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::before,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle::before {
+  mix-blend-mode: plus-lighter;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.14) 0deg,
+    rgba(255, 255, 255, 0.50) 52deg,
+    rgba(255, 255, 255, var(--lp-tint-bevel-alpha, 0.96)) 86deg,
+    rgba(255, 255, 255, var(--lp-tint-bevel-alpha, 0.96)) 96deg,
+    rgba(255, 255, 255, 0.46) 130deg,
+    rgba(255, 255, 255, 0.12) 180deg,
+    rgba(255, 255, 255, 0.34) 234deg,
+    rgba(255, 255, 255, var(--lp-tint-caustic-alpha, 0.78)) 270deg,
+    rgba(255, 255, 255, 0.28) 310deg,
+    rgba(255, 255, 255, 0.14) 360deg
+  );
+}
+
+/* Folder 2x2 Squircle & Pure Colorless Crystal Mini Tiles */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(2.5px) saturate(128%) brightness(1.03) contrast(1.03);
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.025) 0%,
+      rgba(255, 255, 255, 0.07) 52%,
+      rgba(255, 255, 255, 0.19) 82%,
+      rgba(255, 255, 255, 0.32) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+  backdrop-filter: var(--lp-tint-backdrop);
+  -webkit-backdrop-filter: var(--lp-tint-backdrop);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.52),
+    inset 0 0 8px rgba(255, 255, 255, 0.12),
+    0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    0 10px 24px -6px rgba(15, 23, 42, 0.13);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(2.5px) saturate(132%) brightness(0.98) contrast(1.06);
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(255, 255, 255, 0.06) 52%,
+      rgba(255, 255, 255, 0.15) 82%,
+      rgba(255, 255, 255, 0.25) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.04) 100%
+    );
+  backdrop-filter: var(--lp-tint-backdrop);
+  -webkit-backdrop-filter: var(--lp-tint-backdrop);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.66),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.32),
+    inset 0 0 9px rgba(0, 0, 0, 0.08),
+    0 0 0 0.55px rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    0 12px 28px -6px rgba(0, 0, 0, 0.36);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-mini-squircle,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-mini-squircle {
+  background: radial-gradient(
+    112% 112% at 34% 24%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.26) 58%,
+    rgba(255, 255, 255, 0.34) 100%
+  ) !important;
+  color: color-mix(in srgb, var(--lp-swatch-accent, #3b82f6) 86%, #0f172a);
+  box-shadow:
+    inset 0 0.75px 0.75px rgba(255, 255, 255, 0.88),
+    inset 0 -0.5px 1px rgba(255, 255, 255, 0.36),
+    0 0 0 0.5px rgba(255, 255, 255, 0.45),
+    0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-mini-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-mini-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-mini-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-mini-squircle {
+  background: radial-gradient(
+    112% 112% at 34% 24%,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.20) 58%,
+    rgba(255, 255, 255, 0.28) 100%
+  ) !important;
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  box-shadow:
+    inset 0 0.75px 0.5px rgba(255, 255, 255, 0.56),
+    inset 0 -0.5px 1px rgba(255, 255, 255, 0.22),
+    0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+/* Crisp mini-tile foreground normalization (original colors + palette accents at 9-12px) */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph {
+  color: color-mix(in srgb, var(--lp-swatch-accent, #3b82f6) 86%, #0f172a);
+  filter: drop-shadow(0 0.5px 0 rgba(255, 255, 255, 0.90));
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-glyph {
+  color: var(--lp-swatch-dark-accent, #7cb4ff);
+  filter: drop-shadow(0 0.75px 1.25px rgba(0, 0, 0, 0.76));
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph),
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-glyph:not(.dsh-lp-squircle-custom-glyph) {
   filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-emoji,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-emoji,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-emoji {
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img:not([data-padded='true']),
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img:not([data-padded='true']) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.96;
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img[data-padded='true'],
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-custom-img[data-padded='true'] {
+  opacity: 0.98;
+  filter: none;
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-monogram,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-monogram,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle .dsh-lp-mini-squircle .dsh-lp-squircle-monogram {
+  background-image: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  filter: none;
+}
+
+/* 3-Tier Glass Material Integration (`crystal` / `balanced` default / `high-contrast`) */
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(1px) saturate(132%) brightness(1.04) contrast(1.04);
+  --lp-tint-bevel-alpha: 1;
+  --lp-tint-caustic-alpha: 0.92;
+  --lp-tint-sheen-alpha: 0.62;
+  --lp-tint-meniscus-alpha: 0.52;
+  --lp-tint-bounce-alpha: 0.44;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.015) 0%,
+      rgba(255, 255, 255, 0.04) 56%,
+      rgba(255, 255, 255, 0.14) 84%,
+      rgba(255, 255, 255, 0.24) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0) 34%,
+      rgba(255, 255, 255, 0.07) 100%
+    ) !important;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(1px) saturate(132%) brightness(1.04) contrast(1.04);
+  --lp-tint-bevel-alpha: 1;
+  --lp-tint-caustic-alpha: 0.88;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.015) 0%,
+      rgba(255, 255, 255, 0.04) 56%,
+      rgba(255, 255, 255, 0.14) 84%,
+      rgba(255, 255, 255, 0.24) 100%
+    );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(1px) saturate(136%) brightness(1.00) contrast(1.08);
+  --lp-tint-bevel-alpha: 1;
+  --lp-tint-caustic-alpha: 0.86;
+  --lp-tint-sheen-alpha: 0.48;
+  --lp-tint-meniscus-alpha: 0.38;
+  --lp-tint-bounce-alpha: 0.40;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.015) 0%,
+      rgba(255, 255, 255, 0.04) 56%,
+      rgba(255, 255, 255, 0.13) 84%,
+      rgba(255, 255, 255, 0.24) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0) 34%,
+      rgba(0, 0, 0, 0.03) 100%
+    ) !important;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(1px) saturate(136%) brightness(1.00) contrast(1.08);
+  --lp-tint-bevel-alpha: 0.96;
+  --lp-tint-caustic-alpha: 0.80;
+  background:
+    radial-gradient(
+      106% 106% at 50% 48%,
+      rgba(255, 255, 255, 0.015) 0%,
+      rgba(255, 255, 255, 0.04) 56%,
+      rgba(255, 255, 255, 0.13) 84%,
+      rgba(255, 255, 255, 0.24) 100%
+    );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(8px) saturate(120%) brightness(1.03) contrast(1.03);
+  --lp-tint-bevel-alpha: 0.78;
+  --lp-tint-caustic-alpha: 0.56;
+  --lp-tint-sheen-alpha: 0.30;
+  --lp-tint-meniscus-alpha: 0.22;
+  --lp-tint-bounce-alpha: 0.24;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.50) 56%,
+      rgba(255, 255, 255, 0.58) 100%
+    ) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.05),
+    0 0 0 0.5px rgba(255, 255, 255, 0.68),
+    0 3px 10px rgba(15, 23, 42, 0.10),
+    0 10px 22px -6px rgba(15, 23, 42, 0.15);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(8px) saturate(120%) brightness(1.03) contrast(1.03);
+  --lp-tint-sheen-alpha: 0.26;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.50) 56%,
+      rgba(255, 255, 255, 0.58) 100%
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.90),
+    0 0 0 0.5px rgba(255, 255, 255, 0.68),
+    0 6px 18px rgba(15, 23, 42, 0.11);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle {
+  --lp-tint-backdrop: blur(8px) saturate(124%) brightness(0.92) contrast(1.06);
+  --lp-tint-bevel-alpha: 0.72;
+  --lp-tint-caustic-alpha: 0.52;
+  --lp-tint-sheen-alpha: 0.24;
+  --lp-tint-meniscus-alpha: 0.18;
+  --lp-tint-bounce-alpha: 0.20;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(18, 22, 30, 0.48) 0%,
+      rgba(18, 22, 30, 0.56) 58%,
+      rgba(18, 22, 30, 0.64) 100%
+    ) !important;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.48),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    0 10px 24px -6px rgba(0, 0, 0, 0.36);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle {
+  --lp-tint-backdrop: blur(8px) saturate(124%) brightness(0.92) contrast(1.06);
+  --lp-tint-sheen-alpha: 0.22;
+  background:
+    radial-gradient(
+      110% 110% at 50% 48%,
+      rgba(18, 22, 30, 0.48) 0%,
+      rgba(18, 22, 30, 0.56) 58%,
+      rgba(18, 22, 30, 0.64) 100%
+    );
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.46),
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 6px 18px rgba(0, 0, 0, 0.30);
+}
+
+/* ---- Live SVG Snell's Law Optical Refraction & RGB Dispersion (Chromium/Electron Only) ----
+   Gated strictly under `[data-liquid-refract='svg']`; Safari/WebKit/Firefox never match this
+   and keep their crisp pure-CSS `-webkit-backdrop-filter` / `backdrop-filter` fallback above. */
+
+/* Balanced (default) SVG Refraction — Light & Dark */
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-balanced, var(--lp-tint-backdrop)) brightness(1.03) contrast(1.03);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-balanced, var(--lp-tint-backdrop)) brightness(0.98) contrast(1.06);
+}
+
+/* Crystal Tier SVG Refraction — Maximum Clarity & Strong Bevel Bending */
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-crystal, var(--lp-tint-backdrop)) brightness(1.04) contrast(1.04);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='crystal'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-crystal, var(--lp-tint-backdrop)) brightness(1.00) contrast(1.08);
+}
+
+/* High-Contrast Tier SVG Refraction — Softer Refraction for Maximum Legibility */
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg']:not([data-icon-glass-tone]):not([data-color-scheme='dark'])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-hc, var(--lp-tint-backdrop)) brightness(1.03) contrast(1.02);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-color-scheme='dark']:not([data-icon-glass-tone])[data-glass-style='high-contrast'] .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-liquid-refract='svg'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-folder-squircle {
+  backdrop-filter: var(--lp-tint-refract-hc, var(--lp-tint-backdrop)) brightness(0.92) contrast(1.06);
+}
+
+/* Drag Ghost: remove wrapper filter so live backdrop-filter is NEVER broken by a Backdrop Root */
+.dsh-lp-drag-ghost[data-icon-style='tinted'],
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'],
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-outside-zone='true'] {
+  filter: none !important;
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-folder-squircle {
+  --lp-tint-bevel-alpha: 1;
+  --lp-tint-caustic-alpha: 0.90;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.56),
+    0 0 0 0.5px rgba(255, 255, 255, 0.68),
+    0 10px 24px -4px rgba(15, 23, 42, 0.14),
+    0 24px 44px -8px rgba(15, 23, 42, 0.20);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-folder-squircle {
+  --lp-tint-bevel-alpha: 1;
+  --lp-tint-caustic-alpha: 0.84;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.74),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.22),
+    0 0 0 0.6px rgba(255, 255, 255, 0.28),
+    0 12px 26px -4px rgba(0, 0, 0, 0.34),
+    0 26px 50px -8px rgba(0, 0, 0, 0.44);
+}
+
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.48),
+    0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 6px 14px -2px rgba(15, 23, 42, 0.12);
+}
+
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+.dsh-lp-drag-ghost.is-settling[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle {
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.66),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.20),
+    0 0 0 0.55px rgba(255, 255, 255, 0.22),
+    0 8px 18px -4px rgba(0, 0, 0, 0.30);
+}
+
+/* Unified Clear Liquid Glass Widget Surface, Widget Drag Ghost & Edit Remove Badge
+   Pure-CSS 4-layer crystal stack (NO SVG objectBoundingBox displacement on rectangular surfaces). */
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: transparent;
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost > * {
+  position: relative;
+  z-index: 1;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.16) 56%,
+      rgba(255, 255, 255, 0.26) 86%,
+      rgba(255, 255, 255, 0.34) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+  backdrop-filter: blur(12px) saturate(140%) brightness(1.03) contrast(1.03);
+  -webkit-backdrop-filter: blur(12px) saturate(140%) brightness(1.03) contrast(1.03);
+  color: rgba(15, 23, 42, 0.94);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.90),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.44),
+    0 0 0 0.5px rgba(255, 255, 255, 0.58),
+    0 12px 28px -6px rgba(15, 23, 42, 0.14),
+    0 22px 44px -8px rgba(15, 23, 42, 0.16);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(255, 255, 255, 0.12) 56%,
+      rgba(255, 255, 255, 0.20) 86%,
+      rgba(255, 255, 255, 0.28) 100%
+    ),
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.04) 100%
+    );
+  backdrop-filter: blur(12px) saturate(142%) brightness(0.98) contrast(1.05);
+  -webkit-backdrop-filter: blur(12px) saturate(142%) brightness(0.98) contrast(1.05);
+  color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.66),
+    inset 0 -1.25px 2px rgba(255, 255, 255, 0.28),
+    0 0 0 0.55px rgba(255, 255, 255, 0.24),
+    0 14px 32px -6px rgba(0, 0, 0, 0.36),
+    0 26px 50px -8px rgba(0, 0, 0, 0.42);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='crystal'] .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0.09) 56%,
+      rgba(255, 255, 255, 0.17) 86%,
+      rgba(255, 255, 255, 0.26) 100%
+    );
+  backdrop-filter: blur(6px) saturate(135%) brightness(1.04) contrast(1.02);
+  -webkit-backdrop-filter: blur(6px) saturate(135%) brightness(1.04) contrast(1.02);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='crystal'] .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.07) 56%,
+      rgba(255, 255, 255, 0.14) 86%,
+      rgba(255, 255, 255, 0.22) 100%
+    );
+  backdrop-filter: blur(6px) saturate(135%) brightness(0.99) contrast(1.04);
+  -webkit-backdrop-filter: blur(6px) saturate(135%) brightness(0.99) contrast(1.04);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style='high-contrast'] .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(255, 255, 255, 0.48) 0%,
+      rgba(255, 255, 255, 0.54) 58%,
+      rgba(255, 255, 255, 0.62) 100%
+    );
+  backdrop-filter: blur(20px) saturate(150%) brightness(1.02);
+  -webkit-backdrop-filter: blur(20px) saturate(150%) brightness(1.02);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 12px 28px -6px rgba(15, 23, 42, 0.15);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-widget-surface,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style='high-contrast'] .dsh-lp-widget-drag-ghost {
+  background:
+    radial-gradient(
+      112% 112% at 50% 48%,
+      rgba(18, 22, 30, 0.50) 0%,
+      rgba(18, 22, 30, 0.58) 58%,
+      rgba(18, 22, 30, 0.66) 100%
+    );
+  backdrop-filter: blur(20px) saturate(145%) brightness(0.94) contrast(1.08);
+  -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(0.94) contrast(1.08);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.48),
+    0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 14px 30px -6px rgba(0, 0, 0, 0.38);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::after,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 14% at 44% 0%, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 56% 18% at 24% 4%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 68% 24% at 62% 99%, rgba(255, 255, 255, 0.24) 0%, transparent 78%);
+}
+
+.dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.25px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    from 225deg,
+    rgba(255, 255, 255, 0.16) 0deg,
+    rgba(255, 255, 255, 0.50) 52deg,
+    rgba(255, 255, 255, 0.92) 86deg,
+    rgba(255, 255, 255, 0.92) 96deg,
+    rgba(255, 255, 255, 0.46) 130deg,
+    rgba(255, 255, 255, 0.14) 180deg,
+    rgba(255, 255, 255, 0.34) 234deg,
+    rgba(255, 255, 255, 0.78) 270deg,
+    rgba(255, 255, 255, 0.28) 310deg,
+    rgba(255, 255, 255, 0.16) 360deg
+  );
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-surface::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost::before,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-surface::before,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost::before {
+  mix-blend-mode: plus-lighter;
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost-dot,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-drag-ghost-dot {
+  background: rgba(15, 23, 42, 0.78);
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.10);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost-title,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-drag-ghost-title {
+  color: rgba(15, 23, 42, 0.94);
+  text-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.60);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost-badge,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-drag-ghost-badge {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.52);
+  color: rgba(30, 41, 59, 0.88);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost-bar,
+.dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-widget-drag-ghost-bar {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost-dot,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost-dot {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost-title,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost-title {
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost-badge,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost-badge {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost-bar,
+.dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-widget-drag-ghost-bar {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-jiggle-remove-btn.is-widget,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-jiggle-remove-btn.is-widget {
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.44) 100%);
+  border-color: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+  box-shadow:
+    inset 0 0.75px 0.75px rgba(255, 255, 255, 0.94),
+    0 3px 8px rgba(15, 23, 42, 0.16);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-jiggle-remove-btn.is-widget:hover,
+.dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-jiggle-remove-btn.is-widget:hover {
+  background: rgba(255, 255, 255, 0.88);
+  color: #020617;
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-jiggle-remove-btn.is-widget,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-jiggle-remove-btn.is-widget {
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  box-shadow:
+    inset 0 0.75px 0.5px rgba(255, 255, 255, 0.62),
+    0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-jiggle-remove-btn.is-widget:hover,
+.dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-jiggle-remove-btn.is-widget:hover {
+  background: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+
+/* Hover & Active Micro-Optics (Non-Edit Mode Only) */
+@media (hover: hover) {
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']):not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']):not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle {
+    --lp-tint-bevel-alpha: 1;
+    --lp-tint-caustic-alpha: 0.94;
+    --lp-tint-sheen-alpha: 0.64;
+    --lp-tint-bounce-alpha: 0.48;
+    box-shadow:
+      inset 0 1px 1.25px rgba(255, 255, 255, 0.96),
+      inset 0 -1.25px 2px rgba(255, 255, 255, 0.58),
+      0 0 0 0.5px rgba(255, 255, 255, 0.72),
+      0 5px 14px rgba(15, 23, 42, 0.11),
+      0 16px 30px -6px rgba(15, 23, 42, 0.17);
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]):not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]):not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):hover .dsh-lp-folder-squircle {
+    --lp-tint-bevel-alpha: 1;
+    --lp-tint-caustic-alpha: 0.88;
+    --lp-tint-sheen-alpha: 0.50;
+    --lp-tint-bounce-alpha: 0.42;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.78),
+      inset 0 -1.5px 3px rgba(0, 0, 0, 0.22),
+      0 0 0 0.65px rgba(255, 255, 255, 0.32),
+      0 5px 16px rgba(0, 0, 0, 0.30),
+      0 16px 32px -6px rgba(0, 0, 0, 0.40);
+  }
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-folder-squircle {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.86),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.06),
+    0 0 0 0.5px rgba(255, 255, 255, 0.50),
+    0 1px 4px rgba(15, 23, 42, 0.09),
+    0 4px 10px -2px rgba(15, 23, 42, 0.12);
+}
+
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-squircle,
+.dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark']:not([data-edit-mode='true']) .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-folder-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-squircle,
+.dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-tile:not([data-edit-mode='true']):active .dsh-lp-folder-squircle {
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.52),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.24),
+    0 0 0 0.55px rgba(255, 255, 255, 0.24),
+    0 2px 8px rgba(0, 0, 0, 0.24),
+    0 5px 14px -4px rgba(0, 0, 0, 0.34);
 }
 
 /* ==========================================================================
@@ -3305,6 +4772,114 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   .dsh-lp-split-divider::before {
     box-shadow: none;
   }
+
+  /* Clear Liquid Glass -> clean neutral opaque glass slab with preserved bevel & contrast */
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted']:not([data-icon-glass-tone]):not([data-color-scheme='dark']) .dsh-lp-squircle {
+    --lp-tint-backdrop: none;
+    --lp-tint-sheen-alpha: 0.24;
+    --lp-tint-bounce-alpha: 0.14;
+    background: linear-gradient(148deg, #f8fafc 0%, #e2e8f0 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.90),
+      inset 0 -1px 2px rgba(15, 23, 42, 0.08),
+      0 0 0 0.5px rgba(15, 23, 42, 0.12),
+      0 3px 8px rgba(15, 23, 42, 0.10);
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-color-scheme='dark']:not([data-icon-glass-tone]) .dsh-lp-squircle {
+    --lp-tint-backdrop: none;
+    --lp-tint-sheen-alpha: 0.16;
+    --lp-tint-bounce-alpha: 0.12;
+    background: linear-gradient(148deg, #272d3a 0%, #161a24 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.36),
+      inset 0 -1.5px 3px rgba(0, 0, 0, 0.40),
+      0 0 0 0.75px rgba(255, 255, 255, 0.24),
+      0 4px 12px rgba(0, 0, 0, 0.40);
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-surface,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-drag-ghost {
+    --lp-tint-backdrop: none;
+    background: linear-gradient(148deg, #f8fafc 0%, #e2e8f0 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-surface,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-drag-ghost {
+    --lp-tint-backdrop: none;
+    background: linear-gradient(148deg, #272d3a 0%, #161a24 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::after,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::before,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::after,
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-surface::after,
+  .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-jiggle-remove-btn.is-widget {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-mini-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-mini-squircle {
+    background: #ffffff !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-mini-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-mini-squircle {
+    background: #2f3646 !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-img:not([data-padded='true']),
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-img:not([data-padded='true']) {
+    opacity: 0.98 !important;
+  }
 }
 
 @media (prefers-contrast: more) {
@@ -3318,6 +4893,83 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
     border-width: 1.5px;
     border-color: var(--lp-glass-border-strong);
   }
+
+  /* Clear Liquid Glass: stronger neutral outer rim & attenuated specular sheen for crisp legibility */
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-surface,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-widget-drag-ghost,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'][data-glass-style] .dsh-lp-widget-drag-ghost {
+    --lp-tint-bevel-alpha: 0.45;
+    --lp-tint-caustic-alpha: 0.28;
+    --lp-tint-sheen-alpha: 0.14;
+    --lp-tint-bounce-alpha: 0.08;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.80),
+      0 0 0 1.5px rgba(15, 23, 42, 0.62),
+      0 3px 8px rgba(15, 23, 42, 0.20);
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-surface,
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-widget-drag-ghost,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'][data-glass-style] .dsh-lp-widget-drag-ghost {
+    --lp-tint-bevel-alpha: 0.45;
+    --lp-tint-caustic-alpha: 0.28;
+    --lp-tint-sheen-alpha: 0.12;
+    --lp-tint-bounce-alpha: 0.08;
+    box-shadow:
+      inset 0 1px 0.75px rgba(255, 255, 255, 0.44),
+      0 0 0 1.5px rgba(255, 255, 255, 0.68),
+      0 4px 12px rgba(0, 0, 0, 0.46);
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-custom-glyph {
+    color: #020617;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-custom-glyph {
+    color: #ffffff;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='light'] .dsh-lp-squircle-monogram {
+    color: #020617;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'][data-icon-glass-tone='dark'] .dsh-lp-squircle-monogram {
+    color: #ffffff;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }
 
 /* ==========================================================================
@@ -3325,6 +4977,82 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
    ========================================================================== */
 
 @media (forced-colors: active) {
+  .dsh-lp-prism-ambient,
+  .dsh-lp-prism-arc,
+  .dsh-lp-prism-glint {
+    display: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-mini-squircle,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-mini-squircle,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-mini-squircle,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost,
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-surface,
+  .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-widget-surface::after,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::before,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-widget-drag-ghost::after,
+  .dsh-lp-root[data-icon-style='dark'] .dsh-lp-widget-surface::after,
+  .dsh-lp-drag-ghost[data-icon-style='dark'] .dsh-lp-widget-drag-ghost::after,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::before,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::before,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle::after,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle::after,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle::after,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle::before,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle::before,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle::before,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-folder-squircle::after,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-folder-squircle::after,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-folder-squircle::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-glyph,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-glyph,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-custom-img,
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-emoji,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-emoji {
+    color: CanvasText !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+
+  .dsh-lp-root[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+  .dsh-lp-modal-backdrop[data-icon-style='tinted'] .dsh-lp-squircle-monogram,
+  .dsh-lp-drag-ghost[data-icon-style='tinted'] .dsh-lp-squircle-monogram {
+    color: CanvasText !important;
+    background-image: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: initial !important;
+    filter: none !important;
+  }
+
   .dsh-lp-segmented,
   .dsh-lp-page-dots,
   .dsh-lp-toolbar,

@@ -20,6 +20,7 @@ import {
   type GlassStylePreset,
   type GridDimensions,
   type IconOverridesMap,
+  type IconStylePreset,
   type LayoutRecoveryState,
   type ProjectedLayoutPage,
   type SplitZoneKind,
@@ -29,12 +30,15 @@ import {
   LIGHT_PHOTO_LOW_SCRIM_THRESHOLD,
   buildBigScreenCssVars,
   buildDragGhostMetricsVars,
+  buildIconTintStyleVars,
   buildPresetThemeTokens,
   buildVisualLayout,
   computeBigScreenMetrics,
+  computePresetBaseLuminance,
   findItemLocation,
   getCanonicalGridRows,
   getGridDimensions,
+  hslHueToOklchHue,
   materializeAdaptiveLayout,
   materializeProjectedCanvasAsEditable,
   mergePreservedUnresolvedItems,
@@ -43,8 +47,10 @@ import {
   reorderFolderChildren,
   resolveEffectiveBackground,
   resolveIconDisplayTitle,
+  resolveIconGlassTone,
   shouldUseLightForegroundOverImage,
   type BigScreenMetrics,
+  type IconGlassTone,
   type WallpaperAnalysis,
 } from '../../shared/index.ts'
 import type { DshClientContext, DshMainSlotProps } from '../dsh-types.ts'
@@ -77,6 +83,7 @@ import {
   type Point2D,
 } from './motion-state.ts'
 import { SplitDesktopStage, type SplitDesktopStageHandle } from './SplitDesktopStage.tsx'
+import { TintedIconFilterDefs, useTintedIconFilterIds } from './TintedIconFilterDefs.tsx'
 import { useCarouselMotion } from './useCarouselMotion.ts'
 import { useDesktopDrag } from './useDesktopDrag.ts'
 import { useExternalOverlayGuard } from './useExternalOverlayGuard.ts'
@@ -124,6 +131,8 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly discoveredApps: readonly DiscoveredApp[]
     readonly colorScheme: 'light' | 'dark'
     readonly glassStyle: GlassStylePreset
+    readonly iconStyle?: IconStylePreset
+    readonly iconGlassTone?: IconGlassTone
     readonly adaptiveTarget?: {
       readonly canvas: AdaptiveCanvasKey
       readonly cols: number
@@ -136,6 +145,7 @@ export interface MyDesktopViewProps extends DshMainSlotProps {
     readonly open: boolean
     readonly onClose: () => void
     readonly colorScheme: 'light' | 'dark'
+    readonly iconGlassTone?: IconGlassTone
     readonly wallpaperAccent?: string | null
     readonly layoutRecovery?: LayoutRecoveryState | null
     readonly bigScreenMetrics?: BigScreenMetrics
@@ -1346,21 +1356,46 @@ export function MyDesktopView({
     resolvedBackground,
     wallpaperLoadState === 'loaded',
   )
-  const presetDominantAccent = useMemo(() => {
-    if (resolvedBackground.mode !== 'preset') return null
-    return buildPresetThemeTokens(
+  const presetThemeTokens = useMemo(
+    () =>
+      buildPresetThemeTokens(
+        resolvedBackground.preset,
+        resolvedBackground.presetPalette,
+        resolvedBackground.presetCustomColor,
+        colorScheme,
+      ),
+    [
       resolvedBackground.preset,
       resolvedBackground.presetPalette,
       resolvedBackground.presetCustomColor,
       colorScheme,
-    ).dominantAccent
-  }, [
-    resolvedBackground.mode,
-    resolvedBackground.preset,
-    resolvedBackground.presetPalette,
-    resolvedBackground.presetCustomColor,
-    colorScheme,
-  ])
+    ],
+  )
+  const presetBaseLuminance = useMemo(
+    () => computePresetBaseLuminance(presetThemeTokens.rgb),
+    [presetThemeTokens.rgb],
+  )
+  const iconGlassTone = useMemo<IconGlassTone>(
+    () =>
+      resolveIconGlassTone({
+        backgroundMode: resolvedBackground.mode,
+        wallpaperLoaded: wallpaperLoadState === 'loaded',
+        wallpaperAnalysis,
+        scrimOpacity: resolvedBackground.scrimOpacity,
+        presetBaseLuminance,
+        colorScheme,
+      }),
+    [
+      resolvedBackground.mode,
+      wallpaperLoadState,
+      wallpaperAnalysis,
+      resolvedBackground.scrimOpacity,
+      presetBaseLuminance,
+      colorScheme,
+    ],
+  )
+  const presetDominantAccent =
+    resolvedBackground.mode === 'preset' ? presetThemeTokens.dominantAccent : null
   const effectiveWallpaperAccent = useWallpaperLightText
     ? (wallpaperAnalysis?.dominantAccent ?? null)
     : presetDominantAccent
@@ -1469,6 +1504,12 @@ export function MyDesktopView({
   const iconStyle = state.preferences.appearance.iconStyle
   const iconTintHue = state.preferences.appearance.iconTintHue
   const iconSize = state.preferences.appearance.iconSize
+  const tintedIconFilterIds = useTintedIconFilterIds()
+  const iconTintStyleVars = useMemo(() => buildIconTintStyleVars(iconTintHue), [iconTintHue])
+  const iconTintOklchHue = useMemo(() => hslHueToOklchHue(iconTintHue), [iconTintHue])
+  const activeTintFilterVars = iconStyle === 'tinted' ? tintedIconFilterIds.vars : undefined
+  const liquidRefractAttr =
+    iconStyle === 'tinted' && tintedIconFilterIds.supportsRefraction ? 'svg' : undefined
 
   const canShowRightEdgeZone = ((): boolean => {
     const active = drag.activeDrag
@@ -1526,13 +1567,14 @@ export function MyDesktopView({
   const rootAccentStyle = useMemo(
     () =>
       ({
-        '--lp-icon-tint-hue': String(iconTintHue),
+        ...iconTintStyleVars,
+        ...(activeTintFilterVars ?? {}),
         ...(effectiveWallpaperAccent
           ? { '--lp-wallpaper-accent': effectiveWallpaperAccent }
           : {}),
         ...(bigScreenStyleVars ?? {}),
       }) as React.CSSProperties,
-    [iconTintHue, effectiveWallpaperAccent, bigScreenStyleVars],
+    [iconTintStyleVars, activeTintFilterVars, effectiveWallpaperAccent, bigScreenStyleVars],
   )
 
   return (
@@ -1543,6 +1585,8 @@ export function MyDesktopView({
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
       data-icon-style={iconStyle}
+      data-icon-glass-tone={iconGlassTone}
+      data-liquid-refract={liquidRefractAttr}
       data-icon-size={iconSize}
       data-label-style={labelStyle}
       data-display-mode={displayPrefs.mode}
@@ -1563,6 +1607,15 @@ export function MyDesktopView({
         event.preventDefault()
       }}
     >
+      {iconStyle === 'tinted' && (
+        <TintedIconFilterDefs
+          prefix={tintedIconFilterIds.prefix}
+          oklchHue={iconTintOklchHue}
+          iconGlassTone={iconGlassTone}
+          includeRefraction={tintedIconFilterIds.supportsRefraction}
+        />
+      )}
+
       <BackgroundLayer
         config={resolvedBackground}
         colorScheme={colorScheme}
@@ -1825,6 +1878,9 @@ export function MyDesktopView({
             glassStyle={glassStyle}
             iconStyle={iconStyle}
             iconTintHue={iconTintHue}
+            iconGlassTone={iconGlassTone}
+            tintFilterVars={activeTintFilterVars}
+            liquidRefract={tintedIconFilterIds.supportsRefraction}
             iconSize={iconSize}
             dragGhostMetricsStyle={dragGhostMetricsStyle}
             appsById={appsById}
@@ -1905,12 +1961,16 @@ export function MyDesktopView({
                   className="dsh-lp-carousel-track"
                   data-sliding={isCarouselSliding ? 'true' : undefined}
                   data-edge-bouncing={edgeBounceOffsetPx !== 0 ? 'true' : undefined}
-                  style={{
-                    transform:
-                      edgeBounceOffsetPx !== 0
-                        ? `translate3d(calc(${-safePageIndex * 100}% + ${edgeBounceOffsetPx}px), 0, 0)`
-                        : `translate3d(${-safePageIndex * 100}%, 0, 0)`,
-                  }}
+                  style={
+                    safePageIndex === 0 && edgeBounceOffsetPx === 0 && !isCarouselSliding
+                      ? undefined
+                      : {
+                          transform:
+                            edgeBounceOffsetPx !== 0
+                              ? `translate3d(calc(${-safePageIndex * 100}% + ${edgeBounceOffsetPx}px), 0, 0)`
+                              : `translate3d(${-safePageIndex * 100}%, 0, 0)`,
+                        }
+                  }
                   onTransitionEnd={handleCarouselTransitionEnd}
                 >
                   {projectedPages.map((projectedPage, displayIdx) => {
@@ -1947,6 +2007,8 @@ export function MyDesktopView({
                           activeCanvas={freeActiveCanvas}
                           colorScheme={colorScheme}
                           glassStyle={glassStyle}
+                          iconStyle={iconStyle}
+                          iconGlassTone={iconGlassTone}
                           appsById={appsById}
                           overrides={state.iconOverrides}
                           activeDrag={pageActiveDrag}
@@ -2016,6 +2078,9 @@ export function MyDesktopView({
         glassStyle={glassStyle}
         iconStyle={iconStyle}
         iconTintHue={iconTintHue}
+        iconGlassTone={iconGlassTone}
+        tintFilterVars={activeTintFilterVars}
+        liquidRefract={tintedIconFilterIds.supportsRefraction}
         t={t}
         renderFactorySlot={renderFactorySlot}
         onClose={() => {
@@ -2050,6 +2115,9 @@ export function MyDesktopView({
         glassStyle={glassStyle}
         iconStyle={iconStyle}
         iconTintHue={iconTintHue}
+        iconGlassTone={iconGlassTone}
+        tintFilterVars={activeTintFilterVars}
+        liquidRefract={tintedIconFilterIds.supportsRefraction}
         isZh={isZh}
         t={t}
         renderFactorySlot={renderFactorySlot}
@@ -2085,6 +2153,9 @@ export function MyDesktopView({
           glassStyle={glassStyle}
           iconStyle={iconStyle}
           iconTintHue={iconTintHue}
+          iconGlassTone={iconGlassTone}
+          tintFilterVars={activeTintFilterVars}
+          liquidRefract={tintedIconFilterIds.supportsRefraction}
           iconSize={iconSize}
           metricsStyle={dragGhostMetricsStyle}
         />
@@ -2104,6 +2175,8 @@ export function MyDesktopView({
         discoveredApps,
         colorScheme,
         glassStyle,
+        iconStyle,
+        iconGlassTone,
         adaptiveTarget:
           isBigScreen && bigScreenMetrics
             ? isSplit
@@ -2135,6 +2208,7 @@ export function MyDesktopView({
           setSettingsOpen(false)
         },
         colorScheme,
+        iconGlassTone,
         wallpaperAccent: effectiveWallpaperAccent,
         layoutRecovery: state.layoutRecovery,
         bigScreenMetrics,

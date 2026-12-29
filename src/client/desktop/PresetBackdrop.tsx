@@ -4,7 +4,7 @@
  *
  * Maps any persisted `BackgroundPreset` (including legacy merged v1 IDs) onto
  * one of the 4 distinct next-gen atmospheric worlds:
- * - `glow` (Liquid Silk): WebGL2/WebGL1 simplex domain-warped silk shader
+ * - `glow` (Prism Sanctuary): WebGL2/WebGL1 sculpted glass domes & prism glow shader
  * - `dotgrid` (Kinetic Matrix): Retina Canvas 2D inharmonic wave dot matrix
  * - `horizon` (Alpine Horizon): Retina Canvas 2D 5-layer ridges + spatial parallax
  * - `caustics` (Liquid Caustics): WebGL2/WebGL1 4-iteration optical caustics shader
@@ -113,10 +113,11 @@ function FallbackLayers({
   if (studioPreset === 'glow') {
     return (
       <>
-        <div className="dsh-lp-silk-layer is-1" />
-        <div className="dsh-lp-silk-layer is-2" />
-        <div className="dsh-lp-silk-layer is-3" />
-        <div className="dsh-lp-silk-sheen" />
+        <div className="dsh-lp-prism-ambient" />
+        <div className="dsh-lp-prism-arc is-1" />
+        <div className="dsh-lp-prism-arc is-2" />
+        <div className="dsh-lp-prism-arc is-3" />
+        <div className="dsh-lp-prism-glint" />
       </>
     )
   }

@@ -43,11 +43,15 @@ import {
   type SplitZoneOrder,
 } from '../../shared/types.ts'
 import { computeBigScreenMetrics, type BigScreenMetrics } from '../../shared/adaptive-layout.ts'
-import { hexToHue, sanitizeIconTintHue } from '../../shared/icon-palette.ts'
+import { buildIconTintStyleVars, sanitizeIconTintHue } from '../../shared/icon-palette.ts'
 import { parseProfileImport } from '../../shared/persistence.ts'
 import type { DshLayoutService, DshShortcutsService } from '../dsh-types.ts'
 import type { MyDesktopLocaleKey, MyDesktopTranslateFn } from '../i18n/index.ts'
-import type { WallpaperDeletionFallback } from '../../shared/background.ts'
+import type { IconGlassTone, WallpaperDeletionFallback } from '../../shared/background.ts'
+import {
+  LiquidGlassPreviewFilterDefs,
+  useLiquidGlassPreviewFilterIds,
+} from '../desktop/TintedIconFilterDefs.tsx'
 import { ShortcutRecorder } from '../shortcuts/ShortcutRecorder.tsx'
 import { buildDrawerBackdropStyle } from '../a11y/drawer-clearance.ts'
 import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
@@ -99,18 +103,8 @@ export interface SettingsSectionProps {
   readonly getLayout?: () => DshLayoutService | undefined
   readonly onClose?: () => void
   readonly colorScheme?: 'light' | 'dark'
+  readonly iconGlassTone?: IconGlassTone
   readonly t: MyDesktopTranslateFn
-}
-
-function readLiveWallpaperAccent(propAccent: string | null | undefined): string | null {
-  if (typeof propAccent === 'string' && propAccent.trim().length > 0) {
-    return propAccent.trim()
-  }
-  if (typeof document === 'undefined' || typeof window === 'undefined') return null
-  const root = document.querySelector<HTMLElement>('.dsh-lp-root')
-  if (!root) return null
-  const cssVal = window.getComputedStyle(root).getPropertyValue('--lp-wallpaper-accent').trim()
-  return cssVal.length > 0 ? cssVal : null
 }
 
 function glassStyleLabelKeys(preset: GlassStylePreset): {
@@ -283,18 +277,30 @@ function layoutModeLabelKeys(option: LayoutModeOption): {
 function IconStyleMiniPreview({
   stylePreset,
   tintHue,
+  iconGlassTone,
+  liquidRefract = false,
 }: {
   readonly stylePreset: IconStylePreset
   readonly tintHue: number
+  readonly iconGlassTone: IconGlassTone
+  readonly liquidRefract?: boolean
 }): React.ReactElement {
+  const tintVars = useMemo(() => buildIconTintStyleVars(tintHue), [tintHue])
   return (
     <span
       className={`dsh-lp-style-preview is-${stylePreset}`}
-      style={{ '--lp-preview-hue': String(tintHue) } as React.CSSProperties}
+      data-icon-glass-tone={iconGlassTone}
+      data-liquid-refract={stylePreset === 'tinted' && liquidRefract ? 'svg' : undefined}
+      style={
+        {
+          '--lp-preview-hue': String(tintHue),
+          ...tintVars,
+        } as React.CSSProperties
+      }
       aria-hidden="true"
     >
       <span className="dsh-lp-style-preview-tile is-a">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none">
           <path
             d="M8 2.5l1.3 3.5L12.8 7.3 9.3 8.6 8 12.1 6.7 8.6 3.2 7.3l3.5-1.3L8 2.5z"
             stroke="currentColor"
@@ -304,7 +310,7 @@ function IconStyleMiniPreview({
         </svg>
       </span>
       <span className="dsh-lp-style-preview-tile is-b">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none">
           <circle cx="8" cy="8" r="4.5" stroke="currentColor" strokeWidth="1.4" />
           <path d="M8 5.2v2.8l2 1.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
@@ -326,7 +332,6 @@ export function SettingsSection({
   preferences,
   layoutRecovery = null,
   bigScreenMetrics,
-  wallpaperAccent,
   wallpaperMissing = false,
   onUpdateBackground,
   onUpdatePreferences,
@@ -345,8 +350,10 @@ export function SettingsSection({
   getLayout,
   onClose,
   colorScheme = 'dark',
+  iconGlassTone,
   t,
 }: SettingsSectionProps): React.ReactElement {
+  const resolvedIconGlassTone: IconGlassTone = iconGlassTone ?? colorScheme
   const isDrawer = mode === 'drawer'
   const isLayoutRecovery = layoutRecovery !== null
   const iconStyle: IconStylePreset = preferences?.appearance.iconStyle ?? 'default'
@@ -470,29 +477,6 @@ export function SettingsSection({
         iconStyle: nextStyle,
       },
     }))
-  }
-
-  const handleSetIconTintHue = (nextHue: number): void => {
-    if (!onUpdatePreferences) return
-    const normalized = sanitizeIconTintHue(nextHue)
-    onUpdatePreferences((cur) => ({
-      ...cur,
-      appearance: {
-        ...cur.appearance,
-        iconStyle: 'tinted',
-        iconTintHue: normalized,
-      },
-    }))
-  }
-
-  const handleSampleWallpaperAccent = (): void => {
-    const accentHex = readLiveWallpaperAccent(wallpaperAccent)
-    const sampledHue = hexToHue(accentHex)
-    if (sampledHue === null) {
-      onNotify?.(t('settings.iconTintSampleUnavailable'), 'info')
-      return
-    }
-    handleSetIconTintHue(sampledHue)
   }
 
   const handleSetLargeMode = (large: boolean): void => {
@@ -663,15 +647,22 @@ export function SettingsSection({
     if (colsOption === 8) return 'settings.maxColumns.8' as const
     return 'settings.maxColumns.6' as const
   }
-
-  const liveAccentHex = readLiveWallpaperAccent(wallpaperAccent)
+  const previewFilterIds = useLiquidGlassPreviewFilterIds()
+  const settingsStyle = previewFilterIds.supportsRefraction
+    ? (previewFilterIds.vars as React.CSSProperties)
+    : undefined
 
   return (
     <div
       className={`dsh-lp-settings${isDrawer ? ' is-drawer' : ' is-page'}`}
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
+      data-liquid-refract={previewFilterIds.supportsRefraction ? 'svg' : undefined}
+      style={settingsStyle}
     >
+      {previewFilterIds.supportsRefraction && (
+        <LiquidGlassPreviewFilterDefs prefix={previewFilterIds.prefix} />
+      )}
       <header className="dsh-lp-settings-header">
         <div className="dsh-lp-drawer-title-group">
           <h2 className="dsh-lp-settings-title">
@@ -741,7 +732,12 @@ export function SettingsSection({
                         handleSetIconStyle(preset)
                       }}
                     >
-                      <IconStyleMiniPreview stylePreset={preset} tintHue={iconTintHue} />
+                      <IconStyleMiniPreview
+                        stylePreset={preset}
+                        tintHue={iconTintHue}
+                        iconGlassTone={resolvedIconGlassTone}
+                        liquidRefract={previewFilterIds.supportsRefraction}
+                      />
                       <span className="dsh-lp-icon-style-name">
                         {t(`settings.iconStyle.${preset}` as const)}
                       </span>
@@ -752,48 +748,6 @@ export function SettingsSection({
                   )
                 })}
               </div>
-
-              {iconStyle === 'tinted' && (
-                <div className="dsh-lp-tint-panel">
-                  <div className="dsh-lp-tint-header">
-                    <span className="dsh-lp-tint-label">
-                      <span
-                        className="dsh-lp-tint-dot"
-                        style={{ background: `hsl(${iconTintHue} 82% 62%)` }}
-                        aria-hidden="true"
-                      />
-                      {t('settings.iconTintHue')}
-                      <span className="dsh-lp-tint-deg">{iconTintHue}°</span>
-                    </span>
-                    <button
-                      type="button"
-                      className="dsh-lp-pill-btn dsh-lp-pill-btn--subtle dsh-lp-sample-accent-btn"
-                      onClick={handleSampleWallpaperAccent}
-                    >
-                      {liveAccentHex && (
-                        <span
-                          className="dsh-lp-sample-accent-dot"
-                          style={{ background: liveAccentHex }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      {t('settings.iconTintSampleWallpaper')}
-                    </button>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={360}
-                    step={1}
-                    value={iconTintHue}
-                    aria-label={t('settings.iconTintHue')}
-                    className="dsh-lp-hue-slider"
-                    onChange={(event) => {
-                      handleSetIconTintHue(Number(event.target.value))
-                    }}
-                  />
-                </div>
-              )}
 
               <div className="dsh-lp-appearance-divider" />
 
@@ -1442,6 +1396,7 @@ export function SettingsDrawer({
   open,
   onClose,
   colorScheme = 'dark',
+  iconGlassTone,
   t,
   ...rest
 }: SettingsDrawerProps): React.ReactElement | null {
@@ -1481,6 +1436,7 @@ export function SettingsDrawer({
           {...rest}
           mode="drawer"
           colorScheme={colorScheme}
+          iconGlassTone={iconGlassTone}
           onClose={onClose}
           t={t}
         />

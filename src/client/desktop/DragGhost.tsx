@@ -13,7 +13,9 @@ import type {
   IconStylePreset,
   IconOverridesMap,
 } from '../../shared/types.ts'
-import { resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
+import { buildIconTintStyleVars, resolveIconDisplayTitle } from '../../shared/icon-palette.ts'
+import type { TintedIconFilterVars } from './TintedIconFilterDefs.tsx'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import { AppIconVisual } from './AppIconTile.tsx'
 import {
@@ -36,6 +38,9 @@ export interface DragGhostProps {
   readonly glassStyle: GlassStylePreset
   readonly iconStyle: IconStylePreset
   readonly iconTintHue: number
+  readonly iconGlassTone?: IconGlassTone
+  readonly tintFilterVars?: TintedIconFilterVars
+  readonly liquidRefract?: boolean
   readonly iconSize: IconSizePreset
   /** Optional Big Screen CSS custom properties forwarded from `buildDragGhostMetricsVars`. */
   readonly metricsStyle?: React.CSSProperties
@@ -151,6 +156,9 @@ export function DragGhost({
   glassStyle,
   iconStyle,
   iconTintHue,
+  iconGlassTone,
+  tintFilterVars,
+  liquidRefract,
   iconSize,
   metricsStyle,
   isOutsideZone,
@@ -158,6 +166,9 @@ export function DragGhost({
   if (typeof document === 'undefined') return null
   const isBigScreen = metricsStyle !== undefined
   const hideLabel = iconSize === 'large'
+  const resolvedIconGlassTone: IconGlassTone = iconGlassTone ?? colorScheme
+  const liquidRefractAttr = iconStyle === 'tinted' && liquidRefract ? 'svg' : undefined
+  const tintVars = buildIconTintStyleVars(iconTintHue)
 
   if (activeDrag) {
     const inner = renderGhostInner({
@@ -183,6 +194,8 @@ export function DragGhost({
         data-color-scheme={colorScheme}
         data-glass-style={glassStyle}
         data-icon-style={iconStyle}
+        data-icon-glass-tone={resolvedIconGlassTone}
+        data-liquid-refract={liquidRefractAttr}
         data-icon-size={iconSize}
         data-display-mode={isBigScreen ? 'big-screen' : undefined}
         data-merge-armed={activeDrag.armedMerge !== null ? 'true' : undefined}
@@ -191,7 +204,8 @@ export function DragGhost({
           {
             ...metricsStyle,
             transform: `translate3d(${initialX}px, ${initialY}px, 0) scale(1.06)`,
-            '--lp-icon-tint-hue': String(iconTintHue),
+            ...tintVars,
+            ...(tintFilterVars ?? {}),
           } as React.CSSProperties
         }
       >
@@ -221,6 +235,8 @@ export function DragGhost({
         data-color-scheme={colorScheme}
         data-glass-style={glassStyle}
         data-icon-style={iconStyle}
+        data-icon-glass-tone={resolvedIconGlassTone}
+        data-liquid-refract={liquidRefractAttr}
         data-icon-size={iconSize}
         data-display-mode={isBigScreen ? 'big-screen' : undefined}
         style={
@@ -232,7 +248,8 @@ export function DragGhost({
             transition: settlingGhost.settling
               ? `transform ${GHOST_SETTLE_DURATION_MS}ms ${FLIP_EASING}, filter ${GHOST_SETTLE_DURATION_MS}ms ease`
               : 'none',
-            '--lp-icon-tint-hue': String(iconTintHue),
+            ...tintVars,
+            ...(tintFilterVars ?? {}),
           } as React.CSSProperties
         }
       >

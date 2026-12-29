@@ -15,6 +15,7 @@ import {
   WIDGET_SIZE_SPANS,
   type DiscoveredApp,
   type GlassStylePreset,
+  type IconStylePreset,
   type MyDesktopWidgetOwnerProps,
   type ResolvedMyDesktopWidget,
   type ResolvedWidgetSettingField,
@@ -22,6 +23,7 @@ import {
   type WidgetConfigValue,
   type WidgetSize,
 } from '../../shared/types.ts'
+import type { IconGlassTone } from '../../shared/background.ts'
 import type { DshGlobalStandardProps, RenderSlotFn, TranslateFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import { buildDrawerBackdropStyle } from '../a11y/drawer-clearance.ts'
@@ -55,6 +57,8 @@ export interface WidgetGalleryDrawerProps {
   readonly slotT?: TranslateFn
   readonly colorScheme?: 'light' | 'dark'
   readonly glassStyle?: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly t: MyDesktopTranslateFn
 }
 
@@ -422,6 +426,9 @@ function WidgetLivePreviewStage({
   size,
   config,
   colorScheme,
+  glassStyle,
+  iconStyle,
+  iconGlassTone,
   registry,
   standardProps,
   forwardedTranslate,
@@ -431,6 +438,9 @@ function WidgetLivePreviewStage({
   readonly size: WidgetSize
   readonly config?: WidgetConfigMap
   readonly colorScheme: 'light' | 'dark'
+  readonly glassStyle: GlassStylePreset
+  readonly iconStyle?: IconStylePreset
+  readonly iconGlassTone?: IconGlassTone
   readonly registry: MyDesktopWidgetRegistryHandle
   readonly standardProps?: DshGlobalStandardProps
   readonly forwardedTranslate: TranslateFn
@@ -475,6 +485,9 @@ function WidgetLivePreviewStage({
     <div
       className="dsh-lp-gallery-preview-stage"
       data-color-scheme={colorScheme}
+      data-glass-style={glassStyle}
+      data-icon-style={iconStyle}
+      data-icon-glass-tone={iconGlassTone}
       aria-label={t('widget.gallery.previewAria', {
         title: widget.title,
         size: formatSizeText(size),
@@ -503,6 +516,9 @@ function WidgetLivePreviewStage({
             data-widget-cols={geom.cols}
             data-widget-rows={geom.rows}
             data-color-scheme={colorScheme}
+            data-glass-style={glassStyle}
+            data-icon-style={iconStyle}
+            data-icon-glass-tone={iconGlassTone}
           >
             <div className="dsh-lp-widget-inner">
               <PreviewErrorBoundary
@@ -533,6 +549,8 @@ export function WidgetGalleryDrawer({
   slotT,
   colorScheme = 'dark',
   glassStyle = 'balanced',
+  iconStyle,
+  iconGlassTone,
   t,
 }: WidgetGalleryDrawerProps): React.ReactElement | null {
   const subscribeRegistry = useCallback(
@@ -671,6 +689,8 @@ export function WidgetGalleryDrawer({
       role="presentation"
       data-color-scheme={colorScheme}
       data-glass-style={glassStyle}
+      data-icon-style={iconStyle}
+      data-icon-glass-tone={iconGlassTone}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -763,6 +783,9 @@ export function WidgetGalleryDrawer({
                             size={activeSize}
                             config={previewConfig}
                             colorScheme={colorScheme}
+                            glassStyle={glassStyle}
+                            iconStyle={iconStyle}
+                            iconGlassTone={iconGlassTone}
                             registry={registry}
                             standardProps={standardProps}
                             forwardedTranslate={forwardedTranslate}

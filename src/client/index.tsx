@@ -14,8 +14,13 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  buildPresetThemeTokens,
+  computePresetBaseLuminance,
   findMissingWidgetItems,
+  resolveEffectiveBackground,
+  resolveIconGlassTone,
   type BigScreenMetrics,
+  type IconGlassTone,
 } from '../shared/index.ts'
 import {
   MY_DESKTOP_COMPOSER_SLOT,
@@ -27,6 +32,7 @@ import {
   type DiscoveredApp,
   type GlassStylePreset,
   type IconOverridesMap,
+  type IconStylePreset,
   type MyDesktopHostConfig,
   type WidgetConfigMap,
   type WidgetSize,
@@ -211,6 +217,7 @@ function SettingsDrawerBridge({
   open,
   onClose,
   colorScheme,
+  iconGlassTone,
   wallpaperAccent,
   bigScreenMetrics,
   onOpenDesktopManager,
@@ -224,6 +231,7 @@ function SettingsDrawerBridge({
   readonly open: boolean
   readonly onClose: () => void
   readonly colorScheme: 'light' | 'dark'
+  readonly iconGlassTone?: IconGlassTone
   readonly wallpaperAccent?: string | null
   readonly bigScreenMetrics?: BigScreenMetrics
   readonly onOpenDesktopManager: () => void
@@ -240,6 +248,7 @@ function SettingsDrawerBridge({
       open={open}
       onClose={onClose}
       colorScheme={colorScheme}
+      iconGlassTone={iconGlassTone}
       openOnStartup={state.openOnStartup}
       onSetOpenOnStartup={(value) => {
         store.setOpenOnStartup(value)
@@ -453,6 +462,8 @@ function MyDesktopMainBridge({
       rowSpan,
       colorScheme,
       glassStyle,
+      iconStyle,
+      iconGlassTone,
       isDragging,
       activeCanvas,
       onResizeWidget,
@@ -466,6 +477,8 @@ function MyDesktopMainBridge({
           rows={rowSpan}
           colorScheme={colorScheme}
           glassStyle={glassStyle}
+          iconStyle={iconStyle}
+          iconGlassTone={iconGlassTone}
           registry={widgetRegistry}
           store={store}
           renderSlot={slotProps.renderSlot}
@@ -568,6 +581,8 @@ function MyDesktopMainBridge({
       discoveredApps,
       colorScheme,
       glassStyle,
+      iconStyle,
+      iconGlassTone,
       adaptiveTarget,
       onWidgetAdded,
     }: {
@@ -577,6 +592,8 @@ function MyDesktopMainBridge({
       readonly discoveredApps: readonly DiscoveredApp[]
       readonly colorScheme: 'light' | 'dark'
       readonly glassStyle: GlassStylePreset
+      readonly iconStyle?: IconStylePreset
+      readonly iconGlassTone?: IconGlassTone
       readonly adaptiveTarget?: {
         readonly canvas: AdaptiveCanvasKey
         readonly cols: number
@@ -594,6 +611,8 @@ function MyDesktopMainBridge({
         slotT={slotProps.t}
         colorScheme={colorScheme}
         glassStyle={glassStyle}
+        iconStyle={iconStyle}
+        iconGlassTone={iconGlassTone}
         onAddWidget={(widgetId: string, size: WidgetSize, title: string, config?: WidgetConfigMap) => {
           const itemId = store.addWidget(widgetId, size, currentPageIndex, config, adaptiveTarget)
           if (itemId) {
@@ -616,6 +635,7 @@ function MyDesktopMainBridge({
       open,
       onClose,
       colorScheme,
+      iconGlassTone,
       wallpaperAccent,
       bigScreenMetrics,
       onOpenDesktopManager,
@@ -624,6 +644,7 @@ function MyDesktopMainBridge({
       readonly open: boolean
       readonly onClose: () => void
       readonly colorScheme: 'light' | 'dark'
+      readonly iconGlassTone?: IconGlassTone
       readonly wallpaperAccent?: string | null
       readonly bigScreenMetrics?: BigScreenMetrics
       readonly onOpenDesktopManager: () => void
@@ -637,6 +658,7 @@ function MyDesktopMainBridge({
           open={open}
           onClose={onClose}
           colorScheme={colorScheme}
+          iconGlassTone={iconGlassTone}
           wallpaperAccent={wallpaperAccent}
           bigScreenMetrics={bigScreenMetrics}
           onOpenDesktopManager={onOpenDesktopManager}
@@ -754,6 +776,27 @@ function MyDesktopSettingsBridge({
 
   const colorScheme = useEffectiveColorScheme(ctx, useTheme)
   const glassStyle = state.preferences.appearance.glassStyle
+  const effectiveBackground = useMemo(
+    () => resolveEffectiveBackground(state.background, state.preferences, colorScheme),
+    [state.background, state.preferences, colorScheme],
+  )
+  const iconGlassTone = useMemo<IconGlassTone>(() => {
+    const presetTokens = buildPresetThemeTokens(
+      effectiveBackground.preset,
+      effectiveBackground.presetPalette,
+      effectiveBackground.presetCustomColor,
+      colorScheme,
+    )
+    const presetBaseLuminance = computePresetBaseLuminance(presetTokens.rgb)
+    return resolveIconGlassTone({
+      backgroundMode: effectiveBackground.mode,
+      wallpaperLoaded: effectiveBackground.mode === 'image' && !state.wallpaperMissing,
+      wallpaperAnalysis: null,
+      scrimOpacity: effectiveBackground.scrimOpacity,
+      presetBaseLuminance,
+      colorScheme,
+    })
+  }, [effectiveBackground, state.wallpaperMissing, colorScheme])
 
   const [managerOpen, setManagerOpen] = useState(false)
   const [notice, setNotice] = useState<{
@@ -873,6 +916,7 @@ function MyDesktopSettingsBridge({
         getLayout={getLayout}
         onClose={close}
         colorScheme={colorScheme}
+        iconGlassTone={iconGlassTone}
         t={t}
       />
       <DesktopManagerModal

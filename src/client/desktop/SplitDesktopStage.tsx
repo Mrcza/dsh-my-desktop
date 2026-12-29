@@ -43,7 +43,9 @@ import {
   materializeProjectedCanvasAsEditable,
   projectLayoutForViewport,
   type BigScreenMetrics,
+  type IconGlassTone,
 } from '../../shared/index.ts'
+import type { TintedIconFilterVars } from './TintedIconFilterDefs.tsx'
 import type { RenderFactorySlotFn } from '../dsh-types.ts'
 import type { MyDesktopTranslateFn } from '../i18n/index.ts'
 import type { MyDesktopStore } from '../store/index.ts'
@@ -104,6 +106,9 @@ export interface SplitDesktopStageProps {
   readonly glassStyle: GlassStylePreset
   readonly iconStyle: IconStylePreset
   readonly iconTintHue: number
+  readonly iconGlassTone?: IconGlassTone
+  readonly tintFilterVars?: TintedIconFilterVars
+  readonly liquidRefract?: boolean
   readonly iconSize: IconSizePreset
   readonly dragGhostMetricsStyle?: React.CSSProperties
   readonly appsById: ReadonlyMap<string, DiscoveredApp>
@@ -170,6 +175,9 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
       glassStyle,
       iconStyle,
       iconTintHue,
+      iconGlassTone,
+      tintFilterVars,
+      liquidRefract,
       iconSize,
       dragGhostMetricsStyle,
       appsById,
@@ -811,12 +819,18 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
                 className="dsh-lp-carousel-track"
                 data-sliding={zoneMotion.isSliding ? 'true' : undefined}
                 data-edge-bouncing={zoneMotion.edgeBounceOffsetPx !== 0 ? 'true' : undefined}
-                style={{
-                  transform:
-                    zoneMotion.edgeBounceOffsetPx !== 0
-                      ? `translate3d(calc(${-zoneSafePageIndex * 100}% + ${zoneMotion.edgeBounceOffsetPx}px), 0, 0)`
-                      : `translate3d(${-zoneSafePageIndex * 100}%, 0, 0)`,
-                }}
+                style={
+                  zoneSafePageIndex === 0 &&
+                  zoneMotion.edgeBounceOffsetPx === 0 &&
+                  !zoneMotion.isSliding
+                    ? undefined
+                    : {
+                        transform:
+                          zoneMotion.edgeBounceOffsetPx !== 0
+                            ? `translate3d(calc(${-zoneSafePageIndex * 100}% + ${zoneMotion.edgeBounceOffsetPx}px), 0, 0)`
+                            : `translate3d(${-zoneSafePageIndex * 100}%, 0, 0)`,
+                      }
+                }
                 onTransitionEnd={zoneMotion.handleTransitionEnd}
               >
                 {zoneProjectedPages.map((projectedPage, displayIdx) => {
@@ -856,6 +870,8 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
                         activeCanvas={zoneActiveCanvas}
                         colorScheme={colorScheme}
                         glassStyle={glassStyle}
+                        iconStyle={iconStyle}
+                        iconGlassTone={iconGlassTone}
                         appsById={appsById}
                         overrides={overrides}
                         activeDrag={pageActiveDrag}
@@ -1025,6 +1041,9 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
           glassStyle={glassStyle}
           iconStyle={iconStyle}
           iconTintHue={iconTintHue}
+          iconGlassTone={iconGlassTone ?? colorScheme}
+          tintFilterVars={tintFilterVars}
+          liquidRefract={liquidRefract}
           iconSize={iconSize}
           metricsStyle={dragGhostMetricsStyle}
           isOutsideZone={activeGhostDrag?.isPointerOutsideZone === true}

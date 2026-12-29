@@ -29,7 +29,8 @@ import type {
   WallpaperSlideshowOrder,
   WallpaperSlideshowSource,
 } from './types.ts'
-import { normalizeHex6 } from './preset-theme.ts'
+import { normalizeHex6, type RgbTuple } from './preset-theme.ts'
+import type { WallpaperAnalysis } from './wallpaper-analysis.ts'
 
 /** Minimum allowed scrim opacity (`0`). */
 export const MIN_SCRIM_OPACITY = 0
@@ -655,4 +656,69 @@ export function reconcileDeletedWallpaperReferences(
     backgroundChanged: baseResult.changed,
     preferencesChanged,
   }
+}
+
+/** Unified desktop surface luminance classification driving Liquid Glass icon tinting. */
+export type IconGlassTone = 'light' | 'dark'
+
+/** Base gradient RGB triplet (`0..1` per channel) extracted from a preset theme. */
+export interface PresetBaseRgb {
+  readonly base1: RgbTuple
+  readonly base2: RgbTuple
+  readonly base3: RgbTuple
+}
+
+/** Inputs required to classify the effective desktop surface tone under icons. */
+export interface ResolveIconGlassToneInput {
+  readonly backgroundMode: BackgroundMode
+  readonly wallpaperLoaded: boolean
+  readonly wallpaperAnalysis: WallpaperAnalysis | null
+  readonly scrimOpacity: number
+  readonly presetBaseLuminance: number
+  readonly colorScheme: 'light' | 'dark'
+}
+
+const ICON_GLASS_LUMINANCE_THRESHOLD = 0.48
+const ICON_GLASS_FALLBACK_SCRIM_DARK_THRESHOLD = 0.35
+
+/**
+ * Compute the average Rec. 709 perceived luminance across a preset theme's
+ * three base RGB stops, clamped to `[0, 1]`.
+ *
+ * @param rgb - Preset base RGB tuples (`0..1` per channel).
+ * @returns Average luminance in `[0, 1]`.
+ */
+export function computePresetBaseLuminance(rgb: PresetBaseRgb): number {
+  const luma = (tuple: RgbTuple): number =>
+    0.2126 * tuple[0] + 0.7152 * tuple[1] + 0.0722 * tuple[2]
+  const avg = (luma(rgb.base1) + luma(rgb.base2) + luma(rgb.base3)) / 3
+  if (!Number.isFinite(avg)) return 0
+  if (avg <= 0) return 0
+  if (avg >= 1) return 1
+  return avg
+}
+
+/**
+ * Resolve the effective desktop surface glass tone (`'light' | 'dark'`) for
+ * Liquid Glass `tinted` icon styling based on the active wallpaper analysis +
+ * scrim attenuation or the preset base luminance.
+ *
+ * @param input - Current background mode, wallpaper analysis, scrim, and scheme.
+ * @returns `'light'` over bright surfaces, `'dark'` over dim/scrimmed surfaces.
+ */
+export function resolveIconGlassTone(input: ResolveIconGlassToneInput): IconGlassTone {
+  if (input.backgroundMode === 'image' && input.wallpaperLoaded) {
+    const clampedScrim = clampNumber(
+      input.scrimOpacity,
+      MIN_SCRIM_OPACITY,
+      MAX_SCRIM_OPACITY,
+      MIN_SCRIM_OPACITY,
+    )
+    if (input.wallpaperAnalysis !== null) {
+      const effectiveLum = input.wallpaperAnalysis.overallLuminance * (1 - clampedScrim)
+      return effectiveLum >= ICON_GLASS_LUMINANCE_THRESHOLD ? 'light' : 'dark'
+    }
+    return clampedScrim >= ICON_GLASS_FALLBACK_SCRIM_DARK_THRESHOLD ? 'dark' : input.colorScheme
+  }
+  return input.presetBaseLuminance >= ICON_GLASS_LUMINANCE_THRESHOLD ? 'light' : 'dark'
 }

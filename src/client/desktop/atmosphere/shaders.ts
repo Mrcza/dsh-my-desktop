@@ -17,12 +17,16 @@ void main() {
 `
 
 /**
- * World 1 (`glow` - Liquid Silk):
- * 2D Simplex Noise with two-stage domain warping, silk crease specular
- * highlights, dual light/dark optical tuning, interactive pointer parting,
- * up to 3 concurrent expanding click ripples, and triangular micro-dithering.
+ * World 1 (`glow` - Prism Sanctuary / 琉璃穹光):
+ * Pure analytic optical shader featuring 4 macro layers: a tranquil
+ * atmospheric chamber with two wide breathing ambient pools and three
+ * colossal hand-blown translucent glass domes with feathered 3-band spectral
+ * prism bevels and silky grazing sheen. Zero procedural noise, zero domain
+ * warping, zero concentric rings — quiet depth-stratified pointer parallax,
+ * up to 3 soft single-crest Gaussian click breath pulses, dual light/dark
+ * tone mapping, and triangular micro-dithering.
  */
-export const LIQUID_SILK_FRAGMENT_SRC = `
+export const PRISM_SANCTUARY_FRAGMENT_SRC = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -48,83 +52,49 @@ uniform vec2 uPointer;
 uniform float uPointerStrength;
 uniform vec4 uRipples[3];
 
-vec3 mod289(vec3 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
+void evalGlassArc(
+  vec2 p,
+  vec2 center,
+  vec2 radii,
+  float radius,
+  float phase,
+  out float dist,
+  out vec2 normal
+) {
+  vec2 rel = (p - center) / radii;
+  float rLen = length(rel);
+  float safeLen = max(rLen, 0.0001);
+  vec2 dir = rel / safeLen;
+
+  // Smooth 2nd-order angular modulation via double-angle identities (zero atan seam)
+  float sin2 = 2.0 * dir.x * dir.y;
+  float cos2 = dir.x * dir.x - dir.y * dir.y;
+  float organic = 0.024 * (sin2 * cos(phase) + cos2 * sin(phase));
+
+  float meanScale = 0.5 * (radii.x + radii.y);
+  dist = (rLen - radius * (1.0 + organic)) * meanScale;
+  normal = normalize(dir / radii + vec2(0.00001, 0.0));
 }
 
-vec2 mod289(vec2 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
-}
-
-vec3 permute(vec3 x) {
-  return mod289(((x * 34.0) + 1.0) * x);
-}
-
-float snoise(vec2 v) {
-  const vec4 C = vec4(
-    0.211324865405187,
-    0.366025403784439,
-    -0.577350269189626,
-    0.024390243902439
-  );
-  vec2 i = floor(v + dot(v, C.yy));
-  vec2 x0 = v - i + dot(i, C.xx);
-  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-  vec4 x12 = x0.xyxy + C.xxzz;
-  x12.xy -= i1;
-
-  i = mod289(i);
-  vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
-
-  vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
-  m = m * m;
-  m = m * m;
-
-  vec3 x = 2.0 * fract(p * C.www) - 1.0;
-  vec3 h = abs(x) - 0.5;
-  vec3 ox = floor(x + 0.5);
-  vec3 a0 = x - ox;
-
-  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
-
-  vec3 g;
-  g.x = a0.x * x0.x + h.x * x0.y;
-  g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-  return 130.0 * dot(m, g);
-}
-
-float fbm2(vec2 p) {
-  float value = 0.0;
-  float amp = 0.62;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  value += amp * snoise(p);
-  p = rot * p * 1.92 + vec2(3.1, -1.7);
-  amp *= 0.44;
-  value += amp * snoise(p);
-  return value;
-}
-
-void applyRipple(vec4 rip, vec2 p, vec2 aspectScale, inout vec2 warpOffset, inout float glow) {
+void applyBreathPulse(vec4 rip, vec2 p, vec2 aspectVec, inout float glow) {
   float age = rip.z;
   float active = rip.w;
   if (active < 0.5 || age < 0.0 || age > 1.85) {
     return;
   }
-  vec2 rp = (rip.xy - 0.5) * aspectScale;
-  vec2 delta = p - rp;
-  float dist = length(delta);
-  vec2 dir = delta / (dist + 0.0005);
+  vec2 rp = (rip.xy - 0.5) * aspectVec;
+  float dist = length(p - rp);
 
-  float radius = age * 0.82;
-  float width = 0.085 + age * 0.08;
-  float ringCoord = (dist - radius) / width;
-  float env = exp(-ringCoord * ringCoord);
-  float decay = 1.0 - smoothstep(0.0, 1.85, age);
-  decay *= decay;
+  float radius = age * 0.42;
+  float width = 0.18 + age * 0.16;
+  float fadeIn = smoothstep(0.0, 0.22, age);
+  float fadeOut = 1.0 - smoothstep(0.25, 1.85, age);
+  float env = fadeIn * fadeOut * fadeOut;
 
-  float ring = sin((dist - radius) * 26.0) * env * decay;
-  warpOffset += dir * ring * 0.145;
-  glow += env * decay * (0.45 + 0.55 * max(cos((dist - radius) * 22.0), 0.0));
+  float crestCoord = (dist - radius) / width;
+  float bell = exp(-crestCoord * crestCoord);
+  float core = 0.35 * exp(-(dist * dist) / (0.12 + age * 0.22));
+  glow += (bell + core) * env;
 }
 
 float interleavedGradientNoise(vec2 fragCoord) {
@@ -138,108 +108,223 @@ vec3 microDither(vec2 fragCoord) {
   return vec3(tri * (1.5 / 255.0));
 }
 
+void shadeGlassArc(
+  float d,
+  vec2 n,
+  vec2 lightDir,
+  vec3 colA,
+  vec3 colB,
+  vec3 colC,
+  float arcWeight,
+  float bodyStrength,
+  inout vec3 lightCol,
+  inout vec3 darkCol
+) {
+  // Clean silky anti-aliased optical boundary (solid curved glass sheet, not a fuzzy tube)
+  float glassMask = smoothstep(0.013, -0.013, d);
+  float innerDist = max(-d, 0.0);
+  float outerDist = max(d, 0.0);
+
+  // Asymmetric volumetric thickness strictly INSIDE the curved glass dome
+  float innerFresnel = glassMask * exp(-innerDist / 0.135);
+  float innerDeep = glassMask * exp(-innerDist / 0.36);
+  float innerBody = glassMask * (0.30 + 0.70 * exp(-innerDist / 0.44));
+
+  // Whisper-soft outer scatter (floating-glass elevation shadow in light, halo in dark)
+  float outerScatter = (1.0 - glassMask) * exp(-outerDist / 0.075);
+  float outerEdgeShadow = (1.0 - glassMask) * exp(-outerDist / 0.028);
+
+  // Grazing illumination & rim tangent for azimuthal spectral prism dispersion
+  vec2 tang = vec2(-lightDir.y, lightDir.x);
+  float ndl = dot(n, lightDir);
+  float az = clamp(dot(n, tang) * 0.5 + 0.5, 0.0, 1.0);
+  float grazing = pow(max(ndl * 0.5 + 0.5, 0.0001), 1.6);
+  float rimWeight = mix(0.32, 1.0, grazing);
+
+  // Smooth azimuthal hue sweep along the glass rim: colA -> colB -> colC
+  vec3 azCol = mix(
+    mix(colA, colB, smoothstep(0.06, 0.54, az)),
+    colC,
+    smoothstep(0.46, 0.94, az)
+  );
+
+  // Translucent glass body color gradient (shows natural layering where domes overlap)
+  vec3 bodyTint = mix(mix(colA, colB, 0.38 + 0.42 * az), colC, smoothstep(0.60, 1.0, az) * 0.34);
+
+  // Tight asymmetric inner-to-rim dispersion bands (normalized so hues never wash to flat white)
+  float dInBand = (d + 0.027) / 0.028;
+  float dMidBand = (d + 0.009) / 0.020;
+  float dOutBand = (d - 0.006) / 0.018;
+  float bandIn = exp(-dInBand * dInBand) * glassMask;
+  float bandMid = exp(-dMidBand * dMidBand);
+  float bandOut = exp(-dOutBand * dOutBand);
+  float totalBand = max(bandIn + bandMid + bandOut, 0.0001);
+  vec3 prismHue = (
+    mix(colA, azCol, 0.20) * bandOut +
+    azCol * bandMid * 1.15 +
+    mix(colC, azCol, 0.20) * bandIn
+  ) / totalBand;
+  float bandEnv = clamp(bandOut * 0.44 + bandMid * 0.64 + bandIn * 0.50, 0.0, 1.0);
+
+  // Jewel-like crisp crystal edge highlight + silky inner bevel sheen
+  float dCrisp = d / 0.0085;
+  float crispRim = exp(-dCrisp * dCrisp);
+  float dBevel = (d + 0.016) / 0.032;
+  float silkyBevel = exp(-dBevel * dBevel) * glassMask;
+  float specFront = pow(max(ndl, 0.0001), 2.1);
+  float specBack = pow(max(-ndl, 0.0001), 2.6) * 0.40;
+  float specGain = mix(0.36, 1.0, clamp(specFront + specBack, 0.0, 1.0));
+
+  // ── Light mode: floating translucent porcelain-opal crystal (zero muddy gray stripes) ──
+  // Whisper-soft outer elevation shadow gives crisp floating glass depth behind dark labels
+  vec3 shadowTarget = mix(lightCol * 0.915, lightCol * 0.955, 0.35);
+  lightCol = mix(lightCol, shadowTarget, (outerScatter * 0.42 + outerEdgeShadow * 0.30) * arcWeight);
+
+  // Airy pastel glass body tint strictly inside the lens + luminous bevel lift
+  float lightTintAmt = (innerBody * 0.095 + innerFresnel * 0.165) * bodyStrength;
+  vec3 lightBodyTint = mix(bodyTint, vec3(1.0), 0.18);
+  lightCol = mix(lightCol, lightBodyTint, lightTintAmt);
+  // Subtle translucent glass inner brightness near the curved bevel
+  lightCol = mix(lightCol, mix(prismHue, vec3(1.0), 0.58), innerFresnel * 0.22 * rimWeight * arcWeight);
+
+  // Delicate pastel iridescent inner dispersion (never darker than porcelain canvas)
+  vec3 lightPrism = mix(prismHue, vec3(1.0), 0.34);
+  lightCol = mix(lightCol, max(lightCol, lightPrism), bandEnv * arcWeight * rimWeight * 0.48);
+  // Luminous opal-white crystal rim highlight (always crisply brighter than background)
+  vec3 lightRimTint = mix(prismHue, vec3(1.0), 0.80);
+  lightCol = mix(lightCol, lightRimTint, (crispRim * 0.84 + silkyBevel * 0.34) * arcWeight * specGain);
+
+  // ── Dark mode: deep sapphire-quartz curved dome with iridescent opal prism bevel ──
+  // Delicate outer atmospheric halo glow
+  darkCol += mix(prismHue, colA, 0.28) * outerScatter * 0.105 * arcWeight * rimWeight;
+
+  // Volumetric translucent glass interior with clear layering on overlap
+  float darkBodyAlpha = (innerBody * 0.105 + innerDeep * 0.075 + innerFresnel * 0.185) * bodyStrength;
+  vec3 darkBodyLayer = darkCol * 0.78 + bodyTint * 0.34;
+  darkCol = mix(darkCol, darkBodyLayer, darkBodyAlpha);
+  darkCol += bodyTint * innerFresnel * 0.165 * arcWeight * rimWeight;
+
+  // Luminous feathered spectral prism dispersion sweeping along the curved bevel
+  vec3 darkPrism = mix(prismHue, vec3(1.0), 0.22);
+  darkCol += darkPrism * bandEnv * arcWeight * rimWeight * 0.34;
+
+  // Silky inner bevel sheen + crisp jewel-like crystal rim glint
+  darkCol += mix(azCol, vec3(1.0), 0.40) * silkyBevel * arcWeight * specGain * 0.22;
+  darkCol += mix(azCol, vec3(1.0), 0.72) * crispRim * arcWeight * specGain * 0.48;
+}
+
 void main() {
-  float rawAspect = uResolution.x / max(uResolution.y, 1.0);
-  vec2 aspectScale = vec2(clamp(rawAspect, 0.72, 2.25), 1.0) * 1.62;
-  vec2 p = (vUv - 0.5) * aspectScale;
+  float aspect = clamp(uResolution.x / max(uResolution.y, 1.0), 0.72, 2.35);
+  vec2 aspectVec = vec2(aspect, 1.0);
+  vec2 p = (vUv - 0.5) * aspectVec;
 
-  // Interactive pointer parting + subtle swirl
-  vec2 pointerGlowPos = (uPointer - 0.5) * aspectScale;
-  vec2 pd = p - pointerGlowPos;
-  float pDistSq = dot(pd, pd);
-  float pFalloff = exp(-pDistSq * 2.35) * uPointerStrength;
-  vec2 pDir = pd / (sqrt(pDistSq) + 0.001);
-  vec2 pTan = vec2(-pDir.y, pDir.x);
-  p += (pDir * 0.14 + pTan * 0.075) * pFalloff;
+  // Quiet breathing clock (uTime initializes at 12.5 for asymmetric frame 0)
+  float t = uTime * 0.28;
 
-  // Concurrent click ripples (unrolled for strict GLSL ES 1.00 compatibility)
-  vec2 rippleWarp = vec2(0.0);
-  float rippleGlow = 0.0;
-  applyRipple(uRipples[0], p, aspectScale, rippleWarp, rippleGlow);
-  applyRipple(uRipples[1], p, aspectScale, rippleWarp, rippleGlow);
-  applyRipple(uRipples[2], p, aspectScale, rippleWarp, rippleGlow);
-  p += rippleWarp;
-
-  float t = uTime * 0.135;
-
-  // Two-stage domain warping for flowing liquid silk folds
-  vec2 q = vec2(
-    fbm2(p * 0.92 + vec2(t * 0.65, -t * 0.35)),
-    fbm2(p * 0.92 + vec2(4.7, 1.9) + vec2(-t * 0.42, t * 0.58))
+  // Quiet depth-stratified spatial parallax (zero swirling, warping, or chasing)
+  vec2 ptr = (uPointer - 0.5) * uPointerStrength;
+  vec2 pAmb = p + ptr * 0.014;
+  vec2 lightDir = normalize(
+    vec2(-0.55 + sin(t * 0.46) * 0.22, 0.83 + cos(t * 0.38) * 0.12) + ptr * 0.18
   );
 
-  vec2 r = vec2(
-    fbm2(p * 1.02 + 1.55 * q + vec2(1.7, 8.6) + vec2(t * 0.48, t * 0.24)),
-    fbm2(p * 1.02 + 1.55 * q + vec2(7.9, 2.8) + vec2(-t * 0.30, -t * 0.44))
+  // ── Layer 0: Atmospheric chamber preserving serene center negative space ──
+  float diag = clamp(
+    (vUv.x * 0.58 + (1.0 - vUv.y) * 0.42) + sin(t * 0.52) * 0.09 + (ptr.x - ptr.y) * 0.04,
+    0.0,
+    1.0
   );
+  vec2 radCenter = vec2(0.48 + cos(t * 0.43) * 0.10, 0.54 + sin(t * 0.39) * 0.08);
+  float radial = clamp(length((vUv - radCenter) * vec2(0.95, 1.08)), 0.0, 1.0);
+  vec3 baseCol = mix(uBase1, uBase2, smoothstep(0.06, 0.94, diag));
+  baseCol = mix(baseCol, uBase3, smoothstep(0.24, 0.98, radial) * 0.68);
 
-  float field = fbm2(p * 0.88 + 1.48 * r + vec2(t * 0.22, -t * 0.19));
+  // Three ultra-soft, wide slowly gliding ambient color pools
+  vec2 pool1Pos = vec2(-0.34 * aspect + sin(t * 0.62) * 0.22 * aspect, 0.28 + cos(t * 0.48) * 0.16);
+  vec2 pool2Pos = vec2(0.36 * aspect + cos(t * 0.54 + 0.8) * 0.24 * aspect, -0.26 + sin(t * 0.59 + 0.4) * 0.17);
+  vec2 pool3Pos = vec2(sin(t * 0.41 + 2.1) * 0.34 * aspect, cos(t * 0.37 + 1.4) * 0.22);
+  float dPool1 = length((pAmb - pool1Pos) * vec2(0.76, 1.05));
+  float dPool2 = length((pAmb - pool2Pos) * vec2(0.74, 1.02));
+  float dPool3 = length((pAmb - pool3Pos) * vec2(0.82, 1.06));
+  float pool1 = exp(-dPool1 * dPool1 * 1.35) * (0.88 + 0.12 * sin(t * 0.71));
+  float pool2 = exp(-dPool2 * dPool2 * 1.30) * (0.88 + 0.12 * cos(t * 0.63 + 1.1));
+  float pool3 = exp(-dPool3 * dPool3 * 1.45) * (0.88 + 0.12 * sin(t * 0.57 + 2.3));
 
-  // Normalize warp coordinates smoothly into [0..1]
-  float qx = smoothstep(-0.78, 0.78, q.x);
-  float qy = smoothstep(-0.78, 0.78, q.y);
-  float rx = smoothstep(-0.82, 0.82, r.x);
-  float ry = smoothstep(-0.82, 0.82, r.y);
-  float fm = smoothstep(-0.75, 0.75, field);
+  vec3 lightCol = baseCol;
+  lightCol = mix(lightCol, mix(uColor1, uColor4, 0.45), pool1 * 0.16);
+  lightCol = mix(lightCol, mix(uColor2, uColor3, 0.35), pool2 * 0.15);
+  lightCol = mix(lightCol, mix(uColor4, uColor3, 0.42), pool3 * 0.11);
 
-  // Base ambient gradient canvas
-  float baseMixA = clamp(vUv.x * 0.6 + vUv.y * 0.4 + (qx - 0.5) * 0.38, 0.0, 1.0);
-  float baseMixB = clamp(length(vUv - vec2(0.5, 0.38)) * 0.92 + (ry - 0.5) * 0.32, 0.0, 1.0);
-  vec3 baseCol = mix(uBase1, uBase2, smoothstep(0.05, 0.95, baseMixA));
-  baseCol = mix(baseCol, uBase3, smoothstep(0.18, 0.96, baseMixB) * 0.72);
+  vec3 darkCol = baseCol;
+  darkCol += mix(uColor1, uColor4, 0.48) * pool1 * 0.24;
+  darkCol += mix(uColor2, uColor3, 0.30) * pool2 * 0.21;
+  darkCol += mix(uColor4, uAccent, 0.38) * pool3 * 0.15;
 
-  // Silk ribbon blending across warped domain channels
-  vec3 silk = mix(uColor1, uColor2, smoothstep(0.14, 0.86, rx));
-  vec3 silkAlt = mix(uColor3, uColor4, smoothstep(0.12, 0.88, ry));
-  vec3 chroma = mix(silk, silkAlt, smoothstep(0.16, 0.84, qy * 0.65 + fm * 0.35));
+  // ── Layer 1: Far Upper-Left Glass Vault ──
+  vec2 c1 = vec2(-0.38 * aspect, 0.48)
+    + vec2(sin(t * 0.55) * 0.075 * aspect, cos(t * 0.47) * 0.055)
+    + ptr * 0.022;
+  float r1 = 0.84 + sin(t * 0.61) * 0.024;
+  float d1;
+  vec2 n1;
+  evalGlassArc(p, c1, vec2(1.12, 0.88), r1, t * 0.72 + 0.85, d1, n1);
+  shadeGlassArc(d1, n1, lightDir, uColor1, uColor4, uColor2, 0.78, 0.88, lightCol, darkCol);
 
-  // Flowing ribbon density masks
-  float ribbonA = smoothstep(0.12, 0.88, 0.5 + 0.5 * sin(field * 4.4 + r.x * 2.5 - q.y * 1.4));
-  float ribbonB = smoothstep(0.24, 0.94, 0.5 + 0.5 * cos(r.y * 3.9 - q.x * 2.2 + field * 2.1));
+  // ── Layer 2: Hero Lower-Right Translucent Prism Dome ──
+  vec2 c2 = vec2(0.34 * aspect, -0.44)
+    + vec2(cos(t * 0.49 + 0.6) * 0.082 * aspect, sin(t * 0.57) * 0.058)
+    + ptr * 0.042;
+  float r2 = 0.88 + cos(t * 0.53) * 0.026;
+  float d2;
+  vec2 n2;
+  evalGlassArc(p, c2, vec2(1.10, 0.90), r2, -t * 0.64 + 2.15, d2, n2);
+  shadeGlassArc(d2, n2, lightDir, uColor1, uColor2, uColor3, 1.0, 1.0, lightCol, darkCol);
 
-  // Silk crease specular highlight along sharp domain fold ridges
-  float fold = 1.0 - abs(field * 1.15 - (r.x - r.y) * 0.42);
-  float ridgeA = pow(max(smoothstep(0.38, 0.98, fold), 0.0), 3.1);
-  float ridgeB = pow(max(smoothstep(0.46, 0.99, 1.0 - abs(r.x - q.y)), 0.0), 4.0);
-  float specular = ridgeA * 0.68 + ridgeB * 0.38;
+  // ── Layer 3: Near Upper-Right Crystal Veil ──
+  vec2 c3 = vec2(0.50 * aspect, 0.44)
+    + vec2(sin(t * 0.63 + 1.4) * 0.088 * aspect, cos(t * 0.44 + 0.5) * 0.062)
+    + ptr * 0.068;
+  float r3 = 0.72 + sin(t * 0.68 + 1.2) * 0.022;
+  float d3;
+  vec2 n3;
+  evalGlassArc(p, c3, vec2(1.06, 0.90), r3, t * 0.69 + 4.10, d3, n3);
+  shadeGlassArc(d3, n3, lightDir, uColor2, uColor3, uAccent, 0.82, 0.82, lightCol, darkCol);
 
-  // Gentle depth modulation for velvet fold troughs
-  float trough = smoothstep(-0.62, 0.68, r.y * 0.65 + q.x * 0.35);
-
-  // Compose light-mode pearlescent silk vs dark-mode velvety luminous silk
-  float lightBlend = mix(0.26, 0.66, ribbonA * 0.62 + ribbonB * 0.38);
-  vec3 lightCol = mix(baseCol, chroma, lightBlend);
-  lightCol = mix(lightCol, uBase1 * 0.98 + vec3(0.02), (1.0 - trough) * 0.22);
-  vec3 lightHighlight = mix(uAccent, vec3(1.0), 0.78);
-  lightCol = mix(lightCol, lightHighlight, specular * 0.36);
-
-  float darkBlend = mix(0.14, 0.78, ribbonA * 0.64 + ribbonB * 0.36) * (0.68 + 0.32 * trough);
-  vec3 darkCol = mix(baseCol, chroma, darkBlend);
-  darkCol += chroma * ridgeA * 0.20;
-  vec3 darkHighlight = mix(uAccent, vec3(1.0), 0.48);
-  darkCol += darkHighlight * specular * 0.22;
+  // Soft-knee luminance compression above ~0.68 in dark mode so #f3f4f6 labels stay razor-sharp
+  float darkLuma = dot(darkCol, vec3(0.2126, 0.7152, 0.0722));
+  if (darkLuma > 0.68) {
+    float over = darkLuma - 0.68;
+    float compressed = 0.68 + over / (1.0 + over * 2.8);
+    darkCol *= compressed / max(darkLuma, 0.0001);
+  }
 
   vec3 color = mix(lightCol, darkCol, uIsDark);
 
-  // Soft luminous rim glow around the pointer
-  float rimBand = smoothstep(0.08, 0.36, sqrt(pDistSq)) * pFalloff;
-  vec3 pointerTint = mix(mix(uAccent, vec3(1.0), 0.62), mix(uAccent, vec3(1.0), 0.36), uIsDark);
-  float pointerGain = mix(0.18, 0.24, uIsDark);
-  color += pointerTint * (rimBand * 0.75 + pFalloff * 0.38) * pointerGain;
+  // Soft single-crest Gaussian luminous click breath pulse (unrolled for GLSL ES 1.00)
+  float pulseGlow = 0.0;
+  applyBreathPulse(uRipples[0], p, aspectVec, pulseGlow);
+  applyBreathPulse(uRipples[1], p, aspectVec, pulseGlow);
+  applyBreathPulse(uRipples[2], p, aspectVec, pulseGlow);
+  float cappedPulse = min(pulseGlow, 1.0) * mix(0.11, 0.15, uIsDark);
+  vec3 pulseTint = mix(
+    mix(mix(uColor1, uAccent, 0.5), vec3(1.0), 0.52),
+    mix(mix(uColor1, uAccent, 0.5), vec3(1.0), 0.38),
+    uIsDark
+  );
+  color += pulseTint * cappedPulse;
 
-  // Expanding ripple silk crest highlight
-  vec3 rippleTint = mix(mix(uAccent, vec3(1.0), 0.72), mix(uAccent, vec3(1.0), 0.46), uIsDark);
-  color += rippleTint * rippleGlow * mix(0.20, 0.30, uIsDark);
-
-  // Subtle corner framing vignette (stronger in dark mode for velvety depth)
+  // Dual-mode edge framing (airy porcelain in light, velvety sapphire depth in dark)
   float edge = dot(vUv - 0.5, vUv - 0.5);
-  color *= 1.0 - edge * mix(0.055, 0.32, uIsDark);
+  color *= 1.0 - edge * mix(0.045, 0.28, uIsDark);
 
   // Eliminate 8-bit banding via triangular micro-dithering
   color += microDither(gl_FragCoord.xy);
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }
 `
+
+/** Backward-compatible alias for `PRISM_SANCTUARY_FRAGMENT_SRC`. */
+export const LIQUID_SILK_FRAGMENT_SRC = PRISM_SANCTUARY_FRAGMENT_SRC
 
 /**
  * World 4 (`caustics` - Liquid Caustics):
