@@ -4,6 +4,20 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-29
+
+### Added
+- **Pure Colorless Crystal Liquid Glass Icons (`Clear Glass`)**: Upgraded the `tinted` icon style (`透明玻璃` / `Clear Glass`) to iOS 26-inspired pure colorless crystal optics using SVG Snell's Law curved-bevel displacement maps, RGB chromatic dispersion, 4-layer crystal refraction (`src/shared/liquid-glass-optics.ts`, `src/client/desktop/TintedIconFilterDefs.tsx`), and OKLCH luminance-preserving palette utilities (`src/shared/icon-palette.ts`).
+- **Adaptive `iconGlassTone` & Atmosphere Refinement**: Added wallpaper/preset luminance-driven `iconGlassTone` resolution (`computePresetBaseLuminance`, `resolveIconGlassTone` in `src/shared/background.ts`) and upgraded the `glow` WebGL shader world to Prism Sanctuary (`琉璃穹光` / `PRISM_SANCTUARY_FRAGMENT_SRC`).
+- **Automated Liquid Glass & Dark Unification Suites**: Added `tests/tinted-liquid-glass.test.mjs` and `tests/widget-dark-glass-unification.test.mjs` verifying refraction optics, displacement PNG encoding, SVG filter hygiene, CSS balance/specificity, and accessibility media queries.
+
+### Changed
+- **Unified Dark Brushed Metal & Pure-CSS Clear Glass Surfaces**: Extended shared dark brushed-metal tokens (`src/client/styles/tokens.css`) and a pure-CSS 4-layer Clear Glass visual stack (zero SVG refraction on widgets) across all 5 built-in widgets, `WidgetCard`, `FolderModal`, `WidgetGalleryDrawer`, widget `DragGhost`, and edit-mode remove badges while keeping Classic Color (`default`) unchanged.
+- **Global Style Propagation & Analog Dial**: Propagated `iconStyle` and `iconGlassTone` through `DesktopGrid`, `SplitDesktopStage`, `WidgetCard`, `WidgetGalleryDrawer`, and `MyDesktopView`, and added a dark-mode SVG dial gradient (`useId`-scoped) to `ClockWidget`.
+
+### Fixed
+- **Dark Hover, Dragged Folder Glyphs & Accessibility Parity**: Refined dark icon/folder hover shadows and dragged folder mini-glyph styling, and ensured full `prefers-reduced-transparency`, `prefers-contrast: more`, and `forced-colors: active` parity with `[data-glass-style]` specificity matching across dark and Clear Glass widgets, folders, and overlays.
+
 ## [1.1.1] - 2026-12-28
 
 ### Fixed
