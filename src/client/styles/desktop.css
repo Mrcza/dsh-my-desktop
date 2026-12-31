@@ -1302,7 +1302,8 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
 }
 
 /* During active window resize, freeze grid tracks at their native size and use
-   a pure GPU transform: scale() shrink-preview instead of squishing cells. */
+   a pure GPU transform: scale() shrink-preview instead of squishing or
+   pre-transform clipping cells. */
 .dsh-lp-root[data-resizing='true'] .dsh-lp-grid {
   grid-template-columns: repeat(var(--dsh-lp-cols), var(--lp-cell-width));
   grid-template-rows: repeat(var(--dsh-lp-rows), var(--lp-cell-height));
@@ -1311,17 +1312,51 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   flex-shrink: 0;
 }
 
-.dsh-lp-root[data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid {
+.dsh-lp-root[data-resizing='true'] .dsh-lp-page-slide[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.dsh-lp-root[data-resizing='true'] .dsh-lp-carousel-viewport,
+.dsh-lp-root[data-resizing='true'] .dsh-lp-page-slide,
+.dsh-lp-root[data-resizing='true'] .dsh-lp-zone-viewport {
+  overflow: visible;
+}
+
+.dsh-lp-root[data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide {
+  padding-inline: 0;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+  align-items: center;
+  padding-inline: 0;
+  overflow: visible;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone {
+  flex-shrink: 0;
+  height: auto;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone-viewport {
+  flex: 0 0 auto;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone-viewport .dsh-lp-carousel-track,
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone-viewport .dsh-lp-page-slide {
+  height: auto;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-divider {
+  align-self: stretch;
+}
+
+.dsh-lp-root[data-resizing='true'][data-resizing-scaled='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid {
   transform: scale(var(--lp-resize-preview-scale, 1));
   transform-origin: center center;
   will-change: transform;
 }
 
-.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone {
-  flex-shrink: 0;
-}
-
-.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+.dsh-lp-root[data-resizing='true'][data-resizing-scaled='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
   transform: scale(var(--lp-resize-preview-scale, 1));
   transform-origin: center center;
   will-change: transform;
@@ -4756,8 +4791,8 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
     animation: none !important;
   }
 
-  .dsh-lp-root[data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
-  .dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+  .dsh-lp-root[data-resizing='true'][data-resizing-scaled='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
+  .dsh-lp-root[data-resizing='true'][data-resizing-scaled='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
     transform: none !important;
     will-change: auto !important;
   }
@@ -4784,8 +4819,8 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
   animation: none !important;
 }
 
-.dsh-lp-root[data-reduce-motion='true'][data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
-.dsh-lp-root[data-reduce-motion='true'][data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+.dsh-lp-root[data-reduce-motion='true'][data-resizing='true'][data-resizing-scaled='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
+.dsh-lp-root[data-reduce-motion='true'][data-resizing='true'][data-resizing-scaled='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
   transform: none !important;
   will-change: auto !important;
 }

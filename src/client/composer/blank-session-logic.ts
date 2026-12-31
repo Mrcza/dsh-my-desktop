@@ -8,6 +8,7 @@
  * recovery and capacity bounds directly.
  */
 import type {
+  DshSessionSnapshot,
   DshWorkspaceSnapshot,
   DshWorkspacesClientService,
 } from '../dsh-types.ts'
@@ -94,6 +95,26 @@ export function recordHandedOffSessionId(
     set.delete(oldest)
   }
   set.add(sessionId)
+}
+
+/**
+ * Safely detect whether a `useSession` snapshot has progressed past its blank
+ * initial state across DSH 0.3.x (with `pendingSubmissions`) and 0.4.1+ (where
+ * `pendingSubmissions` / `promptAttempted` / `awaitingFirstTurn` may be omitted).
+ */
+export function isSessionSubmittedSnapshot(
+  session: DshSessionSnapshot | undefined,
+): boolean {
+  if (session === undefined) return false
+  const hasPendingSubmissions =
+    Array.isArray(session.pendingSubmissions) && session.pendingSubmissions.length > 0
+  return (
+    !session.blank ||
+    Boolean(session.promptAttempted) ||
+    Boolean(session.awaitingFirstTurn) ||
+    hasPendingSubmissions ||
+    Boolean(session.running)
+  )
 }
 
 /**

@@ -352,12 +352,12 @@ export interface DshUiSessionService {
 /** Snapshot returned by `useSession` inside a `session` / `session-maybe` scope. */
 export interface DshSessionSnapshot {
   readonly sessionId: string
-  readonly pendingSubmissions: readonly { readonly requestId: string; readonly text: string }[]
+  readonly pendingSubmissions?: readonly { readonly requestId: string; readonly text: string }[]
   readonly running: boolean
   readonly blank: boolean
-  readonly openState: 'cold' | 'loading' | 'open' | 'error'
-  readonly promptAttempted: boolean
-  readonly awaitingFirstTurn: boolean
+  readonly openState?: 'cold' | 'loading' | 'open' | 'error'
+  readonly promptAttempted?: boolean
+  readonly awaitingFirstTurn?: boolean
 }
 
 /** Input state slice exposed via `useInput` inside `conversation` scope. */

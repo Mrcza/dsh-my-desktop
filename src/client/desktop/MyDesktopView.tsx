@@ -547,6 +547,7 @@ export function MyDesktopView({
   const reduceMotionRef = useRef(reduceMotion)
   const anyDragActiveRef = useRef(false)
   const displayPageIndexRef = useRef(displayPageIndex)
+  const safePageIndexRef = useRef(displayPageIndex)
   const showZonePageDotsRef = useRef(showDock && showPageDots)
 
   maxColumnsRef.current = state.maxColumns
@@ -568,6 +569,7 @@ export function MyDesktopView({
         const el = rootRef.current
         if (el) {
           el.removeAttribute('data-resizing')
+          el.removeAttribute('data-resizing-scaled')
           el.style.removeProperty('--lp-resize-preview-scale')
         }
       },
@@ -631,7 +633,6 @@ export function MyDesktopView({
     const rootEl = rootRef.current
     const stageEl = stageRef.current
     if (!rootEl || typeof ResizeObserver === 'undefined') return
-    let raf: number | null = null
     let settleTimer: ReturnType<typeof setTimeout> | null = null
     let disposed = false
 
@@ -704,14 +705,27 @@ export function MyDesktopView({
       )
     }
 
-    const measureAvailableArea = (el: HTMLElement | null): { readonly availW: number; readonly availH: number } => {
-      if (!el) return { availW: 0, availH: 0 }
-      const cs = getComputedStyle(el)
-      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
-      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+    const measureAvailableArea = (): { readonly availW: number; readonly availH: number } => {
+      if (!stageEl) return { availW: 0, availH: 0 }
+      let extraTop = 0
+      if (isSplitRef.current) {
+        const tabsEl = stageEl.querySelector<HTMLElement>('.dsh-lp-split-narrow-tabs')
+        if (tabsEl) {
+          const tabsStyle = getComputedStyle(tabsEl)
+          extraTop +=
+            tabsEl.offsetHeight +
+            (parseFloat(tabsStyle.marginTop) || 0) +
+            (parseFloat(tabsStyle.marginBottom) || 0)
+        }
+        const splitStageEl = stageEl.querySelector<HTMLElement>('.dsh-lp-split-stage')
+        if (splitStageEl) {
+          const splitStyle = getComputedStyle(splitStageEl)
+          extraTop += parseFloat(splitStyle.paddingTop) || 0
+        }
+      }
       return {
-        availW: Math.max(0, el.clientWidth - padX),
-        availH: Math.max(0, el.clientHeight - padY),
+        availW: Math.max(0, stageEl.clientWidth - 24),
+        availH: Math.max(0, stageEl.clientHeight - 24 - extraTop),
       }
     }
 
@@ -719,49 +733,42 @@ export function MyDesktopView({
       if (isSplitRef.current) {
         const splitStageEl = stageEl?.querySelector<HTMLElement>('.dsh-lp-split-stage') ?? null
         if (!splitStageEl) return null
-        const dotsH = showZonePageDotsRef.current ? 44 : 0
-        if (isSplitNarrowRef.current) {
-          const activeGridEl = splitStageEl.querySelector<HTMLElement>('.dsh-lp-grid')
-          if (!activeGridEl) return null
-          return {
-            width: activeGridEl.offsetWidth + 8,
-            height: activeGridEl.offsetHeight + dotsH + 16,
-          }
-        }
         let totalW = 0
+        let maxChildH = 0
         for (const child of Array.from(splitStageEl.children)) {
           if (child instanceof HTMLElement) {
             totalW += child.offsetWidth
+            if (child.offsetHeight > maxChildH) {
+              maxChildH = child.offsetHeight
+            }
           }
         }
-        let maxGridH = 0
-        for (const gridEl of Array.from(splitStageEl.querySelectorAll<HTMLElement>('.dsh-lp-grid'))) {
-          if (gridEl.offsetHeight > maxGridH) {
-            maxGridH = gridEl.offsetHeight
+        if (totalW > 0 && maxChildH > 0) {
+          return { width: totalW, height: maxChildH }
+        }
+        if (isSplitNarrowRef.current) {
+          const activeGridEl = splitStageEl.querySelector<HTMLElement>('.dsh-lp-grid')
+          if (activeGridEl && activeGridEl.offsetWidth > 0 && activeGridEl.offsetHeight > 0) {
+            const dotsH = showZonePageDotsRef.current ? 44 : 0
+            return {
+              width: Math.max(activeGridEl.offsetWidth, activeGridEl.scrollWidth) + 8,
+              height: Math.max(activeGridEl.offsetHeight, activeGridEl.scrollHeight) + dotsH + 16,
+            }
           }
         }
-        if (totalW <= 0 || maxGridH <= 0) return null
-        return {
-          width: totalW,
-          height: maxGridH + dotsH + 16,
-        }
+        return null
       }
-      const activeGridEl = gridRefs.current.get(displayPageIndexRef.current)
-      if (!activeGridEl || activeGridEl.offsetWidth <= 0 || activeGridEl.offsetHeight <= 0) {
+      const activeGridEl = gridRefs.current.get(safePageIndexRef.current)
+      if (!activeGridEl) return null
+      const naturalW = Math.max(activeGridEl.offsetWidth, activeGridEl.scrollWidth)
+      const naturalH = Math.max(activeGridEl.offsetHeight, activeGridEl.scrollHeight)
+      if (naturalW <= 0 || naturalH <= 0) {
         return null
       }
       return {
-        width: activeGridEl.offsetWidth,
-        height: activeGridEl.offsetHeight,
+        width: naturalW,
+        height: naturalH,
       }
-    }
-
-    const getAvailableContainer = (): HTMLElement | null => {
-      if (isSplitRef.current) {
-        return stageEl?.querySelector<HTMLElement>('.dsh-lp-split-stage') ?? null
-      }
-      const activeGridEl = gridRefs.current.get(displayPageIndexRef.current)
-      return activeGridEl?.parentElement ?? null
     }
 
     const commitResizeSettle = (): void => {
@@ -810,15 +817,22 @@ export function MyDesktopView({
       if (!isResizingRef.current) {
         isResizingRef.current = true
         rootEl.setAttribute('data-resizing', 'true')
-        rootEl.style.setProperty('--lp-resize-preview-scale', '1')
+        rootEl.removeAttribute('data-resizing-scaled')
+        rootEl.style.removeProperty('--lp-resize-preview-scale')
         frozenNaturalRef.current = measureNaturalSize()
       }
 
       const natural = frozenNaturalRef.current
       if (natural) {
-        const { availW, availH } = measureAvailableArea(getAvailableContainer())
+        const { availW, availH } = measureAvailableArea()
         const fitScale = computeResizeFitScale(natural.width, natural.height, availW, availH)
-        rootEl.style.setProperty('--lp-resize-preview-scale', String(fitScale))
+        if (fitScale < 1) {
+          rootEl.setAttribute('data-resizing-scaled', 'true')
+          rootEl.style.setProperty('--lp-resize-preview-scale', String(fitScale))
+        } else {
+          rootEl.removeAttribute('data-resizing-scaled')
+          rootEl.style.removeProperty('--lp-resize-preview-scale')
+        }
       }
 
       clearSettleTimer()
@@ -833,17 +847,15 @@ export function MyDesktopView({
 
     const observer = new ResizeObserver(() => {
       if (disposed) return
-      raf ??= requestAnimationFrame(() => {
-        raf = null
-        onResizeFrame()
-      })
+      // Run synchronously before paint so preview scale tracks container
+      // geometry in the exact same frame with zero 1-frame clipping lag.
+      onResizeFrame()
     })
     observer.observe(rootEl)
     if (stageEl) observer.observe(stageEl)
     return () => {
       disposed = true
       observer.disconnect()
-      if (raf !== null) cancelAnimationFrame(raf)
       clearSettleTimer()
       resizeFlipBridgeRef.current?.flushPreviewTransform()
     }
@@ -1116,6 +1128,7 @@ export function MyDesktopView({
   // page is actually visible (the store clamps to persisted pages only).
   const requestedPageIndex = drag.activeDrag?.currentPageIndex ?? displayPageIndex
   const safePageIndex = Math.max(0, Math.min(requestedPageIndex, Math.max(0, pageCount - 1)))
+  safePageIndexRef.current = safePageIndex
   const activeCanonicalPageIndex =
     projectedPages[safePageIndex]?.sourcePageIndex ?? state.activePageIndex
 

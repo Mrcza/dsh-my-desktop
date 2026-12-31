@@ -9,6 +9,7 @@ import {
 } from '../src/client/composer/spotlight-search.ts'
 import {
   MAX_HANDED_OFF_SESSION_IDS,
+  isSessionSubmittedSnapshot,
   isWorkspaceSnapshotPending,
   subscribeUntilWorkspacesHydrated,
   recordHandedOffSessionId,
@@ -245,6 +246,55 @@ test('resolveBlankSessionError produces localized zh & en strings with zero hard
   )
   assert.ok(!hookSource.includes('DSH sessions service is unavailable'))
   assert.ok(!hookSource.includes('DSH uiWorkspace service is unavailable'))
+})
+
+test('isSessionSubmittedSnapshot handles DSH 0.4.1+ snapshots missing pendingSubmissions without crashing', () => {
+  assert.equal(isSessionSubmittedSnapshot(undefined), false)
+  // DSH 0.4.1-alpha.1 blank snapshot without pendingSubmissions / promptAttempted / awaitingFirstTurn
+  assert.equal(
+    isSessionSubmittedSnapshot({ sessionId: 's-1', blank: true, running: false }),
+    false,
+  )
+  // DSH 0.3.x blank snapshot with empty pendingSubmissions array
+  assert.equal(
+    isSessionSubmittedSnapshot({
+      sessionId: 's-1',
+      blank: true,
+      running: false,
+      openState: 'open',
+      promptAttempted: false,
+      awaitingFirstTurn: false,
+      pendingSubmissions: [],
+    }),
+    false,
+  )
+  // Submitted triggers
+  assert.equal(isSessionSubmittedSnapshot({ sessionId: 's-1', blank: false, running: false }), true)
+  assert.equal(
+    isSessionSubmittedSnapshot({ sessionId: 's-1', blank: true, running: false, promptAttempted: true }),
+    true,
+  )
+  assert.equal(
+    isSessionSubmittedSnapshot({ sessionId: 's-1', blank: true, running: false, awaitingFirstTurn: true }),
+    true,
+  )
+  assert.equal(isSessionSubmittedSnapshot({ sessionId: 's-1', blank: true, running: true }), true)
+  assert.equal(
+    isSessionSubmittedSnapshot({
+      sessionId: 's-1',
+      blank: true,
+      running: false,
+      pendingSubmissions: [{ requestId: 'r-1', text: 'hi' }],
+    }),
+    true,
+  )
+
+  const spotlightSrc = readFileSync(
+    new URL('../src/client/composer/SpotlightChatPill.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(spotlightSrc, /\.pendingSubmissions\.length\b/)
+  assert.match(spotlightSrc, /isSessionSubmittedSnapshot\(/)
 })
 
 // ---------------------------------------------------------------------------

@@ -50,6 +50,7 @@ import {
   searchSpotlightItems,
   type SpotlightSearchItem,
 } from './spotlight-search.ts'
+import { isSessionSubmittedSnapshot } from './blank-session-logic.ts'
 import { useEmbeddedBlankSession } from './useEmbeddedBlankSession.ts'
 import {
   createLatestLaunchController,
@@ -133,9 +134,7 @@ interface SpotlightViewsProps {
  */
 function SpotlightHeroViews({ renderSlot, useSession }: SpotlightViewsProps): React.ReactElement | null {
   const stillBlank = useSession
-    ? (useSession(
-        (s) => s.blank && !s.promptAttempted && s.pendingSubmissions.length === 0 && !s.running,
-      ) ?? true)
+    ? (useSession((s) => !isSessionSubmittedSnapshot(s)) ?? true)
     : true
 
   if (!stillBlank) return null
@@ -178,13 +177,7 @@ export function MyDesktopComposerSlot({
     applyPendingPromptToInputActions(pendingPrompt, inputActions, onPendingPromptConsumed)
   }, [expanded, pendingPrompt, inputActions, onPendingPromptConsumed])
 
-  const submitted =
-    sessionId !== undefined &&
-    session !== undefined &&
-    (!session.blank ||
-      session.promptAttempted ||
-      session.pendingSubmissions.length > 0 ||
-      session.running)
+  const submitted = sessionId !== undefined && isSessionSubmittedSnapshot(session)
 
   useEffect(() => {
     if (submitted && sessionId !== undefined) {

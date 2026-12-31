@@ -12,6 +12,7 @@ export {
 
 export {
   MAX_HANDED_OFF_SESSION_IDS,
+  isSessionSubmittedSnapshot,
   isWorkspaceSnapshotPending,
   recordHandedOffSessionId,
   resolveBlankSessionError,

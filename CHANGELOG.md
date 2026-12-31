@@ -4,6 +4,16 @@ All notable changes to `dsh-my-desktop` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-31
+
+### Added
+- **Smooth Window-Resize Reflow & GPU Shrink-Preview**: Added debounced resize settle (`130ms`) with zero per-frame React re-renders during window border drags, pure GPU `transform: scale()` shrink-preview (`RESIZE_PREVIEW_MIN_SCALE = 0.25`) while resizing smaller, and a single `320ms` Apple iPadOS spring center-anchored `translate3d` FLIP reflow across `cols`/`rows` and proportional size changes in Classic, Big Screen Free, and Big Screen Split modes (plus smooth FLIP on Settings density change) and `220ms` fade+lift transitions for cross-page entering items (`src/client/desktop/motion-state.ts`, `DesktopGrid.tsx`, `SplitDesktopStage.tsx`, `MyDesktopView.tsx`).
+- **Automated Resize & Spotlight Regression Suites**: Added `tests/resize-reflow-motion.test.mjs` covering resize motion constants, fit-scale math, center FLIP deltas, entering-item detection, and CSS/component contracts, and expanded `tests/phase4b-spotlight-widgets.test.mjs` for DSH `0.4.1+` session snapshots.
+
+### Fixed
+- **Resize Top Clipping & Pre-Transform Occlusion**: Moved resize preview scaling synchronously inside `ResizeObserver` (eliminating 1-frame rAF lag), lifted pre-transform `overflow: hidden` on inner carousel/page/zone wrappers during active resize (with `visibility: hidden` on inactive slides and `height: auto` on Split zones), zeroed frozen horizontal padding while resizing, and scoped `transform: scale()` / `will-change: transform` behind `[data-resizing-scaled='true']` to preserve Backdrop Roots.
+- **DSH `0.4.1-alpha.1` Spotlight Composer Crash**: Added `isSessionSubmittedSnapshot` in `src/client/composer/blank-session-logic.ts` and made `DshSessionSnapshot`'s `pendingSubmissions`, `promptAttempted`, `awaitingFirstTurn`, and `openState` fields optional so `SpotlightChatPill` (`MyDesktopComposerSlot` and `SpotlightHeroViews`) no longer crashes with `TypeError: Cannot read properties of undefined (reading 'length')` when `session.pendingSubmissions` is absent on DSH `0.4.1+`.
+
 ## [1.1.2] - 2026-12-29
 
 ### Added
