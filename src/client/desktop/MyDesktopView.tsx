@@ -11,7 +11,7 @@
  * - Zero-coupling render slots for `ui-ecosys` widgets, Spotlight chat pill, widget gallery, settings drawer, and desktop manager
  */
 import type React from 'react'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   MY_DESKTOP_PANEL_ID,
   type AdaptiveCanvasKey,
@@ -78,9 +78,14 @@ import { IconCustomizeDialog } from './IconCustomizeDialog.tsx'
 import {
   BLANK_LONG_PRESS_MOVE_TOLERANCE_PX,
   BLANK_LONG_PRESS_MS,
+  RESIZE_SETTLE_DEBOUNCE_MS,
+  computeResizeFitScale,
   isBlankDesktopTarget,
+  prefersReducedMotion,
   shouldActivateAppInMode,
+  type CenterPoint,
   type Point2D,
+  type ResizeFlipBridge,
 } from './motion-state.ts'
 import { SplitDesktopStage, type SplitDesktopStageHandle } from './SplitDesktopStage.tsx'
 import { TintedIconFilterDefs, useTintedIconFilterIds } from './TintedIconFilterDefs.tsx'
@@ -527,30 +532,133 @@ export function MyDesktopView({
     }
   })
   const [displayPageIndex, setDisplayPageIndex] = useState<number>(state.activePageIndex)
+  const [resizeSettleToken, setResizeSettleToken] = useState<number>(0)
 
-  // Measure container width/height and stage height via ResizeObserver (rounded integer px)
-  // so Classic and Big Screen grids fit cleanly without vertical scrolling or thrashing.
+  const isResizingRef = useRef(false)
+  const hasMeasuredOnceRef = useRef(false)
+  const frozenNaturalRef = useRef<{ readonly width: number; readonly height: number } | null>(null)
+  const committedDimsRef = useRef<GridDimensions>(gridDims)
+  const committedViewportRef = useRef(viewportMetrics)
+  const maxColumnsRef = useRef(state.maxColumns)
+  const prevMaxColumnsRef = useRef(state.maxColumns)
+  const isSplitRef = useRef(isSplit)
+  const isSplitNarrowRef = useRef(false)
+  const isDesktopActiveRef = useRef(isDesktopActive)
+  const reduceMotionRef = useRef(reduceMotion)
+  const anyDragActiveRef = useRef(false)
+  const displayPageIndexRef = useRef(displayPageIndex)
+  const showZonePageDotsRef = useRef(showDock && showPageDots)
+
+  maxColumnsRef.current = state.maxColumns
+  isSplitRef.current = isSplit
+  isDesktopActiveRef.current = isDesktopActive
+  reduceMotionRef.current = reduceMotion
+  displayPageIndexRef.current = displayPageIndex
+  showZonePageDotsRef.current = showDock && showPageDots
+
+  const resizeFlipBridgeRef = useRef<ResizeFlipBridge | null>(null)
+  if (resizeFlipBridgeRef.current === null) {
+    resizeFlipBridgeRef.current = {
+      generation: 0,
+      preRects: new Map<string, CenterPoint>(),
+      collectors: new Set(),
+      flushPreviewTransform: () => {
+        isResizingRef.current = false
+        frozenNaturalRef.current = null
+        const el = rootRef.current
+        if (el) {
+          el.removeAttribute('data-resizing')
+          el.style.removeProperty('--lp-resize-preview-scale')
+        }
+      },
+    }
+  }
+  const resizeFlipBridge = resizeFlipBridgeRef.current
+
+  const captureResizePreRects = useCallback((): void => {
+    const bridge = resizeFlipBridgeRef.current
+    if (!bridge) return
+    const next = new Map<string, CenterPoint>()
+    for (const collector of bridge.collectors) {
+      const entries = collector()
+      for (const [id, center] of entries) {
+        next.set(id, center)
+      }
+    }
+    bridge.preRects = next
+    bridge.generation += 1
+  }, [])
+
+  // Safety net: ensure resize preview attributes are cleared even if no
+  // DesktopGrid is currently mounted (e.g. empty desktop or empty split zone).
+  useLayoutEffect(() => {
+    resizeFlipBridgeRef.current?.flushPreviewTransform()
+  }, [resizeSettleToken])
+
+  // Smoothly FLIP icons when density (maxColumns) changes in Settings.
+  useEffect(() => {
+    if (prevMaxColumnsRef.current === state.maxColumns) return
+    prevMaxColumnsRef.current = state.maxColumns
+    if (!hasMeasuredOnceRef.current) return
+    const rootEl = rootRef.current
+    const stageEl = stageRef.current
+    if (!rootEl) return
+    const rootRect = rootEl.getBoundingClientRect()
+    if (rootRect.width <= 0) return
+    const stageHeight = stageEl?.getBoundingClientRect().height
+    const nextDims = getGridDimensions(
+      rootRect.width,
+      stageHeight && stageHeight > 0 ? stageHeight : undefined,
+      state.maxColumns,
+    )
+    const shouldFlip = isDesktopActiveRef.current && !prefersReducedMotion(reduceMotionRef.current)
+    if (shouldFlip) {
+      captureResizePreRects()
+    }
+    committedDimsRef.current = nextDims
+    setGridDims((prev) =>
+      prev.cols === nextDims.cols && prev.rows === nextDims.rows ? prev : nextDims,
+    )
+    if (shouldFlip) {
+      setResizeSettleToken((n) => n + 1)
+    }
+  }, [state.maxColumns, captureResizePreRects])
+
+  // Measure container width/height and stage height via ResizeObserver with
+  // debounced settle + pure-GPU shrink-preview scaling during active drags,
+  // followed by a single spring FLIP reflow once the user pauses.
   useEffect(() => {
     const rootEl = rootRef.current
     const stageEl = stageRef.current
     if (!rootEl || typeof ResizeObserver === 'undefined') return
     let raf: number | null = null
+    let settleTimer: ReturnType<typeof setTimeout> | null = null
     let disposed = false
 
-    const measure = (): void => {
+    interface MeasuredGeometry {
+      readonly roundedW: number
+      readonly roundedH: number
+      readonly roundedStageH: number
+      readonly nextDims: GridDimensions
+    }
+
+    const clearSettleTimer = (): void => {
+      if (settleTimer !== null) {
+        clearTimeout(settleTimer)
+        settleTimer = null
+      }
+    }
+
+    const readMetrics = (): MeasuredGeometry | null => {
       const rootRect = rootEl.getBoundingClientRect()
       const width = rootRect.width
-      if (width <= 0) return
+      if (width <= 0) return null
       const stageHeight = stageEl?.getBoundingClientRect().height
-      const next = getGridDimensions(
+      const nextDims = getGridDimensions(
         width,
         stageHeight && stageHeight > 0 ? stageHeight : undefined,
-        state.maxColumns,
+        maxColumnsRef.current,
       )
-      setGridDims((prev) =>
-        prev.cols === next.cols && prev.rows === next.rows ? prev : next,
-      )
-
       const roundedW = Math.round(width)
       const fallbackH =
         typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 900
@@ -558,25 +666,176 @@ export function MyDesktopView({
       const roundedStageH = Math.round(
         stageHeight && stageHeight > 0 ? stageHeight : Math.max(360, roundedH - 140),
       )
+      return { roundedW, roundedH, roundedStageH, nextDims }
+    }
+
+    const isSameAsCommitted = (m: MeasuredGeometry): boolean => {
+      const cd = committedDimsRef.current
+      const cv = committedViewportRef.current
+      return (
+        cd.cols === m.nextDims.cols &&
+        cd.rows === m.nextDims.rows &&
+        cv.viewportWidth === m.roundedW &&
+        cv.viewportHeight === m.roundedH &&
+        cv.stageHeight === m.roundedStageH
+      )
+    }
+
+    const commitImmediately = (m: MeasuredGeometry): void => {
+      committedDimsRef.current = m.nextDims
+      committedViewportRef.current = {
+        viewportWidth: m.roundedW,
+        viewportHeight: m.roundedH,
+        stageHeight: m.roundedStageH,
+      }
+      setGridDims((prev) =>
+        prev.cols === m.nextDims.cols && prev.rows === m.nextDims.rows ? prev : m.nextDims,
+      )
       setViewportMetrics((prev) =>
-        prev.viewportWidth === roundedW &&
-        prev.viewportHeight === roundedH &&
-        prev.stageHeight === roundedStageH
+        prev.viewportWidth === m.roundedW &&
+        prev.viewportHeight === m.roundedH &&
+        prev.stageHeight === m.roundedStageH
           ? prev
           : {
-              viewportWidth: roundedW,
-              viewportHeight: roundedH,
-              stageHeight: roundedStageH,
+              viewportWidth: m.roundedW,
+              viewportHeight: m.roundedH,
+              stageHeight: m.roundedStageH,
             },
       )
     }
 
-    measure()
+    const measureAvailableArea = (el: HTMLElement | null): { readonly availW: number; readonly availH: number } => {
+      if (!el) return { availW: 0, availH: 0 }
+      const cs = getComputedStyle(el)
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+      return {
+        availW: Math.max(0, el.clientWidth - padX),
+        availH: Math.max(0, el.clientHeight - padY),
+      }
+    }
+
+    const measureNaturalSize = (): { readonly width: number; readonly height: number } | null => {
+      if (isSplitRef.current) {
+        const splitStageEl = stageEl?.querySelector<HTMLElement>('.dsh-lp-split-stage') ?? null
+        if (!splitStageEl) return null
+        const dotsH = showZonePageDotsRef.current ? 44 : 0
+        if (isSplitNarrowRef.current) {
+          const activeGridEl = splitStageEl.querySelector<HTMLElement>('.dsh-lp-grid')
+          if (!activeGridEl) return null
+          return {
+            width: activeGridEl.offsetWidth + 8,
+            height: activeGridEl.offsetHeight + dotsH + 16,
+          }
+        }
+        let totalW = 0
+        for (const child of Array.from(splitStageEl.children)) {
+          if (child instanceof HTMLElement) {
+            totalW += child.offsetWidth
+          }
+        }
+        let maxGridH = 0
+        for (const gridEl of Array.from(splitStageEl.querySelectorAll<HTMLElement>('.dsh-lp-grid'))) {
+          if (gridEl.offsetHeight > maxGridH) {
+            maxGridH = gridEl.offsetHeight
+          }
+        }
+        if (totalW <= 0 || maxGridH <= 0) return null
+        return {
+          width: totalW,
+          height: maxGridH + dotsH + 16,
+        }
+      }
+      const activeGridEl = gridRefs.current.get(displayPageIndexRef.current)
+      if (!activeGridEl || activeGridEl.offsetWidth <= 0 || activeGridEl.offsetHeight <= 0) {
+        return null
+      }
+      return {
+        width: activeGridEl.offsetWidth,
+        height: activeGridEl.offsetHeight,
+      }
+    }
+
+    const getAvailableContainer = (): HTMLElement | null => {
+      if (isSplitRef.current) {
+        return stageEl?.querySelector<HTMLElement>('.dsh-lp-split-stage') ?? null
+      }
+      const activeGridEl = gridRefs.current.get(displayPageIndexRef.current)
+      return activeGridEl?.parentElement ?? null
+    }
+
+    const commitResizeSettle = (): void => {
+      settleTimer = null
+      if (disposed) return
+      const finalM = readMetrics()
+      if (!finalM || isSameAsCommitted(finalM)) {
+        resizeFlipBridgeRef.current?.flushPreviewTransform()
+        return
+      }
+      if (!isDesktopActiveRef.current || prefersReducedMotion(reduceMotionRef.current) || anyDragActiveRef.current) {
+        resizeFlipBridgeRef.current?.flushPreviewTransform()
+        commitImmediately(finalM)
+        return
+      }
+      // Capture pre-settle visual centers WHILE data-resizing and preview scale
+      // are still active so FLIP transitions smoothly with zero jump.
+      captureResizePreRects()
+      commitImmediately(finalM)
+      setResizeSettleToken((n) => n + 1)
+    }
+
+    const onResizeFrame = (): void => {
+      if (disposed) return
+      const m = readMetrics()
+      if (!m) return
+
+      if (!isResizingRef.current && isSameAsCommitted(m)) {
+        hasMeasuredOnceRef.current = true
+        return
+      }
+
+      if (
+        !hasMeasuredOnceRef.current ||
+        !isDesktopActiveRef.current ||
+        prefersReducedMotion(reduceMotionRef.current) ||
+        anyDragActiveRef.current
+      ) {
+        clearSettleTimer()
+        resizeFlipBridgeRef.current?.flushPreviewTransform()
+        hasMeasuredOnceRef.current = true
+        commitImmediately(m)
+        return
+      }
+
+      if (!isResizingRef.current) {
+        isResizingRef.current = true
+        rootEl.setAttribute('data-resizing', 'true')
+        rootEl.style.setProperty('--lp-resize-preview-scale', '1')
+        frozenNaturalRef.current = measureNaturalSize()
+      }
+
+      const natural = frozenNaturalRef.current
+      if (natural) {
+        const { availW, availH } = measureAvailableArea(getAvailableContainer())
+        const fitScale = computeResizeFitScale(natural.width, natural.height, availW, availH)
+        rootEl.style.setProperty('--lp-resize-preview-scale', String(fitScale))
+      }
+
+      clearSettleTimer()
+      settleTimer = setTimeout(commitResizeSettle, RESIZE_SETTLE_DEBOUNCE_MS)
+    }
+
+    const initial = readMetrics()
+    if (initial) {
+      hasMeasuredOnceRef.current = true
+      commitImmediately(initial)
+    }
+
     const observer = new ResizeObserver(() => {
       if (disposed) return
       raf ??= requestAnimationFrame(() => {
         raf = null
-        measure()
+        onResizeFrame()
       })
     })
     observer.observe(rootEl)
@@ -585,8 +844,10 @@ export function MyDesktopView({
       disposed = true
       observer.disconnect()
       if (raf !== null) cancelAnimationFrame(raf)
+      clearSettleTimer()
+      resizeFlipBridgeRef.current?.flushPreviewTransform()
     }
-  }, [state.maxColumns])
+  }, [captureResizePreRects])
 
   const bigScreenMetrics = useMemo<BigScreenMetrics | undefined>(() => {
     if (!isBigScreen) return undefined
@@ -609,6 +870,7 @@ export function MyDesktopView({
     showPageDots,
   ])
   const isSplitNarrow = isSplit && bigScreenMetrics?.isSplitNarrow === true
+  isSplitNarrowRef.current = isSplitNarrow
 
   // Reconcile layout whenever discovered apps, visibility, or hydration state changes.
   useEffect(() => {
@@ -923,6 +1185,7 @@ export function MyDesktopView({
   }, [clearBlankLongPress])
 
   const anyDragActive = isSplit ? splitDragActive : drag.activeDrag !== null
+  anyDragActiveRef.current = anyDragActive
 
   // Keyboard pagination (Left/Right), Edit Mode exit (`Esc`), & Spotlight quick-open (`/` or `⌘K`).
   useEffect(() => {
@@ -1871,6 +2134,8 @@ export function MyDesktopView({
             showZonePageDots={showDock && showPageDots}
             reduceMotion={reduceMotion}
             editMode={editMode}
+            resizeFlipBridge={resizeFlipBridge}
+            resizeSettleToken={resizeSettleToken}
             overlayActive={overlayActive}
             layoutRecoveryActive={state.layoutRecovery !== null}
             loadingBundles={loadingBundles}
@@ -2014,6 +2279,9 @@ export function MyDesktopView({
                           activeDrag={pageActiveDrag}
                           settlingItemId={pageSettlingItemId}
                           editMode={editMode}
+                          resizeFlipBridge={resizeFlipBridge}
+                          resizeSettleToken={resizeSettleToken}
+                          reduceMotion={reduceMotion}
                           t={t}
                           renderFactorySlot={renderFactorySlot}
                           renderWidgetItem={renderWidgetItem}

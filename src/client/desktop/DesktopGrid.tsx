@@ -8,7 +8,7 @@
  * compaction instead of snapping abruptly.
  */
 import type React from 'react'
-import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type {
   DesktopItem,
   DesktopPage,
@@ -32,12 +32,19 @@ import { FolderTile } from './FolderTile.tsx'
 import {
   FLIP_EASING,
   FLIP_REFLOW_DURATION_MS,
+  RESIZE_ENTER_DURATION_MS,
+  RESIZE_FLIP_DURATION_MS,
+  RESIZE_FLIP_EASING,
   buildJiggleCssVars,
+  computeCenterFlipDeltas,
   computeFlipDeltas,
   computeJiggleMotionProfile,
+  findEnteringItemIds,
   prefersReducedMotion,
   resolveWidgetGhostSummary,
+  type CenterPoint,
   type Point2D,
+  type ResizeFlipBridge,
 } from './motion-state.ts'
 import type { ActiveDesktopDrag } from './useDesktopDrag.ts'
 
@@ -77,6 +84,9 @@ export interface DesktopGridProps {
   readonly activeDrag: ActiveDesktopDrag | null
   readonly settlingItemId?: string | null
   readonly editMode?: boolean
+  readonly resizeFlipBridge?: ResizeFlipBridge
+  readonly resizeSettleToken?: number
+  readonly reduceMotion?: boolean
   readonly t: MyDesktopTranslateFn
   readonly renderFactorySlot?: RenderFactorySlotFn
   readonly renderWidgetItem?: (args: RenderWidgetItemArgs) => React.ReactNode
@@ -247,6 +257,9 @@ function DesktopGridInner({
   activeDrag,
   settlingItemId = null,
   editMode = false,
+  resizeFlipBridge,
+  resizeSettleToken,
+  reduceMotion,
   t,
   renderFactorySlot,
   renderWidgetItem,
@@ -277,6 +290,29 @@ function DesktopGridInner({
   })
   const flipCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const flipRafRef = useRef<number | null>(null)
+  const prevResizeTokenRef = useRef<number>(resizeSettleToken ?? 0)
+
+  const collectViewportCenters = useCallback((): Map<string, CenterPoint> => {
+    const centers = new Map<string, CenterPoint>()
+    for (const [id, el] of cellNodesRef.current) {
+      if (!el.isConnected) continue
+      const rect = el.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) continue
+      centers.set(id, {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+      })
+    }
+    return centers
+  }, [])
+
+  useEffect(() => {
+    if (!isActive || !resizeFlipBridge) return undefined
+    resizeFlipBridge.collectors.add(collectViewportCenters)
+    return () => {
+      resizeFlipBridge.collectors.delete(collectViewportCenters)
+    }
+  }, [isActive, resizeFlipBridge, collectViewportCenters])
 
   const layoutSignature = useMemo(
     () =>
@@ -302,6 +338,8 @@ function DesktopGridInner({
         if (!el.isConnected) continue
         el.style.transition = ''
         el.style.transform = ''
+        el.style.opacity = ''
+        el.style.willChange = ''
       }
       prevRectsRef.current = new Map()
       prevContextRef.current = {
@@ -309,13 +347,41 @@ function DesktopGridInner({
         cols: projected.cols,
         rows: projected.rows,
       }
+      prevResizeTokenRef.current = resizeSettleToken ?? 0
       return
+    }
+
+    const isResizeSettle =
+      resizeSettleToken !== undefined && resizeSettleToken !== prevResizeTokenRef.current
+    if (isResizeSettle) {
+      resizeFlipBridge?.flushPreviewTransform()
+    }
+
+    // Cancel in-flight FLIP animations and clear inline overrides before measuring
+    // so getBoundingClientRect() always captures exact final layout geometry.
+    if (flipRafRef.current !== null) {
+      cancelAnimationFrame(flipRafRef.current)
+      flipRafRef.current = null
+    }
+    for (const timer of flipCleanupTimersRef.current.values()) {
+      clearTimeout(timer)
+    }
+    flipCleanupTimersRef.current.clear()
+    for (const el of cellNodesRef.current.values()) {
+      if (!el.isConnected) continue
+      if (el.style.transition || el.style.transform || el.style.opacity || el.style.willChange) {
+        el.style.transition = 'none'
+        el.style.transform = ''
+        el.style.opacity = ''
+        el.style.willChange = ''
+      }
     }
 
     const gridRect = gridNodeRef.current?.getBoundingClientRect()
     const originLeft = gridRect?.left ?? 0
     const originTop = gridRect?.top ?? 0
     const nextRects = new Map<string, { readonly left: number; readonly top: number }>()
+    const nextCenters = new Map<string, CenterPoint>()
     for (const [id, el] of cellNodesRef.current) {
       if (!el.isConnected) continue
       const rect = el.getBoundingClientRect()
@@ -324,6 +390,10 @@ function DesktopGridInner({
         left: rect.left - originLeft,
         top: rect.top - originTop,
       })
+      nextCenters.set(id, {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+      })
     }
 
     const prevCtx = prevContextRef.current
@@ -331,24 +401,89 @@ function DesktopGridInner({
       prevCtx.pageIndex === pageIndex &&
       prevCtx.cols === projected.cols &&
       prevCtx.rows === projected.rows
+    const motionReduced = prefersReducedMotion(reduceMotion)
+    const excludeIds = new Set<string>()
+    if (draggedItemId) excludeIds.add(draggedItemId)
+    if (settlingItemId) excludeIds.add(settlingItemId)
 
-    if (sameGridContext && prevRectsRef.current.size > 0 && !prefersReducedMotion()) {
-      const excludeIds = new Set<string>()
-      if (draggedItemId) excludeIds.add(draggedItemId)
-      if (settlingItemId) excludeIds.add(settlingItemId)
+    if (
+      isResizeSettle &&
+      !motionReduced &&
+      resizeFlipBridge &&
+      resizeFlipBridge.preRects.size > 0
+    ) {
+      const deltas = computeCenterFlipDeltas(resizeFlipBridge.preRects, nextCenters, excludeIds)
+      const enteringIds = findEnteringItemIds(
+        new Set(resizeFlipBridge.preRects.keys()),
+        new Set(nextCenters.keys()),
+        excludeIds,
+      )
+      const movedNodes: Array<{ readonly id: string; readonly el: HTMLDivElement }> = []
+      const enteringNodes: Array<{ readonly id: string; readonly el: HTMLDivElement }> = []
 
+      for (const [id, { dx, dy }] of deltas) {
+        const el = cellNodesRef.current.get(id)
+        if (!el || !el.isConnected) continue
+        el.style.transition = 'none'
+        el.style.willChange = 'transform'
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
+        movedNodes.push({ id, el })
+      }
+      for (const id of enteringIds) {
+        const el = cellNodesRef.current.get(id)
+        if (!el || !el.isConnected) continue
+        el.style.transition = 'none'
+        el.style.willChange = 'transform, opacity'
+        el.style.opacity = '0'
+        el.style.transform = 'scale(0.94)'
+        enteringNodes.push({ id, el })
+      }
+
+      if (movedNodes.length > 0 || enteringNodes.length > 0) {
+        // Force a single synchronous reflow so the browser commits inverted styles.
+        void gridNodeRef.current?.offsetHeight
+        flipRafRef.current = requestAnimationFrame(() => {
+          flipRafRef.current = null
+          const cleanupDelay = Math.max(RESIZE_FLIP_DURATION_MS, RESIZE_ENTER_DURATION_MS) + 40
+          for (const { id, el } of movedNodes) {
+            if (!el.isConnected) continue
+            el.style.transition = `transform ${RESIZE_FLIP_DURATION_MS}ms ${RESIZE_FLIP_EASING}`
+            el.style.transform = ''
+            const timer = setTimeout(() => {
+              flipCleanupTimersRef.current.delete(id)
+              if (el.isConnected) {
+                el.style.transition = ''
+                el.style.willChange = ''
+              }
+            }, cleanupDelay)
+            flipCleanupTimersRef.current.set(id, timer)
+          }
+          for (const { id, el } of enteringNodes) {
+            if (!el.isConnected) continue
+            el.style.transition = `transform ${RESIZE_ENTER_DURATION_MS}ms ${RESIZE_FLIP_EASING}, opacity ${RESIZE_ENTER_DURATION_MS}ms var(--lp-ease-out)`
+            el.style.transform = ''
+            el.style.opacity = ''
+            const timer = setTimeout(() => {
+              flipCleanupTimersRef.current.delete(id)
+              if (el.isConnected) {
+                el.style.transition = ''
+                el.style.opacity = ''
+                el.style.willChange = ''
+              }
+            }, cleanupDelay)
+            flipCleanupTimersRef.current.set(id, timer)
+          }
+        })
+      }
+    } else if (!isResizeSettle && sameGridContext && prevRectsRef.current.size > 0 && !motionReduced) {
       const deltas = computeFlipDeltas(prevRectsRef.current, nextRects, excludeIds)
       if (deltas.size > 0) {
         const animatedNodes: Array<{ readonly id: string; readonly el: HTMLDivElement }> = []
         for (const [id, { dx, dy }] of deltas) {
           const el = cellNodesRef.current.get(id)
           if (!el || !el.isConnected) continue
-          const existingTimer = flipCleanupTimersRef.current.get(id)
-          if (existingTimer !== undefined) {
-            clearTimeout(existingTimer)
-            flipCleanupTimersRef.current.delete(id)
-          }
           el.style.transition = 'none'
+          el.style.willChange = 'transform'
           el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
           animatedNodes.push({ id, el })
         }
@@ -356,9 +491,6 @@ function DesktopGridInner({
         if (animatedNodes.length > 0) {
           // Force a single synchronous reflow so the browser commits the inverted transform.
           void gridNodeRef.current?.offsetHeight
-          if (flipRafRef.current !== null) {
-            cancelAnimationFrame(flipRafRef.current)
-          }
           flipRafRef.current = requestAnimationFrame(() => {
             flipRafRef.current = null
             for (const { id, el } of animatedNodes) {
@@ -369,6 +501,7 @@ function DesktopGridInner({
                 flipCleanupTimersRef.current.delete(id)
                 if (el.isConnected) {
                   el.style.transition = ''
+                  el.style.willChange = ''
                 }
               }, FLIP_REFLOW_DURATION_MS + 40)
               flipCleanupTimersRef.current.set(id, timer)
@@ -384,7 +517,19 @@ function DesktopGridInner({
       cols: projected.cols,
       rows: projected.rows,
     }
-  }, [isActive, layoutSignature, pageIndex, projected.cols, projected.rows, draggedItemId, settlingItemId])
+    prevResizeTokenRef.current = resizeSettleToken ?? 0
+  }, [
+    isActive,
+    layoutSignature,
+    pageIndex,
+    projected.cols,
+    projected.rows,
+    draggedItemId,
+    settlingItemId,
+    resizeSettleToken,
+    resizeFlipBridge,
+    reduceMotion,
+  ])
 
   useLayoutEffect(() => {
     return () => {

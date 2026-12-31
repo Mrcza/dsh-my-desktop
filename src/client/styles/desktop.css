@@ -1301,6 +1301,32 @@ html:has(.dsh-lp-root.dsh-lp-on-wallpaper[data-color-scheme='dark']:not([data-de
   justify-items: stretch;
 }
 
+/* During active window resize, freeze grid tracks at their native size and use
+   a pure GPU transform: scale() shrink-preview instead of squishing cells. */
+.dsh-lp-root[data-resizing='true'] .dsh-lp-grid {
+  grid-template-columns: repeat(var(--dsh-lp-cols), var(--lp-cell-width));
+  grid-template-rows: repeat(var(--dsh-lp-rows), var(--lp-cell-height));
+  max-width: none;
+  max-height: none;
+  flex-shrink: 0;
+}
+
+.dsh-lp-root[data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid {
+  transform: scale(var(--lp-resize-preview-scale, 1));
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-zone {
+  flex-shrink: 0;
+}
+
+.dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+  transform: scale(var(--lp-resize-preview-scale, 1));
+  transform-origin: center center;
+  will-change: transform;
+}
+
 .dsh-lp-grid-cell {
   position: relative;
   display: flex;
@@ -4730,6 +4756,12 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
     animation: none !important;
   }
 
+  .dsh-lp-root[data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
+  .dsh-lp-root[data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+    transform: none !important;
+    will-change: auto !important;
+  }
+
   .dsh-lp-carousel-track > .dsh-lp-page-slide,
   .dsh-lp-carousel-track[data-sliding='true'] > .dsh-lp-page-slide[aria-hidden='true'],
   .dsh-lp-split-divider,
@@ -4750,6 +4782,12 @@ body[data-ds-dark-theme] .dsh-lp-jiggle-remove-btn:hover,
 .dsh-lp-root[data-reduce-motion='true'] .dsh-lp-carousel-viewport,
 .dsh-lp-root[data-reduce-motion='true'] .dsh-lp-split-stage {
   animation: none !important;
+}
+
+.dsh-lp-root[data-reduce-motion='true'][data-resizing='true']:not([data-big-screen-arrangement='split']) .dsh-lp-page-slide > .dsh-lp-grid,
+.dsh-lp-root[data-reduce-motion='true'][data-resizing='true'][data-big-screen-arrangement='split'] .dsh-lp-split-stage {
+  transform: none !important;
+  will-change: auto !important;
 }
 
 .dsh-lp-root[data-reduce-motion='true'] .dsh-lp-carousel-track[data-sliding='true'] > .dsh-lp-page-slide[aria-hidden='true'] {

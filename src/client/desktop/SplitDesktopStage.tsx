@@ -53,7 +53,7 @@ import { handleRovingSelectionKeyDown } from '../a11y/roving-selection.ts'
 import type { ActiveCanvasContext } from './context-menu-builder.ts'
 import { DesktopGrid, type RenderWidgetItemArgs } from './DesktopGrid.tsx'
 import { DragGhost } from './DragGhost.tsx'
-import type { Point2D } from './motion-state.ts'
+import type { Point2D, ResizeFlipBridge } from './motion-state.ts'
 import { useCarouselMotion } from './useCarouselMotion.ts'
 import {
   useDesktopDrag,
@@ -99,6 +99,8 @@ export interface SplitDesktopStageProps {
   readonly showZonePageDots: boolean
   readonly reduceMotion: boolean
   readonly editMode: boolean
+  readonly resizeFlipBridge?: ResizeFlipBridge
+  readonly resizeSettleToken?: number
   readonly overlayActive: boolean
   readonly layoutRecoveryActive: boolean
   readonly loadingBundles: boolean
@@ -168,6 +170,8 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
       showZonePageDots,
       reduceMotion,
       editMode,
+      resizeFlipBridge,
+      resizeSettleToken,
       overlayActive,
       layoutRecoveryActive,
       loadingBundles,
@@ -877,6 +881,9 @@ export const SplitDesktopStage = forwardRef<SplitDesktopStageHandle, SplitDeskto
                         activeDrag={pageActiveDrag}
                         settlingItemId={pageSettlingItemId}
                         editMode={editMode}
+                        resizeFlipBridge={resizeFlipBridge}
+                        resizeSettleToken={resizeSettleToken}
+                        reduceMotion={reduceMotion}
                         t={t}
                         renderFactorySlot={renderFactorySlot}
                         renderWidgetItem={renderWidgetItem}

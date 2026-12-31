@@ -10,6 +10,11 @@ import { WIDGET_SIZE_SPANS, type WidgetSize } from '../../shared/types.ts'
 export const GHOST_SETTLE_DURATION_MS = 180
 export const FLIP_REFLOW_DURATION_MS = 260
 export const FLIP_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
+export const RESIZE_SETTLE_DEBOUNCE_MS = 130
+export const RESIZE_FLIP_DURATION_MS = 320
+export const RESIZE_FLIP_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
+export const RESIZE_ENTER_DURATION_MS = 220
+export const RESIZE_PREVIEW_MIN_SCALE = 0.55
 export const FOLDER_CLOSE_DURATION_MS = 190
 export const BLANK_LONG_PRESS_MS = 500
 export const BLANK_LONG_PRESS_MOVE_TOLERANCE_PX = 6
@@ -17,6 +22,11 @@ export const BLANK_LONG_PRESS_MOVE_TOLERANCE_PX = 6
 export interface Point2D {
   readonly x: number
   readonly y: number
+}
+
+export interface CenterPoint {
+  readonly cx: number
+  readonly cy: number
 }
 
 export interface RectLike {
@@ -29,6 +39,13 @@ export interface RectLike {
 export interface FlipDelta {
   readonly dx: number
   readonly dy: number
+}
+
+export interface ResizeFlipBridge {
+  generation: number
+  preRects: Map<string, CenterPoint>
+  readonly collectors: Set<() => ReadonlyMap<string, CenterPoint>>
+  flushPreviewTransform: () => void
 }
 
 export interface WidgetGhostSummary {
@@ -60,6 +77,81 @@ export function computeFlipDeltas(
     }
   }
   return deltas
+}
+
+/**
+ * Compute a pure GPU shrink-preview scale factor keeping a frozen desktop grid
+ * proportionally framed when the viewport temporarily shrinks below its size.
+ * Returns `1` when the grid already fits or inputs are invalid.
+ */
+export function computeResizeFitScale(
+  naturalWidth: number,
+  naturalHeight: number,
+  availableWidth: number,
+  availableHeight: number,
+  minScale: number = RESIZE_PREVIEW_MIN_SCALE,
+): number {
+  if (
+    !Number.isFinite(naturalWidth) ||
+    !Number.isFinite(naturalHeight) ||
+    !Number.isFinite(availableWidth) ||
+    !Number.isFinite(availableHeight) ||
+    naturalWidth <= 0 ||
+    naturalHeight <= 0 ||
+    availableWidth <= 0 ||
+    availableHeight <= 0
+  ) {
+    return 1
+  }
+  const raw = Math.min(1, availableWidth / naturalWidth, availableHeight / naturalHeight)
+  if (raw >= 0.995) {
+    return 1
+  }
+  return Math.max(minScale, Number(raw.toFixed(4)))
+}
+
+/**
+ * Compute center-anchored FLIP translation deltas `(prevCenter - nextCenter)`
+ * so items whose dimensions change on window resize glide crisply with
+ * position-only `translate3d` and zero raster `scale()` stretching.
+ */
+export function computeCenterFlipDeltas(
+  prevCenters: ReadonlyMap<string, CenterPoint>,
+  nextCenters: ReadonlyMap<string, CenterPoint>,
+  excludeIds?: ReadonlySet<string>,
+  minDeltaPx: number = 0.5,
+): Map<string, FlipDelta> {
+  const deltas = new Map<string, FlipDelta>()
+  for (const [id, next] of nextCenters) {
+    if (excludeIds?.has(id)) continue
+    const prev = prevCenters.get(id)
+    if (!prev) continue
+    const dx = prev.cx - next.cx
+    const dy = prev.cy - next.cy
+    if (Math.abs(dx) >= minDeltaPx || Math.abs(dy) >= minDeltaPx) {
+      deltas.set(id, { dx, dy })
+    }
+  }
+  return deltas
+}
+
+/**
+ * Identify items newly entering the visible page (e.g. reflowed from a later
+ * page when enlarging the window) so they can fade/lift in alongside FLIP.
+ */
+export function findEnteringItemIds(
+  prevIds: ReadonlySet<string>,
+  nextIds: ReadonlySet<string>,
+  excludeIds?: ReadonlySet<string>,
+): Set<string> {
+  const entering = new Set<string>()
+  for (const id of nextIds) {
+    if (excludeIds?.has(id)) continue
+    if (!prevIds.has(id)) {
+      entering.add(id)
+    }
+  }
+  return entering
 }
 
 /**
